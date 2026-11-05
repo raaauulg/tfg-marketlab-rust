@@ -1,0 +1,29 @@
+[package]
+name = "marketlab-agents"
+description = "Built-in agents of MarketLab (zero-intelligence, noise, fundamentalist, chartist) and fundamental processes"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[lib]
+name = "marketlab_agents"
+path = "src/lib.rs"
+
+[dependencies]
+marketlab-core.workspace = true
+marketlab-config.workspace = true
+rand.workspace = true
+rand_distr.workspace = true
+rand_xoshiro.workspace = true
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+sha2.workspace = true
+hex.workspace = true
+flate2.workspace = true
+anyhow.workspace = true
+
