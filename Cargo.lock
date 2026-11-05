@@ -750,7 +750,6 @@ name = "marketlab-c99h1"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "flate2",
  "marketlab-agents",
  "marketlab-agents-mm",
  "marketlab-config",
