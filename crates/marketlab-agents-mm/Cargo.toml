@@ -1,0 +1,29 @@
+[package]
+name = "marketlab-agents-mm"
+description = "Market maker agent of MarketLab (Avellaneda-Stoikov quoting with flow-based fair value)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[lib]
+name = "marketlab_agents_mm"
+path = "src/lib.rs"
+
+[dependencies]
+marketlab-core.workspace = true
+marketlab-config.workspace = true
+marketlab-agents.workspace = true
+anyhow.workspace = true
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+
+
+[dev-dependencies]
+flate2.workspace = true
+rand.workspace = true
+rand_xoshiro.workspace = true
