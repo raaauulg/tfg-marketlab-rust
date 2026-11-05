@@ -74,6 +74,9 @@ fn gcd(mut a: i64, mut b: i64) -> i64 {
 impl Frac {
     /// `Fraction(str(x))` for a finite float: the shortest decimal repr of `x` as an exact rational
     /// (the shortest round-trip decimal representation).
+    ///
+    /// # Errors
+    /// Returns an error if `x` is not finite.
     pub fn from_f64_repr(x: f64) -> Result<Frac> {
         if !x.is_finite() {
             bail!("not a finite number: {x}");
@@ -125,6 +128,9 @@ impl Frac {
 }
 
 /// `phi` in [0, 1) as an exact rational (0 = rule off).
+///
+/// # Errors
+/// Returns an error unless `phi` is in `[0, 1)`.
 pub fn herd_fraction(phi: f64) -> Result<Frac> {
     let f = Frac::from_f64_repr(phi)?;
     if !(f.num >= 0 && f.num < f.den) {

@@ -11,6 +11,9 @@ use std::sync::{Arc, Mutex};
 
 /// Aggressor-size grid (`quantiles`, 1001 finite positive non-decreasing values, USDT) of a
 /// `metaorders.aggressor_sizes` reference; the file may be gzip-compressed.
+///
+/// # Errors
+/// Returns an error if the file cannot be read, its SHA-256 differs, or the grid is not 1001 finite positive non-decreasing values.
 pub fn load_aggressor_grid(f: &FileRef) -> Result<Vec<f64>> {
     let bytes = read_checked(&f.path, &f.sha256)?;
     let v: serde_json::Value = serde_json::from_slice(&bytes).with_context(|| format!("{}: invalid JSON", f.path))?;

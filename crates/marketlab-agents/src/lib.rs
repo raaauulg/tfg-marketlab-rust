@@ -366,6 +366,9 @@ impl AgentEnv {
 /// Build the agent of replica `replica` (0-based inside its group) with account handle `agent_id`.
 /// Returns `Ok(None)` for groups this crate does not implement (MarketMaker, RestingPopulation,
 /// EventTaker). Construction draws come from the agent's `"strategy"` stream, in a fixed order.
+///
+/// # Errors
+/// Returns an error if a required input is missing (e.g. the fundamental of a Fundamentalist) or an input file cannot be read or validated.
 pub fn build_agent(
     group: &ResolvedGroup,
     replica: u64,
@@ -385,6 +388,9 @@ pub fn build_agent(
 /// [`build_agent`] with an explicit generator (a scripted one in exact verification
 /// against a recording) and, for a Fundamentalist, an explicit perception bias in
 /// ticks (`None`: the group's antithetic pairing of `env`).
+///
+/// # Errors
+/// As [`build_agent`].
 pub fn build_agent_with(
     group: &ResolvedGroup,
     replica: u64,

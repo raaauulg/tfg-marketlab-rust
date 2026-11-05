@@ -12,6 +12,9 @@ const SIZE_MULTIPLIER_CAP: f64 = 5.0;
 /// Trend-following agent: sends MARKET orders in the direction of the fast-minus-slow EWMA of the L1 mid.
 ///
 /// Construction draws, in order: wake-up rate, fast half-life, slow half-life.
+///
+/// # Panics
+/// The agent panics (aborting the run) on an L1 update if a drawn EMA half-life rounds to 0 ns.
 #[derive(Clone)]
 pub struct Chartist {
     c: Consts,
