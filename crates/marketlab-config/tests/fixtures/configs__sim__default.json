@@ -1,0 +1,307 @@
+{
+ "config": {
+  "exchange": {
+   "l2_snapshot_interval_ms": 1000,
+   "stp_default": "EXPIRE_MAKER"
+  },
+  "fees": {
+   "maker_bps": 10,
+   "taker_bps": 10
+  },
+  "fundamental": {
+   "drift_annual": 0.0,
+   "jump_intensity_per_hour": 0.0,
+   "jump_sigma": 0.01,
+   "mean_reversion": 0.05,
+   "process": "ou",
+   "sigma_annual": 0.5
+  },
+  "health": {
+   "active_minute_fraction_min": 0.5,
+   "active_minute_min_relative_range": 0.0001,
+   "max_abs_1m_log_return": 0.1,
+   "max_abs_1s_log_return": 0.05,
+   "median_spread_bps_max": 10.0,
+   "price_band": [
+    0.5,
+    2.0
+   ],
+   "spread_p95_bps_max": 25.0,
+   "trades_per_minute_min": 30.0,
+   "two_sided_min_fraction": 0.99
+  },
+  "initial_liquidity": {
+   "level_spacing_bps": 0.0625,
+   "levels_per_side": 60,
+   "owner": "initial_liquidity",
+   "qty_per_level_notional": {
+    "dist": "lognormal",
+    "median": 4000.0,
+    "sigma": 0.6
+   }
+  },
+  "latency": {
+   "default": {
+    "inbound": {
+     "dist": "lognormal",
+     "median_ns": 2000000,
+     "sigma": 0.4
+    },
+    "outbound": {
+     "dist": "lognormal",
+     "median_ns": 2000000,
+     "sigma": 0.4
+    }
+   },
+   "profiles": {
+    "fast": {
+     "inbound": {
+      "dist": "lognormal",
+      "median_ns": 200000,
+      "sigma": 0.3
+     },
+     "outbound": {
+      "dist": "lognormal",
+      "median_ns": 200000,
+      "sigma": 0.3
+     }
+    },
+    "slow": {
+     "inbound": {
+      "dist": "lognormal",
+      "median_ns": 50000000,
+      "sigma": 0.5
+     },
+     "outbound": {
+      "dist": "lognormal",
+      "median_ns": 50000000,
+      "sigma": 0.5
+     }
+    }
+   }
+  },
+  "population": [
+   {
+    "count": 150,
+    "fees": null,
+    "initial_balance": {
+     "base_notional": "48000",
+     "quote": "60000"
+    },
+    "l1_min_interval_ms": 0,
+    "latency": "default",
+    "name": "zi",
+    "params": {
+     "inventory_limit_notional": 40000,
+     "max_open_orders": 5,
+     "p_cancel": 0.25,
+     "p_limit": 0.6,
+     "p_market": 0.15,
+     "price_offset_bps": {
+      "dist": "uniform",
+      "high": 2.5,
+      "low": -0.3125
+     },
+     "size_notional": {
+      "dist": "lognormal",
+      "median": 800,
+      "sigma": 0.8
+     },
+     "wakeup_rate_per_s": {
+      "dist": "lognormal",
+      "median": 0.2,
+      "sigma": 0.5
+     }
+    },
+    "type": "ZeroIntelligenceAgent"
+   },
+   {
+    "count": 40,
+    "fees": null,
+    "initial_balance": {
+     "base_notional": "20000",
+     "quote": "25000"
+    },
+    "l1_min_interval_ms": 0,
+    "latency": "slow",
+    "name": "noise",
+    "params": {
+     "inventory_limit_notional": 16000,
+     "size_notional": {
+      "dist": "lognormal",
+      "median": 400,
+      "sigma": 1.0
+     },
+     "wakeup_rate_per_s": {
+      "dist": "lognormal",
+      "median": 0.05,
+      "sigma": 0.5
+     }
+    },
+    "type": "NoiseTrader"
+   },
+   {
+    "count": 5,
+    "fees": null,
+    "initial_balance": {
+     "base_notional": "480000",
+     "quote": "600000"
+    },
+    "l1_min_interval_ms": 0,
+    "latency": "fast",
+    "name": "mm",
+    "params": {
+     "gamma": {
+      "dist": "uniform",
+      "high": 0.013,
+      "low": 0.005
+     },
+     "horizon_s": 60,
+     "inventory_limit_notional": 400000,
+     "kappa_per_bps": 2.0,
+     "max_quote_distance_relative": 0.001,
+     "quote_size_notional": {
+      "dist": "lognormal",
+      "median": 4000,
+      "sigma": 0.3
+     },
+     "requote_interval_ms": 200,
+     "requote_on_mid_move_bps": 0.25,
+     "sigma_bps_per_sqrt_s": 0.5
+    },
+    "type": "MarketMaker"
+   },
+   {
+    "count": 30,
+    "fees": null,
+    "initial_balance": {
+     "base_notional": "960000",
+     "quote": "1200000"
+    },
+    "l1_min_interval_ms": 0,
+    "latency": "default",
+    "name": "fund",
+    "params": {
+     "aggressiveness": 1.0,
+     "inventory_limit_notional": 800000,
+     "mispricing_scale_bps": 5,
+     "perception_noise_bps": {
+      "dist": "uniform",
+      "high": 2,
+      "low": 0.5
+     },
+     "size_notional": {
+      "dist": "lognormal",
+      "median": 1600,
+      "sigma": 0.6
+     },
+     "threshold_bps": {
+      "dist": "uniform",
+      "high": 2,
+      "low": 0.5
+     },
+     "wakeup_rate_per_s": {
+      "dist": "lognormal",
+      "median": 1.0,
+      "sigma": 0.5
+     }
+    },
+    "type": "Fundamentalist"
+   },
+   {
+    "count": 10,
+    "fees": null,
+    "initial_balance": {
+     "base_notional": "96000",
+     "quote": "120000"
+    },
+    "l1_min_interval_ms": 0,
+    "latency": "default",
+    "name": "chart",
+    "params": {
+     "fast_ema_s": {
+      "dist": "uniform",
+      "high": 30,
+      "low": 5
+     },
+     "inventory_limit_notional": 80000,
+     "signal_scale_bps": 5,
+     "size_notional": {
+      "dist": "lognormal",
+      "median": 1600,
+      "sigma": 0.6
+     },
+     "slow_ema_s": {
+      "dist": "uniform",
+      "high": 300,
+      "low": 60
+     },
+     "wakeup_rate_per_s": {
+      "dist": "lognormal",
+      "median": 0.1,
+      "sigma": 0.5
+     }
+    },
+    "type": "Chartist"
+   }
+  ],
+  "run": {
+   "duration_ns": 21600000000000,
+   "mode": "fast",
+   "seed": 42,
+   "speed": 1.0,
+   "start_price": null,
+   "start_price_fallback": "80000",
+   "start_price_provenance": null,
+   "symbol": "BTCUSDT",
+   "symbol_config": "configs/symbols/BTCUSDT.yaml"
+  },
+  "symbol_overrides": {
+   "max_qty": null,
+   "min_notional": null,
+   "min_qty": null,
+   "step_size": null,
+   "tick_size": null
+  }
+ },
+ "symbol_config": {
+  "allowed_stp_modes": [
+   "EXPIRE_TAKER",
+   "EXPIRE_MAKER",
+   "EXPIRE_BOTH",
+   "DECREMENT",
+   "TRANSFER"
+  ],
+  "amend_allowed": true,
+  "base_asset": "BTC",
+  "base_asset_precision": 8,
+  "default_stp_mode": "EXPIRE_MAKER",
+  "max_qty": "9000.00000000",
+  "min_notional": "5.00000000",
+  "min_qty": "0.00001000",
+  "oco_allowed": true,
+  "order_types": [
+   "LIMIT",
+   "LIMIT_MAKER",
+   "MARKET",
+   "STOP_LOSS",
+   "STOP_LOSS_LIMIT",
+   "TAKE_PROFIT",
+   "TAKE_PROFIT_LIMIT"
+  ],
+  "quote_asset": "USDT",
+  "quote_asset_precision": 8,
+  "retrieved_at": "2026-09-21T03:40:00Z",
+  "source_file": "configs/symbols/exchangeInfo-2026-09-21.json",
+  "source_url": "https://api.binance.com/api/v3/exchangeInfo?symbols=%5B%22BTCUSDT%22,%22ETHUSDT%22%5D",
+  "status": "TRADING",
+  "step_size": "0.00001000",
+  "symbol": "BTCUSDT",
+  "tick_size": "0.01000000",
+  "time_in_force": [
+   "GTC",
+   "IOC",
+   "FOK"
+  ]
+ }
+}
