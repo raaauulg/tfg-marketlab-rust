@@ -1,0 +1,37 @@
+[package]
+name = "marketlab-core"
+description = "Deterministic integer-tick matching engine, exchange and event kernel of MarketLab"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[lib]
+name = "marketlab_core"
+path = "src/lib.rs"
+
+[dependencies]
+rand.workspace = true
+rand_distr.workspace = true
+rand_xoshiro.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+hex.workspace = true
+flate2.workspace = true
+arrow-array.workspace = true
+arrow-schema.workspace = true
+arrow-buffer.workspace = true
+itoa.workspace = true
+parquet.workspace = true
+
+
+[dev-dependencies]
+serde_yaml.workspace = true
+
+[features]
+prof = []
