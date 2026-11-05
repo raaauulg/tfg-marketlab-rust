@@ -1,0 +1,32 @@
+[package]
+name = "marketlab-agents-resting"
+description = "Resting-liquidity population and event-taker agents of MarketLab"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[lib]
+name = "marketlab_agents_resting"
+path = "src/lib.rs"
+
+[dependencies]
+marketlab-core.workspace = true
+marketlab-config.workspace = true
+marketlab-agents.workspace = true
+rand.workspace = true
+rand_xoshiro.workspace = true
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+sha2.workspace = true
+hex.workspace = true
+flate2.workspace = true
+anyhow.workspace = true
+arrow-array.workspace = true
+arrow-schema.workspace = true
+parquet.workspace = true
+
