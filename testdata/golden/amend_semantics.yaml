@@ -1,0 +1,57 @@
+# Quantity reduction keeps order_id and queue position (AMENDED); a price
+# change or a quantity increase is cancel-and-replace (CANCELED then a fresh order at the back
+# of its level's queue, linked by replaces_order_id). Every report's time_ns is the
+# amend's own event_ns, and a cancel-and-replace's replacement gets accepted_ns == event_ns
+# (never the original order's stale created_ns) -- pinned for the last amend below.
+name: amend_semantics
+requirements: [REQ-ENG-12]
+spec: {price_tick: 1, lot_step: 1, min_notional: 0}
+
+setup:
+  - {agent_id: 1, side: BUY, type: LIMIT, price: 100, quantity: 10, time_in_force: GTC, created_ns: 100}
+  - {agent_id: 2, side: BUY, type: LIMIT, price: 100, quantity: 3, time_in_force: GTC, created_ns: 110}
+
+steps:
+  - amend: {order_id: 1, new_quantity: 4, event_ns: 150}
+    expect:
+      reports:
+        - {order_id: 1, status: AMENDED, remaining_qty: 4, cumulative_filled_qty: 0, time_ns: 150}
+      trades: []
+
+  - submit:
+      agent_id: 3
+      side: SELL
+      type: LIMIT
+      price: 100
+      quantity: 5
+      time_in_force: GTC
+      created_ns: 200
+    expect:
+      reports:
+        - {order_id: 1, status: FILLED, last_filled_qty: 4, last_filled_price: 100, cumulative_filled_qty: 4, remaining_qty: 0}
+        - {order_id: 3, status: PARTIALLY_FILLED, last_filled_qty: 4, last_filled_price: 100, cumulative_filled_qty: 4, remaining_qty: 1}
+        - {order_id: 2, status: PARTIALLY_FILLED, last_filled_qty: 1, last_filled_price: 100, cumulative_filled_qty: 1, remaining_qty: 2}
+        - {order_id: 3, status: FILLED, last_filled_qty: 1, last_filled_price: 100, cumulative_filled_qty: 5, remaining_qty: 0}
+      trades:
+        - {price: 100, quantity: 4, aggressor_side: SELL, maker_order_id: 1, taker_order_id: 3}
+        - {price: 100, quantity: 1, aggressor_side: SELL, maker_order_id: 2, taker_order_id: 3}
+
+  - amend: {order_id: 2, new_price: 99, event_ns: 250}
+    expect:
+      reports:
+        - {order_id: 2, status: CANCELED, time_ns: 250}
+        - {order_id: 4, status: ACCEPTED, remaining_qty: 2, cumulative_filled_qty: 0, time_ns: 250}
+      trades: []
+
+  - amend: {order_id: 4, new_quantity: 10, event_ns: 260}
+    expect:
+      reports:
+        - {order_id: 4, status: CANCELED, time_ns: 260}
+        - {order_id: 5, status: ACCEPTED, remaining_qty: 10, cumulative_filled_qty: 0, time_ns: 260}
+      trades: []
+
+final_book:
+  bids:
+    - {price: 99, quantity: 10, order_ids: [5]}
+  asks: []
+  stops: []

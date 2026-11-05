@@ -1,0 +1,40 @@
+# STOP_MARKET orders sit outside the book until the last trade price
+# crosses their stop_price; triggering keeps the same order_id and is evaluated after every
+# trade (including trades produced by an already-triggered stop), so a single incoming order
+# can cause a deterministic cascade.
+name: stop_market_trigger_and_cascade
+requirements: [REQ-ENG-10]
+spec: {price_tick: 1, lot_step: 1, min_notional: 0}
+
+setup:
+  - {agent_id: 1, side: SELL, type: LIMIT, price: 100, quantity: 10, time_in_force: GTC, created_ns: 100}
+  - {agent_id: 2, side: SELL, type: LIMIT, price: 101, quantity: 10, time_in_force: GTC, created_ns: 110}
+  - {agent_id: 3, side: BUY, type: STOP_MARKET, quantity: 3, stop_price: 100, created_ns: 120}
+  - {agent_id: 4, side: BUY, type: STOP_MARKET, quantity: 2, stop_price: 101, created_ns: 130}
+
+steps:
+  - submit:
+      agent_id: 5
+      side: BUY
+      type: LIMIT
+      price: 100
+      quantity: 2
+      time_in_force: GTC
+      created_ns: 200
+    expect:
+      reports:
+        - {order_id: 1, status: PARTIALLY_FILLED, last_filled_qty: 2, last_filled_price: 100, cumulative_filled_qty: 2, remaining_qty: 8}
+        - {order_id: 5, status: FILLED, last_filled_qty: 2, last_filled_price: 100, cumulative_filled_qty: 2, remaining_qty: 0}
+        - {order_id: 3, status: TRIGGERED}
+        - {order_id: 1, status: PARTIALLY_FILLED, last_filled_qty: 3, last_filled_price: 100, cumulative_filled_qty: 5, remaining_qty: 5}
+        - {order_id: 3, status: FILLED, last_filled_qty: 3, last_filled_price: 100, cumulative_filled_qty: 3, remaining_qty: 0}
+      trades:
+        - {price: 100, quantity: 2, aggressor_side: BUY, maker_order_id: 1, taker_order_id: 5}
+        - {price: 100, quantity: 3, aggressor_side: BUY, maker_order_id: 1, taker_order_id: 3}
+
+final_book:
+  bids: []
+  asks:
+    - {price: 100, quantity: 5, order_ids: [1]}
+    - {price: 101, quantity: 10, order_ids: [2]}
+  stops: [4]

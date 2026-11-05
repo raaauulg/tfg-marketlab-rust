@@ -1,0 +1,23 @@
+# MARKET order against an empty opposite side is rejected NO_LIQUIDITY, no trades.
+name: market_no_liquidity_rejected
+requirements: [REQ-ENG-08]
+spec: {price_tick: 1, lot_step: 1, min_notional: 0}
+
+setup: []
+
+steps:
+  - submit:
+      agent_id: 1
+      side: BUY
+      type: MARKET
+      quantity: 5
+      created_ns: 100
+    expect:
+      reports:
+        - {order_id: 1, status: REJECTED, reason: NO_LIQUIDITY}
+      trades: []
+
+final_book:
+  bids: []
+  asks: []
+  stops: []

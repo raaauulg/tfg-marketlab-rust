@@ -1,0 +1,94 @@
+# A stop whose trigger condition already holds
+# against the LAST executed trade price on arrival is rejected with STOP_WOULD_TRIGGER_IMMEDIATELY
+# (no entry in the stop table, no lock, no trade, no book change). Equality counts as a trigger, on
+# both sides. A stop whose condition does not hold yet is accepted, and only a genuine NEW trade
+# fires it (the price that already existed at its arrival never does).
+#
+# Last trade price = 100 after step 0 (id 4 buys 1 from id 1 at 100).
+#   BUY  rejects when 100 >= stop_price:  ids 5 (equality, STOP_MARKET) and 6 (strict, STOP_LIMIT)
+#   SELL rejects when 100 <= stop_price:  ids 7 (strict, STOP_MARKET) and 8 (equality, STOP_LIMIT)
+#   accepted: BUY stop at 101 (id 9) and SELL stop at 99 (id 10)
+# Step 7 (id 11) sweeps 3@100 then 1@101; the trade at 101 fires the BUY stop 101 (id 9, a market
+# buy of 2 taken from what is left at 101); the SELL stop 99 (id 10) stays pending.
+name: stop_would_trigger_immediately_rejected
+requirements: [REQ-ENG-02, REQ-ENG-10]
+spec: {price_tick: 1, lot_step: 1, min_notional: 0}
+
+setup:
+  - {agent_id: 1, side: SELL, type: LIMIT, price: 100, quantity: 4, time_in_force: GTC, created_ns: 100}
+  - {agent_id: 6, side: SELL, type: LIMIT, price: 101, quantity: 3, time_in_force: GTC, created_ns: 110}
+  - {agent_id: 2, side: BUY, type: LIMIT, price: 99, quantity: 2, time_in_force: GTC, created_ns: 120}
+
+steps:
+  # step 0 -- id 4: the trade that sets the last price to 100
+  - submit: {agent_id: 5, side: BUY, type: LIMIT, price: 100, quantity: 1, time_in_force: GTC, created_ns: 200}
+    expect:
+      reports:
+        - {order_id: 1, status: PARTIALLY_FILLED, last_filled_qty: 1, last_filled_price: 100, cumulative_filled_qty: 1, remaining_qty: 3}
+        - {order_id: 4, status: FILLED, last_filled_qty: 1, last_filled_price: 100, cumulative_filled_qty: 1, remaining_qty: 0}
+      trades:
+        - {price: 100, quantity: 1, aggressor_side: BUY, maker_order_id: 1, taker_order_id: 4}
+
+  # id 5: BUY STOP_MARKET at 100, 100 >= 100 (equality) -> rejected
+  - submit: {agent_id: 7, side: BUY, type: STOP_MARKET, quantity: 2, stop_price: 100, created_ns: 210}
+    expect:
+      reports:
+        - {order_id: 5, status: REJECTED, reason: STOP_WOULD_TRIGGER_IMMEDIATELY, agent_id: 7, time_ns: 210, last_filled_qty: 0, cumulative_filled_qty: 0, remaining_qty: 0}
+      trades: []
+
+  # id 6: BUY STOP_LIMIT at 99, 100 >= 99 (strict) -> rejected
+  - submit: {agent_id: 7, side: BUY, type: STOP_LIMIT, quantity: 1, stop_price: 99, price: 105, time_in_force: GTC, created_ns: 220}
+    expect:
+      reports:
+        - {order_id: 6, status: REJECTED, reason: STOP_WOULD_TRIGGER_IMMEDIATELY, agent_id: 7, time_ns: 220, remaining_qty: 0}
+      trades: []
+
+  # id 7: SELL STOP_MARKET at 101, 100 <= 101 (strict) -> rejected
+  - submit: {agent_id: 8, side: SELL, type: STOP_MARKET, quantity: 1, stop_price: 101, created_ns: 230}
+    expect:
+      reports:
+        - {order_id: 7, status: REJECTED, reason: STOP_WOULD_TRIGGER_IMMEDIATELY, agent_id: 8, time_ns: 230, remaining_qty: 0}
+      trades: []
+
+  # id 8: SELL STOP_LIMIT at 100, 100 <= 100 (equality) -> rejected
+  - submit: {agent_id: 8, side: SELL, type: STOP_LIMIT, quantity: 1, stop_price: 100, price: 98, time_in_force: GTC, created_ns: 240}
+    expect:
+      reports:
+        - {order_id: 8, status: REJECTED, reason: STOP_WOULD_TRIGGER_IMMEDIATELY, agent_id: 8, time_ns: 240, remaining_qty: 0}
+      trades: []
+
+  # id 9: BUY STOP_MARKET at 101, 100 >= 101 is false -> accepted
+  - submit: {agent_id: 7, side: BUY, type: STOP_MARKET, quantity: 2, stop_price: 101, created_ns: 250}
+    expect:
+      reports:
+        - {order_id: 9, status: ACCEPTED, agent_id: 7, remaining_qty: 2}
+      trades: []
+
+  # id 10: SELL STOP_MARKET at 99, 100 <= 99 is false -> accepted
+  - submit: {agent_id: 8, side: SELL, type: STOP_MARKET, quantity: 1, stop_price: 99, created_ns: 260}
+    expect:
+      reports:
+        - {order_id: 10, status: ACCEPTED, agent_id: 8, remaining_qty: 1}
+      trades: []
+
+  # id 11: a genuine new trade at 101 (after 3@100) fires the accepted BUY stop 101 (id 9)
+  - submit: {agent_id: 5, side: BUY, type: LIMIT, price: 101, quantity: 4, time_in_force: GTC, created_ns: 300}
+    expect:
+      reports:
+        - {order_id: 1, status: FILLED, last_filled_qty: 3, last_filled_price: 100, cumulative_filled_qty: 4, remaining_qty: 0}
+        - {order_id: 11, status: PARTIALLY_FILLED, last_filled_qty: 3, last_filled_price: 100, cumulative_filled_qty: 3, remaining_qty: 1}
+        - {order_id: 2, status: PARTIALLY_FILLED, last_filled_qty: 1, last_filled_price: 101, cumulative_filled_qty: 1, remaining_qty: 2}
+        - {order_id: 11, status: FILLED, last_filled_qty: 1, last_filled_price: 101, cumulative_filled_qty: 4, remaining_qty: 0}
+        - {order_id: 9, status: TRIGGERED}
+        - {order_id: 2, status: FILLED, last_filled_qty: 2, last_filled_price: 101, cumulative_filled_qty: 3, remaining_qty: 0}
+        - {order_id: 9, status: FILLED, last_filled_qty: 2, last_filled_price: 101, cumulative_filled_qty: 2, remaining_qty: 0}
+      trades:
+        - {price: 100, quantity: 3, aggressor_side: BUY, maker_order_id: 1, taker_order_id: 11}
+        - {price: 101, quantity: 1, aggressor_side: BUY, maker_order_id: 2, taker_order_id: 11}
+        - {price: 101, quantity: 2, aggressor_side: BUY, maker_order_id: 2, taker_order_id: 9}
+
+final_book:
+  bids:
+    - {price: 99, quantity: 2, order_ids: [3]}
+  asks: []
+  stops: [10]

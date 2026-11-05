@@ -1,0 +1,54 @@
+# This is the scenario that separates two readings of "after every trade, triggers are
+# evaluated". A single BUY aggressor sweeps three ask levels in
+# ascending price order (100, 101, 102). A SELL stop (stop_price=100, triggers on last<=100) is
+# crossed by the sweep's FIRST (intermediate) trade at 100 -- a naive "check only the final
+# trade price of the sweep" implementation would miss it, because the sweep's last trade is at
+# 102 (102 <= 100 is false). Per-trade detection catches it at the first
+# trade. But it must NOT execute in the middle of the aggressor's own sweep (triggered
+# orders go to the back of the queue): it is only reported TRIGGERED and
+# matched *after* the aggressor order (order_id 6) has fully finished, i.e. after its own last
+# FILLED report.
+name: stop_detected_mid_sweep_executes_after
+requirements: [REQ-ENG-10]
+spec: {price_tick: 1, lot_step: 1, min_notional: 0}
+
+setup:
+  - {agent_id: 1, side: SELL, type: LIMIT, price: 100, quantity: 3, time_in_force: GTC, created_ns: 100}
+  - {agent_id: 2, side: SELL, type: LIMIT, price: 101, quantity: 3, time_in_force: GTC, created_ns: 110}
+  - {agent_id: 3, side: SELL, type: LIMIT, price: 102, quantity: 3, time_in_force: GTC, created_ns: 120}
+  - {agent_id: 4, side: SELL, type: STOP_MARKET, quantity: 2, stop_price: 100, created_ns: 130}
+  - {agent_id: 6, side: BUY, type: LIMIT, price: 99, quantity: 5, time_in_force: GTC, created_ns: 140}
+
+steps:
+  - submit:
+      agent_id: 5
+      side: BUY
+      type: LIMIT
+      price: 102
+      quantity: 9
+      time_in_force: GTC
+      created_ns: 200
+    expect:
+      reports:
+        # the aggressor's own sweep, uninterrupted by the stop it triggers at the first trade
+        - {order_id: 1, status: FILLED, last_filled_qty: 3, last_filled_price: 100, cumulative_filled_qty: 3, remaining_qty: 0}
+        - {order_id: 6, status: PARTIALLY_FILLED, last_filled_qty: 3, last_filled_price: 100, cumulative_filled_qty: 3, remaining_qty: 6}
+        - {order_id: 2, status: FILLED, last_filled_qty: 3, last_filled_price: 101, cumulative_filled_qty: 3, remaining_qty: 0}
+        - {order_id: 6, status: PARTIALLY_FILLED, last_filled_qty: 3, last_filled_price: 101, cumulative_filled_qty: 6, remaining_qty: 3}
+        - {order_id: 3, status: FILLED, last_filled_qty: 3, last_filled_price: 102, cumulative_filled_qty: 3, remaining_qty: 0}
+        - {order_id: 6, status: FILLED, last_filled_qty: 3, last_filled_price: 102, cumulative_filled_qty: 9, remaining_qty: 0}
+        # only now does the stop detected at the first trade (price 100) get processed
+        - {order_id: 4, status: TRIGGERED}
+        - {order_id: 5, status: PARTIALLY_FILLED, last_filled_qty: 2, last_filled_price: 99, cumulative_filled_qty: 2, remaining_qty: 3}
+        - {order_id: 4, status: FILLED, last_filled_qty: 2, last_filled_price: 99, cumulative_filled_qty: 2, remaining_qty: 0}
+      trades:
+        - {price: 100, quantity: 3, aggressor_side: BUY, maker_order_id: 1, taker_order_id: 6}
+        - {price: 101, quantity: 3, aggressor_side: BUY, maker_order_id: 2, taker_order_id: 6}
+        - {price: 102, quantity: 3, aggressor_side: BUY, maker_order_id: 3, taker_order_id: 6}
+        - {price: 99, quantity: 2, aggressor_side: SELL, maker_order_id: 5, taker_order_id: 4}
+
+final_book:
+  bids:
+    - {price: 99, quantity: 3, order_ids: [5]}
+  asks: []
+  stops: []

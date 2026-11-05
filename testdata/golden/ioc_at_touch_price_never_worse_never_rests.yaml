@@ -1,0 +1,61 @@
+# An IOC limit BUY at the price p_e of a touch fills at
+# any price <= p_e (a SELL at any price >= p_e), never worse than p_e, never walks to a worse level,
+# and leaves nothing resting. An arbitrage-style agent sends exactly these orders.
+name: ioc_at_touch_price_never_worse_never_rests
+requirements: [REQ-ENG-06]
+spec: {price_tick: 1, lot_step: 1, min_notional: 0}
+
+setup:
+  - {agent_id: 1, side: SELL, type: LIMIT, price: 103, quantity: 4, time_in_force: GTC, created_ns: 100}
+  - {agent_id: 1, side: SELL, type: LIMIT, price: 104, quantity: 6, time_in_force: GTC, created_ns: 110}
+  - {agent_id: 3, side: BUY, type: LIMIT, price: 99, quantity: 5, time_in_force: GTC, created_ns: 120}
+
+steps:
+  # the touch retreated (best ask 103 > p_e = 102): nothing executes, nothing rests
+  - submit: {agent_id: 2, side: BUY, type: LIMIT, price: 102, quantity: 10, time_in_force: IOC, created_ns: 200}
+    expect:
+      reports:
+        - {order_id: 4, status: EXPIRED, last_filled_qty: 0, cumulative_filled_qty: 0, remaining_qty: 0}
+      trades: []
+  # the touch improved to 101 (< p_e): executes at 101, not at p_e, and stops at 102 (103 is worse)
+  - submit: {agent_id: 1, side: SELL, type: LIMIT, price: 101, quantity: 2, time_in_force: GTC, created_ns: 210}
+    expect:
+      reports:
+        - {order_id: 5, status: ACCEPTED, remaining_qty: 2}
+      trades: []
+  - submit: {agent_id: 2, side: BUY, type: LIMIT, price: 102, quantity: 10, time_in_force: IOC, created_ns: 220}
+    expect:
+      reports:
+        - {order_id: 5, status: FILLED, last_filled_qty: 2, last_filled_price: 101, cumulative_filled_qty: 2, remaining_qty: 0}
+        - {order_id: 6, status: PARTIALLY_FILLED, last_filled_qty: 2, last_filled_price: 101, cumulative_filled_qty: 2, remaining_qty: 8}
+        - {order_id: 6, status: EXPIRED, last_filled_qty: 0, cumulative_filled_qty: 2, remaining_qty: 0}
+      trades:
+        - {price: 101, quantity: 2, aggressor_side: BUY, maker_order_id: 5, taker_order_id: 6}
+  # mirror: the bid retreated (best bid 99 < p_e = 100): nothing executes
+  - submit: {agent_id: 2, side: SELL, type: LIMIT, price: 100, quantity: 10, time_in_force: IOC, created_ns: 230}
+    expect:
+      reports:
+        - {order_id: 7, status: EXPIRED, last_filled_qty: 0, cumulative_filled_qty: 0, remaining_qty: 0}
+      trades: []
+  # mirror: the bid improved to 101 (> p_e): executes at 101 and stops at 100 (99 is worse)
+  - submit: {agent_id: 3, side: BUY, type: LIMIT, price: 101, quantity: 3, time_in_force: GTC, created_ns: 240}
+    expect:
+      reports:
+        - {order_id: 8, status: ACCEPTED, remaining_qty: 3}
+      trades: []
+  - submit: {agent_id: 2, side: SELL, type: LIMIT, price: 100, quantity: 10, time_in_force: IOC, created_ns: 250}
+    expect:
+      reports:
+        - {order_id: 8, status: FILLED, last_filled_qty: 3, last_filled_price: 101, cumulative_filled_qty: 3, remaining_qty: 0}
+        - {order_id: 9, status: PARTIALLY_FILLED, last_filled_qty: 3, last_filled_price: 101, cumulative_filled_qty: 3, remaining_qty: 7}
+        - {order_id: 9, status: EXPIRED, last_filled_qty: 0, cumulative_filled_qty: 3, remaining_qty: 0}
+      trades:
+        - {price: 101, quantity: 3, aggressor_side: SELL, maker_order_id: 8, taker_order_id: 9}
+
+final_book:
+  bids:
+    - {price: 99, quantity: 5, order_ids: [3]}
+  asks:
+    - {price: 103, quantity: 4, order_ids: [1]}
+    - {price: 104, quantity: 6, order_ids: [2]}
+  stops: []

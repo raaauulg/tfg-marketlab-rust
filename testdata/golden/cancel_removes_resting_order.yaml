@@ -1,0 +1,26 @@
+# Cancel removes a resting order; canceling an unknown or already-terminal order
+# rejects with UNKNOWN_ORDER. The CANCELED report's time_ns is the cancel's own
+# event_ns (200), not the resting order's stale accepted_ns/created_ns (100) from setup.
+name: cancel_removes_resting_order
+requirements: [REQ-ENG-11]
+spec: {price_tick: 1, lot_step: 1, min_notional: 0}
+
+setup:
+  - {agent_id: 1, side: BUY, type: LIMIT, price: 100, quantity: 5, time_in_force: GTC, created_ns: 100}
+
+steps:
+  - cancel: {order_id: 1, event_ns: 200}
+    expect:
+      reports:
+        - {order_id: 1, status: CANCELED, time_ns: 200}
+      trades: []
+  - cancel: {order_id: 1, event_ns: 210}
+    expect:
+      reports:
+        - {order_id: 1, status: REJECTED, reason: UNKNOWN_ORDER}
+      trades: []
+
+final_book:
+  bids: []
+  asks: []
+  stops: []

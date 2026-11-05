@@ -1,0 +1,45 @@
+# The touch is still at p_e. An IOC limit BUY at p_e executes only
+# at p_e (all trades at that price, up to the level's quantity), never reaches the next level, and the
+# unfilled rest expires. Mirror for a SELL at the best bid.
+name: ioc_at_touch_price_exact_level_only
+requirements: [REQ-ENG-06]
+spec: {price_tick: 1, lot_step: 1, min_notional: 0}
+
+setup:
+  - {agent_id: 1, side: SELL, type: LIMIT, price: 100, quantity: 3, time_in_force: GTC, created_ns: 100}
+  - {agent_id: 3, side: SELL, type: LIMIT, price: 100, quantity: 2, time_in_force: GTC, created_ns: 110}
+  - {agent_id: 1, side: SELL, type: LIMIT, price: 101, quantity: 9, time_in_force: GTC, created_ns: 120}
+  - {agent_id: 1, side: BUY, type: LIMIT, price: 98, quantity: 4, time_in_force: GTC, created_ns: 130}
+  - {agent_id: 3, side: BUY, type: LIMIT, price: 98, quantity: 1, time_in_force: GTC, created_ns: 140}
+  - {agent_id: 1, side: BUY, type: LIMIT, price: 97, quantity: 8, time_in_force: GTC, created_ns: 150}
+
+steps:
+  - submit: {agent_id: 2, side: BUY, type: LIMIT, price: 100, quantity: 8, time_in_force: IOC, created_ns: 200}
+    expect:
+      reports:
+        - {order_id: 1, status: FILLED, last_filled_qty: 3, last_filled_price: 100, cumulative_filled_qty: 3, remaining_qty: 0}
+        - {order_id: 7, status: PARTIALLY_FILLED, last_filled_qty: 3, last_filled_price: 100, cumulative_filled_qty: 3, remaining_qty: 5}
+        - {order_id: 2, status: FILLED, last_filled_qty: 2, last_filled_price: 100, cumulative_filled_qty: 2, remaining_qty: 0}
+        - {order_id: 7, status: PARTIALLY_FILLED, last_filled_qty: 2, last_filled_price: 100, cumulative_filled_qty: 5, remaining_qty: 3}
+        - {order_id: 7, status: EXPIRED, last_filled_qty: 0, cumulative_filled_qty: 5, remaining_qty: 0}
+      trades:
+        - {price: 100, quantity: 3, aggressor_side: BUY, maker_order_id: 1, taker_order_id: 7}
+        - {price: 100, quantity: 2, aggressor_side: BUY, maker_order_id: 2, taker_order_id: 7}
+  - submit: {agent_id: 2, side: SELL, type: LIMIT, price: 98, quantity: 6, time_in_force: IOC, created_ns: 210}
+    expect:
+      reports:
+        - {order_id: 4, status: FILLED, last_filled_qty: 4, last_filled_price: 98, cumulative_filled_qty: 4, remaining_qty: 0}
+        - {order_id: 8, status: PARTIALLY_FILLED, last_filled_qty: 4, last_filled_price: 98, cumulative_filled_qty: 4, remaining_qty: 2}
+        - {order_id: 5, status: FILLED, last_filled_qty: 1, last_filled_price: 98, cumulative_filled_qty: 1, remaining_qty: 0}
+        - {order_id: 8, status: PARTIALLY_FILLED, last_filled_qty: 1, last_filled_price: 98, cumulative_filled_qty: 5, remaining_qty: 1}
+        - {order_id: 8, status: EXPIRED, last_filled_qty: 0, cumulative_filled_qty: 5, remaining_qty: 0}
+      trades:
+        - {price: 98, quantity: 4, aggressor_side: SELL, maker_order_id: 4, taker_order_id: 8}
+        - {price: 98, quantity: 1, aggressor_side: SELL, maker_order_id: 5, taker_order_id: 8}
+
+final_book:
+  bids:
+    - {price: 97, quantity: 8, order_ids: [6]}
+  asks:
+    - {price: 101, quantity: 9, order_ids: [3]}
+  stops: []

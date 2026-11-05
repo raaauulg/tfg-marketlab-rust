@@ -1,4 +1,4 @@
-//! Runs every `tests/golden/*.yaml` scenario against the engine (partial per-position matching of
+//! Runs every `testdata/golden/*.yaml` scenario against the engine (partial per-position matching of
 //! reports and trades, exact final book).
 
 use std::path::PathBuf;

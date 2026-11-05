@@ -1,0 +1,36 @@
+# Best price first, multi-level sweep; MARKET sweeps by quantity,
+# the residual left over rests nowhere and closes with EXPIRED.
+name: multilevel_market_sweep
+requirements: [REQ-ENG-03, REQ-ENG-08]
+spec: {price_tick: 1, lot_step: 1, min_notional: 0}
+
+setup:
+  - {agent_id: 1, side: SELL, type: LIMIT, price: 100, quantity: 3, time_in_force: GTC, created_ns: 100}
+  - {agent_id: 2, side: SELL, type: LIMIT, price: 101, quantity: 4, time_in_force: GTC, created_ns: 110}
+  - {agent_id: 3, side: SELL, type: LIMIT, price: 102, quantity: 2, time_in_force: GTC, created_ns: 120}
+
+steps:
+  - submit:
+      agent_id: 4
+      side: BUY
+      type: MARKET
+      quantity: 8
+      created_ns: 200
+    expect:
+      reports:
+        - {order_id: 1, status: FILLED, last_filled_qty: 3, last_filled_price: 100, cumulative_filled_qty: 3, remaining_qty: 0}
+        - {order_id: 4, status: PARTIALLY_FILLED, last_filled_qty: 3, last_filled_price: 100, cumulative_filled_qty: 3, remaining_qty: 5}
+        - {order_id: 2, status: FILLED, last_filled_qty: 4, last_filled_price: 101, cumulative_filled_qty: 4, remaining_qty: 0}
+        - {order_id: 4, status: PARTIALLY_FILLED, last_filled_qty: 4, last_filled_price: 101, cumulative_filled_qty: 7, remaining_qty: 1}
+        - {order_id: 3, status: PARTIALLY_FILLED, last_filled_qty: 1, last_filled_price: 102, cumulative_filled_qty: 1, remaining_qty: 1}
+        - {order_id: 4, status: FILLED, last_filled_qty: 1, last_filled_price: 102, cumulative_filled_qty: 8, remaining_qty: 0}
+      trades:
+        - {price: 100, quantity: 3, aggressor_side: BUY, maker_order_id: 1, taker_order_id: 4}
+        - {price: 101, quantity: 4, aggressor_side: BUY, maker_order_id: 2, taker_order_id: 4}
+        - {price: 102, quantity: 1, aggressor_side: BUY, maker_order_id: 3, taker_order_id: 4}
+
+final_book:
+  bids: []
+  asks:
+    - {price: 102, quantity: 1, order_ids: [3]}
+  stops: []

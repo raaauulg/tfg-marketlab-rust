@@ -1,0 +1,31 @@
+# With no trade yet in the run there is no last price, so no stop can
+# "already trigger": every stop is accepted, whatever its stop_price (a BUY stop at a
+# tiny price and a SELL stop at a huge one would both fire against almost any price, and they still
+# rest). They stay in the table (nothing trades in this scenario).
+name: stop_without_prior_trade_accepted
+requirements: [REQ-ENG-10]
+spec: {price_tick: 1, lot_step: 1, min_notional: 0}
+
+setup: []
+
+steps:
+  - submit: {agent_id: 1, side: BUY, type: STOP_MARKET, quantity: 1, stop_price: 1, created_ns: 100}
+    expect:
+      reports:
+        - {order_id: 1, status: ACCEPTED, agent_id: 1, remaining_qty: 1}
+      trades: []
+  - submit: {agent_id: 2, side: SELL, type: STOP_LIMIT, quantity: 1, stop_price: 1000000, price: 490, time_in_force: GTC, created_ns: 110}
+    expect:
+      reports:
+        - {order_id: 2, status: ACCEPTED, agent_id: 2, remaining_qty: 1}
+      trades: []
+  - submit: {agent_id: 3, side: BUY, type: STOP_LIMIT, quantity: 2, stop_price: 100, price: 100, time_in_force: GTC, created_ns: 120}
+    expect:
+      reports:
+        - {order_id: 3, status: ACCEPTED, agent_id: 3, remaining_qty: 2}
+      trades: []
+
+final_book:
+  bids: []
+  asks: []
+  stops: [1, 2, 3]

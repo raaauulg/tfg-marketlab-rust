@@ -1,0 +1,75 @@
+# Every rejection code has an isolated trigger, on a coarse grid
+# (price_tick=5, lot_step=2, min_notional=1000) so INVALID_TICK/INVALID_LOT/BELOW_MIN_NOTIONAL
+# are each unambiguous and independent (rejection never mutates the book, so step order among
+# these does not matter).
+name: reject_codes
+requirements: [REQ-ENG-02]
+spec: {price_tick: 5, lot_step: 2, min_notional: 1000}
+
+setup: []
+
+steps:
+  - submit:
+      agent_id: 1
+      side: BUY
+      type: LIMIT
+      price: 101
+      quantity: 10
+      time_in_force: GTC
+      created_ns: 100
+    expect:
+      reports:
+        - {order_id: 1, status: REJECTED, reason: INVALID_TICK}
+      trades: []
+  - submit:
+      agent_id: 1
+      side: BUY
+      type: LIMIT
+      price: 100
+      quantity: 3
+      time_in_force: GTC
+      created_ns: 100
+    expect:
+      reports:
+        - {order_id: 2, status: REJECTED, reason: INVALID_LOT}
+      trades: []
+  - submit:
+      agent_id: 1
+      side: BUY
+      type: LIMIT
+      price: 100
+      quantity: 2
+      time_in_force: GTC
+      created_ns: 100
+    expect:
+      reports:
+        - {order_id: 3, status: REJECTED, reason: BELOW_MIN_NOTIONAL}
+      trades: []
+  - submit:
+      agent_id: 1
+      symbol: ETHUSDT
+      side: BUY
+      type: LIMIT
+      price: 100
+      quantity: 20
+      time_in_force: GTC
+      created_ns: 100
+    expect:
+      reports:
+        - {order_id: 4, status: REJECTED, reason: INVALID_ORDER}
+      trades: []
+  - cancel: {order_id: 999, event_ns: 100}
+    expect:
+      reports:
+        - {order_id: 999, status: REJECTED, reason: UNKNOWN_ORDER}
+      trades: []
+  - amend: {order_id: 999, new_quantity: 2, event_ns: 100}
+    expect:
+      reports:
+        - {order_id: 999, status: REJECTED, reason: UNKNOWN_ORDER}
+      trades: []
+
+final_book:
+  bids: []
+  asks: []
+  stops: []

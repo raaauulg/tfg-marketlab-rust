@@ -1,0 +1,34 @@
+# A post_only (LIMIT_MAKER) order whose only cross
+# would be against its own resting order must still reject POST_ONLY_WOULD_TAKE -- the check is
+# a pure price cross against the book, evaluated before any STP consideration. An STP-aware
+# check would let this slip through (crossable quantity 0 under EXPIRE_MAKER), then
+# actually match and expire the own maker for real. With the correct rule, the maker is never
+# touched: a rejection has no side effects.
+name: post_only_rejects_before_stp_self_collision
+requirements: [REQ-ENG-09]
+spec: {price_tick: 1, lot_step: 1, min_notional: 0}
+
+setup:
+  - {agent_id: 1, side: SELL, type: LIMIT, price: 100, quantity: 5, time_in_force: GTC, created_ns: 100}
+
+steps:
+  - submit:
+      agent_id: 1
+      side: BUY
+      type: LIMIT
+      price: 100
+      quantity: 1
+      time_in_force: GTC
+      post_only: true
+      stp_mode: EXPIRE_MAKER
+      created_ns: 200
+    expect:
+      reports:
+        - {order_id: 2, status: REJECTED, reason: POST_ONLY_WOULD_TAKE}
+      trades: []
+
+final_book:
+  bids: []
+  asks:
+    - {price: 100, quantity: 5, order_ids: [1]}
+  stops: []

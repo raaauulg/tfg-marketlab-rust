@@ -1,0 +1,29 @@
+# EXPIRE_TAKER expires the whole incoming order the instant it would cross its own
+# resting order; the maker is left untouched and no trade happens.
+name: stp_expire_taker
+requirements: [REQ-ENG-13]
+spec: {price_tick: 1, lot_step: 1, min_notional: 0}
+
+setup:
+  - {agent_id: 1, side: SELL, type: LIMIT, price: 100, quantity: 5, time_in_force: GTC, created_ns: 100}
+
+steps:
+  - submit:
+      agent_id: 1
+      side: BUY
+      type: LIMIT
+      price: 100
+      quantity: 5
+      time_in_force: GTC
+      stp_mode: EXPIRE_TAKER
+      created_ns: 200
+    expect:
+      reports:
+        - {order_id: 2, status: EXPIRED, last_filled_qty: 0, cumulative_filled_qty: 0, remaining_qty: 0}
+      trades: []
+
+final_book:
+  bids: []
+  asks:
+    - {price: 100, quantity: 5, order_ids: [1]}
+  stops: []

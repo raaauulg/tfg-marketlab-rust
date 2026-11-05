@@ -1,0 +1,38 @@
+# Under EXPIRE_BOTH (like EXPIRE_TAKER) the taker itself expires at the
+# first own resting order, so the FOK crossable quantity stops there: the 5 lots of third-party
+# liquidity behind agent 1's own ask must not make the FOK look fillable. The FOK closes EXPIRED
+# (a single report, all quantities 0) with no trade and no book change (it must never trade the
+# 2 lots in front of the own order and then expire: it either completes at once or expires
+# without trades), and the own resting ask is left alone (no STP expiry: the FOK never sweeps).
+# An unfillable FOK is accepted and expires (Binance semantics) rather than being rejected.
+name: fok_expire_both_stops_at_own_order
+requirements: [REQ-ENG-07, REQ-ENG-13]
+spec: {price_tick: 1, lot_step: 1, min_notional: 0}
+
+setup:
+  - {agent_id: 2, side: SELL, type: LIMIT, price: 100, quantity: 2, time_in_force: GTC, created_ns: 100}
+  - {agent_id: 1, side: SELL, type: LIMIT, price: 101, quantity: 1, time_in_force: GTC, created_ns: 110}
+  - {agent_id: 2, side: SELL, type: LIMIT, price: 102, quantity: 5, time_in_force: GTC, created_ns: 120}
+
+steps:
+  - submit:
+      agent_id: 1
+      side: BUY
+      type: LIMIT
+      price: 102
+      quantity: 3
+      time_in_force: FOK
+      stp_mode: EXPIRE_BOTH
+      created_ns: 200
+    expect:
+      reports:
+        - {order_id: 4, status: EXPIRED, last_filled_qty: 0, cumulative_filled_qty: 0, remaining_qty: 0, time_ns: 200}
+      trades: []
+
+final_book:
+  bids: []
+  asks:
+    - {price: 100, quantity: 2, order_ids: [1]}
+    - {price: 101, quantity: 1, order_ids: [2]}
+    - {price: 102, quantity: 5, order_ids: [3]}
+  stops: []

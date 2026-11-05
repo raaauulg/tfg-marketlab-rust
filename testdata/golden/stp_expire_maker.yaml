@@ -1,0 +1,33 @@
+# EXPIRE_MAKER (the simulator default) expires the resting order that
+# shares agent_id with the incoming taker, then the taker keeps matching against the next
+# candidate at the same or a worse level.
+name: stp_expire_maker
+requirements: [REQ-ENG-13]
+spec: {price_tick: 1, lot_step: 1, min_notional: 0}
+
+setup:
+  - {agent_id: 1, side: SELL, type: LIMIT, price: 100, quantity: 5, time_in_force: GTC, created_ns: 100}
+  - {agent_id: 2, side: SELL, type: LIMIT, price: 100, quantity: 5, time_in_force: GTC, created_ns: 110}
+
+steps:
+  - submit:
+      agent_id: 1
+      side: BUY
+      type: LIMIT
+      price: 100
+      quantity: 5
+      time_in_force: GTC
+      stp_mode: EXPIRE_MAKER
+      created_ns: 200
+    expect:
+      reports:
+        - {order_id: 1, status: EXPIRED, last_filled_qty: 0, cumulative_filled_qty: 0, remaining_qty: 0}
+        - {order_id: 2, status: FILLED, last_filled_qty: 5, last_filled_price: 100, cumulative_filled_qty: 5, remaining_qty: 0}
+        - {order_id: 3, status: FILLED, last_filled_qty: 5, last_filled_price: 100, cumulative_filled_qty: 5, remaining_qty: 0}
+      trades:
+        - {price: 100, quantity: 5, aggressor_side: BUY, maker_order_id: 2, taker_order_id: 3}
+
+final_book:
+  bids: []
+  asks: []
+  stops: []

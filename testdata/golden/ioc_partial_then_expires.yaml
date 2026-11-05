@@ -1,0 +1,30 @@
+# LIMIT IOC never rests; an unfilled remainder expires, closing with a terminal
+# EXPIRED report after the last trade-driven PARTIALLY_FILLED report.
+name: ioc_partial_then_expires
+requirements: [REQ-ENG-06]
+spec: {price_tick: 1, lot_step: 1, min_notional: 0}
+
+setup:
+  - {agent_id: 1, side: SELL, type: LIMIT, price: 100, quantity: 3, time_in_force: GTC, created_ns: 100}
+
+steps:
+  - submit:
+      agent_id: 2
+      side: BUY
+      type: LIMIT
+      price: 100
+      quantity: 5
+      time_in_force: IOC
+      created_ns: 200
+    expect:
+      reports:
+        - {order_id: 1, status: FILLED, last_filled_qty: 3, last_filled_price: 100, cumulative_filled_qty: 3, remaining_qty: 0}
+        - {order_id: 2, status: PARTIALLY_FILLED, last_filled_qty: 3, last_filled_price: 100, cumulative_filled_qty: 3, remaining_qty: 2}
+        - {order_id: 2, status: EXPIRED, last_filled_qty: 0, cumulative_filled_qty: 3, remaining_qty: 0}
+      trades:
+        - {price: 100, quantity: 3, aggressor_side: BUY, maker_order_id: 1, taker_order_id: 2}
+
+final_book:
+  bids: []
+  asks: []
+  stops: []

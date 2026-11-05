@@ -1,0 +1,62 @@
+# A GTC order that trades on arrival and then rests keeps reporting its TOTAL filled
+# quantity in every later report (AMENDED, maker PARTIALLY_FILLED, CANCELED): the cumulative
+# quantity includes the fills made on arrival (Binance `z`).
+name: cumulative_includes_arrival_fills
+requirements: [REQ-ENG-15, REQ-ENG-12]
+spec: {price_tick: 1, lot_step: 1, min_notional: 0}
+
+setup:
+  - {agent_id: 1, side: SELL, type: LIMIT, price: 100, quantity: 1, time_in_force: GTC, created_ns: 100}
+
+steps:
+  # id 2 trades 1 on arrival (cumulative 1) and rests the other 4.
+  - submit:
+      agent_id: 2
+      side: BUY
+      type: LIMIT
+      price: 100
+      quantity: 5
+      time_in_force: GTC
+      created_ns: 200
+    expect:
+      reports:
+        - {order_id: 1, status: FILLED, last_filled_qty: 1, cumulative_filled_qty: 1, remaining_qty: 0}
+        - {order_id: 2, status: PARTIALLY_FILLED, last_filled_qty: 1, cumulative_filled_qty: 1, remaining_qty: 4}
+      trades:
+        - {price: 100, quantity: 1, maker_order_id: 1, taker_order_id: 2}
+
+  # in-place reduction 4 -> 3: cumulative stays 1 (the reduced lot was never filled).
+  - amend:
+      order_id: 2
+      event_ns: 300
+      new_quantity: 3
+    expect:
+      reports:
+        - {order_id: 2, status: AMENDED, last_filled_qty: 0, cumulative_filled_qty: 1, remaining_qty: 3}
+
+  # a later fill as maker: 1 (arrival) + 2 = 3.
+  - submit:
+      agent_id: 3
+      side: SELL
+      type: MARKET
+      quantity: 2
+      created_ns: 400
+    expect:
+      reports:
+        - {order_id: 2, status: PARTIALLY_FILLED, last_filled_qty: 2, cumulative_filled_qty: 3, remaining_qty: 1}
+        - {order_id: 3, status: FILLED, last_filled_qty: 2, cumulative_filled_qty: 2, remaining_qty: 0}
+      trades:
+        - {price: 100, quantity: 2, maker_order_id: 2, taker_order_id: 3}
+
+  # the cancel of the remaining lot still reports the 3 filled lots.
+  - cancel:
+      order_id: 2
+      event_ns: 500
+    expect:
+      reports:
+        - {order_id: 2, status: CANCELED, last_filled_qty: 0, cumulative_filled_qty: 3, remaining_qty: 0}
+
+final_book:
+  bids: []
+  asks: []
+  stops: []

@@ -1,0 +1,35 @@
+# The worst-case cost preview of a MARKET BUY (the INSUFFICIENT_BALANCE check) walks the book like
+# the sweep does. Under EXPIRE_BOTH the sweep ends the taker at its first own resting order, so
+# nothing behind that order is ever bought and must not be priced. Asks: 1@100 (agent 1, own) and
+# 1@101 (agent 2); agent 1 sends MARKET BUY 1 with EXPIRE_BOTH and available_quote = 100 (below the
+# 101 the third-party ask would cost). The order is accepted, the sweep expires the own maker and
+# then the taker, no trade, and the third-party ask stays. (A preview that skipped the own order
+# like EXPIRE_MAKER would price 1@101 and wrongly reject INSUFFICIENT_BALANCE.)
+name: market_buy_expire_both_preview_stops_at_own_order
+requirements: [REQ-ENG-02, REQ-ENG-13, REQ-EXC-05]
+spec: {price_tick: 1, lot_step: 1, min_notional: 0}
+
+setup:
+  - {agent_id: 1, side: SELL, type: LIMIT, price: 100, quantity: 1, time_in_force: GTC, created_ns: 100}
+  - {agent_id: 2, side: SELL, type: LIMIT, price: 101, quantity: 1, time_in_force: GTC, created_ns: 110}
+
+steps:
+  - submit:
+      agent_id: 1
+      side: BUY
+      type: MARKET
+      quantity: 1
+      stp_mode: EXPIRE_BOTH
+      created_ns: 200
+    hooks: {available_quote: 100}
+    expect:
+      reports:
+        - {order_id: 1, status: EXPIRED, agent_id: 1, last_filled_qty: 0, cumulative_filled_qty: 0, remaining_qty: 0, time_ns: 200}
+        - {order_id: 3, status: EXPIRED, agent_id: 1, last_filled_qty: 0, cumulative_filled_qty: 0, remaining_qty: 0, time_ns: 200}
+      trades: []
+
+final_book:
+  bids: []
+  asks:
+    - {price: 101, quantity: 1, order_ids: [2]}
+  stops: []

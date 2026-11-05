@@ -1,0 +1,30 @@
+# FOK checks the exact crossable quantity before executing anything; if it cannot
+# be filled in full, it closes with a single EXPIRED report (all quantities 0), with no trades and
+# no book mutation at all. Binance accepts such an order and expires it (LIMIT FOK orders with no
+# fill).
+name: fok_unfillable_expired
+requirements: [REQ-ENG-07]
+spec: {price_tick: 1, lot_step: 1, min_notional: 0}
+
+setup:
+  - {agent_id: 1, side: SELL, type: LIMIT, price: 100, quantity: 3, time_in_force: GTC, created_ns: 100}
+
+steps:
+  - submit:
+      agent_id: 2
+      side: BUY
+      type: LIMIT
+      price: 100
+      quantity: 5
+      time_in_force: FOK
+      created_ns: 200
+    expect:
+      reports:
+        - {order_id: 2, status: EXPIRED, last_filled_qty: 0, cumulative_filled_qty: 0, remaining_qty: 0, time_ns: 200}
+      trades: []
+
+final_book:
+  bids: []
+  asks:
+    - {price: 100, quantity: 3, order_ids: [1]}
+  stops: []
