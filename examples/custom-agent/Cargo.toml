@@ -1,0 +1,29 @@
+[package]
+name = "marketlab-example-custom-agent"
+description = "Example: a custom agent type registered outside the MarketLab core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish = false
+
+[lib]
+name = "marketlab_example_custom_agent"
+path = "src/lib.rs"
+
+[[bin]]
+name = "marketlab-custom-agent"
+path = "src/bin/marketlab-custom-agent.rs"
+
+[dependencies]
+marketlab-core.workspace = true
+marketlab-host.workspace = true
+anyhow.workspace = true
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+rand.workspace = true
+rand_xoshiro.workspace = true
+
+[dev-dependencies]
+marketlab-config.workspace = true
