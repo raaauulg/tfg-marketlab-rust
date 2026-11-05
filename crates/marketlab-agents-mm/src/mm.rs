@@ -163,6 +163,9 @@ struct TimerIds {
 impl MarketMaker {
     /// Creates the agent (validates the params; `rng` is the `"strategy"` stream
     /// after the construction draw of `gamma`).
+    ///
+    /// # Errors
+    /// Returns an error if the parameters are inconsistent (see `MmParams::validate`).
     pub fn new(agent_id: i64, symbol: Arc<str>, rng: Rng, params: MmParams) -> anyhow::Result<Self> {
         params.validate()?;
         let gamma_int = params.gamma * params.tick_size * params.step_size;
