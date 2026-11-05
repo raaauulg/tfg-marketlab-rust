@@ -1,0 +1,37 @@
+# Generated from the Binance exchangeInfo response. Do not edit by hand: regenerate from the source data.
+# Each field is the exchange filter value for the symbol (tick size, lot step, minimum notional, ...).
+symbol: "BTCUSDT"
+base_asset: "BTC"
+quote_asset: "USDT"
+status: "TRADING"
+base_asset_precision: 8
+quote_asset_precision: 8
+tick_size: "0.01000000"
+step_size: "0.00001000"
+min_qty: "0.00001000"
+max_qty: "9000.00000000"
+min_notional: "5.00000000"
+order_types:
+  - LIMIT
+  - LIMIT_MAKER
+  - MARKET
+  - STOP_LOSS
+  - STOP_LOSS_LIMIT
+  - TAKE_PROFIT
+  - TAKE_PROFIT_LIMIT
+time_in_force:
+  - GTC
+  - IOC
+  - FOK
+allowed_stp_modes:
+  - EXPIRE_TAKER
+  - EXPIRE_MAKER
+  - EXPIRE_BOTH
+  - DECREMENT
+  - TRANSFER
+default_stp_mode: "EXPIRE_MAKER"
+amend_allowed: true
+oco_allowed: true
+source_url: "https://api.binance.com/api/v3/exchangeInfo?symbols=%5B%22BTCUSDT%22,%22ETHUSDT%22%5D"
+source_file: "configs/symbols/exchangeInfo-2026-09-21.json"
+retrieved_at: "2026-09-21T03:40:00Z"

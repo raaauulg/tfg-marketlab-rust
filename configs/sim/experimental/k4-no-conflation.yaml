@@ -1,0 +1,210 @@
+# EXPERIMENTAL configuration: control of the L1 conflation measurement.
+#
+# Do not use this file for calibration, validation or any result about the market's behaviour: it is
+# the default population with every group `count` x4 (K = 4: zi 600, noise 160, mm 20, fund 120,
+# chart 40) and NO conflation (every `l1_min_interval_ms` is 0, the default). It is the control of
+# `configs/sim/experimental/conflation-l1-100ms-k4.yaml`, which differs only in `l1_min_interval_ms: 100`
+# for zi, fund and chart. Only the scaling measurement (events per simulated second, wall time) is
+# meaningful. Everything else is the default configuration.
+#
+# Changing any value here changes the simulated market (and the event-log and economic hashes); comments are free.
+#
+# Units: prices in quote currency (USDT) at the config edge; inside the engine everything is
+# integer ticks/lots. The population is written in USDT NOTIONALS, not in BTC: inventory limits
+# (`params.inventory_limit_notional`), initial base balances (`initial_balance.base_notional`),
+# every order size (`params.size_notional`, `params.quote_size_notional`,
+# `initial_liquidity.qty_per_level_notional`) and the market maker's kappa per basis point
+# (`params.kappa_per_bps`). They are converted once, at population build, with the run's start
+# price P: limit lots = floor(L / P / step_size), base balance = floor(B / P) in base balance
+# units, size parameters / (P * step_size) in lots (exact arithmetic, sigma untouched), kappa =
+# kappa_per_bps * 10^4 / P in 1/USDT. The same numbers therefore mean the same at any start price
+# (order/limit ratios and the market maker's half-spread in bps too). The values shown correspond
+# to a reference price of 80,000 USDT. Quantity-denominated keys (`inventory_limit`,
+# `initial_balance.base`, `size`, `quote_size`, `kappa`, `initial_liquidity.qty_per_level`) are
+# rejected at load, naming the new key.
+# Distributions: {dist: constant, value: x} | {dist: uniform, low: a, high: b}
+#                | {dist: lognormal, median: m, sigma: s} (all seeded per agent).
+
+run:
+  symbol: BTCUSDT
+  symbol_config: configs/symbols/BTCUSDT.yaml   # tick/lot/min-notional from exchangeInfo
+  # start_price: an exact decimal in USDT, an integer or a QUOTED string ("87395.27");
+  # an unquoted 87395.27 parses as a float and is rejected at load. null = use the fallback below
+  # (a run never queries the network). A pinned price may carry its provenance:
+  #   start_price_provenance: {source: capture, symbol: BTCUSDT,
+  #                            window_start: "2026-09-28T02:49:00Z", command: "<how it was derived>"}
+  # (source: manual | capture). Recorded in manifest.json, never part of the event log / hash.
+  # Without a block, a pinned price is recorded as `manual`.
+  start_price: null
+  start_price_fallback: 80000  # used whenever start_price is null (no network access during a run)
+  seed: 42
+  duration: 6h
+  mode: fast                   # fast | realtime
+  speed: 1.0                   # realtime pacing factor (1x, 10x, 100x)
+
+symbol_overrides: {}           # e.g. {tick_size: 1.0} for coarse-tick experiments
+
+fees:
+  maker_bps: 10                # Binance regular tier 0.10 %
+  taker_bps: 10
+
+exchange:
+  stp_default: EXPIRE_MAKER    # NONE | EXPIRE_TAKER | EXPIRE_MAKER | EXPIRE_BOTH; Binance default
+  l2_snapshot_interval_ms: 1000  # throttled L2 snapshots for subscribed agents
+
+latency:
+  default:
+    inbound:  {dist: lognormal, median: 2ms, sigma: 0.4}
+    outbound: {dist: lognormal, median: 2ms, sigma: 0.4}
+  profiles:
+    fast:   {inbound: {dist: lognormal, median: 200us, sigma: 0.3},
+             outbound: {dist: lognormal, median: 200us, sigma: 0.3}}
+    slow:   {inbound: {dist: lognormal, median: 50ms, sigma: 0.5},
+             outbound: {dist: lognormal, median: 50ms, sigma: 0.5}}
+
+initial_liquidity:
+  levels_per_side: 60
+  level_spacing_bps: 0.0625    # bps of start_price_ticks (50 ticks at 8,000,000)
+  qty_per_level_notional: {dist: lognormal, median: 4000, sigma: 0.6}  # USDT (0.05 BTC at 80,000)
+  owner: initial_liquidity     # a passive pseudo-agent that never re-quotes
+
+fundamental:                   # exogenous value process V_t
+  process: ou                  # ou | gbm_jumps
+  mean_reversion: 0.05         # per simulated hour
+  sigma_annual: 0.5
+  drift_annual: 0.0
+  jump_intensity_per_hour: 0.0
+  jump_sigma: 0.01
+
+population:
+  # Every group carries an explicit, mandatory, unique `name` (^[a-z0-9][a-z0-9_-]*$). The RNG
+  # entity key of each agent is (name, replica index), so inserting, removing or reordering groups
+  # never changes another agent's parameters, wake-up calendar or latency stream; the fundamentalist
+  # antithetic pairing is keyed by `name`. Renaming a group re-draws its agents: treat names as part
+  # of the experiment's identity.
+  - name: zi
+    type: ZeroIntelligenceAgent
+    count: 600
+    latency: default
+    # Balances in USDT notionals (at the 80,000 USDT reference price = 0.6 BTC of base, 0.5 BTC of
+    # limit). The base balance has 20% headroom over inventory_limit_notional below: a buy's fee is
+    # charged in the base asset received, so the position drifts above the real, fee-eroded balance
+    # over time, and equality would leave the sell side no room for that erosion.
+    # equality left the sell side no room for that erosion.
+    initial_balance: {quote: 60000, base_notional: 48000}
+    params:
+      wakeup_rate_per_s: {dist: lognormal, median: 0.2, sigma: 0.5}
+      p_limit: 0.6
+      p_market: 0.15
+      p_cancel: 0.25
+      # bps of the agent's own reference price at order time (converted to ticks against it,
+      # round(reference * bps / 10_000)), not a fixed tick offset -- scale-invariant across price levels
+      # and tick sizes. Negative = inside the spread.
+      price_offset_bps: {dist: uniform, low: -0.3125, high: 2.5}
+      size_notional: {dist: lognormal, median: 800, sigma: 0.8}  # USDT (0.01 BTC at 80,000)
+      max_open_orders: 5
+      inventory_limit_notional: 40000  # USDT (0.5 BTC at 80,000)
+  - name: noise
+    type: NoiseTrader
+    count: 160
+    latency: slow
+    # Balances in USDT notionals (at the 80,000 USDT reference price = 0.25 BTC of base, 0.2 BTC of
+    # limit). The base balance has 20% headroom over inventory_limit_notional below: a buy's fee is
+    # charged in the base asset received, so the position drifts above the real, fee-eroded balance
+    # over time, and equality would leave the sell side no room for that erosion.
+    initial_balance: {quote: 25000, base_notional: 20000}
+    params:
+      wakeup_rate_per_s: {dist: lognormal, median: 0.05, sigma: 0.5}
+      size_notional: {dist: lognormal, median: 400, sigma: 1.0}  # USDT (0.005 BTC at 80,000)
+      inventory_limit_notional: 16000  # USDT (0.2 BTC at 80,000)
+  - name: mm
+    type: MarketMaker
+    count: 20
+    latency: fast
+    # Balances in USDT notionals (at the 80,000 USDT reference price = 6 BTC of base, 5 BTC of limit).
+    # The base balance has 20% headroom over inventory_limit_notional below: a buy's fee is charged in
+    # the base asset received, so the position drifts above the real, fee-eroded balance over time,
+    # and equality would leave the sell side no room for that erosion.
+    initial_balance: {quote: 600000, base_notional: 480000}
+    params:
+      # gamma/kappa are physical (gamma in 1/(USDT*BTC), kappa in 1/USDT), converted internally via
+      # tick_size/step_size. kappa is CONFIGURED per basis point (kappa_per_bps) and converted to 1/USDT
+      # at the run's start price P (kappa = kappa_per_bps * 10^4 / P), so the base half-spread 1/kappa
+      # is 1/kappa_per_bps = 0.5 bp at any price. The gamma upper bound keeps the worst-case inventory
+      # skew (about 62 USDT, ~7.8 bps, plus 0.5 bps) inside the max_quote_distance_relative clamp below.
+      gamma: {dist: uniform, low: 0.005, high: 0.013}
+      kappa_per_bps: 2.0           # 1/bp (= 0.25 1/USDT at 80,000 = half-spread 0.5 bp)
+      horizon_s: 60
+      # sigma is exogenous: bps of the current mid per sqrt(second), not an estimate from past mid
+      # differences.
+      sigma_bps_per_sqrt_s: 0.5
+      quote_size_notional: {dist: lognormal, median: 4000, sigma: 0.3}  # USDT (0.05 BTC at 80,000)
+      # USDT (5 BTC at 80,000). In notional the worst-case skew grows with P like the clamp band below.
+      inventory_limit_notional: 400000
+      requote_interval_ms: 200
+      # bps of the current mid (a tick-based trigger would requote on almost every event at BTCUSDT's
+      # real 0.01 tick).
+      requote_on_mid_move_bps: 0.25
+      # bid/ask are never emitted more than this fraction away from the live best bid/ask on that side.
+      # The clamp reference is itself throttled to refresh at most once per requote_interval_ms, so the
+      # total move is bounded to this fraction per requote interval, however many reactive (mid-move-
+      # triggered) requotes fire inside that window; an unthrottled reference would let a burst of small
+      # clamped steps chain into an unbounded walk. Never fires at this calibration: a safety net, not
+      # the mechanism that decides each quote.
+      max_quote_distance_relative: 0.001
+  - name: fund  # also keys the antithetic pairing stream
+    type: Fundamentalist
+    count: 120
+    latency: default
+    # Balances in USDT notionals (at the 80,000 USDT reference price = 12 BTC of base, 10 BTC of
+    # limit). The anchor's capacity must fund inventory_limit_notional below so it is never the agent
+    # type that capital exhaustion silences first, with 20% headroom (a buy's fee is charged in the
+    # base asset received).
+    initial_balance: {quote: 1200000, base_notional: 960000}
+    params:
+      # median 1.0: a slow fundamentalist smooths short-term variance and lets the inaction band below
+      # accumulate into 5-15 min momentum instead of tracking V; real BTCUSDT/ETHUSDT variance ratios at
+      # 15 min are close to 1.
+      wakeup_rate_per_s: {dist: lognormal, median: 1.0, sigma: 0.5}
+      # this magnitude gets an independent +-1 sign, p=1/2, from the agent's own RNG at
+      # construction time, so the bias is not always positive.
+      # U(0.5, 2) bps: a tight band, since V moves ~0.9 bps/sqrt(s) and a 25 bps band takes ~13 min to
+      # cross, which would produce excess 5-15 min momentum.
+      perception_noise_bps: {dist: uniform, low: 0.5, high: 2}
+      # U(0.5, 2) bps, same tight-band reasoning as perception_noise_bps.
+      threshold_bps: {dist: uniform, low: 0.5, high: 2}
+      aggressiveness: 1.0
+      # order size scales with |perceived - mid| / mispricing_scale_bps (converted to ticks at
+      # construction, like the chartist's own signal_scale_bps), capped at 5x the base draw.
+      mispricing_scale_bps: 5
+      size_notional: {dist: lognormal, median: 1600, sigma: 0.6}  # USDT (0.02 BTC at 80,000)
+      inventory_limit_notional: 800000  # USDT (10 BTC at 80,000)
+  - name: chart
+    type: Chartist
+    # A modest number of chartists: trend-following volume is what drives the misalignment
+    # distribution towards bimodality, so a lower count is the lower-risk choice.
+    count: 40
+    latency: default
+    # Balances in USDT notionals (at the 80,000 USDT reference price = 1.2 BTC of base, 1 BTC of
+    # limit). The base balance has 20% headroom over inventory_limit_notional below: a buy's fee is
+    # charged in the base asset received, so the position drifts above the real, fee-eroded balance
+    # over time, and equality would leave the sell side no room for that erosion.
+    initial_balance: {quote: 120000, base_notional: 96000}
+    params:
+      wakeup_rate_per_s: {dist: lognormal, median: 0.1, sigma: 0.5}
+      fast_ema_s: {dist: uniform, low: 5, high: 30}
+      slow_ema_s: {dist: uniform, low: 60, high: 300}
+      signal_scale_bps: 5
+      size_notional: {dist: lognormal, median: 1600, sigma: 0.6}  # USDT (0.02 BTC at 80,000)
+      inventory_limit_notional: 80000  # USDT (1 BTC at 80,000)
+
+health:                        # default thresholds of `marketlab sim health`; tunable here
+  two_sided_min_fraction: 0.99
+  median_spread_bps_max: 10
+  trades_per_minute_min: 30
+  price_band: [0.5, 2.0]
+  max_abs_1m_log_return: 0.10
+  active_minute_min_relative_range: 0.0001
+  active_minute_fraction_min: 0.5
+  spread_p95_bps_max: 25
+  max_abs_1s_log_return: 0.05
