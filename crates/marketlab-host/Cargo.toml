@@ -1,0 +1,42 @@
+[package]
+name = "marketlab-host"
+description = "Simulation host of MarketLab: agent registry and factory, run loop, run-directory writers and behaviour sidecar"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+build = "build.rs"
+
+[lib]
+name = "marketlab_host"
+path = "src/lib.rs"
+
+[dependencies]
+marketlab-core.workspace = true
+marketlab-config.workspace = true
+marketlab-agents.workspace = true
+marketlab-agents-mm.workspace = true
+marketlab-agents-resting.workspace = true
+anyhow.workspace = true
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+sha2.workspace = true
+hex.workspace = true
+chrono.workspace = true
+arrow-array.workspace = true
+arrow-schema.workspace = true
+parquet.workspace = true
+rand.workspace = true
+rand_distr.workspace = true
+rand_xoshiro.workspace = true
+zip.workspace = true
+clap = { workspace = true, optional = true }
+
+[features]
+default = ["cli"]
+cli = ["dep:clap"]
+prof = ["marketlab-core/prof"]
