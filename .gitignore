@@ -1,0 +1,17 @@
+# Build output
+target/
+# Simulation output
+runs/
+# Downloaded market data (see scripts/download_aggtrades.sh)
+data/replay/
+# Python helpers
+*.pyc
+__pycache__/
+.venv/
+# Partial or temporary files
+*.partial/
+*.tmp
+# OS / editor
+.DS_Store
+.idea/
+.vscode/

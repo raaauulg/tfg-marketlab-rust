@@ -1,0 +1,52 @@
+[workspace]
+resolver = "2"
+members = ["crates/*", "examples/custom-agent"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/OWNER/marketlab"
+authors = ["Raúl Gómez Amat"]
+readme = "README.md"
+keywords = ["market-microstructure", "simulation", "limit-order-book", "agent-based-model", "exchange"]
+categories = ["simulation", "finance"]
+
+[workspace.dependencies]
+anyhow = "1"
+arrow-array = "56"
+arrow-buffer = "56"
+arrow-schema = "56"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+clap = { version = "4", features = ["derive"] }
+flate2 = "1"
+hex = "0.4"
+itoa = "1"
+parquet = { version = "56", default-features = false, features = ["arrow", "zstd"] }
+rand = "0.9"
+rand_distr = "0.5"
+rand_xoshiro = "0.7"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+serde_yaml = "0.9"
+sha2 = "0.10"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+
+# Workspace crates.
+marketlab-core = { path = "crates/marketlab-core", version = "0.1.0" }
+marketlab-config = { path = "crates/marketlab-config", version = "0.1.0" }
+marketlab-agents = { path = "crates/marketlab-agents", version = "0.1.0" }
+marketlab-agents-mm = { path = "crates/marketlab-agents-mm", version = "0.1.0" }
+marketlab-agents-resting = { path = "crates/marketlab-agents-resting", version = "0.1.0" }
+marketlab-host = { path = "crates/marketlab-host", version = "0.1.0" }
+marketlab-c99h1 = { path = "crates/marketlab-c99h1", version = "0.1.0" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 16
+debug = 1
+
+[profile.dev]
+opt-level = 1
