@@ -112,6 +112,9 @@ impl Ext {
 ///
 /// # Errors
 /// Fails if the file cannot be read or does not follow the schema.
+///
+/// # Panics
+/// Panics only if an internal invariant is broken (an `unwrap` or `expect` on a value guaranteed by earlier validation, or a poisoned lock); this indicates a bug, not invalid input.
 pub fn load_ext(path: &Path) -> Result<Ext> {
     let raw = std::fs::read(path).with_context(|| format!("read {}", path.display()))?;
     let text = String::from_utf8(raw.clone()).map_err(|e| anyhow!("{}: not UTF-8: {e}", path.display()))?;
@@ -323,6 +326,9 @@ impl ExtFactory {
     ///
     /// # Errors
     /// Fails on an unregistered behaviour or an invalid group mapping.
+    ///
+    /// # Panics
+    /// Panics only if an internal invariant is broken (an `unwrap` or `expect` on a value guaranteed by earlier validation, or a poisoned lock); this indicates a bug, not invalid input.
     pub fn new(inner: Box<dyn AgentFactory>, ext: Ext, registry: ExtRegistry) -> Result<Self> {
         let mut groups = HashMap::new();
         for (name, spec) in ext.groups() {
@@ -372,6 +378,9 @@ impl ExtFactory {
     }
 
     /// `extension_diagnostics`: `{group: {key: sum, ..., "agents": n}}`.
+    ///
+    /// # Panics
+    /// Panics only if an internal invariant is broken (an `unwrap` or `expect` on a value guaranteed by earlier validation, or a poisoned lock); this indicates a bug, not invalid input.
     pub fn extension_diagnostics(&self) -> Map<String, Value> {
         let mut out: Map<String, Value> = Map::new();
         for (group, _, d) in &self.diags {

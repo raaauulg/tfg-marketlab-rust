@@ -200,7 +200,7 @@ fn tr_table(doc: &Value, name: &str) -> Result<Vec<Grid>> {
 /// # Errors
 /// Returns an error if the file cannot be read, fails its SHA-256 check or its content is invalid.
 pub fn load_resting_inputs(path: &str, sha256: &str, blocks: InputBlocks) -> Result<RestingInputs> {
-    let (doc, digest) = read_checked_json(path, sha256, "i5 inputs")?;
+    let (doc, digest) = read_checked_json(path, sha256, "resting inputs")?;
     let l = "resting inputs";
     let u_lots = json_int(need(&doc, l, &["meta", "u_lots"])?, l)?;
     if u_lots != U_LOTS {
@@ -212,19 +212,19 @@ pub fn load_resting_inputs(path: &str, sha256: &str, blocks: InputBlocks) -> Res
         let p = pair
             .as_array()
             .filter(|a| a.len() == 2)
-            .ok_or_else(|| anyhow!("i5 inputs: dust_lots.{side} must be [d1, d2] ({side:?})"))?;
+            .ok_or_else(|| anyhow!("resting inputs: dust_lots.{side} must be [d1, d2] ({side:?})"))?;
         dust[s] = [json_int(&p[0], l)?, json_int(&p[1], l)?];
     }
     let e2_raw = need(&doc, l, &["sizes_e2", "grid"])?
         .as_array()
         .filter(|a| a.len() >= 2)
-        .ok_or_else(|| anyhow!("i5 inputs: sizes_e2.grid must list at least two points ('grid')"))?;
+        .ok_or_else(|| anyhow!("resting inputs: sizes_e2.grid must list at least two points ('grid')"))?;
     let mut e2 = Vec::new();
     for p in e2_raw {
         let p = p
             .as_array()
             .filter(|a| a.len() == 2)
-            .ok_or_else(|| anyhow!("i5 inputs: sizes_e2.grid points must be [p, usdt]"))?;
+            .ok_or_else(|| anyhow!("resting inputs: sizes_e2.grid points must be [p, usdt]"))?;
         e2.push((num(&p[0], l)?, num(&p[1], l)?));
     }
     let mut net = Vec::with_capacity(128);
@@ -441,9 +441,12 @@ pub fn gap_edge_ticks(edges_bps: &[Value], start_price_ticks: i64) -> Result<Vec
 ///
 /// # Errors
 /// Returns an error if the file cannot be read, fails its SHA-256 check or its content is invalid.
+///
+/// # Panics
+/// Panics only if an internal invariant is broken (an `unwrap` or `expect` on a value guaranteed by earlier validation, or a poisoned lock); this indicates a bug, not invalid input.
 pub fn load_gap_grids(path: &str, sha256: &str, base_ticks: i64, start_price_ticks: i64) -> Result<GapGrids> {
     let (doc, _) = read_checked_json(path, sha256, "gap_conditioning file")?;
-    let label = format!("i5 gap_conditioning file {path:?}");
+    let label = format!("gap_conditioning file {path:?}");
     if !doc.is_object() {
         bail!("{label}: the document must be a JSON object");
     }
@@ -541,9 +544,12 @@ pub struct RenewalByMove {
 ///
 /// # Errors
 /// Returns an error if the file cannot be read, fails its SHA-256 check or its content is invalid.
+///
+/// # Panics
+/// Panics only if an internal invariant is broken (an `unwrap` or `expect` on a value guaranteed by earlier validation, or a poisoned lock); this indicates a bug, not invalid input.
 pub fn load_renewal_by_move(path: &str, sha256: &str) -> Result<RenewalByMove> {
     let (doc, _) = read_checked_json(path, sha256, "renewal_by_move file")?;
-    let label = format!("i5 renewal_by_move file {path:?}");
+    let label = format!("renewal_by_move file {path:?}");
     if !doc.is_object() {
         bail!("{label}: the document must be a JSON object");
     }

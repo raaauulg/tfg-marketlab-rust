@@ -118,7 +118,7 @@ fn submit_of(a: &Action) -> (&str, Side, i64, i64, bool) {
 #[test]
 fn params_of_c99h1() {
     let p = params(&spec(&[], &[]));
-    assert_eq!(p.inventory_limit_lots, 475_624); // spec §1.1 (26 Sep 00Z, P0 = 8409999)
+    assert_eq!(p.inventory_limit_lots, 475_624); // start price 8409999 ticks
     assert_eq!(p.lots_num, (200_000_000_000, 1));
     assert_eq!(p.gain_fast_milli, 770);
     assert_eq!(p.gain_long2_milli, 970);

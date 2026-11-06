@@ -25,6 +25,9 @@ pub trait CustomAgentTypes {
     fn custom_type_names(&self) -> Vec<String>;
     /// Validates the raw `params` mapping of a group of `type_name` (called at config load, with
     /// a clear error for bad or unknown keys) and returns what the reader needs to know.
+    ///
+    /// # Errors
+    /// Returns an error if the input is malformed or fails validation; the message names the offending path or value.
     fn validate_custom_params(&self, type_name: &str, group_name: &str, params: &Value) -> Result<CustomGroupInfo>;
 }
 

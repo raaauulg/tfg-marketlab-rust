@@ -159,6 +159,9 @@ impl EventQueue {
 
     /// Enqueues a message; returns its `seq`. `time_ns < current_time_ns` is a time-travel error,
     /// `time_ns == current_time_ns` is legal.
+    ///
+    /// # Errors
+    /// Returns [`TimeTravelError`] if `time_ns` is earlier than the current time of the queue.
     pub fn schedule(
         &mut self,
         time_ns: i64,

@@ -179,6 +179,9 @@ impl AccountBook {
     }
 
     /// Settles one side of a trade fill: debits `spend_*` and credits `receive_gross - fee`.
+    ///
+    /// # Errors
+    /// Returns an [`AccountError`] if an amount is negative, the fee exceeds the gross amount received, or the balances cannot cover the spend.
     #[allow(clippy::too_many_arguments)]
     pub fn settle(
         &mut self,

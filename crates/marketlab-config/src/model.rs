@@ -84,6 +84,9 @@ pub enum DistSpec {
 
 impl DistSpec {
     /// Distribution (the three parametric shapes only).
+    ///
+    /// # Errors
+    /// Returns an error if the input is malformed or fails validation; the message names the offending path or value.
     pub fn parse_parametric(v: &Value, path: &str) -> Result<DistSpec> {
         let o = obj(v, path)?;
         let kind = str_strict(o.req("dist")?, &o.p("dist"))?;
@@ -114,6 +117,9 @@ impl DistSpec {
     }
 
     /// `parse_distribution` of an agent param: the parametric shapes plus `empirical`.
+    ///
+    /// # Errors
+    /// Returns an error if the input is malformed or fails validation; the message names the offending path or value.
     pub fn parse(v: &Value, path: &str) -> Result<DistSpec> {
         if let Value::Object(m) = v {
             if m.get("dist").and_then(|d| d.as_str()) == Some("empirical") {
@@ -428,6 +434,9 @@ fn parse_fixed(s: &str, what: &str) -> Result<i64> {
 
 impl UtcInstant {
     /// Parse `YYYY-MM-DD[T ]HH:MM[:SS[.ffffff]]` followed by `Z` / `+00:00` / `-00:00`.
+    ///
+    /// # Errors
+    /// Returns an error if the input is malformed or fails validation; the message names the offending path or value.
     pub fn parse(text: &str) -> Result<UtcInstant> {
         let s = text.trim();
         let bad = || anyhow!("invalid datetime {text:?}");
@@ -1034,6 +1043,9 @@ impl ReplayConfig {
 }
 
 /// Validate `[+-]?\d+(\.\d+)?([eE][+-]?\d+)?` and return the exact decimal.
+///
+/// # Errors
+/// Returns an error if the input is malformed or fails validation; the message names the offending path or value.
 pub fn finite_decimal_text(text: &str) -> Result<Decimal> {
     let b = text.as_bytes();
     let mut i = 0;

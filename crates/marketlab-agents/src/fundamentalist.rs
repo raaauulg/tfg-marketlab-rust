@@ -153,6 +153,9 @@ impl Fundamentalist {
 
     /// The V the agent reads at `now`: `V(max(0, now - delay))` (`DelayedValueSource`), plain `V(now)`
     /// without perception delay.
+    ///
+    /// # Panics
+    /// Panics only if an internal invariant is broken (an `unwrap` or `expect` on a value guaranteed by earlier validation, or a poisoned lock); this indicates a bug, not invalid input.
     pub fn value_seen(&self, now: i64) -> i64 {
         let t = if self.delay_ns > 0 {
             (now - self.delay_ns).max(0)

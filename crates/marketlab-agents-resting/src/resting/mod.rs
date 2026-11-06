@@ -216,6 +216,9 @@ impl RestingPopulation {
     ///
     /// # Errors
     /// Returns an error if an option needs an input block that was not provided, or if options are incompatible.
+    ///
+    /// # Panics
+    /// Panics only if an internal invariant is broken (an `unwrap` or `expect` on a value guaranteed by earlier validation, or a poisoned lock); this indicates a bug, not invalid input.
     pub fn new(agent_id: i64, symbol: Arc<str>, draws: Draws, params: Arc<RestingParams>) -> Result<Self> {
         let p = &params;
         let ev_on = p.event_response;
@@ -472,6 +475,9 @@ impl RestingPopulation {
     }
 
     /// Applies an execution report and returns the resulting actions.
+    ///
+    /// # Panics
+    /// Panics only if an internal invariant is broken (an `unwrap` or `expect` on a value guaranteed by earlier validation, or a poisoned lock); this indicates a bug, not invalid input.
     pub fn handle_report(&mut self, r: &ExecutionReport) -> Vec<Action> {
         let status = r.status;
         let oid = r.order_id;

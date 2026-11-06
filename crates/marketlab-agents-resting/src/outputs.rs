@@ -1,14 +1,21 @@
-//! The extra run-directory outputs of the resting population and the event taker (the file names
-//! and schemas below are an output format and are kept as is):
+//! The extra run-directory outputs of the resting population and the event taker.
 //!
-//! * `m5_agents.json` keys `resting_population` ([`resting_population_diagnostics`]) and
-//!   `event_taker` ([`event_taker_diagnostics`]); the file is `json.dumps(record,
-//!   sort_keys=True, allow_nan=False) + "\n"` ([`write_m5_agents`], [`dumps_sorted`]); the file name is
-//!   historical.
-//! * `i5_touch_cancels.parquet` (always with a resting-population group): `ts_ns` int64, `side` string,
+//! The file names and manifest keys below are kept for format compatibility with the analysis
+//! tools of the Python research prototype; they are a stable output format and do not follow the
+//! naming of the rest of the crate. What each file contains:
+//!
+//! * `m5_agents.json`: the agent diagnostics record (counters and series per agent group). Keys
+//!   `resting_population` ([`resting_population_diagnostics`]) and `event_taker`
+//!   ([`event_taker_diagnostics`]) plus whatever the host gathers from other agents; the file is
+//!   `json.dumps(record, sort_keys=True, allow_nan=False) + "\n"` ([`write_agent_diagnostics`],
+//!   [`dumps_sorted`]).
+//! * `i5_touch_cancels.parquet` (always with a resting-population group): cancellations and
+//!   reductions of the population's own orders at the best price; `ts_ns` int64, `side` string,
 //!   `price_ticks` int64, `lots` int64 ([`write_touch_cancels`]).
-//! * `i5_p1.parquet` (`ts_ns`, `p1`, `public_ns`, `recv_ns`, int64) and `i5_events.parquet`
-//!   (17 columns) only with `event_response` on ([`write_event_response`]).
+//! * `i5_p1.parquet` (`ts_ns`, `p1`, `public_ns`, `recv_ns`, int64: the sampled reference price
+//!   and its public and receive times) and `i5_events.parquet` (17 columns: one row per candidate
+//!   reference-price move and what the agent did), only with `event_response` on
+//!   ([`write_event_response`]).
 //! * `event_taker_events.parquet` (9 columns) with an event_taker group
 //!   ([`write_event_taker_events`]).
 //!
@@ -97,7 +104,7 @@ fn dump_into(v: &Value, out: &mut String) {
 }
 
 /// Compact JSON with sorted keys, no NaN and ASCII-escaped strings (the same text as Python's
-/// `json.dumps(v, sort_keys=True, allow_nan=False)`), the format of `m5_agents.json`.
+/// `json.dumps(v, sort_keys=True, allow_nan=False)`), the format of the agent diagnostics file (`m5_agents.json`).
 pub fn dumps_sorted(v: &Value) -> String {
     let mut s = String::new();
     dump_into(v, &mut s);
@@ -112,12 +119,12 @@ fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
     Ok(())
 }
 
-/// `m5_agents.json`: `record` holds the top-level keys the runner gathered (`quoting_layer`,
+/// Writes the agent diagnostics file (`m5_agents.json`): `record` holds the top-level keys the runner gathered (`quoting_layer`,
 /// `resting_population`, `event_taker`, `metaorders`, `position_target`, ...).
 ///
 /// # Errors
 /// Returns an error if the file cannot be written.
-pub fn write_m5_agents(run_dir: &Path, record: &Map<String, Value>) -> Result<()> {
+pub fn write_agent_diagnostics(run_dir: &Path, record: &Map<String, Value>) -> Result<()> {
     let text = dumps_sorted(&Value::Object(record.clone())) + "\n";
     write_atomic(&run_dir.join("m5_agents.json"), text.as_bytes())
 }
@@ -145,6 +152,9 @@ fn named(names: &[&str], vals: &[i64]) -> Value {
 
 /// `RestingPopulationStrategy.resting_population_diagnostics` (the `resting_population` key of
 /// `m5_agents.json`).
+///
+/// # Panics
+/// Panics only if an internal invariant is broken (an `unwrap` or `expect` on a value guaranteed by earlier validation, or a poisoned lock); this indicates a bug, not invalid input.
 pub fn resting_population_diagnostics(h: &RestingHandle) -> Value {
     let d = h.diag.borrow();
     let p = &h.params;
@@ -325,7 +335,7 @@ pub fn event_taker_diagnostics(h: &EtHandle) -> Value {
     Value::Object(r)
 }
 
-/// The manifest's `i5_inputs` entry (the key name is part of the manifest format): `{"path", "sha256"}` of the loaded inputs file.
+/// The manifest's `i5_inputs` entry (the key name is kept for format compatibility): `{"path", "sha256"}` of the loaded inputs file.
 pub fn resting_inputs_manifest(h: &RestingHandle) -> Value {
     json!({"path": h.params.inputs.path, "sha256": h.params.inputs.sha256})
 }
@@ -426,7 +436,8 @@ pub fn write_touch_cancels(run_dir: &Path, h: &RestingHandle) -> Result<()> {
     )
 }
 
-/// Writes `i5_p1.parquet` and `i5_events.parquet`; the host calls it only with
+/// Writes `i5_p1.parquet` (reference price samples) and `i5_events.parquet` (candidate
+/// reference-price moves); the host calls it only with
 /// `event_response` on (`h.params.event_response`).
 ///
 /// # Errors
@@ -492,7 +503,7 @@ pub fn write_event_response(run_dir: &Path, h: &RestingHandle) -> Result<()> {
     )
 }
 
-/// `event_taker_events.parquet` (S6b review I-4).
+/// Writes `event_taker_events.parquet`: one row per event-taker decision (9 columns).
 ///
 /// # Errors
 /// Returns an error if the file cannot be written.

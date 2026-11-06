@@ -319,6 +319,9 @@ impl QlEngine {
 
     /// One evaluation of the quoting layer at `now`: returns the operations to execute, the rules
     /// that fired and whether a decision is deferred to the end of the decision interval.
+    ///
+    /// # Panics
+    /// Panics only if an internal invariant is broken (an `unwrap` or `expect` on a value guaranteed by earlier validation, or a poisoned lock); this indicates a bug, not invalid input.
     pub fn plan(&mut self, now: i64, input: &QlInput) -> QlPlan {
         if self.anchor.is_none() {
             self.anchor = Some(fl(input.f + 0.5));

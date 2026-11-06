@@ -8,6 +8,9 @@ use crate::config::Config;
 use crate::resolve::{resolve, start_price, ResolvedParams};
 
 /// JSON of the resolved start price and per-group conversions, in the reference tool's shape.
+///
+/// # Errors
+/// Returns an error if the input is malformed or fails validation; the message names the offending path or value.
 pub fn resolve_json(cfg: &Config) -> Result<Value> {
     let symbol = cfg.load_symbol()?;
     let sp = start_price(cfg, &symbol)?;

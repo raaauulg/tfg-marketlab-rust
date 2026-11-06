@@ -190,6 +190,9 @@ fn f(text: &str) -> Result<f64> {
 ///
 /// # Errors
 /// Returns an error if a decimal parameter does not parse or the profile is inconsistent.
+///
+/// # Panics
+/// Panics only if an internal invariant is broken (an `unwrap` or `expect` on a value guaranteed by earlier validation, or a poisoned lock); this indicates a bug, not invalid input.
 pub fn sv_path(cfg: &SvJumpsConfig, seed: u64, start: i64, duration_ns: i64) -> Result<Fundamental> {
     let step_ns = cfg.step_ms * 1_000_000;
     let dt = cfg.step_ms as f64 / 1000.0;

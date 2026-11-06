@@ -24,6 +24,9 @@ fn unit_ns(unit: &str) -> Option<i128> {
 
 /// Parse `"6h"`, `"30m"`, `"250ms"`, `"1.5h"`, `"200us"` into nanoseconds. Errors when the value
 /// is not a whole number of nanoseconds (`"1.5ns"`).
+///
+/// # Errors
+/// Returns an error if the text is not a number followed by a supported unit, or the duration is not a whole number of nanoseconds.
 pub fn parse_duration_ns(text: &str) -> Result<i64> {
     let t = text.trim();
     let split = t

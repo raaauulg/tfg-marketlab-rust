@@ -29,7 +29,7 @@
 //!   handle and writes the outputs after the run with [`outputs`]:
 //!   [`outputs::resting_population_diagnostics`] and [`outputs::event_taker_diagnostics`] (keys
 //!   `resting_population` / `event_taker` of `m5_agents.json`, written with
-//!   [`outputs::write_m5_agents`]), [`outputs::write_touch_cancels`] (always with a resting
+//!   [`outputs::write_agent_diagnostics`]), [`outputs::write_touch_cancels`] (always with a resting
 //!   population), [`outputs::write_event_response`] (only with `event_response` on),
 //!   [`outputs::write_event_taker_events`] and [`outputs::resting_inputs_manifest`] (manifest key
 //!   `i5_inputs`). A clone of the agent (kernel checkpoint) shares the same diagnostics.

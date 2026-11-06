@@ -72,8 +72,10 @@
 
 pub mod engine;
 pub mod exchange;
+#[doc(hidden)]
 pub mod fxhash;
 pub mod kernel;
+#[doc(hidden)]
 pub mod prof;
 pub mod replay;
 pub mod rng;

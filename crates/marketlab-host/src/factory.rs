@@ -310,7 +310,7 @@ impl AgentFactory for AgentsFactory {
             }
         }
         if !rec.is_empty() {
-            o::write_m5_agents(run_dir, &rec)?;
+            o::write_agent_diagnostics(run_dir, &rec)?;
         }
         Ok(())
     }

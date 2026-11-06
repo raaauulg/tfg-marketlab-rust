@@ -558,6 +558,9 @@ impl MarketMaker {
     }
 
     /// `_quote_prices`.
+    ///
+    /// # Panics
+    /// Panics only if an internal invariant is broken (an `unwrap` or `expect` on a value guaranteed by earlier validation, or a poisoned lock); this indicates a bug, not invalid input.
     pub fn quote_prices(&self) -> (i64, i64) {
         let p = &*self.p;
         let gamma = self.gamma_int;

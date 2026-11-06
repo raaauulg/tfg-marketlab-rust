@@ -439,9 +439,10 @@ impl Kernel {
 
     /// Injects `actions` for hosted agent `agent_id` at instant `t`: they are applied exactly as
     /// the actions of one callback of that agent (one inbound draw if any is exchange-bound),
-    /// ordered by `seq` like any other message. Sender is the kernel (-1). DELIBERATE CHOICE:
-    /// the message is NOT logged (no new log kind; the exchange arrivals it causes are logged as
-    /// usual), it only consumes a `seq`. If the agent is not hosted the pop is logged as
+    /// ordered by `seq` like any other message. Sender is the kernel (-1). By design the
+    /// injection message itself is NOT logged (there is no log kind for it; the exchange arrivals
+    /// it causes are logged as usual), it only consumes a `seq`, so a run with injections cannot be
+    /// audited from its event log alone. If the agent is not hosted the pop is logged as
     /// `undeliverable`.
     ///
     /// Returns the `seq` assigned to the message.
@@ -458,6 +459,9 @@ impl Kernel {
 
     /// Dispatches every queued message with `time_ns < until_ns` (EXCLUSIVE bound). Resumable:
     /// call it again with a later bound to continue (see the module docs for a stepping example).
+    ///
+    /// # Panics
+    /// Panics only if an internal invariant is broken (an `unwrap` or `expect` on a value guaranteed by earlier validation, or a poisoned lock); this indicates a bug, not invalid input.
     pub fn run(&mut self, until_ns: i64) {
         if !self.feeds.is_empty() && !self.feeds_started {
             self.start_reference_feeds();
@@ -881,7 +885,7 @@ impl Kernel {
         }
     }
 
-    /// Schedules the outbound hop of everything one exchange call produced (§2.4-2.5, §4.1).
+    /// Schedules the outbound hop of everything one exchange call produced.
     fn fan_out(&mut self, result: EngineResult, t: i64) {
         self.fan_id += 1;
         let fid = self.fan_id;
@@ -1065,7 +1069,7 @@ impl Kernel {
         crate::prof::add(16, t00);
     }
 
-    // ---- reference feeds (§6.4) --------------------------------------------------------------
+    // ---- reference feeds --------------------------------------------------------------
 
     fn dispatch_feed_tick(&mut self, m: &Message, feed: usize, index: usize) {
         let t = m.time_ns;
@@ -1113,7 +1117,7 @@ impl Kernel {
         }
     }
 
-    // ---- initial-liquidity withdrawal (§8) ------------------------------------------------
+    // ---- initial-liquidity withdrawal ------------------------------------------------
 
     fn dispatch_withdrawal(&mut self, m: &Message, owner: i64, resting: i64) {
         let now = m.time_ns;

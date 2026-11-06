@@ -98,6 +98,9 @@ impl NoiseTrader {
     }
 
     /// Starts a metaorder or sends one noise order, depending on the configuration.
+    ///
+    /// # Panics
+    /// Panics only if an internal invariant is broken (an `unwrap` or `expect` on a value guaranteed by earlier validation, or a poisoned lock); this indicates a bug, not invalid input.
     pub fn decide(&mut self, out: &mut Vec<Action>) {
         if self.meta.is_some() {
             let meta = self.meta.as_mut().unwrap();

@@ -179,11 +179,17 @@ impl MetaFlow {
     }
 
     /// A wake-up that arrived during an active parent (`note_active_wake`).
+    ///
+    /// # Panics
+    /// Panics only if an internal invariant is broken (an `unwrap` or `expect` on a value guaranteed by earlier validation, or a poisoned lock); this indicates a bug, not invalid input.
     pub fn note_active_wake(&self) {
         self.diag.lock().unwrap().wakes_parent_active += 1;
     }
 
     /// `counters["children_clipped"] += int(clipped)`, `counters["children"] += n` (`n` actions).
+    ///
+    /// # Panics
+    /// Panics only if an internal invariant is broken (an `unwrap` or `expect` on a value guaranteed by earlier validation, or a poisoned lock); this indicates a bug, not invalid input.
     pub fn note_child(&self, clipped: bool, n_actions: i64) {
         let mut d = self.diag.lock().unwrap();
         d.children_clipped += i64::from(clipped);
@@ -191,6 +197,9 @@ impl MetaFlow {
     }
 
     /// Counts a child skipped for lack of a reference price.
+    ///
+    /// # Panics
+    /// Panics only if an internal invariant is broken (an `unwrap` or `expect` on a value guaranteed by earlier validation, or a poisoned lock); this indicates a bug, not invalid input.
     pub fn note_no_price(&self) {
         self.diag.lock().unwrap().children_no_price += 1;
     }
@@ -201,6 +210,9 @@ impl MetaFlow {
     }
 
     /// Start a parent when idle: 1 draw (start test), then side and length (2 more) if it starts.
+    ///
+    /// # Panics
+    /// Panics only if an internal invariant is broken (an `unwrap` or `expect` on a value guaranteed by earlier validation, or a poisoned lock); this indicates a bug, not invalid input.
     pub fn start<R: Draws + ?Sized>(&mut self, rng: &mut R) -> bool {
         let u0 = u01(rng);
         if u0 >= self.params.p_start {

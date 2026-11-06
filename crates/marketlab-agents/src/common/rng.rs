@@ -105,6 +105,9 @@ impl ScriptedRng {
     }
 
     /// Replace the pending script (and the context shown in the failure messages).
+    ///
+    /// # Panics
+    /// Panics only if an internal invariant is broken (an `unwrap` or `expect` on a value guaranteed by earlier validation, or a poisoned lock); this indicates a bug, not invalid input.
     pub fn load(&self, context: &str, calls: Vec<RngCall>) {
         let mut s = self.st.lock().unwrap();
         s.calls = calls.into();
@@ -113,11 +116,17 @@ impl ScriptedRng {
     }
 
     /// Recorded calls not yet requested by the agent.
+    ///
+    /// # Panics
+    /// Panics only if an internal invariant is broken (an `unwrap` or `expect` on a value guaranteed by earlier validation, or a poisoned lock); this indicates a bug, not invalid input.
     pub fn remaining(&self) -> usize {
         self.st.lock().unwrap().calls.len()
     }
 
     /// The context string shown in failure messages.
+    ///
+    /// # Panics
+    /// Panics only if an internal invariant is broken (an `unwrap` or `expect` on a value guaranteed by earlier validation, or a poisoned lock); this indicates a bug, not invalid input.
     pub fn context(&self) -> String {
         self.st.lock().unwrap().context.clone()
     }

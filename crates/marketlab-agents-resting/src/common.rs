@@ -152,6 +152,9 @@ pub fn renewal_queue_lots(q_u: f64, s_d: f64) -> i64 {
 }
 
 /// The renewal row whose cumulative weight first exceeds `u * fsum(w)`.
+///
+/// # Panics
+/// Panics only if an internal invariant is broken (an `unwrap` or `expect` on a value guaranteed by earlier validation, or a poisoned lock); this indicates a bug, not invalid input.
 pub fn draw_renewal_row(rows: &[(i64, f64, f64)], u: f64) -> (i64, f64, f64) {
     let total = fsum(rows.iter().map(|r| r.2));
     let threshold = u * total;

@@ -376,6 +376,9 @@ impl RelocatingMmObs {
 
 /// The `extension_diagnostics` entry for one group of relocating market makers: every counter except
 /// `d_ticks` summed over the agents (keys in first-seen order), then `agents`.
+///
+/// # Panics
+/// Panics only if an internal invariant is broken (an `unwrap` or `expect` on a value guaranteed by earlier validation, or a poisoned lock); this indicates a bug, not invalid input.
 pub fn extension_diagnostics<'a>(handles: impl IntoIterator<Item = &'a RelocatingMmHandle>) -> Value {
     let mut total: Map<String, Value> = Map::new();
     let mut agents = 0i64;
@@ -393,6 +396,9 @@ pub fn extension_diagnostics<'a>(handles: impl IntoIterator<Item = &'a Relocatin
 }
 
 /// The fair-value diagnostics of one agent as a JSON value.
+///
+/// # Panics
+/// Panics only if an internal invariant is broken (an `unwrap` or `expect` on a value guaranteed by earlier validation, or a poisoned lock); this indicates a bug, not invalid input.
 pub fn flow_fair_json(h: &RelocatingMmHandle) -> Value {
     Value::Object(h.lock().unwrap().flow_fair_diagnostics())
 }
@@ -400,6 +406,9 @@ pub fn flow_fair_json(h: &RelocatingMmHandle) -> Value {
 impl RelocatingMmObs {
     /// This agent's contribution to `extension_diagnostics[group]`: `diagnostics` without
     /// The counters in reporting order, without `d_ticks` (the caller sums over the group and adds `agents`).
+    ///
+    /// # Panics
+    /// Panics only if an internal invariant is broken (an `unwrap` or `expect` on a value guaranteed by earlier validation, or a poisoned lock); this indicates a bug, not invalid input.
     pub fn ext_diagnostics(&self) -> Vec<(String, i64)> {
         self.diag_without_d()
             .into_iter()

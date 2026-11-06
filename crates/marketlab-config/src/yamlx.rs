@@ -182,6 +182,9 @@ fn yaml_to_json(v: serde_yaml::Value, path: &str) -> Result<Value> {
 }
 
 /// Parse YAML text into a JSON value (PyYAML scalar semantics for exponent-like strings).
+///
+/// # Errors
+/// Returns an error if the file cannot be read or parsed, or if its content fails validation; the message names the offending path or key.
 pub fn parse_yaml_str(text: &str) -> Result<Value> {
     let prepared = quote_pyyaml_string_scalars(text);
     let y: serde_yaml::Value = serde_yaml::from_str(&prepared).context("invalid YAML")?;
@@ -189,6 +192,9 @@ pub fn parse_yaml_str(text: &str) -> Result<Value> {
 }
 
 /// Read and parse a YAML file (path relative to the current directory).
+///
+/// # Errors
+/// Returns an error if the file cannot be read or parsed, or if its content fails validation; the message names the offending path or key.
 pub fn load_yaml_file(path: &Path) -> Result<Value> {
     let text = std::fs::read_to_string(path).with_context(|| format!("cannot read {}", path.display()))?;
     parse_yaml_str(&text).with_context(|| format!("while parsing {}", path.display()))

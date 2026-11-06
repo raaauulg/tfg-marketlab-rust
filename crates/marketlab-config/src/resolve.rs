@@ -49,6 +49,9 @@ impl StartPrice {
 }
 
 /// `floor(price / tick_size)` of the pinned price (or the fallback), error below 1 tick.
+///
+/// # Errors
+/// Returns an error if the input is malformed or fails validation; the message names the offending path or value.
 pub fn start_price(cfg: &Config, symbol: &SymbolConfig) -> Result<StartPrice> {
     let run = &cfg.run;
     let (source, price, provenance) = match &run.start_price {
@@ -149,6 +152,9 @@ impl Dist {
 
 /// Read a `{quantiles: [1001 floats]}` JSON file, verifying its SHA-256 (hex, case-insensitive)
 /// and the grid invariants (finite, > 0, non-decreasing). Path relative to the cwd.
+///
+/// # Errors
+/// Returns an error if the file cannot be read or parsed, or if its content fails validation; the message names the offending path or key.
 pub fn load_quantile_grid(path: &str, sha256: &str) -> Result<Vec<f64>> {
     let raw = std::fs::read(Path::new(path)).with_context(|| format!("empirical distribution: cannot read {path}"))?;
     let digest = hex::encode(Sha256::digest(&raw));

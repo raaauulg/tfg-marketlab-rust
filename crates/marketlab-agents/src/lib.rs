@@ -188,6 +188,9 @@ impl AgentEnv {
     }
 
     /// Sets the `min_notional_buffer` the agents of `group` are built with (before building them).
+    ///
+    /// # Panics
+    /// Panics only if an internal invariant is broken (an `unwrap` or `expect` on a value guaranteed by earlier validation, or a poisoned lock); this indicates a bug, not invalid input.
     pub fn set_min_notional_buffer(&self, group: &str, buffer: Arc<MinNotionalBuffer>) {
         self.buffers.lock().unwrap().insert(group.to_string(), buffer);
     }
@@ -243,12 +246,15 @@ impl AgentEnv {
         }
     }
 
-    /// The diagnostics records of the basic agents (written by the host under the `m5_agents`
-    /// key of the run manifest): `metaorders`
+    /// The diagnostics records of the basic agents (written by the host into the agent
+    /// diagnostics file `m5_agents.json`): `metaorders`
     /// (counters summed per group), `position_target` (counters summed per group, plus the
     /// `sum_abs_target_lots_end_of_10min_blocks` of every agent), `position_target_blocks` and
     /// (only with `dead_band_bps`) `position_target_blocks_gap` (series summed element-wise per
     /// group). A key is absent when no group has the mechanism.
+    ///
+    /// # Panics
+    /// Panics only if an internal invariant is broken (an `unwrap` or `expect` on a value guaranteed by earlier validation, or a poisoned lock); this indicates a bug, not invalid input.
     pub fn mechanism_diagnostics(&self) -> serde_json::Map<String, serde_json::Value> {
         use serde_json::{json, Map};
         use std::collections::BTreeMap;
@@ -321,6 +327,9 @@ impl AgentEnv {
     ///
     /// # Errors
     /// Returns an error if the file cannot be read, fails its SHA-256 check or is malformed.
+    ///
+    /// # Panics
+    /// Panics only if an internal invariant is broken (an `unwrap` or `expect` on a value guaranteed by earlier validation, or a poisoned lock); this indicates a bug, not invalid input.
     pub fn intensity(&self, f: &Option<FileRef>) -> Result<Option<Arc<Intensity>>> {
         let Some(f) = f else { return Ok(None) };
         let key = (f.path.clone(), f.sha256.clone());
@@ -337,6 +346,9 @@ impl AgentEnv {
     ///
     /// # Errors
     /// Returns an error if the aggressor-size file cannot be read or is invalid.
+    ///
+    /// # Panics
+    /// Panics only if an internal invariant is broken (an `unwrap` or `expect` on a value guaranteed by earlier validation, or a poisoned lock); this indicates a bug, not invalid input.
     pub fn meta(&self, m: &Option<MetaordersConfig>) -> Result<Option<MetaFlow>> {
         let Some(cfg) = m else { return Ok(None) };
         let f = &cfg.aggressor_sizes;
@@ -391,6 +403,9 @@ pub fn build_agent(
 ///
 /// # Errors
 /// As [`build_agent`].
+///
+/// # Panics
+/// Panics only if an internal invariant is broken (an `unwrap` or `expect` on a value guaranteed by earlier validation, or a poisoned lock); this indicates a bug, not invalid input.
 pub fn build_agent_with(
     group: &ResolvedGroup,
     replica: u64,

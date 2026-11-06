@@ -77,6 +77,9 @@ impl Frac {
     ///
     /// # Errors
     /// Returns an error if `x` is not finite.
+    ///
+    /// # Panics
+    /// Panics only if an internal invariant is broken (an `unwrap` or `expect` on a value guaranteed by earlier validation, or a poisoned lock); this indicates a bug, not invalid input.
     pub fn from_f64_repr(x: f64) -> Result<Frac> {
         if !x.is_finite() {
             bail!("not a finite number: {x}");
@@ -171,6 +174,9 @@ impl SlidingMax {
     }
 
     /// Record `value` at `t` for level `key`; return the maximum over the window (incl. `value`).
+    ///
+    /// # Panics
+    /// Panics only if an internal invariant is broken (an `unwrap` or `expect` on a value guaranteed by earlier validation, or a poisoned lock); this indicates a bug, not invalid input.
     pub fn push(&mut self, t: i64, key: i64, value: i64) -> i64 {
         if self.key != Some(key) {
             self.dq.clear();

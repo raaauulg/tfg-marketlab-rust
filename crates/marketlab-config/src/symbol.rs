@@ -141,6 +141,9 @@ impl SymbolConfig {
     }
 
     /// A new, fully revalidated config with the overridden fields replaced.
+    ///
+    /// # Errors
+    /// Returns an error if the input is malformed or fails validation; the message names the offending path or value.
     pub fn with_overrides(&self, ov: &SymbolOverrides) -> Result<SymbolConfig> {
         let mut c = self.clone();
         if let Some(d) = ov.tick_size {

@@ -20,6 +20,9 @@ pub struct FileRef {
 
 impl FileRef {
     /// Exactly the keys `path` and `sha256`, both non-empty strings.
+    ///
+    /// # Errors
+    /// Returns an error if the input is malformed or fails validation; the message names the offending path or value.
     pub fn parse(v: &Value, path: &str) -> Result<FileRef> {
         let o = obj(v, path)?;
         let p = non_empty_str(o.req("path")?, &o.p("path"))?;
@@ -1492,6 +1495,12 @@ impl AgentGroupConfig {
     }
 
     /// [`AgentGroupConfig::parse`] that also accepts the custom types of `types`.
+    ///
+    /// # Errors
+    /// Returns an error if the input is malformed or fails validation; the message names the offending path or value.
+    ///
+    /// # Panics
+    /// Panics only if an internal invariant is broken (an `unwrap` or `expect` on a value guaranteed by earlier validation, or a poisoned lock); this indicates a bug, not invalid input.
     pub fn parse_with(v: &Value, path: &str, types: Option<&dyn CustomAgentTypes>) -> Result<AgentGroupConfig> {
         let o = obj(v, path)?;
         let name = str_strict(o.req("name")?, &o.p("name"))?;

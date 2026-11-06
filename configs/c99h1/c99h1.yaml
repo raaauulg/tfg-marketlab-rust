@@ -7,8 +7,12 @@
 # The replayed series is the SYNTHETIC file data/synthetic-perp/BTCUSDT-aggTrades-2026-09-21.zip, which covers
 # 11:00-13:00 UTC of its label day, so runs are limited to 1 h from the 12:00 window start. To use real data,
 # download the daily zip with scripts/download_aggtrades.sh and replace the file entry (name and sha256) below.
-# The distribution files in configs/c99h1/inputs are aggregate quantile tables; intensity.json is synthetic
-# (see scripts/make_synthetic_intensity.py).
+# The files in configs/c99h1/inputs are statistics derived from Binance spot L2 captures, with no prices or
+# timestamps: quantile grids of sizes and offsets, and in event_inputs.json.gz also bucketed means and per-event
+# observations of resting-order size, duration and censoring. Their redistribution is subject to the repository
+# owner's review of Binance's terms. intensity.json is synthetic (see scripts/make_synthetic_intensity.py).
+# The run section below gives seed 103 and duration 6h, but the bundled synthetic perpetual covers only 1 h of
+# the window: pass --duration 1h (or less) when running with --replay-dir data/synthetic-perp.
 run:
   symbol: BTCUSDT
   symbol_config: configs/symbols/BTCUSDT.yaml

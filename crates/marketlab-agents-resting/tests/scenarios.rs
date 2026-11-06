@@ -426,7 +426,7 @@ fn builders_on_a_real_config_and_determinism() {
     let env = marketlab_agents::AgentEnv::from_resolved(42, &resolved, &sym, None).unwrap();
     let resting_env = RestingEnv::from_symbol(&sym).unwrap();
     assert_eq!(resting_env.inverse, 1e7);
-    let id = resting_agent_id(&resolved.groups).expect("i5 group");
+    let id = resting_agent_id(&resolved.groups).expect("resting group");
     let g = resolved.groups.iter().find(|g| g.name == "i5").unwrap();
     let mut a = build_resting_population_concrete(g, 0, id, &env, &resting_env).unwrap();
     let mut b = build_resting_population_concrete(g, 0, id, &env, &resting_env).unwrap();
@@ -500,7 +500,7 @@ fn writers_produce_the_run_files() {
     let mut rec = serde_json::Map::new();
     rec.insert("resting_population".into(), resting_population_diagnostics(&h));
     rec.insert("event_taker".into(), event_taker_diagnostics(&et.handle()));
-    write_m5_agents(&dir, &rec).unwrap();
+    write_agent_diagnostics(&dir, &rec).unwrap();
     for (f, cols) in [
         ("i5_touch_cancels.parquet", 4),
         ("i5_p1.parquet", 4),
