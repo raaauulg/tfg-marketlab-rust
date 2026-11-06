@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+message: "If you use MarketLab in your research, please cite it as below."
+title: "MarketLab: a deterministic market microstructure simulator"
+type: software
+version: 0.1.0
+date-released: 2026-11-05
+license:
+  - MIT
+  - Apache-2.0
+repository-code: "https://github.com/OWNER/marketlab"
+abstract: >-
+  MarketLab is a market microstructure laboratory: a Binance-spot-like simulated exchange (integer
+  ticks, lots and nanoseconds, accounts, fees, latency, deterministic event kernel) populated by
+  heterogeneous agents that generate prices endogenously. It is the Rust engine of the bachelor
+  thesis of its author.
+keywords:
+  - market microstructure
+  - agent-based simulation
+  - limit order book
+  - deterministic simulation
+authors:
+  - family-names: "Gómez Amat"
+    given-names: "Raúl"
+    affiliation: "Universidad de León"
