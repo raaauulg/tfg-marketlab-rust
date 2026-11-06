@@ -146,7 +146,10 @@ pub fn verify_inputs(dir: &Path, files: &[(String, String)]) -> Result<Vec<Repla
     for (name, expected) in files {
         let path = dir.join(name);
         if !path.is_file() {
-            bail!("{name}: file not found in {}", dir.display());
+            bail!(
+                "{name}: file not found in {} (use --replay-dir data/synthetic-perp for the bundled synthetic file, or scripts/download_aggtrades.sh)",
+                dir.display()
+            );
         }
         if !is_hex64(expected) {
             bail!("{name}: configured sha256 is not 64 lowercase hex digits");
@@ -378,6 +381,9 @@ fn gap_counters(times: &[i64]) -> (i64, i64) {
 /// # Errors
 /// Fails if the files are not consecutive days of `symbol`, a row is malformed or the data are
 /// inconsistent.
+///
+/// # Panics
+/// Panics only if an internal invariant is broken (an `unwrap` or `expect` on a value guaranteed by earlier validation, or a poisoned lock); this indicates a bug, not invalid input.
 pub fn load_aggtrades(
     infos: &[ReplayFileInfo],
     symbol: &str,
@@ -497,6 +503,9 @@ pub fn load_aggtrades(
 ///
 /// # Errors
 /// Fails if verification fails, the range is not covered, V(0) is undefined or a gap is too long.
+///
+/// # Panics
+/// Panics only if an internal invariant is broken (an `unwrap` or `expect` on a value guaranteed by earlier validation, or a poisoned lock); this indicates a bug, not invalid input.
 pub fn load_replay_tape(
     replay: &ReplayConfig,
     tick: &Decimal,

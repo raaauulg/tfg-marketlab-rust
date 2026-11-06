@@ -17,6 +17,7 @@
 use crate::{factory_with, run_simulation, AgentRegistry, EventLogMode, RunOptions};
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use marketlab_config::{parse_duration_ns, RunMode};
+use std::io::Write;
 use std::path::PathBuf;
 
 /// MarketLab: an agent-based market microstructure simulator with a Binance-spot-like exchange.
@@ -28,7 +29,8 @@ use std::path::PathBuf;
     long_about = "MarketLab simulates a Binance-spot-like exchange (integer-tick matching engine, accounts, \
 fees, latency) populated by heterogeneous agents, driven by a deterministic event kernel. The same \
 configuration and seed always produce the same event-log hash.\n\n\
-Example:\n  marketlab sim run --config configs/sim/default.yaml --duration 10m --seed 1 --out runs"
+Example:\n  marketlab sim run --config configs/sim/default.yaml --duration 10m --seed 1 --out runs\n\n\
+Options not given (--seed, --duration, --mode, --speed) take the `run` section of the YAML."
 )]
 struct Cli {
     #[command(subcommand)]
@@ -49,7 +51,9 @@ enum SimCmd {
     /// Run a simulation and write a run directory (events, trades, samples, balances, manifest).
     Run(RunArgs),
     /// Print, as JSON, the deterministic parameters of every agent as the factory would build
-    /// them, without running anything.
+    /// them, without running anything. The behaviour sidecar (`<config>.ext.yaml`) is not
+    /// applied: groups whose strategy a sidecar replaces or wraps show their built-in
+    /// parameters.
     DumpAgents {
         /// Simulation YAML.
         #[arg(short, long)]
@@ -80,20 +84,23 @@ struct RunArgs {
     #[arg(short, long)]
     config: PathBuf,
     /// `fast` runs as quickly as possible; `realtime` paces simulated time against the wall clock.
-    #[arg(long, value_enum, default_value = "fast")]
-    mode: Mode,
-    /// Simulated duration, for example 90s, 30m or 6h.
-    #[arg(long, default_value = "6h")]
-    duration: String,
-    /// Global seed. Same configuration and seed give the same event-log hash.
-    #[arg(long, default_value_t = 42)]
-    seed: u64,
+    /// Default: `run.mode` of the YAML.
+    #[arg(long, value_enum)]
+    mode: Option<Mode>,
+    /// Simulated duration, for example 90s, 30m or 6h. Default: `run.duration` of the YAML.
+    #[arg(long)]
+    duration: Option<String>,
+    /// Global seed. Same configuration and seed give the same event-log hash. Default: `run.seed`
+    /// of the YAML.
+    #[arg(long)]
+    seed: Option<u64>,
     /// Parent directory; each run creates a fresh sub-directory in it.
     #[arg(long, default_value = "runs")]
     out: PathBuf,
-    /// Pacing factor of `--mode realtime` (1 = simulated time equals wall time).
-    #[arg(long, default_value_t = 1.0)]
-    speed: f64,
+    /// Pacing factor of `--mode realtime` (1 = simulated time equals wall time). Default:
+    /// `run.speed` of the YAML.
+    #[arg(long)]
+    speed: Option<f64>,
     /// Also write `l1_changes.parquet`: one row per change of the best bid/ask and their sizes.
     #[arg(long)]
     l1_change_log: bool,
@@ -135,26 +142,61 @@ pub fn main_with_ext(registry: AgentRegistry, ext_registry: crate::ext::ExtRegis
         SimCmd::Run(a) => a,
         SimCmd::DumpAgents { config, seed } => {
             let v = crate::dump_agents::dump_agents_with(&config, seed, Some(&registry))?;
-            println!("{}", serde_json::to_string(&v)?);
+            // A closed pipe (for example `| head`) ends the output quietly instead of panicking.
+            let _ = writeln!(std::io::stdout(), "{}", serde_json::to_string(&v)?);
             return Ok(());
         }
     };
     if a.depth_samples_max_ticks < 0 {
         anyhow::bail!("--depth-samples-max-ticks must be >= 0");
     }
-    if a.speed.is_nan() || a.speed <= 0.0 {
+    let mut factory = factory_with(registry);
+    // The `run` section of the YAML supplies every option that was not given on the command line.
+    let yaml_run = marketlab_config::Config::from_yaml_with(&a.config, factory.custom_agent_types())?.run;
+    let speed = a.speed.unwrap_or(yaml_run.speed);
+    if speed.is_nan() || speed <= 0.0 {
         anyhow::bail!("--speed must be > 0");
     }
+    let mode = match a.mode {
+        Some(Mode::Fast) => RunMode::Fast,
+        Some(Mode::Realtime) => RunMode::Realtime,
+        None => yaml_run.mode,
+    };
+    let duration_ns = match &a.duration {
+        Some(d) => parse_duration_ns(d)?,
+        None => yaml_run.duration_ns,
+    };
+    let seed = a.seed.unwrap_or(yaml_run.seed);
+    println!(
+        "effective options: seed {seed} ({}), duration {} ns ({}), mode {} ({})",
+        if a.seed.is_some() {
+            "--seed"
+        } else {
+            "run.seed of the YAML"
+        },
+        duration_ns,
+        if a.duration.is_some() {
+            "--duration"
+        } else {
+            "run.duration of the YAML"
+        },
+        match mode {
+            RunMode::Fast => "fast",
+            RunMode::Realtime => "realtime",
+        },
+        if a.mode.is_some() {
+            "--mode"
+        } else {
+            "run.mode of the YAML"
+        },
+    );
     let opts = RunOptions {
         config: a.config,
-        mode: match a.mode {
-            Mode::Fast => RunMode::Fast,
-            Mode::Realtime => RunMode::Realtime,
-        },
-        duration_ns: parse_duration_ns(&a.duration)?,
-        seed: a.seed,
+        mode,
+        duration_ns,
+        seed,
         out_dir: a.out,
-        speed: a.speed,
+        speed,
         l1_change_log: a.l1_change_log,
         depth_samples: a.depth_samples,
         depth_samples_max_ticks: a.depth_samples_max_ticks,
@@ -165,7 +207,6 @@ pub fn main_with_ext(registry: AgentRegistry, ext_registry: crate::ext::ExtRegis
             EventLogArg::None => EventLogMode::None,
         },
     };
-    let mut factory = factory_with(registry);
     if let Some(path) = crate::ext::find_ext_path(&opts.config)? {
         let ext = crate::ext::load_ext(&path)?;
         factory = Box::new(crate::ext::ExtFactory::new(factory, ext, ext_registry)?);

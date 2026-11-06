@@ -58,8 +58,9 @@ Run the default population (235 agents) for 30 simulated seconds:
 
 ```text
 $ ./target/release/marketlab sim run --config configs/sim/default.yaml --duration 30s --seed 1 --out runs
-run directory: runs/20261106T000425720944-1-2e41b65e
-speed factor: 191.0x (simulated time / wall time)
+effective options: seed 1 (--seed), duration 30000000000 ns (--duration), mode fast (run.mode of the YAML)
+run directory: runs/20261106T003604044834-1-bbde6e37
+speed factor: 180.0x (simulated time / wall time)
 ```
 
 The run directory holds the results (the event log is split in files of 10,000 events, 23 here):
@@ -81,6 +82,10 @@ $ grep -E '"(log_hash|economic_hash|event_count)"' runs/*/manifest.json
   "log_hash": "13cca49950a22ce2c25843853aa2ff0f70fa0e55868cde23b1af799cc12da115",
 ```
 
+`--seed`, `--duration` and `--mode` are optional: when omitted, `sim run` takes `run.seed`, `run.duration` and
+`run.mode` of the YAML and prints the effective values first. The reference-model YAML has `duration: 6h`, but
+the bundled synthetic perpetual covers only one hour of its window, so pass `--duration 1h` or less with it.
+
 Run it again with the same seed and `log_hash` is identical; change `--seed` and it changes. (The hashes above were
 produced on x86-64 Linux with this repository's `Cargo.lock`; see [Determinism](#determinism).)
 
@@ -90,8 +95,9 @@ perpetual, for 10 simulated seconds:
 ```text
 $ ./target/release/marketlab sim run --config configs/c99h1/c99h1.yaml \
       --replay-dir data/synthetic-perp --duration 10s --seed 1 --out runs
-run directory: runs/20261106T000426454587-1-dce10ae2
-speed factor: 11.9x (simulated time / wall time)
+effective options: seed 1 (--seed), duration 10000000000 ns (--duration), mode fast (run.mode of the YAML)
+run directory: runs/20261106T003604782399-1-99067bc3
+speed factor: 11.3x (simulated time / wall time)
 ```
 
 That run has 999,528 events (`log_hash` `c0247200...c9320e`). Add `--event-log hash-only` to keep the hash but skip
@@ -226,9 +232,20 @@ daily zips yourself:
   (a file whose digest differs is refused), and `base_ticks` (the offset of the perpetual relative to the spot
   start price). See [docs/CONFIGURATION.md](docs/CONFIGURATION.md).
 
-Binance data is subject to Binance's terms of use; check them before redistributing anything. The files under
-`configs/c99h1/inputs` and `configs/sim/inputs` are aggregate summary statistics (quantile grids, intensity
-profiles), not market data rows.
+Binance data is subject to Binance's terms of use; check them before redistributing anything.
+
+The model inputs under `configs/c99h1/inputs` and `configs/sim/inputs` are statistics derived from Binance spot
+L2 captures of BTCUSDT (30 to 34 capture windows), not raw market data. They contain no prices and no timestamps:
+
+- `aggressor_sizes*.json`, `fill_sizes_p60.json`, `large_event_sizes.json`, `offset_bps.json`: aggregate quantile
+  grids (plus event counts per window) of order sizes and price offsets.
+- `event_inputs.json.gz` and `resting_inputs.json.gz`: bucketed means, quantile grids and counts of queue changes
+  at the best price, **and** per-event observations of resting-order size, duration and censoring flag (about
+  250,000 triples), which are samples rather than aggregates. `resting_inputs.json.gz` also carries run
+  metadata and diagnostics.
+- `intensity.json`: synthetic, generated from the bundled synthetic file.
+
+Redistribution of these derived inputs is subject to the repository owner's review of Binance's terms.
 
 ## Performance
 
@@ -249,9 +266,9 @@ about 0.41x for the Python prototype. The event log is the largest cost (about 4
 
 Same configuration + seed + `Cargo.lock` + build gives the same `log_hash` and `economic_hash`, bit for bit,
 checked by exact-hash regression tests. No wall clock is read inside a simulation and all randomness comes from
-per-entity streams. The guarantee is stated for the same compiler and CPU architecture family: floating-point
-sampling and the market maker's quoting formulas use standard-library math, and cross-platform identity is not
-claimed. Both hashes are recorded in `manifest.json`.
+per-entity streams. The guarantee is stated for the same compiler, CPU architecture family and C library: floating-point
+sampling and the market maker's quoting formulas call transcendental functions from the platform libm, so
+bit-identity holds for the same platform and toolchain; cross-platform identity is not claimed. Both hashes are recorded in `manifest.json`.
 
 ## Project status and relation to the thesis
 
@@ -266,7 +283,10 @@ Not implemented yet:
 
 - **Live dashboard** with a continuous simulation and buttons to inject events (sweeps, giant orders). The
   building blocks exist: the engine is a library, `Kernel::run(until_ns)` steps the simulation and
-  `Kernel::schedule_external` injects orders; a host-level stepping API still has to be exposed.
+  `Kernel::schedule_external` queues actions on behalf of a hosted agent (the injection itself is not logged). Still
+  missing: a host-level stepping API (building a configured population is private to the runner today), and live
+  outputs, since trades, samples, balances and the manifest are finalised at the end of the run and only completed
+  event chunks are readable while it runs.
 - Checkpoint / serialisation of simulation state, Python bindings, more reference models, criterion benchmarks.
 
 ## Contributing

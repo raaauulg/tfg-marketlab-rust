@@ -46,8 +46,9 @@ cargo build --release
 Salida real:
 
 ```text
-run directory: runs/20261106T000425720944-1-2e41b65e
-speed factor: 191.0x (simulated time / wall time)
+effective options: seed 1 (--seed), duration 30000000000 ns (--duration), mode fast (run.mode of the YAML)
+run directory: runs/20261106T003604044834-1-bbde6e37
+speed factor: 180.0x (simulated time / wall time)
 ```
 
 El directorio de la ejecución contiene `events-*.parquet` (registro de eventos), `trades.parquet`,
@@ -82,7 +83,7 @@ y **estadísticamente equivalente** en ejecuciones completas (por ejemplo, descu
 [0,428; 0,455]). Los datos incluidos (`data/synthetic-perp`) son **100 % sintéticos**: ilustran el funcionamiento,
 no reproducen las estadísticas calibradas. Para usar datos reales de `aggTrades` de Binance USD-M, consulta la
 sección "Data" del [README en inglés](README.md#data) y respeta los términos de uso de Binance; no se redistribuyen
-datos de Binance.
+datos de Binance. Los insumos del modelo (`configs/c99h1/inputs`, `configs/sim/inputs`) son estadísticas derivadas de capturas L2 de Binance spot (BTCUSDT), sin precios ni marcas de tiempo; incluyen además unas 250.000 observaciones por evento (tamaño, duración y censura de órdenes en reposo). Su redistribución está sujeta a la revisión del propietario de los términos de Binance.
 
 ## Rendimiento
 

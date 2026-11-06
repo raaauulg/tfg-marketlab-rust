@@ -65,8 +65,8 @@ The event log is therefore the single largest cost, which is why it can be reduc
 | `none` | no | no (counts events only) | maximum speed |
 
 With `hash-only` the hash is identical to the one of a `parquet` run of the same configuration and seed (checked
-on a 10 s reference-model run), and the manifest records `"event_log": "hash-only"`. Expect 15 to 20x on the
-heavy configurations with the reduced modes, against about 10x with the full log on the stress configuration.
+on a 10 s reference-model run), and the manifest records `"event_log": "hash-only"`. With `hash-only` the reference model ran at 17x against
+12 to 15x with the full log (table above).
 
 Other options that cost time and disk: `--l1-change-log` and `--depth-samples` add observation files;
 `--mode realtime` paces the one-second sampling loop against the wall clock (`--speed` is the pacing factor) and
@@ -77,4 +77,4 @@ is for interactive use, not for speed.
 - Use `cargo build --release`; debug builds are much slower.
 - Prefer `--event-log hash-only` for parameter sweeps; keep the default when you need `events-*.parquet`.
 - Run several seeds as separate processes.
-- Shorter `--duration` for experiments: the default is `6h`.
+- Shorter `--duration` for experiments: without `--duration` the run lasts `run.duration` of the YAML (`6h` in the bundled configurations).

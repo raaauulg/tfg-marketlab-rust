@@ -8,6 +8,19 @@ contain breaking changes to the Rust API and to the configuration format.
 
 ## [Unreleased]
 
+### Changed
+- `marketlab sim run`: `--seed`, `--duration`, `--mode` and `--speed` are now optional and default to the `run`
+  section of the YAML (they used to default to 42, 6h, fast and 1.0 and silently override it). Given options
+  still override. The effective values are printed when the run starts. A run without these flags can therefore
+  differ from one with the previous version.
+- `marketlab-host` re-exports `RunMode` and `parse_duration_ns`.
+- The missing replay-file error suggests `--replay-dir data/synthetic-perp`.
+- Build-time `MARKETLAB_GIT_COMMIT`, `MARKETLAB_GIT_DIRTY` and `MARKETLAB_RUSTC_VERSION` are honoured.
+- `sim dump-agents` ends quietly on a closed pipe.
+- `marketlab_core::prof` and `marketlab_core::fxhash` are hidden from the documentation.
+- Documentation: accurate description of the bundled model inputs, host/dashboard readiness, determinism scope
+  (platform libm), output file names kept for format compatibility.
+
 ## [0.1.0] - 2026-11-05
 
 First public release of the Rust workspace.

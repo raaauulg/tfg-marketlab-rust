@@ -46,11 +46,22 @@ cargo run --release -p marketlab-cli -- sim run \
 | total | | **365** | | |
 
 Agent ids are assigned in group order, then replica order. `marketlab sim dump-agents --config
-configs/c99h1/c99h1.yaml` prints the resolved parameters of every agent without running anything.
+configs/c99h1/c99h1.yaml` prints the resolved parameters of every agent without running anything. It does not apply the behaviour
+sidecar, so for groups whose strategy the sidecar replaces or wraps it shows the built-in parameters, not the
+reference-model ones.
 
 Inputs measured from data (quantile grids of order offsets and sizes, an intensity coupling, event sizes) are
-referenced by path and sha256 from the configuration and live in `configs/c99h1/inputs/`. They are aggregate
-summary statistics, not market data rows.
+referenced by path and sha256 from the configuration and live in `configs/c99h1/inputs/` (and
+`configs/sim/inputs/`). They are derived from Binance spot L2 captures of BTCUSDT and contain no prices and no
+timestamps: most files are aggregate quantile grids (order sizes, price offsets), while `event_inputs.json.gz` and
+`resting_inputs.json.gz` also hold bucketed means and counts of queue changes at the best price and about 250,000
+per-event observations of resting-order size, duration and censoring flag. Redistribution of these derived inputs
+is subject to the repository owner's review of Binance's terms; the README section "Data" lists the files.
+
+The configuration has `run.duration: 6h` and `run.seed: 103`, used when the options are omitted. The bundled
+synthetic perpetual covers 11:00 to 13:00 UTC of its label day and the window starts at 12:00, so with it
+`--duration` must be 1h or less (a longer run stops with "gap of ... ms between the last kept instant and the
+end"). Longer runs need real perpetual data.
 
 ## What it reproduces
 

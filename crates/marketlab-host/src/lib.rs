@@ -85,20 +85,34 @@
 //!
 //! What the library exposes today:
 //!
-//! * [`run_simulation`] with [`RunOptions`] runs one whole simulation and returns its run
-//!   directory. `RunMode::Realtime` paces the one-second sampling loop against the wall clock
-//!   (`speed` is the pacing factor), so a front end can run it on a worker thread and follow the
-//!   run directory. The event log can be reduced with [`EventLogMode`], and the optional
-//!   `l1_change_log` / `depth_samples` files add book observations.
+//! * [`run_simulation`] with [`RunOptions`] runs one whole simulation, start to finish, and
+//!   returns its run directory. `RunMode::Realtime` paces the one-second sampling loop against the
+//!   wall clock (`speed` is the pacing factor), so the call can be made on a worker thread. The
+//!   event log can be reduced with [`EventLogMode`], and the optional `l1_change_log` /
+//!   `depth_samples` files add book observations.
 //! * [`economic_hash::compute_economic_hash`] recomputes the economic hash of any run directory.
 //! * [`dump_agents::dump_agents`] resolves a configuration and prints the parameters of every
 //!   agent without running anything.
 //!
-//! The host itself does not expose stepping or order injection. Both exist one level down, in the
-//! core kernel: `marketlab_core::kernel::Kernel::run(until_ns)` advances the simulation in slices
-//! and `Kernel::schedule_external` injects orders on behalf of an agent (see the kernel module
-//! documentation of `marketlab-core`). A front end that needs interactive control builds a
-//! `Kernel` with those calls rather than going through [`run_simulation`].
+//! What it does not expose yet:
+//!
+//! * A host-level stepping API (build from a configuration, advance to an instant, inject, finish).
+//!   The pieces that turn a configuration into a ready kernel (inputs, population, exchange,
+//!   initial liquidity, reference feeds) are private to the runner, so a front end cannot obtain a
+//!   configured `Kernel` from this crate.
+//! * Live outputs. Files are finalised at the end of the run: `trades.parquet` gets its footer
+//!   when it is closed, and `market_samples.parquet`, `final_balances.parquet` and the manifest are
+//!   written after the last event. While a run is in progress only the completed
+//!   `events-NNNNN.parquet` chunks can be read.
+//!
+//! One level down, the core kernel does provide the primitives:
+//! `marketlab_core::kernel::Kernel::run(until_ns)` advances the simulation up to (excluding) an
+//! instant and can be called again with a later bound, and `Kernel::schedule_external` queues
+//! actions on behalf of a *hosted agent* (there is no separate external-trader account; the target
+//! must be an existing agent id). The injection message itself is not written to the event log,
+//! so a run with injections cannot be audited from its log alone. Using them for a configured
+//! population today means re-implementing the population build of the runner; a host-level
+//! stepping API is on the roadmap.
 //!
 //! # Run directory
 //!
@@ -126,6 +140,6 @@ mod tap;
 pub use ext::{find_ext_path, load_ext, Ext, ExtBehaviour, ExtBuildCtx, ExtBuilt, ExtDiag, ExtFactory, ExtRegistry};
 pub use factory::{default_factory, factory_with, AgentFactory, BuildEnv};
 /// Re-exported so that crates with custom agent types need no direct `marketlab-config` dependency.
-pub use marketlab_config::{CustomAgentTypes, CustomGroupInfo, ResolvedGroup};
+pub use marketlab_config::{parse_duration_ns, CustomAgentTypes, CustomGroupInfo, ResolvedGroup, RunMode};
 pub use registry::{AgentBuilder, AgentRegistry, BuildContext, RegistryFactory, Units};
 pub use runner::{run_simulation, EventLogMode, RunOptions};

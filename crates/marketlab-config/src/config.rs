@@ -37,12 +37,18 @@ pub struct Config {
 
 impl Config {
     /// Load and validate a simulation YAML (`SimulationConfig.from_yaml`).
+    ///
+    /// # Errors
+    /// Returns an error if the file cannot be read or parsed, or if its content fails validation; the message names the offending path or key.
     pub fn from_yaml(path: &Path) -> Result<Config> {
         Self::from_yaml_with(path, None)
     }
 
     /// [`Config::from_yaml`] accepting, besides the built-in agent types, the custom types of
     /// `types` (`None` = built-ins only, exactly `from_yaml`).
+    ///
+    /// # Errors
+    /// Returns an error if the file cannot be read or parsed, or if its content fails validation; the message names the offending path or key.
     pub fn from_yaml_with(path: &Path, types: Option<&dyn CustomAgentTypes>) -> Result<Config> {
         let v = load_yaml_file(path)?;
         Config::parse_with(&v, types).with_context(|| format!("invalid simulation config {}", path.display()))
@@ -309,8 +315,8 @@ impl Config {
         self.population.iter().map(|g| g.count).sum()
     }
 
-    /// The CLI overlay of `sim run` (`--mode/--duration/--seed/--speed` replace the YAML values,
-    /// without revalidation).
+    /// The CLI overlay of `sim run` (`--mode/--duration/--seed/--speed`, when given, replace the YAML
+    /// values, without revalidation).
     pub fn with_cli_overrides(&self, mode: RunMode, duration_ns: i64, seed: u64, speed: f64) -> Config {
         let mut c = self.clone();
         c.run.mode = mode;
@@ -322,6 +328,9 @@ impl Config {
 
     /// `SymbolConfig.from_yaml(run.symbol_config).with_overrides(symbol_overrides)`; the path is
     /// relative to the process cwd.
+    ///
+    /// # Errors
+    /// Returns an error if the file cannot be read or parsed, or if its content fails validation; the message names the offending path or key.
     pub fn load_symbol(&self) -> Result<SymbolConfig> {
         let base = SymbolConfig::from_yaml(Path::new(&self.run.symbol_config))?;
         base.with_overrides(&self.symbol_overrides)

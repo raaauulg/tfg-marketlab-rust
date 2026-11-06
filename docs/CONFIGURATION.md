@@ -24,7 +24,7 @@ latency:           # a default profile and named profiles
 initial_liquidity: # the book seeded at t = 0
 fundamental:       # the exogenous value process
 population:        # the agent groups
-health:            # required thresholds section, parsed and recorded in the manifest (not used by `sim run`)
+health:            # required thresholds section, accepted for compatibility with the Python prototype (see below)
 ```
 
 ### `run`
@@ -40,9 +40,18 @@ health:            # required thresholds section, parsed and recorded in the man
 | `duration` | simulated duration, e.g. `90s`, `30m`, `6h` |
 | `mode`, `speed` | `fast` or `realtime`, and the pacing factor of `realtime` |
 
-`seed`, `duration`, `mode` and `speed` are required and validated, but `marketlab sim run` takes the values of its
-own options (`--seed`, `--duration`, `--mode`, `--speed`, with the defaults listed below), so these four YAML values
-are only recorded in the manifest's configuration dump.
+`seed`, `duration`, `mode` and `speed` are required and validated. `marketlab sim run` uses these YAML values unless
+the corresponding option (`--seed`, `--duration`, `--mode`, `--speed`) is given, in which case the option wins. The
+effective seed, duration and mode are printed when the run starts, and the values actually used are the ones
+recorded in the manifest.
+
+### `health`
+
+The `health` section (`two_sided_min_fraction`, `median_spread_bps_max`, `trades_per_minute_min`, `price_band`, ...)
+holds the thresholds of a post-run health check of the Python research prototype. The section is required and
+validated, and it is recorded in the manifest's configuration dump, but no health checker ships with this
+release and `sim run` does not use it. It is kept so that configuration files stay interchangeable with the
+prototype.
 
 ### `fees`, `exchange`
 
@@ -175,8 +184,9 @@ behaviours must be registered in the binary (`marketlab` registers the four of t
 | `MARKETLAB_REPLAY_DIR` | directory with the aggTrades zips (default `data/replay/binance-um-aggtrades`; `--replay-dir` wins) |
 | `MARKETLAB_EXT` | path of the behaviour sidecar (wins over `<config>.ext.yaml`) |
 
-Build-time variables `MARKETLAB_GIT_COMMIT`, `MARKETLAB_GIT_DIRTY` and `MARKETLAB_RUSTC_VERSION` override the
-provenance recorded in the manifest (for builds outside a git checkout).
+Build-time variables `MARKETLAB_GIT_COMMIT`, `MARKETLAB_GIT_DIRTY` (`true` or `false`) and `MARKETLAB_RUSTC_VERSION`,
+when set while building `marketlab-host`, override the provenance recorded in the manifest (useful for builds outside
+a git checkout).
 
 ## Command line
 
@@ -188,18 +198,19 @@ marketlab sim dump-agents --config <yaml> [--seed N]
 | Option of `sim run` | Default | Meaning |
 |---|---|---|
 | `-c, --config <FILE>` | required | simulation YAML |
-| `--duration <D>` | `6h` | simulated duration (`90s`, `30m`, `6h`) |
-| `--seed <N>` | `42` | global seed |
+| `--duration <D>` | `run.duration` | simulated duration (`90s`, `30m`, `6h`) |
+| `--seed <N>` | `run.seed` | global seed |
 | `--out <DIR>` | `runs` | parent directory; each run creates a fresh subdirectory |
-| `--mode <fast\|realtime>` | `fast` | `realtime` paces simulated time against the wall clock |
-| `--speed <X>` | `1.0` | pacing factor of `realtime` |
+| `--mode <fast\|realtime>` | `run.mode` | `realtime` paces simulated time against the wall clock |
+| `--speed <X>` | `run.speed` | pacing factor of `realtime` |
 | `--replay-dir <DIR>` | see above | directory with the aggTrades zips |
 | `--event-log <parquet\|hash-only\|none>` | `parquet` | what to keep of the event log |
 | `--l1-change-log` | off | also write `l1_changes.parquet` |
 | `--depth-samples` | off | also write `depth_samples.parquet` |
 | `--depth-samples-max-ticks <N>` | `500` | depth cut of `--depth-samples` |
 
-`marketlab sim run --help` prints the same options.
+`marketlab sim run --help` prints the same options. `sim dump-agents` ignores the behaviour sidecar: it prints the
+parameters of the built-in agent types, also for groups that the sidecar replaces or wraps.
 
 ## Outputs
 

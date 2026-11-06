@@ -9,6 +9,9 @@
 //! marketlab sim dump-agents --config configs/sim/default.yaml
 //! ```
 //!
+//! Options not given on the command line (`--seed`, `--duration`, `--mode`, `--speed`) take the
+//! `run` section of the YAML; the effective values are printed at the start.
+//!
 //! `sim run` writes a run directory under `--out` (events, trades, market samples, final balances
 //! and `manifest.json` with the log and economic hashes). A `<config>.ext.yaml` next to the
 //! configuration assigns the reference-model behaviours to population groups. To run your own agent
