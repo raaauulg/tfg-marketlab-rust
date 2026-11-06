@@ -251,7 +251,7 @@ fn v1_initial_quote_mid_move_and_debounce() {
 }
 
 #[test]
-fn v1_clamp_to_market_adr028() {
+fn quotes_are_clamped_to_the_market_band() {
     let mut p = base();
     p.max_quote_distance_relative = 1e-7; // band of ~0.8 tick around the throttled reference
     let mut m = mm(p);
