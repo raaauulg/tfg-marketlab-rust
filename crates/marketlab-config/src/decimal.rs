@@ -51,6 +51,9 @@ impl Decimal {
     }
 
     /// Parses a finite decimal number (plain or scientific notation).
+    ///
+    /// # Errors
+    /// Returns an error if the input is malformed or fails validation; the message names the offending path or value.
     pub fn parse(text: &str) -> Result<Self> {
         let s = text.trim();
         let (neg, rest) = match s.as_bytes().first() {
@@ -98,6 +101,9 @@ impl Decimal {
     }
 
     /// Decimal of a float through its shortest round-trip text.
+    ///
+    /// # Errors
+    /// Returns an error if `x` is not finite.
     pub fn from_f64_repr(x: f64) -> Result<Self> {
         if !x.is_finite() {
             bail!("non-finite float {x}");
@@ -219,6 +225,9 @@ impl fmt::Display for Decimal {
 
 /// Shortest round-trip text of a float, in the notation used by the reference prototype
 /// (`80000.0`, `1e-05`, `1e+16`).
+///
+/// # Panics
+/// Panics only if an internal invariant is broken (an `unwrap` or `expect` on a value guaranteed by earlier validation, or a poisoned lock); this indicates a bug, not invalid input.
 pub fn shortest_float_repr(x: f64) -> String {
     if x == 0.0 {
         return if x.is_sign_negative() {
@@ -360,10 +369,10 @@ impl Ratio {
                 return (n as f64 / d as f64) * if neg { -1.0 } else { 1.0 };
             }
             let nn = n << s;
-            (nn / d, nn % d != 0)
+            (nn / d, !nn.is_multiple_of(d))
         } else {
             let dd = d << (-s);
-            (n / dd, n % dd != 0)
+            (n / dd, !n.is_multiple_of(dd))
         };
         let l = 128 - q.leading_zeros() as i32;
         let shift = l - 53;
@@ -394,6 +403,9 @@ impl Ratio {
     }
 
     /// Exact rational of a float's shortest decimal text.
+    ///
+    /// # Errors
+    /// Returns an error if `x` is not finite.
     pub fn from_f64_repr(x: f64) -> Result<Ratio> {
         Decimal::from_f64_repr(x)?.to_ratio()
     }
