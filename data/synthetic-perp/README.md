@@ -14,7 +14,7 @@ copied from any exchange. It only has the shape (CSV columns, one file per UTC d
   (also in `BTCUSDT-aggTrades-2026-09-21.zip.sha256.txt`). It is the digest configured in `configs/c99h1/c99h1.yaml`
   and `configs/sim/heavy-synthetic.yaml`.
 
-Regenerate it (the output is byte-for-byte reproducible) with:
+Regenerate it (the output is byte-for-byte reproducible; the first script needs `numpy`, the second only the standard library) with:
 
 ```bash
 python3 scripts/make_synthetic_perp.py --hours 2 --out data/synthetic-perp

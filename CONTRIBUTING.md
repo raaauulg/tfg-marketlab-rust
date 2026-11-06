@@ -16,7 +16,8 @@ cargo clippy --workspace --all-targets -- -D warnings
 RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps
 ```
 
-CI runs exactly these checks (`.github/workflows/ci.yml`). The full test suite takes a few minutes in
+CI runs these checks (`.github/workflows/ci.yml`), with `--locked`, plus a check build on the minimum supported Rust
+version. The full test suite takes a few minutes in
 debug mode; while iterating, `cargo test -p <crate>` is faster.
 
 ## The determinism rule

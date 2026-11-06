@@ -198,7 +198,7 @@ population:
       size_notional: {dist: lognormal, median: 1600, sigma: 0.6}  # USDT (0.02 BTC at 80,000)
       inventory_limit_notional: 80000  # USDT (1 BTC at 80,000)
 
-health:                        # default thresholds of `marketlab sim health`; tunable here
+health:                        # thresholds of a post-run health check; recorded in the manifest only (no checker ships yet)
   two_sided_min_fraction: 0.99
   median_spread_bps_max: 10
   trades_per_minute_min: 30

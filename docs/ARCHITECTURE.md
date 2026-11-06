@@ -96,7 +96,8 @@ The kernel can be driven in slices: `Kernel::run(until_ns)` dispatches every mes
 and can be called again with a later one, and `Kernel::schedule_external(t, agent_id, actions)` injects actions on
 behalf of a hosted agent. The `marketlab_core::kernel` module documentation has a complete runnable example. The
 host's `run_simulation` runs a whole simulation in one call; a host-level stepping API is not exposed yet (see
-the roadmap in the [README](../README.md)).
+the roadmap in the [README](../README.md)). An injected message is not written to the event log, and its target
+must be an existing (hosted) agent id.
 
 ## Units: no floats in the state
 
@@ -120,10 +121,11 @@ The same configuration, seed, `Cargo.lock` and build give the same event-log has
   pure function, so adding an agent or a group never changes the draws of the others. (The generator is not
   numpy's `PCG64`: results are statistically, not bitwise, equivalent to the Python research prototype.)
 - **No wall clock** and no unseeded randomness inside a simulation; iteration orders are fixed.
-- **Scope of the guarantee.** Bit-for-bit identity is guaranteed for the same source, `Cargo.lock`, compiler and
-  CPU architecture family. Floating-point formulas (market maker quoting, lognormal sampling) use the standard
-  library and `libm`-style functions whose last bit could in principle differ on another platform or compiler;
-  the repository does not claim cross-platform identity.
+- **Scope of the guarantee.** Bit-for-bit identity is guaranteed for the same source, `Cargo.lock`, compiler, CPU
+  architecture family and C library. Floating-point formulas (market maker quoting, lognormal sampling) use
+  transcendental functions (`ln`, `exp`, `powf`, ...) that come from the platform's `libm` (glibc on Linux), whose
+  last bit could differ on another platform, C library version or compiler; the manifest records the platform and
+  `libc`. The repository does not claim cross-platform identity.
 - **Regression tests.** `crates/marketlab-cli/tests/regression.rs` pins `log_hash`, `economic_hash` and event
   counts of short runs; other tests pin traces recorded from the research prototype (see the validation summary
   in [MODEL-C99H1.md](MODEL-C99H1.md)).
@@ -158,7 +160,22 @@ Two hashes identify a run:
 | `final_balances.parquet` | `agent_id`, `asset`, `free`, `locked` |
 | `balance_violations.jsonl` | accounting violations found during the run (empty in a healthy run) |
 | `l1_changes.parquet`, `depth_samples.parquet` | optional, with `--l1-change-log` / `--depth-samples` |
-| other | any file an agent type adds, for example `background_quoter.json` or, with the reference model, `m5_agents.json` and `event_taker_events.parquet` |
+| other | any file an agent type adds, for example `background_quoter.json` or, with the reference model, the files listed below |
+
+With the reference model the resting-order population and the event taker add the following files. Their names
+(and the manifest key `i5_inputs`) are kept for format compatibility with the analysis tools of the Python
+research prototype:
+
+| File | Content |
+|---|---|
+| `m5_agents.json` | agent diagnostics: counters and series per agent group (resting population, event taker, quoting layer, metaorders, position targets), compact JSON with sorted keys |
+| `i5_touch_cancels.parquet` | cancellations and reductions of the resting population's own orders at the best price (`ts_ns`, `side`, `price_ticks`, `lots`) |
+| `i5_p1.parquet`, `i5_events.parquet` | with `event_response` on: sampled reference price with its public and receive times, and one row per candidate reference-price move with what the agent did |
+| `event_taker_events.parquet` | one row per decision of the event taker |
+| manifest key `i5_inputs` | `{path, sha256}` of the measured-inputs file the resting population loaded |
+
+The timer ids `i5_step`, `m3_flow` and the keys `i5_lots_at_best_*` of the event log and withdrawal record are
+stable identifiers that enter the hashes; they keep their historical names.
 
 Prices in the parquet files are integer ticks and quantities integer lots; convert with the tick and lot sizes
 recorded in the manifest (`symbol_config`).
