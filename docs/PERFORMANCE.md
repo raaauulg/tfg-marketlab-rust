@@ -18,11 +18,18 @@ twice.
 | `configs/c99h1/c99h1.yaml` (365 agents, synthetic perpetual) | 10 min | parquet | 57,293,809 | 14.5x / 11.7x (348 MB of event parquet) |
 | `configs/c99h1/c99h1.yaml` (same) | 10 min | hash-only | 57,293,809 | 17.4x / 17.2x |
 
-An earlier measurement of the same code on the full reference model (8 real perpetual windows of 6 simulated hours
-each, hash-only event log, quieter host) gave 34.9x real time, 1.86 million events per second and 4,953 s in total.
-The Python research prototype on the same machine ran the reference model at about 0.41x real time, roughly an
-85-fold difference. On the default configuration the prototype ran at about 10x (Rust 170 to 210x); on the heavy
-configuration at about 1.5x (Rust about 29x).
+With the real perpetual of the reference window 21 September 2026 12Z
+(`configs/c99h1/c99h1-20260921T12Z.yaml`, hash-only event log, lightly loaded host) the reference model ran at 25x
+real time over 10 simulated minutes (60.4 million events) and 30x over 1 hour (302.6 million events). Over the 8
+real six-hour windows (hash-only, with extra observation outputs) an earlier measurement gave 34.9x real time and
+1.86 million events per second.
+
+**Comparison with the Python research prototype** (not part of this repository). Measured on the same machine, on
+the same reference window (10 simulated minutes) and with the full event log on both sides, the reference model ran
+at 14.3 to 15.1x real time in Rust and 0.41x in Python: **about 36 times faster**. On the lighter synthetic
+configurations the ratio was 14 to 24 (default configuration about 17x, heavy configuration about 14x, a
+high-activity stress configuration about 24x). An earlier version of this page quoted an 85-fold difference; that
+figure divided a hash-only Rust measurement on a quieter host by the full-log Python measurement and is withdrawn.
 
 Notes for reading these figures:
 
