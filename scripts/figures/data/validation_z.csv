@@ -1,0 +1,20 @@
+# Mean standardised error z = (simulated - real) / sd_B per moment on the 37 validation blocks (6-15 Oct 2026),
+# for C99H1 (MarketLab 1.0) and the informative calibration candidate theta_hat. Source: docs/CALIBRATION.md, section 8.
+moment,c99h1,theta_hat
+beta_1s,-2.44,-2.44
+beta_10s,-0.66,-0.23
+F0-1,+1.31,+1.99
+depth_1bp,-2.11,+0.23
+depth_5bp,-15.88,-11.81
+depth_10bp,-21.83,-16.19
+sign_acf_10_100,-2.74,-3.41
+sign_acf_1,-0.47,-1.32
+acf1_r10s,+0.40,+0.15
+acf_abs_r10s_1_30,+0.00,+0.07
+vol_60s_bps,-0.04,-0.02
+spread_1tick_fraction,+0.93,+1.06
+mid_static_fraction_1s,+0.17,-0.36
+F0-2,+0.90,-1.34
+trades_per_hour,+0.11,-0.51
+fills_per_event_mean,-1.45,-1.97
+duration_cv,+0.10,+0.35
