@@ -186,8 +186,8 @@ términos de uso). Los insumos del modelo en `configs/c99h1/inputs` y `configs/s
 de capturas L2 de Binance spot (BTCUSDT), sin precios ni marcas de tiempo: rejillas de cuantiles agregadas de tamaños
 y desplazamientos de órdenes y, en `event_inputs.json.gz` y `resting_inputs.json.gz`, estadísticas de colas por
 tramos y unas 250.000 observaciones por evento de tamaño, duración y censura de órdenes en reposo. `intensity.json`
-es sintético. La redistribución de estos insumos derivados está sujeta a la revisión del propietario de los términos
-de Binance.
+es sintético. Son estadísticas derivadas, no datos de
+mercado en bruto.
 
 ## Rendimiento
 

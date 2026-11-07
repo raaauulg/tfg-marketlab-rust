@@ -185,8 +185,8 @@ Binance archive and verifies their checksums (Binance data are subject to Binanc
 under `configs/c99h1/inputs` and `configs/sim/inputs` are statistics derived from Binance spot L2 captures of
 BTCUSDT, with no prices and no timestamps: aggregate quantile grids of order sizes and offsets, plus, in
 `event_inputs.json.gz` and `resting_inputs.json.gz`, bucketed queue statistics and about 250,000 per-event
-observations of resting-order size, duration and censoring. `intensity.json` is synthetic. Redistribution of these
-derived inputs is subject to the owner's review of Binance's terms.
+observations of resting-order size, duration and censoring. `intensity.json` is synthetic. They are derived
+statistics, not raw market data.
 
 ## Performance
 

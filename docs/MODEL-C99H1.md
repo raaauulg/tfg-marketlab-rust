@@ -54,8 +54,8 @@ referenced by path and sha256 from the configuration and live in `configs/c99h1/
 `configs/sim/inputs/`). They are derived from Binance spot L2 captures of BTCUSDT and contain no prices and no
 timestamps: most files are aggregate quantile grids (order sizes, price offsets), while `event_inputs.json.gz` and
 `resting_inputs.json.gz` also hold bucketed means and counts of queue changes at the best price and about 250,000
-per-event observations of resting-order size, duration and censoring flag. Redistribution of these derived inputs
-is subject to the repository owner's review of Binance's terms; the README section "Data" lists the files.
+per-event observations of resting-order size, duration and censoring flag. These are derived
+statistics, not raw market data; the README section "Data" lists the files.
 
 The configuration has `run.duration: 6h` and `run.seed: 103`, used when the options are omitted. The bundled
 synthetic perpetual covers 11:00 to 13:00 UTC of its label day and the window starts at 12:00, so with it
