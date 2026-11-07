@@ -36,8 +36,8 @@ Universidad de León.
 Backtests on historical data cannot answer "what would the market have done if my orders had been there?". MarketLab
 simulates the market instead: an exchange with real matching rules, latency and fees, and a population of agents
 whose interaction produces the price, the spread, the depth and the volume, so that strategies can be tested in a
-market that reacts to them. Every run is a pure function of the configuration and the seed, and records a hash that
-shows it.
+market that reacts to them. Every run is a pure function of the configuration, the seed and the build, and records a
+hash that shows it.
 
 ## Features
 
@@ -48,7 +48,7 @@ shows it.
   never changes the others.
 - **Binance-spot-like semantics.** Limit, market, stop and stop-limit orders, IOC/FOK, post-only, self-trade
   prevention modes, amend, maker/taker fees and the symbol filters of `exchangeInfo`.
-- **Realistic frictions.** Per-agent inbound and outbound latency distributions, L1 conflation, L2 and trade
+- **Market frictions.** Per-agent inbound and outbound latency distributions, L1 conflation, L2 and trade
   subscriptions.
 - **A calibrated reference model.** C99H1: 365 agents driven by a replayed BTCUSDT perpetual, with a
   [model card](docs/MODEL-CARD.md) that states where it is valid and where it is not.
@@ -77,7 +77,7 @@ speed factor: 205.1x (simulated time / wall time)
 ```
 
 The run directory holds `events-*.parquet` (the event log in chunks of 10,000 events), `trades.parquet`,
-`market_samples.parquet`, `final_balances.parquet` and `manifest.json`. The hashes in the manifest are the same on
+`market_samples.parquet`, `final_balances.parquet`, `balance_violations.jsonl` and `manifest.json`. The hashes in the manifest are the same on
 every run with this seed:
 
 ```text
@@ -153,8 +153,8 @@ research prototype exactly per component and statistically over full runs:
 |---|---|
 | Matching engine and exchange | 17,384 recorded exchange calls replayed with 0 discrepancies; 25/25 golden cases |
 | Agents | callback-by-callback replay of recorded prototype runs with scripted draws (over a million callbacks): identical |
-| Full runs, 8 real six-hour windows × 3 seed sets | 18 of 21 stylised facts within band, with the same failing set as the prototype; pass-through beta(1 s) 0.443 [0.428, 0.455]; price-impact curve 7/7 within the prototype's interval; per-window checks 158/160 and 14/16 (pre-registered verdict: partial pass) |
-| Against real data | pass-through beta(1 s) 0.44 against 0.76; book about 8× too thin at 5 bp; taker costs about 6–11× too low; no decoupling from the perpetual over 24 h, decoupling over several days |
+| Full runs, 8 real six-hour windows × 3 seed sets | 18 of 21 stylised facts within band (one criterion taken from the prototype's run), with the same failing set as the prototype; pass-through beta(1 s) 0.443 [0.428, 0.455] (original seeds); price-impact curve 7/7 within the prototype's interval; 158/160 per-window values and 14/16 tracking checks (pre-registered verdict: partial pass) |
+| Against real data | pass-through beta(1 s) 0.44 against 0.76; book about 8× too thin at 5 bp; taker costs about 6–11× too low (measured on the Python prototype); no decoupling from the perpetual over 24 h, decoupling over several days |
 | Determinism | reference runs reproduced bit for bit from this repository (`log_hash` `b16cd9a7…0bb3` for 10 minutes of the reference window) |
 
 <p align="center">
@@ -164,11 +164,14 @@ research prototype exactly per component and statistically over full runs:
   </picture>
 </p>
 
-**Domain of validity.** Use it for **ranking and comparing simple strategies on 1–60 s horizons** in windows of up
-to one day (checked on six-hour windows, where the ranking of three simple strategies matched reality in 4 of 4
-windows; up to one day with more caution), for the mechanics of one-tick market making, and for microstructure
-studies of BTCUSDT spot in the regime of its reference windows (21–28 September 2026). **Do not use it** for absolute
-P&L, the cost of large orders, lead-lag below about 400 ms, stress scenarios, multi-day horizons or other assets. The
+**Domain of validity.** Use it for **ranking and comparing simple strategies on 1–60 s horizons** in six-hour
+windows (the ranking of three simple strategies matched the real one in 4 of 4 windows, measured on the Python
+prototype with one seed; a weak test, since an earlier, worse model also passes it) and, with more caution, up to one
+day (only stability was checked over 24 hours); for the mechanics, not the quantitative results, of one-tick market
+making; and for microstructure studies of BTCUSDT spot in the regime of its reference windows (21–28 September 2026).
+**Do not use it** for absolute P&L, the cost of large orders or single orders above about $0.5M, permanent impact,
+results sensitive to queue position or depth, lead-lag below about 400 ms, stress scenarios, multi-day horizons or
+other assets. The
 [model card](docs/MODEL-CARD.md) gives the evidence for each statement and the commands to reproduce the reference
 hashes.
 
@@ -199,8 +202,10 @@ with this repository's release build on an Intel Xeon Platinum 8581C @ 2.10 GHz 
 | `configs/c99h1/c99h1-20260921T12Z.yaml`, real perpetual | 10 min / 1 h | hash-only | 60.4 M / 302.6 M | 25× / 30× |
 
 **Against the Python research prototype** (not part of this repository), measured on the same machine with the full
-event log: the reference model ran at 14.3–15.1× real time in Rust against 0.41× in Python, **about 36 times
-faster**; the lighter synthetic configurations were 14 to 24 times faster. The event log is the largest single
+event log (Rust also wrote one extra observation file): the reference model ran at 14.3–15.1× real time in Rust
+against 0.41× in Python, **about 36 times faster**. On the synthetic benchmark configurations of the development
+repository the ratio was 14 to 24 (default and heavy configurations about 17× and 14×, before later optimisations; a
+high-activity stress configuration about 24×, after them). The event log is the largest single
 cost, hence `--event-log hash-only`. Method and caveats: [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
 
 ## Documentation
@@ -222,7 +227,7 @@ The API reference is built locally with `cargo doc --workspace --no-deps --open`
 
 - **v1.1: high-frequency validity and order impact.** Extend the domain of validity to 1 ms–10 s horizons (the
   same-second response to the perpetual, which the 1.0 model misses: its mid takes about 390 ms to cover half a
-  perpetual jump, against under 100 ms in reality) and to the impact of the user's own orders, including large ones.
+  perpetual jump, against under 100 ms in reality, an event study measured on the Python prototype) and to the impact of the user's own orders, including large ones.
 - A live dashboard with a continuous simulation and event injection (the building blocks `Kernel::run(until_ns)` and
   `Kernel::schedule_external` exist; a host-level stepping API and live outputs do not yet).
 - Checkpointing of simulation state, Python bindings, more reference models, criterion benchmarks.

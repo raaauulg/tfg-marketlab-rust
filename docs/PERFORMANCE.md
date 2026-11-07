@@ -6,30 +6,31 @@ time, printed at the end of `marketlab sim run` and stored in `manifest.json` (`
 
 ## Measurements
 
-Binary built with `cargo build --release` (`opt-level = 3`, thin LTO). Seed 1, `--replay-dir data/synthetic-perp`.
-Machine: Intel Xeon Platinum 8581C @ 2.10 GHz, one core, `nice 19`, on a **shared** virtual host that was loaded
-(load average about 8 on 12 vCPU) during these runs, so the figures are conservative. Each configuration was run
-twice.
+Binary built with `cargo build --release` (`opt-level = 3`, thin LTO), seed 1. Machine: Intel Xeon Platinum 8581C
+@ 2.10 GHz, one core per run, `nice 19`. Two series were measured: on 7 November 2026 on a lightly loaded host, and
+earlier on the same kind of host while it was loaded (load average about 8 on 12 vCPU; each configuration twice).
 
-| Configuration | Simulated time | Event log | Events | Speed factor (run 1 / run 2) |
-|---|---|---|---:|---|
-| `configs/sim/default.yaml` (235 agents) | 2 min | parquet | 948,946 | 177.2x / 177.6x |
-| `configs/sim/heavy-synthetic.yaml` | 2 min | parquet | 4,082,391 | 28.4x / 30.1x |
-| `configs/c99h1/c99h1.yaml` (365 agents, synthetic perpetual) | 10 min | parquet | 57,293,809 | 14.5x / 11.7x (348 MB of event parquet) |
-| `configs/c99h1/c99h1.yaml` (same) | 10 min | hash-only | 57,293,809 | 17.4x / 17.2x |
+| Configuration | Simulated time | Event log | Events | Lightly loaded | Loaded host (run 1 / run 2) |
+|---|---|---|---:|---:|---|
+| `configs/sim/default.yaml` (235 agents) | 2 min | parquet | 948,946 | 214.5x / 225.8x | 177.2x / 177.6x |
+| `configs/sim/heavy-synthetic.yaml` | 2 min | parquet | 4,082,391 | 40.5x | 28.4x / 30.1x |
+| `configs/c99h1/c99h1.yaml` (365 agents, synthetic perpetual) | 10 min | parquet | 57,293,809 | 17.3x | 14.5x / 11.7x (348 MB of event parquet) |
+| `configs/c99h1/c99h1.yaml` (same) | 10 min | hash-only | 57,293,809 | 27.4x | 17.4x / 17.2x |
+| `configs/c99h1/c99h1-20260921T12Z.yaml` (real perpetual) | 10 min | hash-only | 60,447,785 | 25.1x / 25.5x | — |
+| same | 1 h | hash-only | 302,621,958 | 30.1x | — |
 
-With the real perpetual of the reference window 21 September 2026 12Z
-(`configs/c99h1/c99h1-20260921T12Z.yaml`, hash-only event log, lightly loaded host) the reference model ran at 25x
-real time over 10 simulated minutes (60.4 million events) and 30x over 1 hour (302.6 million events). Over the 8
-real six-hour windows (hash-only, with extra observation outputs) an earlier measurement gave 34.9x real time and
-1.86 million events per second.
+Over the 8 real six-hour windows (hash-only, with extra observation outputs, loaded host) an earlier measurement
+gave 34.9x real time on average and 1.86 million events per second; the windows differ a lot in activity (22.6x on
+the most active one, 21 September 12Z, up to 55.2x).
 
 **Comparison with the Python research prototype** (not part of this repository). Measured on the same machine, on
-the same reference window (10 simulated minutes) and with the full event log on both sides, the reference model ran
-at 14.3 to 15.1x real time in Rust and 0.41x in Python: **about 36 times faster**. On the lighter synthetic
-configurations the ratio was 14 to 24 (default configuration about 17x, heavy configuration about 14x, a
-high-activity stress configuration about 24x). An earlier version of this page quoted an 85-fold difference; that
-figure divided a hash-only Rust measurement on a quieter host by the full-log Python measurement and is withdrawn.
+the same reference window (21 September 12Z, 10 simulated minutes) and with the full event log on both sides (Rust
+also wrote one extra observation file), the reference model ran at 14.3 to 15.1x real time in Rust and 0.41x in
+Python: **about 36 times faster**. On the synthetic benchmark configurations of the development repository the
+ratio was 14 to 24 (default configuration about 17x and heavy configuration about 14x, both before later
+optimisations; a high-activity stress configuration about 24x, after them). An earlier version of this page quoted
+an 85-fold difference; that figure divided the hash-only Rust average over all eight windows, most of them quieter
+than 21 September 12Z, by the full-log Python run on the most active window, and is withdrawn.
 
 Notes for reading these figures:
 
@@ -51,7 +52,8 @@ Run on an otherwise idle machine and repeat a few times; the speed factor line i
 
 ## Where the time goes
 
-Profiling of the reference model with the full event log showed:
+Profiling with the full event log (on a high-activity stress configuration of the development repository, before
+the optimisations of November 2026) showed:
 
 | Share | Component |
 |---:|---|
@@ -72,8 +74,9 @@ The event log is therefore the single largest cost, which is why it can be reduc
 | `none` | no | no (counts events only) | maximum speed |
 
 With `hash-only` the hash is identical to the one of a `parquet` run of the same configuration and seed (checked
-on a 10 s reference-model run), and the manifest records `"event_log": "hash-only"`. With `hash-only` the reference model ran at 17x against
-12 to 15x with the full log (table above).
+on a 10 s reference-model run), and the manifest records `"event_log": "hash-only"`. With `hash-only` the reference model on the synthetic
+perpetual ran at 17x against 12 to 15x with the full log on the loaded host, and at 27x against 17x on the lightly
+loaded one (table above).
 
 Other options that cost time and disk: `--l1-change-log` and `--depth-samples` add observation files;
 `--mode realtime` paces the one-second sampling loop against the wall clock (`--speed` is the pacing factor) and

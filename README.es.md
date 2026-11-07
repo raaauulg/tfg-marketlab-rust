@@ -35,8 +35,8 @@ MarketLab es la pieza central de un Trabajo de Fin de Grado sobre microestructur
 Un backtest sobre datos históricos no puede responder a «¿qué habría hecho el mercado si mis órdenes hubieran
 estado ahí?». MarketLab simula el mercado: un exchange con reglas de emparejamiento reales, latencia y comisiones, y
 una población de agentes cuya interacción produce el precio, el spread, la profundidad y el volumen, de modo que las
-estrategias se prueban en un mercado que reacciona a ellas. Cada corrida es una función pura de la configuración y
-la semilla, y registra un hash que lo demuestra.
+estrategias se prueban en un mercado que reacciona a ellas. Cada corrida es una función pura de la configuración, la
+semilla y la compilación, y registra un hash que lo demuestra.
 
 ## Características
 
@@ -47,7 +47,7 @@ la semilla, y registra un hash que lo demuestra.
   no cambia a los demás.
 - **Semántica tipo Binance spot.** Órdenes límite, de mercado, stop y stop-limit, IOC/FOK, post-only, modos de
   prevención de autoejecución, modificación, comisiones maker/taker y filtros de `exchangeInfo`.
-- **Fricciones realistas.** Distribuciones de latencia de entrada y salida por agente, conflación L1,
+- **Fricciones de mercado.** Distribuciones de latencia de entrada y salida por agente, conflación L1,
   suscripciones L2 y de operaciones.
 - **Un modelo de referencia calibrado.** C99H1: 365 agentes impulsados por la réplica del perpetuo BTCUSDT, con una
   [ficha del modelo](docs/MODEL-CARD.md) que dice dónde es válido y dónde no.
@@ -76,7 +76,7 @@ speed factor: 205.1x (simulated time / wall time)
 ```
 
 El directorio de la corrida contiene `events-*.parquet` (el registro de eventos en trozos de 10.000 eventos),
-`trades.parquet`, `market_samples.parquet`, `final_balances.parquet` y `manifest.json`. Los hashes del manifiesto
+`trades.parquet`, `market_samples.parquet`, `final_balances.parquet`, `balance_violations.jsonl` y `manifest.json`. Los hashes del manifiesto
 son los mismos en cada corrida con esta semilla:
 
 ```text
@@ -154,8 +154,8 @@ investigación en Python de forma exacta por componente y estadística en corrid
 |---|---|
 | Motor de emparejamiento y exchange | 17.384 llamadas al exchange grabadas reproducidas sin discrepancias; 25/25 casos de referencia |
 | Agentes | reproducción callback a callback de corridas grabadas del prototipo con sorteos guionizados (más de un millón de callbacks): idéntica |
-| Corridas completas, 8 ventanas reales de 6 h × 3 conjuntos de semillas | 18 de 21 hechos estilizados dentro de banda, con el mismo conjunto de fallos que el prototipo; transmisión beta(1 s) 0,443 [0,428; 0,455]; curva de impacto 7/7 dentro del intervalo del prototipo; comprobaciones por ventana 158/160 y 14/16 (veredicto pre-registrado: aprobado parcial) |
-| Frente a datos reales | transmisión beta(1 s) 0,44 frente a 0,76; libro unas 8 veces más fino a 5 pb; costes taker unas 6–11 veces más bajos; sin desenganche del perpetuo en 24 h, con desenganche en varios días |
+| Corridas completas, 8 ventanas reales de 6 h × 3 conjuntos de semillas | 18 de 21 hechos estilizados dentro de banda (un criterio tomado de la corrida del prototipo), con el mismo conjunto de fallos que el prototipo; transmisión beta(1 s) 0,443 [0,428; 0,455] (semillas originales); curva de impacto 7/7 dentro del intervalo del prototipo; 158/160 valores por ventana y 14/16 comprobaciones de seguimiento (veredicto pre-registrado: aprobado parcial) |
+| Frente a datos reales | transmisión beta(1 s) 0,44 frente a 0,76; libro unas 8 veces más fino a 5 pb; costes taker unas 6–11 veces más bajos (medido en el prototipo de Python); sin desenganche del perpetuo en 24 h, con desenganche en varios días |
 | Determinismo | corridas de referencia reproducidas bit a bit desde este repositorio (`log_hash` `b16cd9a7…0bb3` en 10 minutos de la ventana de referencia) |
 
 <p align="center">
@@ -165,12 +165,14 @@ investigación en Python de forma exacta por componente y estadística en corrid
   </picture>
 </p>
 
-**Dominio de validez.** Sirve para **ordenar y comparar estrategias simples de 1–60 s** en ventanas de hasta un día
-(comprobado en ventanas de 6 h, donde el orden de tres estrategias simples coincidió con el real en 4 de 4 ventanas;
-hasta un día con más cautela), para la mecánica de la creación de mercado a un tick y para estudios de
-microestructura de BTCUSDT spot en el régimen de sus ventanas de referencia (21–28 de septiembre de 2026). **No
-sirve** para P&L absoluto, el coste de órdenes grandes, lead-lag por debajo de unos 400 ms, escenarios de estrés,
-horizontes de varios días ni otros activos. La [ficha del modelo](docs/MODEL-CARD.md) da la evidencia de cada
+**Dominio de validez.** Sirve para **ordenar y comparar estrategias simples de 1–60 s** en ventanas de 6 h (el
+orden de tres estrategias simples coincidió con el real en 4 de 4 ventanas, medido en el prototipo de Python con una
+semilla; una prueba débil, porque un modelo anterior y peor también la pasa) y, con más cautela, hasta un día (en
+24 h solo se comprobó la estabilidad); para la mecánica, no los resultados cuantitativos, de la creación de mercado a
+un tick; y para estudios de microestructura de BTCUSDT spot en el régimen de sus ventanas de referencia (21–28 de
+septiembre de 2026). **No sirve** para P&L absoluto, el coste de órdenes grandes ni órdenes sueltas de más de unos
+0,5 M$, impacto permanente, resultados sensibles a la posición en la cola o a la profundidad, lead-lag por debajo de
+unos 400 ms, escenarios de estrés, horizontes de varios días ni otros activos. La [ficha del modelo](docs/MODEL-CARD.md) da la evidencia de cada
 afirmación y los comandos para reproducir los hashes de referencia.
 
 ### Datos
@@ -202,9 +204,11 @@ en la nube, un núcleo por corrida, `nice 19`, máquina poco cargada), semilla 1
 | `configs/c99h1/c99h1-20260921T12Z.yaml`, perpetuo real | 10 min / 1 h | hash-only | 60,4 M / 302,6 M | 25× / 30× |
 
 **Frente al prototipo de investigación en Python** (no forma parte de este repositorio), medido en la misma máquina
-con el registro de eventos completo: el modelo de referencia corrió a 14,3–15,1 veces el tiempo real en Rust frente
-a 0,41 en Python, **unas 36 veces más rápido**; las configuraciones sintéticas más ligeras, entre 14 y 24 veces más
-rápidas. El registro de eventos es el mayor coste individual; de ahí `--event-log hash-only`. Método y salvedades:
+con el registro de eventos completo (Rust escribía además un fichero de observación): el modelo de referencia corrió
+a 14,3–15,1 veces el tiempo real en Rust frente a 0,41 en Python, **unas 36 veces más rápido**. En las configuraciones
+sintéticas de benchmark del repositorio de desarrollo la razón fue de 14 a 24 (configuraciones por defecto y pesada,
+unas 17 y 14 veces, antes de optimizaciones posteriores; una configuración de estrés de alta actividad, unas 24 veces,
+después). El registro de eventos es el mayor coste individual; de ahí `--event-log hash-only`. Método y salvedades:
 [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
 
 ## Documentación
@@ -226,7 +230,7 @@ La referencia de la API se genera en local con `cargo doc --workspace --no-deps 
 
 - **v1.1: validez en alta frecuencia e impacto de órdenes.** Ampliar el dominio de validez a horizontes de 1 ms–10 s
   (la respuesta al perpetuo dentro del mismo segundo, que el modelo 1.0 no reproduce: su mid tarda unos 390 ms en
-  recorrer la mitad de un salto del perpetuo, frente a menos de 100 ms en la realidad) y al impacto de las órdenes
+  recorrer la mitad de un salto del perpetuo, frente a menos de 100 ms en la realidad, un estudio de eventos medido en el prototipo de Python) y al impacto de las órdenes
   del propio usuario, también las grandes.
 - Un panel en vivo con simulación continua e inyección de eventos (ya existen `Kernel::run(until_ns)` y
   `Kernel::schedule_external`; faltan una API de avance a nivel de host y salidas en vivo).

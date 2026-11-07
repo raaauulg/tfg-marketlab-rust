@@ -4,7 +4,9 @@
 copied from any exchange. It only has the shape (CSV columns, one file per UTC day) of a Binance USD-M futures
 `aggTrades` daily file, so that the replay fundamental of the example configurations can run out of the box.
 
-* The date in the file name is only a label: it matches the replay window of the example configurations.
+* The date in the file name is only a label: it matches the replay window of the example configurations. The real
+  Binance file of the same name (used by `configs/c99h1/c99h1-20260921T12Z.yaml`) lives in
+  `data/replay/binance-um-aggtrades/` and has a different sha256; the simulator tells them apart by digest.
 * Coverage: 11:00:00 to 13:00:00 UTC of the label day (166 434 trades, about 23 trades per second), enough for runs of
   up to one hour from a window start at 12:00.
 * Process: log-normal random walk for the price (0.7 bps per square-root second), Poisson arrivals with a three-state

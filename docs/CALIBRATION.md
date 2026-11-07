@@ -55,7 +55,8 @@ reference window, 21 September 12Z).
 - **Real spot**: Binance BTCUSDT depth diffs, snapshots and trades, 21 September to 15 October 2026. **Perpetual**:
   complete BTCUSDT `aggTrades` over the same period, verified against the published checksums. No other symbol and
   no other period was used.
-- A few six-hour intervals were excluded from every stage. A simulated block is excluded if the interval
+- A few six-hour intervals were excluded from the calibration and validation blocks (two of the 8 reference windows
+  read an excluded hour at start-up and enter only the descriptive comparison of section 8). A simulated block is excluded if the interval
   [start − 1 h, end) touches an excluded interval, because the perpetual loader reads the hour before the start.
   After an excluded interval with no later snapshot, the real book is rebuilt "cold" from diffs only; checked against
   the snapshot path on 22 blocks, every moment is identical except depth (maximum error 0.27 % at 5 bp).
@@ -103,7 +104,8 @@ between-seed covariance of C99H1 (pilot: 5 windows × 4 seeds, 19 valid runs). R
 F0-1 0.25 (log); depths 0.076 / 0.056 / 0.055 (log10); sign_acf_10_100 0.087; vol_60s 0.60 (log). Real depth varies
 little between blocks (±13 %) while the C99H1 book is an order of magnitude thinner, so **J is dominated by depth**
 (z ≈ −15 to −21). With a perfect match E[J] would be of the order of K = 17, but not exactly: Σ_B is the unconditional
-between-block variance, not the covariance of d_b, so J is not χ²-distributed.
+between-block variance, not the covariance of d_b, so J is not χ²-distributed (nor would Hansen's 1982 J-test
+statistic be).
 
 **Hard constraints** (outside J; a candidate is infeasible if it fails on any block): zero taker volume of `mm`/`mmq`;
 predicted post-only ratio ≤ 8 (ratio_b(θ) = R_b(C99H1) · rejections_mm(θ, b) / rejections_mm(C99H1, b) with the same
@@ -219,7 +221,7 @@ true interval is not bounded on that side.
 ## 8. Validation
 
 The confirmation stage (42 calibration blocks, new seeds) left no feasible candidate, so by the pre-registered rule
-there was nothing to release. The validation was run anyway with θ̂ (fixed before the validation data were read: the
+no calibrated candidate could be adopted. The validation was run anyway with θ̂ (fixed before the validation data were read: the
 candidate with the lowest confirmation J whose only violation is the post-only margin), as an informative analysis.
 
 <p align="center">
@@ -254,7 +256,7 @@ candidate with the lowest confirmation J whose only violation is the post-only m
 | Impact battery, points within the real band (of 7) | — | 3/7 | 3/7 |
 | Cohesion out of band: spread_1tick / F0-2 / mid_static | — | 3 / 1 / 0 | 3 / 5 / 2 |
 | Market-maker taker volume | 0 | 0 | 0 |
-| Tracking: median \|sim − real\| of \|mid − V\| over 600–1800 s | 0.19 | 0.165 | 0.367 |
+| Tracking: median \|sim − real\| of \|mid − V\| over 600–1800 s | prototype 0.19 | 0.165 | 0.367 |
 
 θ̂ would not have been released even if the normal path had reached this stage (15 < 17 criteria within band, and
 mid_static out of band in 2 windows). One lesson of method: `notional_median_usdt` and `fills_per_event_mean` go out
@@ -284,7 +286,7 @@ search).
 ## 10. Long runs
 
 Continuous runs with a single configuration (start price, `base_ticks` and intensity over the whole duration),
-analysed by six-hour blocks against the real blocks. Since nothing was released, the calibrated side uses θ̂.
+analysed by six-hour blocks against the real blocks. Since no calibrated candidate was adopted, the calibrated side uses θ̂.
 
 | Run | Period | Seeds | Six-hour blocks with mean \|mid − V\| > 1.2 bp | Max mean \|mid − V\| (bp) |
 |---|---|---|---|---|

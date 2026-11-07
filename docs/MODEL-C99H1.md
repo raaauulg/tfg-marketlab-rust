@@ -2,8 +2,7 @@
 
 C99H1 is the reference population shipped with MarketLab: 365 heterogeneous agents plus an initial book that
 reproduce, statistically, the microstructure of a spot market (BTCUSDT) whose price discovery is driven by a
-perpetual-futures feed. It was calibrated in the Python research prototype of the thesis and re-implemented in
-this workspace; the Rust engine reproduces the prototype exactly at the level of the engine and of every agent
+perpetual-futures feed. It was designed in the Python research prototype and re-implemented in this workspace; the Rust engine reproduces the prototype exactly at the level of the engine and of every agent
 callback, and statistically at the level of full runs (see [Validation](#validation)).
 
 Files: [`configs/c99h1/c99h1.yaml`](../configs/c99h1/c99h1.yaml) (population, latency, fundamental) and

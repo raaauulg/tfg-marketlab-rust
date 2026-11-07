@@ -10,7 +10,8 @@ above all, what it can and cannot be used for. Every number comes from a recorde
 ## In one sentence
 
 A simulated BTCUSDT spot market that is suitable for **comparing and ranking simple strategies on 1–60 s horizons**
-(checked on 6-hour windows, and with more caution up to 1 day), and **not suitable** for absolute P&L, the cost of
+(checked on four 6-hour windows with the Python prototype and one seed; up to 1 day supported only by a 24-hour
+stability run), and **not suitable** for absolute P&L, the cost of
 large orders, lead-lag below about 400 ms, stress scenarios or multi-day horizons.
 
 ## 1. What it is
@@ -68,8 +69,10 @@ second row). Runs with the
 bundled synthetic data have their own pinned hashes in the regression tests
 (`crates/marketlab-cli/tests/regression.rs`).
 
-The other seven reference windows were frozen in the same way (10-minute runs and, for all eight, two independent
-6-hour runs with identical `log_hash`), but their per-window inputs are not shipped in this repository:
+For all eight reference windows there are two earlier 6-hour runs, made with two different builds, with identical
+`log_hash` and `event_count` (no output hashes were kept for them). Five of the other seven windows also have
+10-minute reference runs (all except 23 September 06Z and 25 September 12Z), and 26 September 00Z a 1-hour one.
+Their per-window inputs are not shipped in this repository:
 
 | Window | Seed | 6 h events | 6 h `log_hash` (prefix) |
 |---|---|---:|---|
@@ -82,7 +85,8 @@ The other seven reference windows were frozen in the same way (10-minute runs an
 | 2026-09-26 06Z | 106 | 647,055,946 | `dac175ade93e8daa` |
 | 2026-09-28 00Z | 105 | 1,475,188,404 | `75e1375a6bcc8ea3` |
 
-**Platform.** Hashes were produced on x86-64 Linux with the repository's `Cargo.lock` (release build, rustc 1.99.1).
+**Platform.** Hashes were produced on x86-64 Linux (release build, rustc 1.99.1) with the lock file of the development
+repository; this repository's build reproduces the two rows above.
 A build from a different path gives different binary bytes but the same simulation results on the run checked
 (one 10-minute window). Cross-platform bit-identity is not claimed (see [ARCHITECTURE.md](ARCHITECTURE.md)).
 
@@ -117,7 +121,8 @@ breaks the F0-2 cohesion constraint once (88.5 < 100 ticks). Nothing was measure
   voting check fires in any window (3 seed sets).
 - **Main risk: the post-only ratio** of the market makers (post-only rejections against a reference count; validity
   limit 10). Window 21 September 12Z: **9.67** on the prototype, all others ≤ 7.19; **9.31** on the Rust engine for the
-  same window. On new days the reference count is unknown, so the ratio cannot be measured directly.
+  same window (computed with the prototype's reference count; the post-only check itself cannot be evaluated on the
+  Rust side). On new days the reference count is unknown, so the ratio cannot be measured directly.
 - The ratio grows with volatility: log ratio = −2.332 + 2.217 · log(real vol_60s, bp), R² 0.980, n = 8 windows with
   one seed, residual sd 0.191. Applied to 98 real six-hour blocks: **P(ratio > 10) ≈ 0.065 per block** (5–95 %:
   0.034–0.097), **≈ 0.22 for 12Z blocks** (0.11–0.33), 0.039 for 00Z, about 0 for 06Z/18Z; about 73 % of the expected

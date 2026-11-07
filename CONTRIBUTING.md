@@ -63,7 +63,7 @@ commit. Update `CHANGELOG.md` under `[Unreleased]` for user-visible changes.
 ## Licence
 
 MarketLab is source-available under the PolyForm Noncommercial License 1.0.0 (code, [LICENSE](LICENSE)) and
-CC BY-NC 4.0 (documentation and figures, [LICENSE-DOCS](LICENSE-DOCS)). By submitting a contribution you agree that
-it is licensed under the same terms as the files it changes, and that the copyright holder may also offer it under
-a commercial licence, as for the rest of the project. If you cannot agree to this, please open an issue before
+CC BY-NC 4.0 (documentation and figures, [LICENSE-DOCS](LICENSE-DOCS)). By submitting a contribution you license it under the same terms
+as the files it changes, and you grant the copyright holder a perpetual, irrevocable, worldwide licence to use,
+modify, sublicense and relicense it, including under commercial terms, as for the rest of the project. If you cannot agree to this, please open an issue before
 writing code.
