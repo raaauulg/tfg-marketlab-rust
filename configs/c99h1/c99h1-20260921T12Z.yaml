@@ -1,0 +1,422 @@
+# Reference model C99H1 (MarketLab 1.0) on its real reference window: BTCUSDT, 21 September 2026, 12:00 UTC.
+#
+# Same population, behaviours and parameters as configs/c99h1/c99h1.yaml; only the two window inputs differ:
+#   - the replayed series is the real Binance USD-M BTCUSDT aggTrades file of 2026-09-21 (not redistributed:
+#     fetch it with scripts/download_aggtrades.sh 2026-09-21; it lands in data/replay/binance-um-aggtrades/);
+#   - the intensity coupling is built from that file with scripts/make_intensity.py (see docs/MODEL-CARD.md,
+#     section Reproduction, for the exact command); it lands in data/replay/intensity/.
+# Both files are pinned by sha256 below; the simulator refuses a file whose digest differs.
+# Run it from the repository root, for example:
+#   marketlab sim run --config configs/c99h1/c99h1-20260921T12Z.yaml --duration 10m --event-log hash-only
+# The behaviour sidecar configs/c99h1/c99h1-20260921T12Z.yaml.ext.yaml is a copy of configs/c99h1/c99h1.yaml.ext.yaml.
+run:
+  symbol: BTCUSDT
+  symbol_config: configs/symbols/BTCUSDT.yaml
+  start_price: '84887.195'
+  start_price_provenance:
+    source: capture
+    symbol: BTCUSDT
+    window_start: '2026-09-21T12:00:00Z'
+    command: reference mid of the order book at window_start (value pinned in this file)
+    note: pinned start price of the reference window; the synthetic example data does not depend on it
+  start_price_fallback: 80000
+  seed: 103
+  duration: 6h
+  mode: fast
+  speed: 1.0
+symbol_overrides: {}
+fees:
+  maker_bps: 10
+  taker_bps: 10
+exchange:
+  stp_default: EXPIRE_MAKER
+  l2_snapshot_interval_ms: 1000
+latency:
+  default:
+    inbound:
+      dist: lognormal
+      median: 2ms
+      sigma: 0.4
+    outbound:
+      dist: lognormal
+      median: 2ms
+      sigma: 0.4
+  profiles:
+    fast:
+      inbound:
+        dist: lognormal
+        median: 200us
+        sigma: 0.3
+      outbound:
+        dist: lognormal
+        median: 200us
+        sigma: 0.3
+    slow:
+      inbound:
+        dist: lognormal
+        median: 50ms
+        sigma: 0.5
+      outbound:
+        dist: lognormal
+        median: 50ms
+        sigma: 0.5
+    taker_fast:
+      inbound:
+        dist: lognormal
+        median: 200us
+        sigma: 0.3
+      outbound:
+        dist: lognormal
+        median: 200us
+        sigma: 0.3
+    perc:
+      inbound:
+        dist: lognormal
+        median: 150ms
+        sigma: 0.3
+      outbound:
+        dist: lognormal
+        median: 2ms
+        sigma: 0.4
+    perc_rs:
+      inbound:
+        dist: lognormal
+        median: 200us
+        sigma: 0.3
+      outbound:
+        dist: uniform
+        low: 100ms
+        high: 200ms
+    tf_lat:
+      inbound:
+        dist: lognormal
+        median: 100us
+        sigma: 0.1
+      outbound:
+        dist: lognormal
+        median: 100us
+        sigma: 0.1
+    mm_lat:
+      inbound:
+        dist: lognormal
+        median: 200us
+        sigma: 0.3
+      outbound:
+        dist: uniform
+        low: 100ms
+        high: 200ms
+initial_liquidity:
+  levels_per_side: 60
+  level_spacing_bps: 0.0625
+  qty_per_level_notional:
+    dist: lognormal
+    median: 4000
+    sigma: 0.6
+  owner: initial_liquidity
+fundamental:
+  process: replay
+  replay:
+    source: binance_um_aggtrades
+    symbol: BTCUSDT
+    window_start: '2026-09-21T12:00:00Z'
+    files:
+    - name: BTCUSDT-aggTrades-2026-09-21.zip
+      sha256: fe90d5800956592d22dc61aa3ceccc3adf7ad4047f3d563967240a3a085b1aa6
+    base_ticks: -4061
+    base_provenance:
+      description: offset of the perpetual price series relative to the spot start price, in ticks (measured on the window)
+      source: pinned in this file
+population:
+- name: zi
+  type: ZeroIntelligenceAgent
+  count: 150
+  latency: default
+  initial_balance:
+    quote: 60000
+    base_notional: 48000
+  params:
+    wakeup_rate_per_s:
+      dist: lognormal
+      median: 0.2
+      sigma: 0.5
+    p_limit: 0.635
+    p_market: 0.115
+    p_cancel: 0.25
+    price_offset_bps:
+      dist: empirical
+      path: configs/c99h1/inputs/offset_bps.json
+      sha256: 8a1135036a140e01c2adfc30301e11f82fd1bb93a107a19ccd55ff2eef636575
+    size_notional:
+      dist: lognormal
+      median: 15
+      sigma: 1.5
+    max_open_orders: 40
+    inventory_limit_notional: 40000
+    market_size_notional:
+      dist: empirical
+      path: configs/c99h1/inputs/aggressor_sizes.json
+      sha256: 3242c847c474ea4a2bf16d854377ea86a4995e6645a2fe20faeddc9129cfa3cc
+    intensity_coupling:
+      path: data/replay/intensity/BTCUSDT-20260921T12Z.json
+      sha256: ddcd80133728e578cca1e2b8b3d4b0b5d4aead3b3104209ba07a5bd370fe9d9f
+    metaorders:
+      alpha: 1.66
+      l_max: 600
+      child_rate_per_s: 2.0
+      aggressor_sizes:
+        path: configs/c99h1/inputs/aggressor_sizes.json
+        sha256: 3242c847c474ea4a2bf16d854377ea86a4995e6645a2fe20faeddc9129cfa3cc
+- name: noise
+  type: NoiseTrader
+  count: 40
+  latency: slow
+  initial_balance:
+    quote: 25000
+    base_notional: 20000
+  params:
+    wakeup_rate_per_s:
+      dist: lognormal
+      median: 0.038
+      sigma: 0.5
+    size_notional:
+      dist: empirical
+      path: configs/c99h1/inputs/aggressor_sizes.json
+      sha256: 3242c847c474ea4a2bf16d854377ea86a4995e6645a2fe20faeddc9129cfa3cc
+    inventory_limit_notional: 16000
+    intensity_coupling:
+      path: data/replay/intensity/BTCUSDT-20260921T12Z.json
+      sha256: ddcd80133728e578cca1e2b8b3d4b0b5d4aead3b3104209ba07a5bd370fe9d9f
+- name: mm
+  type: MarketMaker
+  count: 15
+  latency: fast
+  fees:
+    maker_rate_e8: 0
+    taker_rate_e8: 100000
+  initial_balance:
+    quote: 1500000
+    base_notional: 1200000
+  params:
+    gamma:
+      dist: uniform
+      low: 0.005
+      high: 0.013
+    kappa_per_bps: 2000.0
+    horizon_s: 60
+    sigma_bps_per_sqrt_s: 0.5
+    quote_size_notional:
+      dist: lognormal
+      median: 60000
+      sigma: 0.3
+    inventory_limit_notional: 400000
+    requote_interval_ms: 100
+    requote_on_mid_move_bps: 0.25
+    max_quote_distance_relative: 0.001
+    maker_only:
+      enabled: true
+    event_requote:
+      enabled: true
+      requote_threshold_ticks: 1
+      min_requote_interval_ms: 50
+      fallback_interval_ms: 1000
+    inventory_skew:
+      enabled: false
+    flow_fair:
+      enabled: true
+      flow_source: public_tape
+      impact_bps: 0.15
+      reference_size_notional: 4000.0
+      impact_shape: sqrt
+      impact_cap: 2.0
+      fair_half_life_ms: 3000
+      fair_max_dev_bps: 10.0
+      inventory_scale: 1.0
+    reference_tape:
+      enabled: true
+      pass_through: 0.4
+      symbol: BTCUSDT-PERP
+      level_anchor:
+        base_ticks: -4061
+- name: fund
+  type: Fundamentalist
+  count: 10
+  latency: perc
+  initial_balance:
+    quote: 1200000
+    base_notional: 960000
+  params:
+    wakeup_rate_per_s:
+      dist: lognormal
+      median: 1.0
+      sigma: 0.5
+    perception_noise_bps:
+      dist: uniform
+      low: 0.05
+      high: 0.2
+    threshold_bps:
+      dist: uniform
+      low: 1.0
+      high: 2.0
+    aggressiveness: 1.0
+    mispricing_scale_bps: 5
+    size_notional:
+      dist: empirical
+      path: configs/c99h1/inputs/aggressor_sizes_upper50.json
+      sha256: 2b5ec213ea1e76beb58cb591fc3f473d46c41e257b55a38e752a2670921fcb6b
+    inventory_limit_notional: 800000
+- name: arb
+  type: event_taker
+  count: 1
+  latency: mm_lat
+  initial_balance:
+    quote: 424435975
+    base_notional: 424435975
+  params:
+    mode: block
+    inputs:
+      path: configs/c99h1/inputs/event_inputs.json.gz
+      sha256: e6609e6210ce198385457177f7f6069891971c264fab07cfeab7ca935449a91b
+- name: mmq
+  type: MarketMaker
+  count: 9
+  latency: fast
+  fees:
+    maker_rate_e8: 0
+    taker_rate_e8: 100000
+  initial_balance:
+    quote: 1500000
+    base_notional: 1200000
+  params:
+    gamma:
+      dist: uniform
+      low: 0.005
+      high: 0.013
+    kappa_per_bps: 2000.0
+    horizon_s: 60
+    sigma_bps_per_sqrt_s: 0.5
+    quote_size_notional:
+      dist: lognormal
+      median: 60000
+      sigma: 0.3
+    inventory_limit_notional: 400000
+    requote_interval_ms: 20
+    requote_on_mid_move_bps: 0.25
+    max_quote_distance_relative: 0.001
+    maker_only:
+      enabled: true
+    event_requote:
+      enabled: true
+      requote_threshold_ticks: 1
+      min_requote_interval_ms: 2
+      fallback_interval_ms: 1000
+    inventory_skew:
+      enabled: false
+    flow_fair:
+      enabled: true
+      flow_source: public_tape
+      impact_bps: 0.15
+      reference_size_notional: 4000.0
+      impact_shape: sqrt
+      impact_cap: 2.0
+      fair_half_life_ms: 3000
+      fair_max_dev_bps: 10.0
+      inventory_scale: 1.0
+    reference_tape:
+      enabled: true
+      pass_through: 0.4
+      symbol: BTCUSDT-PERP
+      level_anchor:
+        base_ticks: -4061
+    quoting_layer:
+      enabled: true
+      theta_j_median_ticks: 274
+      theta_j_sigma: 0.3
+  ordered_market_data: true
+- name: qj
+  type: ZeroIntelligenceAgent
+  count: 100
+  latency: default
+  initial_balance:
+    quote: 60000
+    base_notional: 48000
+  params:
+    wakeup_rate_per_s:
+      dist: lognormal
+      median: 0.497793
+      sigma: 0.5
+    p_limit: 0.9
+    p_market: 0.0
+    p_cancel: 0.1
+    price_offset_bps:
+      dist: uniform
+      low: 0.0
+      high: 0.0001
+    size_notional:
+      dist: empirical
+      path: configs/c99h1/inputs/fill_sizes_p60.json
+      sha256: 43d8bde561b65920c5858c3bbbeff7ef186cdee986914a8ae490f7f897e162f0
+    max_open_orders: 60
+    inventory_limit_notional: 40000
+    market_size_notional:
+      dist: empirical
+      path: configs/c99h1/inputs/aggressor_sizes.json
+      sha256: 3242c847c474ea4a2bf16d854377ea86a4995e6645a2fe20faeddc9129cfa3cc
+    intensity_coupling:
+      path: data/replay/intensity/BTCUSDT-20260921T12Z.json
+      sha256: ddcd80133728e578cca1e2b8b3d4b0b5d4aead3b3104209ba07a5bd370fe9d9f
+- name: rs
+  type: Fundamentalist
+  count: 10
+  latency: perc_rs
+  initial_balance:
+    quote: 3000000
+    base_notional: 2400000
+  params:
+    wakeup_rate_per_s:
+      dist: lognormal
+      median: 1.0
+      sigma: 0.5
+    perception_noise_bps:
+      dist: uniform
+      low: 0.05
+      high: 0.2
+    threshold_bps:
+      dist: uniform
+      low: 1.0
+      high: 2.0
+    aggressiveness: 1.0
+    mispricing_scale_bps: 5
+    size_notional:
+      dist: empirical
+      path: configs/c99h1/inputs/large_event_sizes.json
+      sha256: ac106fdd750d1db8233d636275f4467691ef487f0dc4dc4b0ad3d1c3179dd7bf
+    inventory_limit_notional: 2000000
+- name: tf
+  type: NoiseTrader
+  count: 30
+  latency: tf_lat
+  initial_balance:
+    quote: 60000
+    base_notional: 48000
+  params:
+    wakeup_rate_per_s:
+      dist: lognormal
+      median: 0.05
+      sigma: 0.5
+    size_notional:
+      dist: empirical
+      path: configs/c99h1/inputs/aggressor_sizes.json
+      sha256: 3242c847c474ea4a2bf16d854377ea86a4995e6645a2fe20faeddc9129cfa3cc
+    inventory_limit_notional: 40000
+health:
+  two_sided_min_fraction: 0.99
+  median_spread_bps_max: 10
+  trades_per_minute_min: 30
+  price_band:
+  - 0.5
+  - 2.0
+  max_abs_1m_log_return: 0.1
+  active_minute_min_relative_range: 0.0001
+  active_minute_fraction_min: 0.5
+  spread_p95_bps_max: 25
+  max_abs_1s_log_return: 0.05
