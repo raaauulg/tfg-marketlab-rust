@@ -698,7 +698,7 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
 name = "marketlab-agents"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "flate2",
@@ -714,7 +714,7 @@ dependencies = [
 
 [[package]]
 name = "marketlab-agents-mm"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "flate2",
@@ -728,7 +728,7 @@ dependencies = [
 
 [[package]]
 name = "marketlab-agents-resting"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "arrow-array",
@@ -747,7 +747,7 @@ dependencies = [
 
 [[package]]
 name = "marketlab-c99h1"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "marketlab-agents",
@@ -760,7 +760,7 @@ dependencies = [
 
 [[package]]
 name = "marketlab-cli"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "marketlab-c99h1",
@@ -771,7 +771,7 @@ dependencies = [
 
 [[package]]
 name = "marketlab-config"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "hex",
@@ -782,7 +782,7 @@ dependencies = [
 
 [[package]]
 name = "marketlab-core"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "arrow-array",
  "arrow-buffer",
@@ -801,7 +801,7 @@ dependencies = [
 
 [[package]]
 name = "marketlab-example-custom-agent"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "marketlab-config",
@@ -814,7 +814,7 @@ dependencies = [
 
 [[package]]
 name = "marketlab-host"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "arrow-array",

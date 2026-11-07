@@ -1,104 +1,270 @@
-# MarketLab
+<div align="center">
 
-**Un laboratorio determinista de microestructura de mercado en Rust: un exchange tipo Binance spot poblado por
-agentes heterogéneos que generan los precios de forma endógena, con una interfaz para añadir tus propios agentes.**
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.svg">
+  <img src="docs/assets/logo-light.svg" alt="MarketLab" width="520">
+</picture>
 
-[English version](README.md) | [Arquitectura](docs/ARCHITECTURE.md) | [Escribir un agente](docs/EXTENDING.md) |
-[Configuración](docs/CONFIGURATION.md) | [Modelo de referencia](docs/MODEL-C99H1.md) |
-[Rendimiento](docs/PERFORMANCE.md)
+**Un laboratorio determinista de microestructura de mercado en Rust: un exchange spot tipo Binance cuyos precios
+generan agentes que interactúan, con un modelo de referencia calibrado de BTCUSDT.**
 
-> [!WARNING]
-> **Software de investigación, versión 0.1.0.** La API de Rust y el formato de configuración pueden cambiar antes
-> de la 1.0. El simulador es un laboratorio, no un predictor de mercado: su salida es simulada y nada de esto es
-> asesoramiento financiero. La documentación técnica está en inglés.
+[![Licencia: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-blue.svg)](LICENSE)
+[![Versión 1.0.0](https://img.shields.io/badge/version-1.0.0-informational.svg)](CHANGELOG.md)
+[![MSRV 1.88](https://img.shields.io/badge/rustc-1.88%2B-orange.svg)](Cargo.toml)
+[![Docs](https://img.shields.io/badge/docs-guides-success.svg)](#documentación)
 
-## Qué es
+[Documentación](#documentación) · [Inicio rápido](#inicio-rápido) · [Modelo](#modelo-de-referencia-v10) · [Rendimiento](#rendimiento) · [Citar](#citar) · [English](README.md)
 
-MarketLab simula un mercado spot. Un motor de emparejamiento con precios en ticks enteros, cuentas, comisiones y
-latencia de red por agente funcionan dentro de un núcleo de eventos discretos determinista. Sobre él opera una
-población de agentes (de inteligencia cero, de ruido, fundamentalistas, chartistas, creadores de mercado, etc.) y
-el precio, el spread, la profundidad y el volumen emergen de su interacción. Es el motor del Trabajo de Fin de
-Grado de Raúl Gómez Amat (Universidad de León). Una implementación en Python fue el prototipo de investigación (no
-forma parte de este repositorio); este workspace es el motor validado y mucho más rápido (unas 85 veces más rápido
-en el modelo de referencia).
+</div>
 
-Propiedades principales:
+MarketLab es la pieza central de un Trabajo de Fin de Grado sobre microestructura de mercado (Universidad de León).
 
-- **Todo entero.** Precios en ticks, cantidades en lotes y tiempo en nanosegundos, todos enteros. Ningún `float` se
-  guarda en el motor, el exchange, el estado del núcleo, el registro de eventos ni las cuentas.
-- **Determinista.** La misma configuración, semilla y compilación dan el mismo hash del registro de eventos, bit a
-  bit. Cada agente usa su propio flujo aleatorio derivado con SHA-256.
-- **Semántica tipo Binance spot.** Órdenes límite, de mercado, stop, IOC/FOK, post-only, prevención de
-  autoejecución, comisiones maker/taker y filtros de `exchangeInfo`.
-- **Extensible sin tocar el núcleo.** Los tipos de agente nuevos se registran desde tu propio crate.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.png">
+    <img src="docs/assets/hero-light.png" alt="Diez minutos del modelo de referencia el 21 de septiembre de 2026 desde las 12:00 UTC: el mid spot simulado sigue al perpetuo real de BTCUSDT, y un detalle muestra cómo el mejor bid y ask simulados siguen con retraso un movimiento rápido del perpetuo" width="100%">
+  </picture>
+  <br>
+  <sub>El modelo de referencia en su ventana real de referencia. El perpetuo es la única entrada exógena de precio;
+  el libro spot lo generan 365 agentes. Dibujada por <a href="scripts/figures/hero.py"><code>scripts/figures/hero.py</code></a>
+  a partir de una corrida cuyo hash figura en la <a href="docs/MODEL-CARD.md#2-reproduction">ficha del modelo</a>.</sub>
+</p>
+
+## Por qué
+
+Un backtest sobre datos históricos no puede responder a «¿qué habría hecho el mercado si mis órdenes hubieran
+estado ahí?». MarketLab simula el mercado: un exchange con reglas de emparejamiento reales, latencia y comisiones, y
+una población de agentes cuya interacción produce el precio, el spread, la profundidad y el volumen, de modo que las
+estrategias se prueban en un mercado que reacciona a ellas. Cada corrida es una función pura de la configuración y
+la semilla, y registra un hash que lo demuestra.
+
+## Características
+
+- **Todo entero.** Precios en ticks, cantidades en lotes y tiempo en nanosegundos, siempre enteros; ningún `float`
+  se guarda en el motor, el exchange, el estado del núcleo, el registro de eventos ni las cuentas.
+- **Determinista y auditable.** La misma configuración, semilla y compilación dan el mismo `log_hash` y
+  `economic_hash`, bit a bit. Cada agente usa su propio flujo aleatorio derivado con SHA-256, así que añadir un agente
+  no cambia a los demás.
+- **Semántica tipo Binance spot.** Órdenes límite, de mercado, stop y stop-limit, IOC/FOK, post-only, modos de
+  prevención de autoejecución, modificación, comisiones maker/taker y filtros de `exchangeInfo`.
+- **Fricciones realistas.** Distribuciones de latencia de entrada y salida por agente, conflación L1,
+  suscripciones L2 y de operaciones.
+- **Un modelo de referencia calibrado.** C99H1: 365 agentes impulsados por la réplica del perpetuo BTCUSDT, con una
+  [ficha del modelo](docs/MODEL-CARD.md) que dice dónde es válido y dónde no.
+- **Extensible sin tocar el núcleo.** Los tipos de agente nuevos se registran desde tu propio crate
+  ([`examples/custom-agent`](examples/custom-agent)).
+- **Observable.** Cada corrida escribe el registro de eventos, las operaciones, muestras del mercado por segundo,
+  saldos finales y un manifiesto, en Parquet y JSON legibles con pandas, polars, DuckDB o cualquier lector Arrow.
 
 ## Inicio rápido
 
-Necesitas Rust 1.88 o superior ([rustup.rs](https://rustup.rs)). El repositorio incluye configuraciones y datos
-sintéticos.
+Necesitas Rust 1.88 o superior ([rustup.rs](https://rustup.rs)). El repositorio incluye sus configuraciones y un
+conjunto de datos sintético; no hace falta nada más.
 
 ```sh
 git clone https://github.com/OWNER/marketlab && cd marketlab
 cargo build --release
-./target/release/marketlab sim run --config configs/sim/default.yaml --duration 30s --seed 1 --out runs
+./target/release/marketlab sim run --config configs/sim/default.yaml --duration 30s --seed 1
 ```
 
-Salida real:
+Salida esperada (el nombre del directorio lleva la hora; el factor de velocidad depende de la máquina):
 
 ```text
 effective options: seed 1 (--seed), duration 30000000000 ns (--duration), mode fast (run.mode of the YAML)
-run directory: runs/20261106T003604044834-1-bbde6e37
-speed factor: 180.0x (simulated time / wall time)
+run directory: runs/20261107T084933544944-1-2dccc888
+speed factor: 205.1x (simulated time / wall time)
 ```
 
-El directorio de la ejecución contiene `events-*.parquet` (registro de eventos), `trades.parquet`,
-`market_samples.parquet`, `final_balances.parquet` y `manifest.json`, que incluye `log_hash`
-(`13cca499...12da115` en este ejemplo) y `economic_hash`. Repetir con la misma semilla da el mismo hash.
+El directorio de la corrida contiene `events-*.parquet` (el registro de eventos en trozos de 10.000 eventos),
+`trades.parquet`, `market_samples.parquet`, `final_balances.parquet` y `manifest.json`. Los hashes del manifiesto
+son los mismos en cada corrida con esta semilla:
 
-Modelo de referencia C99H1 (365 agentes, guiado por un feed de futuros perpetuos) con el perpetuo sintético
-incluido:
+```text
+$ grep -E '"(log_hash|economic_hash|event_count)"' runs/*/manifest.json
+  "economic_hash": "0ca0919128bba83f23c7fb59d4dc8dd38875e894a35c48b614a2a368dc008881",
+  "event_count": 229506,
+  "log_hash": "13cca49950a22ce2c25843853aa2ff0f70fa0e55868cde23b1af799cc12da115",
+```
+
+Después, el modelo de referencia sobre el perpetuo sintético incluido (10 segundos simulados, alrededor de un millón
+de eventos):
 
 ```sh
 ./target/release/marketlab sim run --config configs/c99h1/c99h1.yaml \
-    --replay-dir data/synthetic-perp --duration 10s --seed 1 --out runs
+    --replay-dir data/synthetic-perp --duration 10s --seed 1
 ```
 
-## Escribe tu propio agente
+`marketlab sim run --help` lista todas las opciones; `--event-log hash-only` conserva el hash sin escribir los
+ficheros de eventos, y es más rápido. Los ficheros de salida se describen en
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#outputs) (la documentación técnica está en inglés); los precios están en
+ticks y las cantidades en lotes (0,01 USDT y 0,00001 BTC con el fichero de símbolo BTCUSDT incluido).
 
-Un agente implementa `AgentLogic` (callbacks `on_start`, `on_timer`, `on_l1`, `on_trade`,
-`on_execution_report`...) y actúa mediante `Ctx` (`subscribe`, `set_timer`, `submit`, `cancel`). Se registra con
-`AgentRegistry::register` y se usa como `type:` en el YAML. El tutorial completo y probado está en
-[`examples/custom-agent`](examples/custom-agent) y explicado en [docs/EXTENDING.md](docs/EXTENDING.md) (en inglés):
+## Arquitectura
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/architecture-dark.svg">
+    <img src="docs/assets/architecture-light.svg" alt="Arquitectura: el núcleo de eventos discretos está entre el exchange y los agentes, recibe las operaciones del perpetuo reproducido y escribe cada evento en el directorio de la corrida" width="100%">
+  </picture>
+</p>
+
+Los agentes nunca tocan el exchange: cada acción es un mensaje que el núcleo entrega tras una latencia simulada, y
+cada informe o actualización de mercado vuelve por el mismo camino. El workspace se divide en crates pequeños:
+
+| Crate | Función |
+|---|---|
+| `marketlab-core` | motor de emparejamiento, exchange (cuentas, bloqueos, comisiones, validación), núcleo de eventos, registro de eventos, flujos aleatorios |
+| `marketlab-config` | lector estricto de YAML con conversiones decimales exactas y errores con ruta |
+| `marketlab-agents`, `-agents-mm`, `-agents-resting` | agentes incluidos y procesos de valor fundamental |
+| `marketlab-host` | registro de agentes, sidecar de comportamientos, bucle de ejecución y escritura de la corrida |
+| `marketlab-c99h1` | comportamientos del modelo de referencia |
+| `marketlab-cli` | el binario `marketlab` |
+
+Los detalles, incluidos el flujo de eventos y los hashes, están en [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+### Escribe tu propio agente
+
+Un agente implementa `AgentLogic`; el núcleo llama a sus callbacks (`on_start`, `on_timer`, `on_l1`, `on_trade`,
+`on_execution_report`...) y el agente responde con acciones mediante `Ctx`. Una línea registra el tipo, y el YAML lo
+usa por su nombre:
+
+```rust
+fn main() -> anyhow::Result<()> {
+    let mut registry = marketlab_host::AgentRegistry::new();
+    marketlab_example_custom_agent::register(&mut registry)?;
+    marketlab_host::cli::main_with(registry)
+}
+```
 
 ```sh
 cargo run --release -p marketlab-example-custom-agent -- \
-    sim run --config configs/examples/custom-agent.yaml --duration 20s --seed 1 --out runs
+    sim run --config configs/examples/custom-agent.yaml --duration 20s --seed 1
 ```
 
-## Modelo de referencia y datos
+El tutorial completo y probado es [`examples/custom-agent`](examples/custom-agent); los pasos están en
+[docs/EXTENDING.md](docs/EXTENDING.md).
 
-C99H1 es una población calibrada en el prototipo de Python. Frente al prototipo, el motor de Rust es **exacto** a
-nivel de motor y de agentes (17.384 llamadas al exchange reproducidas sin discrepancias; 25/25 casos de referencia)
-y **estadísticamente equivalente** en ejecuciones completas (por ejemplo, descubrimiento de precio beta(1 s) 0,443
-[0,428; 0,455]). Los datos incluidos (`data/synthetic-perp`) son **100 % sintéticos**: ilustran el funcionamiento,
-no reproducen las estadísticas calibradas. Para usar datos reales de `aggTrades` de Binance USD-M, consulta la
-sección "Data" del [README en inglés](README.md#data) y respeta los términos de uso de Binance; no se redistribuyen
-datos de Binance. Los insumos del modelo (`configs/c99h1/inputs`, `configs/sim/inputs`) son estadísticas derivadas de capturas L2 de Binance spot (BTCUSDT), sin precios ni marcas de tiempo; incluyen además unas 250.000 observaciones por evento (tamaño, duración y censura de órdenes en reposo). Su redistribución está sujeta a la revisión del propietario de los términos de Binance.
+## Modelo de referencia v1.0
+
+La versión 1.0 incluye **C99H1 sin cambiar ningún parámetro**: una calibración formal pre-registrada
+([docs/CALIBRATION.md](docs/CALIBRATION.md)) no encontró un candidato mejor. El motor reproduce el prototipo de
+investigación en Python de forma exacta por componente y estadística en corridas completas:
+
+| Nivel | Resultado |
+|---|---|
+| Motor de emparejamiento y exchange | 17.384 llamadas al exchange grabadas reproducidas sin discrepancias; 25/25 casos de referencia |
+| Agentes | reproducción callback a callback de corridas grabadas del prototipo con sorteos guionizados (más de un millón de callbacks): idéntica |
+| Corridas completas, 8 ventanas reales de 6 h × 3 conjuntos de semillas | 18 de 21 hechos estilizados dentro de banda, con el mismo conjunto de fallos que el prototipo; transmisión beta(1 s) 0,443 [0,428; 0,455]; curva de impacto 7/7 dentro del intervalo del prototipo; comprobaciones por ventana 158/160 y 14/16 (veredicto pre-registrado: aprobado parcial) |
+| Frente a datos reales | transmisión beta(1 s) 0,44 frente a 0,76; libro unas 8 veces más fino a 5 pb; costes taker unas 6–11 veces más bajos; sin desenganche del perpetuo en 24 h, con desenganche en varios días |
+| Determinismo | corridas de referencia reproducidas bit a bit desde este repositorio (`log_hash` `b16cd9a7…0bb3` en 10 minutos de la ventana de referencia) |
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/passthrough-dark.png">
+    <img src="docs/assets/passthrough-light.png" alt="Transmisión de los movimientos del perpetuo al precio spot a 1, 10 y 60 segundos: modelo 0,44, 0,84 y 0,95; real 0,76, 0,92 y 0,98" width="560">
+  </picture>
+</p>
+
+**Dominio de validez.** Sirve para **ordenar y comparar estrategias simples de 1–60 s** en ventanas de hasta un día
+(comprobado en ventanas de 6 h, donde el orden de tres estrategias simples coincidió con el real en 4 de 4 ventanas;
+hasta un día con más cautela), para la mecánica de la creación de mercado a un tick y para estudios de
+microestructura de BTCUSDT spot en el régimen de sus ventanas de referencia (21–28 de septiembre de 2026). **No
+sirve** para P&L absoluto, el coste de órdenes grandes, lead-lag por debajo de unos 400 ms, escenarios de estrés,
+horizontes de varios días ni otros activos. La [ficha del modelo](docs/MODEL-CARD.md) da la evidencia de cada
+afirmación y los comandos para reproducir los hashes de referencia.
+
+### Datos
+
+`data/synthetic-perp/` es un fichero **100 % sintético** con la forma de un zip diario de `aggTrades` de Binance
+USD-M: las corridas con él ejercitan todos los mecanismos, pero no reproducen las estadísticas calibradas. No se
+redistribuyen datos reales del perpetuo; [`scripts/download_aggtrades.sh`](scripts/download_aggtrades.sh) descarga
+ficheros diarios del archivo público de Binance y verifica sus sumas (los datos de Binance están sujetos a sus
+términos de uso). Los insumos del modelo en `configs/c99h1/inputs` y `configs/sim/inputs` son estadísticas derivadas
+de capturas L2 de Binance spot (BTCUSDT), sin precios ni marcas de tiempo: rejillas de cuantiles agregadas de tamaños
+y desplazamientos de órdenes y, en `event_inputs.json.gz` y `resting_inputs.json.gz`, estadísticas de colas por
+tramos y unas 250.000 observaciones por evento de tamaño, duración y censura de órdenes en reposo. `intensity.json`
+es sintético. La redistribución de estos insumos derivados está sujeta a la revisión del propietario de los términos
+de Binance.
 
 ## Rendimiento
 
-Un solo núcleo (Intel Xeon Platinum 8581C a 2,1 GHz, máquina compartida): configuración por defecto unas 177
-veces el tiempo real; modelo de referencia entre 12 y 15 veces con registro completo y unas 17 veces con
-`--event-log hash-only`. Detalles en [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
+Cada simulación usa un núcleo; las corridas independientes (semillas, configuraciones) se paralelizan en procesos.
+Medido con la compilación release de este repositorio en un Intel Xeon Platinum 8581C a 2,10 GHz (máquina virtual
+en la nube, un núcleo por corrida, `nice 19`, máquina poco cargada), semilla 1. Factor de velocidad = tiempo simulado
+/ tiempo de pared:
+
+| Configuración | Simulado | Registro de eventos | Eventos | Factor |
+|---|---|---|---:|---:|
+| `configs/sim/default.yaml` (235 agentes) | 2 min | parquet | 948.946 | 215–226× |
+| `configs/sim/heavy-synthetic.yaml` | 2 min | parquet | 4.082.391 | 40× |
+| `configs/c99h1/c99h1.yaml`, perpetuo sintético (365 agentes) | 10 min | parquet | 57.293.809 | 17× |
+| ídem | 10 min | hash-only | 57.293.809 | 27× |
+| `configs/c99h1/c99h1-20260921T12Z.yaml`, perpetuo real | 10 min / 1 h | hash-only | 60,4 M / 302,6 M | 25× / 30× |
+
+**Frente al prototipo de investigación en Python** (no forma parte de este repositorio), medido en la misma máquina
+con el registro de eventos completo: el modelo de referencia corrió a 14,3–15,1 veces el tiempo real en Rust frente
+a 0,41 en Python, **unas 36 veces más rápido**; las configuraciones sintéticas más ligeras, entre 14 y 24 veces más
+rápidas. El registro de eventos es el mayor coste individual; de ahí `--event-log hash-only`. Método y salvedades:
+[docs/PERFORMANCE.md](docs/PERFORMANCE.md).
+
+## Documentación
+
+| Guía (en inglés) | Contenido |
+|---|---|
+| [Arquitectura](docs/ARCHITECTURE.md) | crates, flujo de eventos, registro de eventos, hashes, salidas |
+| [Escribir un agente](docs/EXTENDING.md) | la API de agentes y el tutorial del agente propio |
+| [Configuración](docs/CONFIGURATION.md) | el YAML de simulación, perfiles de latencia, datos de réplica |
+| [Modelo de referencia](docs/MODEL-C99H1.md) | la población C99H1 y sus comportamientos |
+| [Ficha del modelo](docs/MODEL-CARD.md) | identidad de la v1.0, hashes de referencia, dominio de validez |
+| [Calibración](docs/CALIBRATION.md) | el estudio de calibración pre-registrado y su bibliografía |
+| [Rendimiento](docs/PERFORMANCE.md) | mediciones, perfil, modos del registro de eventos |
+| [Cambios](CHANGELOG.md) · [Contribuir](CONTRIBUTING.md) | notas de versión; compilación, tests y reglas de determinismo |
+
+La referencia de la API se genera en local con `cargo doc --workspace --no-deps --open`.
 
 ## Hoja de ruta
 
-Aún no implementado: panel web en vivo con simulación continua y botones para inyectar eventos (barridos, órdenes
-gigantes), para lo que ya existen `Kernel::run(until_ns)` y `Kernel::schedule_external`; puntos de control del
-estado, bindings de Python, más modelos de referencia y benchmarks con criterion.
+- **v1.1: validez en alta frecuencia e impacto de órdenes.** Ampliar el dominio de validez a horizontes de 1 ms–10 s
+  (la respuesta al perpetuo dentro del mismo segundo, que el modelo 1.0 no reproduce: su mid tarda unos 390 ms en
+  recorrer la mitad de un salto del perpetuo, frente a menos de 100 ms en la realidad) y al impacto de las órdenes
+  del propio usuario, también las grandes.
+- Un panel en vivo con simulación continua e inyección de eventos (ya existen `Kernel::run(until_ns)` y
+  `Kernel::schedule_external`; faltan una API de avance a nivel de host y salidas en vivo).
+- Puntos de control del estado de la simulación, bindings de Python, más modelos de referencia y benchmarks con
+  criterion.
 
-## Contribuir y licencia
+## Citar
 
-Lee [CONTRIBUTING.md](CONTRIBUTING.md). Para citar el proyecto, usa [`CITATION.cff`](CITATION.cff).
+Si usas MarketLab en un trabajo académico, cítalo; [`CITATION.cff`](CITATION.cff) tiene los metadatos (GitHub
+muestra un botón «Cite this repository»).
 
-Licencia: Apache-2.0 ([LICENSE-APACHE](LICENSE-APACHE)) o MIT ([LICENSE-MIT](LICENSE-MIT)), a tu elección.
+```bibtex
+@software{gomezamat2026marketlab,
+  author  = {G{\'o}mez Amat, Ra{\'u}l},
+  title   = {{MarketLab}: a deterministic market microstructure laboratory},
+  year    = {2026},
+  version = {1.0.0},
+  note    = {Software of a bachelor's thesis, Universidad de Le{\'o}n}
+}
+```
+
+## Licencia
+
+MarketLab es **de código disponible para uso no comercial**. El código se publica bajo la
+[PolyForm Noncommercial License 1.0.0](LICENSE); la documentación y las figuras, bajo
+[CC BY-NC 4.0](LICENSE-DOCS). Las contribuciones se aceptan bajo los mismos términos (ver
+[CONTRIBUTING.md](CONTRIBUTING.md#licence)). Licencia comercial disponible a petición: raulgomezamat@gmail.com.
+
+El simulador es un laboratorio de investigación, no un predictor de mercado: su salida es simulada y nada de esto es
+asesoramiento financiero.
+
+## Agradecimientos
+
+Los datos de operaciones del perpetuo proceden del archivo público de datos de Binance, y los del libro spot, de los
+flujos públicos de datos de mercado de Binance. MarketLab se apoya en el ecosistema de Rust, en particular los crates
+de Apache Arrow y Parquet, `rand`, `serde`, `clap` y `sha2`. Los métodos de calibración siguen la bibliografía citada
+en [docs/CALIBRATION.md](docs/CALIBRATION.md#references).
+
+## Autor
+
+Raúl Gómez Amat · raulgomezamat@gmail.com

@@ -3,12 +3,27 @@
 All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
-adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Until 1.0, minor versions may
-contain breaking changes to the Rust API and to the configuration format.
+adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.0.0] - 2026-11-07
+
+First stable release. The reference model C99H1 is frozen with every parameter unchanged
+([docs/MODEL-CARD.md](docs/MODEL-CARD.md)).
+
+### Added
+- `docs/MODEL-CARD.md`: model card of the reference model (identity, reference hashes, domain of validity, what it
+  can and cannot be used for).
+- `docs/CALIBRATION.md`: the pre-registered formal calibration of the reference model, its results and references.
+- `configs/c99h1/c99h1-20260921T12Z.yaml`: the reference model on its real reference window (21 September 2026, 12Z),
+  with the perpetual file and the intensity file pinned by sha256; reproduces the published reference hashes.
+- `scripts/make_intensity.py`: builds the intensity-coupling file of a replay window from aggTrades zips.
+- `scripts/figures/`: scripts that generate the README figures and diagrams (`docs/assets/`).
 
 ### Changed
+- Licence: the code is now under the PolyForm Noncommercial License 1.0.0 and the documentation and figures under
+  CC BY-NC 4.0 (previously MIT OR Apache-2.0). Commercial licensing is available on request.
+- README rewritten (English and Spanish); the performance comparison with the Python prototype now quotes the
+  same-machine measurement (about 36x on the reference model) instead of a figure that mixed two set-ups.
 - `marketlab sim run`: `--seed`, `--duration`, `--mode` and `--speed` are now optional and default to the `run`
   section of the YAML (they used to default to 42, 6h, fast and 1.0 and silently override it). Given options
   still override. The effective values are printed when the run starts. A run without these flags can therefore
