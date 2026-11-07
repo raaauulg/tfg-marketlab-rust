@@ -24,15 +24,15 @@ Read [ARCHITECTURE.md](ARCHITECTURE.md) first if you want the big picture, and
 
 ```toml
 [dependencies]
-marketlab-core = { git = "https://github.com/OWNER/marketlab" }
-marketlab-host = { git = "https://github.com/OWNER/marketlab" }
+marketlab-core = { git = "https://github.com/raaauulg/tfg-marketlab-rust" }
+marketlab-host = { git = "https://github.com/raaauulg/tfg-marketlab-rust" }
 anyhow = "1"
 serde_json = "1"
 rand = "0.9"
 rand_xoshiro = "0.7"
 ```
 
-(Replace `OWNER` with the real repository path. The example lives inside this workspace and uses `workspace = true` and path dependencies instead.)
+(The example lives inside this workspace and uses `workspace = true` and path dependencies instead.)
 
 ## Step 1: the parameters
 

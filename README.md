@@ -8,6 +8,7 @@
 **A deterministic market microstructure laboratory in Rust: a Binance-like spot exchange whose prices are generated
 by interacting agents, with a validated reference model of BTCUSDT.**
 
+[![CI](https://github.com/raaauulg/tfg-marketlab-rust/actions/workflows/ci.yml/badge.svg)](https://github.com/raaauulg/tfg-marketlab-rust/actions/workflows/ci.yml)
 [![License: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-blue.svg)](LICENSE)
 [![Version 1.0.0](https://img.shields.io/badge/version-1.0.0-informational.svg)](CHANGELOG.md)
 [![MSRV 1.88](https://img.shields.io/badge/rustc-1.88%2B-orange.svg)](Cargo.toml)
@@ -63,7 +64,7 @@ You need a Rust toolchain, 1.88 or newer ([rustup.rs](https://rustup.rs)). The r
 and a synthetic data set, so nothing else is required.
 
 ```sh
-git clone https://github.com/OWNER/marketlab && cd marketlab
+git clone https://github.com/raaauulg/tfg-marketlab-rust && cd tfg-marketlab-rust
 cargo build --release
 ./target/release/marketlab sim run --config configs/sim/default.yaml --duration 30s --seed 1
 ```
@@ -243,6 +244,7 @@ a "Cite this repository" button).
   title   = {{MarketLab}: a deterministic market microstructure laboratory},
   year    = {2026},
   version = {1.0.0},
+  url     = {https://github.com/raaauulg/tfg-marketlab-rust},
   note    = {Software of a bachelor's thesis, Universidad de Le{\'o}n}
 }
 ```
