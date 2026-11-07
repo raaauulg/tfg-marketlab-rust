@@ -6,7 +6,7 @@
 </picture>
 
 **Un laboratorio determinista de microestructura de mercado en Rust: un exchange spot tipo Binance cuyos precios
-generan agentes que interactúan, con un modelo de referencia calibrado de BTCUSDT.**
+generan agentes que interactúan, con un modelo de referencia validado de BTCUSDT.**
 
 [![Licencia: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-blue.svg)](LICENSE)
 [![Versión 1.0.0](https://img.shields.io/badge/version-1.0.0-informational.svg)](CHANGELOG.md)
@@ -49,7 +49,7 @@ semilla y la compilación, y registra un hash que lo demuestra.
   prevención de autoejecución, modificación, comisiones maker/taker y filtros de `exchangeInfo`.
 - **Fricciones de mercado.** Distribuciones de latencia de entrada y salida por agente, conflación L1,
   suscripciones L2 y de operaciones.
-- **Un modelo de referencia calibrado.** C99H1: 365 agentes impulsados por la réplica del perpetuo BTCUSDT, con una
+- **Un modelo de referencia validado.** C99H1: 365 agentes impulsados por la réplica del perpetuo BTCUSDT, con una
   [ficha del modelo](docs/MODEL-CARD.md) que dice dónde es válido y dónde no.
 - **Extensible sin tocar el núcleo.** Los tipos de agente nuevos se registran desde tu propio crate
   ([`examples/custom-agent`](examples/custom-agent)).
@@ -178,7 +178,7 @@ afirmación y los comandos para reproducir los hashes de referencia.
 ### Datos
 
 `data/synthetic-perp/` es un fichero **100 % sintético** con la forma de un zip diario de `aggTrades` de Binance
-USD-M: las corridas con él ejercitan todos los mecanismos, pero no reproducen las estadísticas calibradas. No se
+USD-M: las corridas con él ejercitan todos los mecanismos, pero no reproducen las estadísticas del mercado real. No se
 redistribuyen datos reales del perpetuo; [`scripts/download_aggtrades.sh`](scripts/download_aggtrades.sh) descarga
 ficheros diarios del archivo público de Binance y verifica sus sumas (los datos de Binance están sujetos a sus
 términos de uso). Los insumos del modelo en `configs/c99h1/inputs` y `configs/sim/inputs` son estadísticas derivadas

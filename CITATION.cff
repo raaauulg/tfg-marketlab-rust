@@ -8,7 +8,7 @@ license: PolyForm-Noncommercial-1.0.0
 abstract: >-
   MarketLab is a market microstructure laboratory: a Binance-spot-like simulated exchange (integer
   ticks, lots and nanoseconds, accounts, fees, latency, deterministic event kernel) populated by
-  heterogeneous agents that generate prices endogenously, with a calibrated reference model of the
+  heterogeneous agents that generate prices endogenously, with a validated reference model of the
   BTCUSDT spot market driven by a replayed perpetual-futures feed.
 keywords:
   - market microstructure

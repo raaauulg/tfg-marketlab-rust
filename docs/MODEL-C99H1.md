@@ -116,7 +116,7 @@ These full-run comparisons used real perpetual data windows, which are **not** r
 - **The bundled data are synthetic.** `data/synthetic-perp` is a generated random walk with the *shape* of a
   Binance `aggTrades` file, and `configs/c99h1/inputs/intensity.json` is derived from it. Runs with the bundled
   files exercise every mechanism of the model (feeds, behaviours, latency, fees) but do **not** reproduce the
-  calibrated statistics above; those need real perpetual data (see the README, section "Data").
+  real-market statistics above; those need real perpetual data (see the README, section "Data").
 - The calibration targets one symbol (BTCUSDT) and one market regime; it has not been tested elsewhere.
 - In the stylised-fact comparison the Rust engine fails exactly the same facts as the prototype; the per-window
   checks are a partial pass.

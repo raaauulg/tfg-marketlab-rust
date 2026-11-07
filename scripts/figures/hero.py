@@ -14,7 +14,7 @@ docs/assets/hero-{light,dark}.png from scratch (about half a minute of simulatio
 
 The run has log_hash b16cd9a7...0bb3 (see docs/MODEL-CARD.md). Left panel: one-second simulated mid and the real
 perpetual, shifted by the median spot-perpetual difference of the window. Right panel: the largest one-second
-perpetual move of the window, with the simulated best bid and ask as they changed (l1_changes.parquet).
+perpetual move of the window, with the simulated mid at every top-of-book change (l1_changes.parquet).
 
 Requires matplotlib and pyarrow (scripts/figures/requirements.txt).
 """
@@ -135,17 +135,17 @@ def main() -> None:
         ax1.set_title("Simulated spot follows the replayed perpetual", color=c["fg"], loc="left", fontsize=11.5,
                       fontweight="bold")
         ax1.legend(handles=[ax1.lines[1], ax1.lines[0]],
-                   labels=["simulated spot: mid each second (left), best bid and ask (right)",
+                   labels=["simulated spot mid",
                            "real BTCUSDT perpetual prints, shifted by the median basis"],
                    loc="upper left", frameon=False, fontsize=9, labelcolor=c["fg"])
 
         ax2.step(zpt, zpp, where="post", color=c["perp"], lw=1.2, label="perpetual prints")
-        ax2.fill_between(zt, zb, za, step="post", color=c["sim"], alpha=0.25, lw=0)
-        ax2.step(zt, zb, where="post", color=c["sim"], lw=1.6, label="simulated best bid / ask (1-tick spread)")
-        ax2.step(zt, za, where="post", color=c["sim"], lw=1.6)
+        zm = [(b + x) / 2 for b, x in zip(zb, za)]
+        ax2.step(zt, zm, where="post", color=c["sim"], lw=1.8, label="simulated mid")
+        ax2.legend(loc="lower right", frameon=False, fontsize=8.5, labelcolor=c["fg"])
         ax2.set_xlim(z0, z1)
         ax2.set_xlabel("seconds after 12:00 UTC", color=c["muted"])
-        ax2.set_title(f"Zoom: {a.zoom_s:.0f} s around a fast move", color=c["fg"], loc="left",
+        ax2.set_title(f"Zoom: {a.zoom_s:.0f} s, spread 1 tick", color=c["fg"], loc="left",
                       fontsize=11.5, fontweight="bold")
 
         fig.text(0.01, 0.01, "MarketLab 1.0, reference model C99H1, seed 103. The perpetual is the only exogenous "

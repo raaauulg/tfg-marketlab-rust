@@ -225,7 +225,10 @@ no calibrated candidate could be adopted. The validation was run anyway with θ�
 candidate with the lowest confirmation J whose only violation is the post-only margin), as an informative analysis.
 
 <p align="center">
-  <img src="assets/calibration-validation-z.svg" alt="Mean standardised error per moment on the 37 validation blocks, C99H1 and the candidate θ̂" width="820">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/calibration-validation-z-dark.svg">
+    <img src="assets/calibration-validation-z-light.svg" alt="Mean standardised error per moment on the 37 validation blocks, C99H1 and the candidate θ̂" width="820">
+  </picture>
 </p>
 
 **Validation blocks** (6 to 15 October; 37 blocks × 1 h, seed 7300 + i, θ̂ and C99H1 with the same seed):

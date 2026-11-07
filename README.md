@@ -6,7 +6,7 @@
 </picture>
 
 **A deterministic market microstructure laboratory in Rust: a Binance-like spot exchange whose prices are generated
-by interacting agents, with a calibrated reference model of BTCUSDT.**
+by interacting agents, with a validated reference model of BTCUSDT.**
 
 [![License: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-blue.svg)](LICENSE)
 [![Version 1.0.0](https://img.shields.io/badge/version-1.0.0-informational.svg)](CHANGELOG.md)
@@ -50,7 +50,7 @@ hash that shows it.
   prevention modes, amend, maker/taker fees and the symbol filters of `exchangeInfo`.
 - **Market frictions.** Per-agent inbound and outbound latency distributions, L1 conflation, L2 and trade
   subscriptions.
-- **A calibrated reference model.** C99H1: 365 agents driven by a replayed BTCUSDT perpetual, with a
+- **A validated reference model.** C99H1: 365 agents driven by a replayed BTCUSDT perpetual, with a
   [model card](docs/MODEL-CARD.md) that states where it is valid and where it is not.
 - **Extensible without touching the core.** New agent types are registered from your own crate
   ([`examples/custom-agent`](examples/custom-agent)).
@@ -178,7 +178,7 @@ hashes.
 ### Data
 
 `data/synthetic-perp/` is a **100 % synthetic** file with the shape of a Binance USD-M `aggTrades` daily zip: runs on
-it exercise every mechanism but do not reproduce the calibrated statistics. Real perpetual data are not
+it exercise every mechanism but do not reproduce the real-market statistics. Real perpetual data are not
 redistributed; [`scripts/download_aggtrades.sh`](scripts/download_aggtrades.sh) fetches daily files from the public
 Binance archive and verifies their checksums (Binance data are subject to Binance's terms of use). The model inputs
 under `configs/c99h1/inputs` and `configs/sim/inputs` are statistics derived from Binance spot L2 captures of

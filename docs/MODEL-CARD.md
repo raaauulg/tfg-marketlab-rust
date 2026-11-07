@@ -1,6 +1,6 @@
 # Model card: MarketLab 1.0 reference model (C99H1)
 
-Version 1.0 of MarketLab ships one calibrated reference model, **C99H1, with every parameter unchanged**, running on
+Version 1.0 of MarketLab ships one reference model (designed by hand and validated against real data; the formal calibration in docs/CALIBRATION.md found no better candidate), **C99H1, with every parameter unchanged**, running on
 the validated Rust engine. This card says what it is, how to reproduce it, what it has been checked against and,
 above all, what it can and cannot be used for. Every number comes from a recorded run or measurement of the project;
 "(derived)" marks arithmetic on copied numbers. The population and its behaviours are described in

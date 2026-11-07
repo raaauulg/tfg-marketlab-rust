@@ -2,7 +2,7 @@
 """Draw the reference-model figures from the published numbers in scripts/figures/data/.
 
   docs/assets/passthrough-{light,dark}.png   pass-through of perpetual moves into the spot price, model vs real
-  docs/assets/calibration-validation-z.svg   mean standardised error per moment on the validation blocks
+  docs/assets/calibration-validation-z-{light,dark}.svg   mean standardised error per moment on the validation blocks
 
 The numbers are copied from docs/MODEL-CARD.md and docs/CALIBRATION.md (each CSV names its source).
 Requires matplotlib (scripts/figures/requirements.txt). Run from the repository root:
@@ -81,32 +81,31 @@ def passthrough() -> None:
 
 def validation_z() -> None:
     r = rows("validation_z.csv")[::-1]
-    c = THEMES["light"]
     names = [x["moment"] for x in r]
     a = [float(x["c99h1"]) for x in r]
     b = [float(x["theta_hat"]) for x in r]
-    fig, ax = plt.subplots(figsize=(8.2, 5.6))
-    fig.patch.set_facecolor(c["bg"])
-    style(ax, c)
-    ax.grid(True, axis="x", color=c["grid"], lw=0.8)
-    ys = range(len(names))
-    hgt = 0.38
-    ax.barh([y + hgt / 2 + 0.01 for y in ys], a, hgt, color=c["s1"], label="C99H1 (MarketLab 1.0)")
-    ax.barh([y - hgt / 2 - 0.01 for y in ys], b, hgt, color=c["s2"], label="calibration candidate θ̂ (not released)")
-    ax.axvline(0, color=c["fg"], lw=0.8)
-    for v in (-2, 2):
-        ax.axvline(v, color=c["muted"], lw=0.8, ls=(0, (3, 3)))
-    ax.set_yticks(list(ys), names, fontsize=9)
-    ax.set_xlabel("mean z = (simulated − real) / between-block sd of the real moment", color=c["muted"])
-    ax.set_title("Out-of-sample error per moment, 37 one-hour blocks (6–15 Oct 2026)", color=c["fg"], loc="left",
-                 fontsize=11, fontweight="bold")
-    ax.legend(loc="lower left", frameon=False, fontsize=9, labelcolor=c["fg"])
-    fig.tight_layout()
-    plt.rcParams["svg.fonttype"] = "path"
-    path = OUT / "calibration-validation-z.svg"
-    fig.savefig(path, facecolor=c["bg"], metadata={"Date": None, "Creator": None})
-    plt.close(fig)
-    print(path)
+    for theme, c in THEMES.items():
+        fig, ax = plt.subplots(figsize=(8.2, 5.6))
+        fig.patch.set_facecolor(c["bg"])
+        style(ax, c)
+        ax.grid(True, axis="x", color=c["grid"], lw=0.8)
+        ys = range(len(names))
+        hgt = 0.38
+        ax.barh([y + hgt / 2 + 0.01 for y in ys], a, hgt, color=c["s1"], label="C99H1 (MarketLab 1.0)")
+        ax.barh([y - hgt / 2 - 0.01 for y in ys], b, hgt, color=c["s2"], label="calibration candidate θ̂ (not released)")
+        ax.axvline(0, color=c["fg"], lw=0.8)
+        for v in (-2, 2):
+            ax.axvline(v, color=c["muted"], lw=0.8, ls=(0, (3, 3)))
+        ax.set_yticks(list(ys), names, fontsize=9, color=c["fg"])
+        ax.set_xlabel("mean z = (simulated − real) / between-block sd of the real moment", color=c["muted"])
+        ax.set_title("Out-of-sample error per moment, 37 one-hour blocks (6–15 Oct 2026)", color=c["fg"], loc="left",
+                     fontsize=11, fontweight="bold")
+        ax.legend(loc="lower left", frameon=False, fontsize=9, labelcolor=c["fg"])
+        fig.tight_layout()
+        path = OUT / f"calibration-validation-z-{theme}.svg"
+        fig.savefig(path, facecolor=c["bg"], metadata={"Date": None, "Creator": None})
+        plt.close(fig)
+        print(path)
 
 
 def main() -> None:
