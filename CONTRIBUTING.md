@@ -62,6 +62,8 @@ commit. Update `CHANGELOG.md` under `[Unreleased]` for user-visible changes.
 
 ## Licence
 
-Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in this project
-by you, as defined in the Apache-2.0 license, shall be dual licensed as MIT OR Apache-2.0, without any
-additional terms or conditions.
+MarketLab is source-available under the PolyForm Noncommercial License 1.0.0 (code, [LICENSE](LICENSE)) and
+CC BY-NC 4.0 (documentation and figures, [LICENSE-DOCS](LICENSE-DOCS)). By submitting a contribution you agree that
+it is licensed under the same terms as the files it changes, and that the copyright holder may also offer it under
+a commercial licence, as for the rest of the project. If you cannot agree to this, please open an issue before
+writing code.

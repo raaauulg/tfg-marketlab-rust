@@ -1,0 +1,15 @@
+Copyright (c) 2026 Raúl Gómez Amat <raulgomezamat@gmail.com>
+
+The documentation of MarketLab (README.md, README.es.md, CHANGELOG.md, CONTRIBUTING.md and the files under
+docs/, including the figures and diagrams under docs/assets/) is licensed under the Creative Commons
+Attribution-NonCommercial 4.0 International License (CC BY-NC 4.0).
+
+Legal code: https://creativecommons.org/licenses/by-nc/4.0/legalcode
+Summary:    https://creativecommons.org/licenses/by-nc/4.0/
+
+Attribution: "MarketLab, by Raúl Gómez Amat", with a link to the repository and to the license.
+
+The source code, including the scripts that generate the figures (scripts/), is licensed under the PolyForm
+Noncommercial License 1.0.0; see LICENSE.
+
+Commercial licensing available on request: raulgomezamat@gmail.com
