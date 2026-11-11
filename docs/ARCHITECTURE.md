@@ -17,6 +17,7 @@ flowchart BT
     host["marketlab-host<br/>registry, sidecar, run loop, outputs"]
     c99["marketlab-c99h1<br/>reference-model behaviours"]
     cli["marketlab-cli<br/>the marketlab binary"]
+    v11["marketlab-v11<br/>experimental model 1.1"]
     ex["examples/custom-agent<br/>your agent type"]
 
     agents --> core
@@ -32,6 +33,9 @@ flowchart BT
     c99 --> mm
     cli --> host
     cli --> c99
+    v11 --> host
+    v11 --> c99
+    v11 --> core
     ex --> host
     ex --> core
 ```
@@ -48,6 +52,7 @@ An arrow means "depends on". `marketlab-core` and `marketlab-config` depend on n
 | `marketlab-host` | The crate an agent author depends on: `AgentBuilder` / `AgentRegistry` for new types, the behaviour sidecar (`ExtBehaviour` / `ExtRegistry`), `run_simulation`, the run-directory writers and `cli::main_with`. |
 | `marketlab-c99h1` | The four behaviours of the C99H1 reference model, plugged into the sidecar. |
 | `marketlab-cli` | The `marketlab` binary: the host's command line with the C99H1 behaviours registered. |
+| `marketlab-v11` | **Experimental, not validated** model 1.1: the `V11HftArb` latency-arbitrage takers and the measurement agents of its evaluation, registered outside the core, and the `marketlab-v11` binary (the `marketlab` command plus these types). See [MODEL-CARD-v1.1.md](MODEL-CARD-v1.1.md). |
 
 Each crate has a `//!` introduction; run `cargo doc --workspace --no-deps --open` for the API reference.
 

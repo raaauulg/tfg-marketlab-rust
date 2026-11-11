@@ -2,14 +2,15 @@ cff-version: 1.2.0
 message: "If you use MarketLab in your research, please cite it as below."
 title: "MarketLab: a deterministic market microstructure laboratory"
 type: software
-version: 1.0.0
-date-released: 2026-11-07
+version: 1.1.0
+date-released: 2026-11-11
 license: PolyForm-Noncommercial-1.0.0
 abstract: >-
   MarketLab is a market microstructure laboratory: a Binance-spot-like simulated exchange (integer
   ticks, lots and nanoseconds, accounts, fees, latency, deterministic event kernel) populated by
-  heterogeneous agents that generate prices endogenously, with a validated reference model of the
-  BTCUSDT spot market driven by a replayed perpetual-futures feed.
+  heterogeneous agents that generate prices endogenously, with a documented reference model of the
+  BTCUSDT spot market driven by a replayed perpetual-futures feed and an experimental, not validated,
+  second model.
 keywords:
   - market microstructure
   - agent-based simulation

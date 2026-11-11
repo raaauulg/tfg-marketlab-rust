@@ -6,15 +6,15 @@
 </picture>
 
 **A deterministic market microstructure laboratory in Rust: a Binance-like spot exchange whose prices are generated
-by interacting agents, with a validated reference model of BTCUSDT.**
+by interacting agents, with a documented reference model of BTCUSDT.**
 
 [![CI](https://github.com/raaauulg/tfg-marketlab-rust/actions/workflows/ci.yml/badge.svg)](https://github.com/raaauulg/tfg-marketlab-rust/actions/workflows/ci.yml)
 [![License: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-blue.svg)](LICENSE)
-[![Version 1.0.0](https://img.shields.io/badge/version-1.0.0-informational.svg)](CHANGELOG.md)
+[![Version 1.1.0](https://img.shields.io/badge/version-1.1.0-informational.svg)](CHANGELOG.md)
 [![MSRV 1.88](https://img.shields.io/badge/rustc-1.88%2B-orange.svg)](Cargo.toml)
 [![Docs](https://img.shields.io/badge/docs-guides-success.svg)](#documentation)
 
-[Docs](#documentation) · [Quick start](#quick-start) · [Model](#reference-model-v10) · [Benchmarks](#performance) · [Cite](#citing) · [Español](README.es.md)
+[Docs](#documentation) · [Quick start](#quick-start) · [Models](#models-and-status) · [Benchmarks](#performance) · [Cite](#citing) · [Español](README.es.md)
 
 </div>
 
@@ -51,8 +51,9 @@ hash that shows it.
   prevention modes, amend, maker/taker fees and the symbol filters of `exchangeInfo`.
 - **Market frictions.** Per-agent inbound and outbound latency distributions, L1 conflation, L2 and trade
   subscriptions.
-- **A validated reference model.** C99H1: 365 agents driven by a replayed BTCUSDT perpetual, with a
-  [model card](docs/MODEL-CARD.md) that states where it is valid and where it is not.
+- **A documented reference model.** C99H1: 365 agents driven by a replayed BTCUSDT perpetual, with a
+  [model card](docs/MODEL-CARD.md) that states where it is valid and where it is not, and a pre-registered
+  out-of-sample test that reports where it fails ([docs/VALIDATION-v1.0-6H.md](docs/VALIDATION-v1.0-6H.md)).
 - **Extensible without touching the core.** New agent types are registered from your own crate
   ([`examples/custom-agent`](examples/custom-agent)).
 - **Observable.** Every run writes the event log, the trade tape, one-second market samples, final balances and a
@@ -119,6 +120,7 @@ every report or market-data update travels back the same way. The workspace is s
 | `marketlab-host` | agent registry, behaviour sidecar, run loop and run-directory writers |
 | `marketlab-c99h1` | behaviours of the reference model |
 | `marketlab-cli` | the `marketlab` binary |
+| `marketlab-v11` | **experimental** model 1.1 (latency-arbitrage takers) and its evaluation agents; the `marketlab-v11` binary |
 
 Details, including the event flow and the hashes, are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -143,6 +145,23 @@ cargo run --release -p marketlab-example-custom-agent -- \
 
 The complete, tested tutorial is [`examples/custom-agent`](examples/custom-agent); the steps are in
 [docs/EXTENDING.md](docs/EXTENDING.md).
+
+## Models and status
+
+| Model | Status | What it is | Evidence |
+|---|---|---|---|
+| **1.0 — C99H1** | **Reference model.** Valid in the official evaluation (18 of 21 stylised facts on the 8 design windows). **Not validated out of sample**: the out-of-sample segment (16 Oct – 7 Nov 2026) of the pre-registered six-hour test (21 Sep – 7 Nov) did not confirm its domain under the original criteria (two of four claims fail; A8 holds by one window, 79/83); a post-hoc re-reading with corrected criteria would pass the market conditions on the edge, which is not a validation | 365 agents on a replayed perpetual, every parameter of the hand-designed model unchanged | [model card](docs/MODEL-CARD.md) · [6 h validation](docs/VALIDATION-v1.0-6H.md) · [criteria review](docs/CRITERIA-REVIEW.md) |
+| **1.1 — V2c** | **EXPERIMENTAL, NOT VALIDATED.** Improves the spot's response to the perpetual (beta(1 s) 0.53 against 0.45, real 0.73), but fails six-hour stability out of sample (3 of 83 windows above 5 bp, up to 16 bp; a genuine model error) and its acceptance depended on a criterion written after seeing data, and its single validation could not reject it. Does not replace 1.0 | 1.0 plus 10 latency-arbitrage takers that read the perpetual (`crates/marketlab-v11`, `experimental/v11/`) | [model card](docs/MODEL-CARD-v1.1.md) · [6 h validation](docs/VALIDATION-v1.1-6H.md) · [comparison](docs/COMPARISON-v1.0-v1.1.md) |
+
+**Neither model is called validated.** The definitive verdict for both is a single pre-registered test on the
+sealed BTCUSDT holdout of 8–30 November 2026, frozen before any of its data was read and still pending
+([docs/CRITERIA-REVIEW.md](docs/CRITERIA-REVIEW.md#4-sealed-holdout-of-830-november-2026-pre-registered-pending)).
+
+```sh
+cargo build --release -p marketlab-v11     # the 1.1 types; without them in the YAML it reproduces 1.0 bit for bit
+./target/release/marketlab-v11 sim run --config experimental/v11/v11.yaml \
+    --replay-dir data/synthetic-perp --duration 10s --seed 1
+```
 
 ## Reference model v1.0
 
@@ -174,7 +193,9 @@ making; and for microstructure studies of BTCUSDT spot in the regime of its refe
 results sensitive to queue position or depth, lead-lag below about 400 ms, stress scenarios, multi-day horizons or
 other assets. The
 [model card](docs/MODEL-CARD.md) gives the evidence for each statement and the commands to reproduce the reference
-hashes.
+hashes. This domain was stated on the design windows; on new data (16 October – 7 November 2026) its pre-registered
+six-hour test did not confirm it to the letter ([docs/VALIDATION-v1.0-6H.md](docs/VALIDATION-v1.0-6H.md)), and the
+strategy ranking was not re-tested there.
 
 ### Data
 
@@ -218,6 +239,10 @@ cost, hence `--event-log hash-only`. Method and caveats: [docs/PERFORMANCE.md](d
 | [Configuration](docs/CONFIGURATION.md) | the simulation YAML, latency profiles, replay data |
 | [Reference model](docs/MODEL-C99H1.md) | the C99H1 population and its behaviours |
 | [Model card](docs/MODEL-CARD.md) | v1.0 identity, reference hashes, domain of validity |
+| [Validation of 1.0, 6 h](docs/VALIDATION-v1.0-6H.md) | the pre-registered six-hour test of 1.0 (21 Sep – 7 Nov 2026; out of sample 16 Oct – 7 Nov) |
+| [Model card 1.1](docs/MODEL-CARD-v1.1.md) | the experimental 1.1: identity, hashes, evidence, known defects |
+| [Validation of 1.1, 6 h](docs/VALIDATION-v1.1-6H.md) · [1.0 against 1.1](docs/COMPARISON-v1.0-v1.1.md) | the paired test of 1.1; D, J, C2ST and six-hour judgements side by side |
+| [Criteria review](docs/CRITERIA-REVIEW.md) | defects of the criteria against model errors, criteria v2, the sealed holdout |
 | [Calibration](docs/CALIBRATION.md) | the pre-registered calibration study and its references |
 | [Performance](docs/PERFORMANCE.md) | measurements, profile, event-log modes |
 | [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) | release notes; build, test and determinism rules |
@@ -226,9 +251,14 @@ The API reference is built locally with `cargo doc --workspace --no-deps --open`
 
 ## Roadmap
 
-- **v1.1: high-frequency validity and order impact.** Extend the domain of validity to 1 ms–10 s horizons (the
-  same-second response to the perpetual, which the 1.0 model misses: its mid takes about 390 ms to cover half a
-  perpetual jump, against under 100 ms in reality, an event study measured on the Python prototype) and to the impact of the user's own orders, including large ones.
+- **The sealed holdout of 8–30 November 2026**: one pre-registered run of both models with the criteria v2 and the
+  strategy ranking (if its dry run succeeds), not before 2026-12-01T06:00Z, deadline 2026-12-20; its labels will be
+  reported as they come out.
+- **High-frequency validity and order impact** (the goal of 1.1, only partly reached): the same-100 ms co-movement
+  with the perpetual (real 0.64, 1.1 0.11), depth beyond 1 bp and the impact of large own orders remain open. The
+  1.1 study found no mechanism that closes them under the current endogeneity rules (quoters at ≥ 100 ms); an
+  endogenous perpetual with its own book is the main candidate. A follow-up line with faster quoters (10–30 ms)
+  ended without a winner.
 - A live dashboard with a continuous simulation and event injection (the building blocks `Kernel::run(until_ns)` and
   `Kernel::schedule_external` exist; a host-level stepping API and live outputs do not yet).
 - Checkpointing of simulation state, Python bindings, more reference models, criterion benchmarks.
@@ -243,7 +273,7 @@ a "Cite this repository" button).
   author  = {G{\'o}mez Amat, Ra{\'u}l},
   title   = {{MarketLab}: a deterministic market microstructure laboratory},
   year    = {2026},
-  version = {1.0.0},
+  version = {1.1.0},
   url     = {https://github.com/raaauulg/tfg-marketlab-rust},
   note    = {Software of a bachelor's thesis, Universidad de Le{\'o}n}
 }

@@ -7,6 +7,40 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-11-11
+
+Adds the **experimental** model 1.1 (candidate V2c) next to the reference model. **1.0 (C99H1) remains the reference
+model and is unchanged**: every 1.0 crate is byte-identical to 1.0.0 and reproduces the 1.0 reference hashes. **1.1 is
+not validated** and does not replace 1.0 ([docs/MODEL-CARD-v1.1.md](docs/MODEL-CARD-v1.1.md)).
+
+### Added
+- `crates/marketlab-v11` and the `marketlab-v11` binary (the `marketlab` command plus the 1.1 agent types, registered
+  outside the core): `V11HftArb`, the latency-arbitrage takers of the 1.1 model; `V11Control` (three control
+  strategies) and `V11Probe` (own-order probes), the measurement agents of its evaluation; `V11InfTaker` and `V11FarLp`,
+  mechanisms of rejected candidates, kept for reproducibility. Without these types in a configuration the binary
+  reproduces 1.0 bit for bit. Regression tests in `crates/marketlab-v11/tests/regression.rs`.
+- `experimental/v11/`: the 1.1 configuration of the 8 reference windows (each = the 1.0 configuration of the window plus
+  the V2c block, with this repository's input paths and the window's intensity file pinned by sha256) and on the
+  bundled synthetic perpetual.
+- `release/v1.1/`: the conversion script `apply_v2c.py` of the study, the sha256 of the frozen package and of its
+  build, and the provenance and reproduction checks (`BUILD.txt`).
+- `docs/MODEL-CARD-v1.1.md`: model card of 1.1, marked experimental.
+- `docs/VALIDATION-v1.0-6H.md`: the pre-registered six-hour test of 1.0 on 180 windows of 21 September – 7 November
+  2026. Its pre-registered domain of validity is **not confirmed** out of sample (claims A1 and A4 fail; A8 holds by
+  one window).
+- `docs/VALIDATION-v1.1-6H.md`: the same test of 1.1, paired with 1.0: better pass-through, but **A8 fails** (3 of 83
+  out-of-sample windows above 5 bp, up to 16.2 bp); paired summary "mixed".
+- `docs/COMPARISON-v1.0-v1.1.md`: D, J, C2ST, the official windows and the six-hour judgements side by side.
+- `docs/CRITERIA-REVIEW.md`: audit of the validation criteria (defects of the criteria against genuine model
+  errors), the criteria v2, a post-hoc re-reading (not a validation) and the pre-registered sealed holdout of 8–30
+  November 2026 (frozen in commit `cdaf825`, sha256 `7cd54247…43c4bb`), whose result is pending.
+
+### Changed
+- README (English and Spanish): a status table of the two models; the reference model is described as documented,
+  not as validated; roadmap updated.
+- `docs/MODEL-CARD.md`: a pointer to the new evidence at the top; the card itself is unchanged.
+- `CITATION.cff`: version 1.1.0.
+
 ## [1.0.0] - 2026-11-07
 
 First stable release. The reference model C99H1 is frozen with every parameter unchanged
