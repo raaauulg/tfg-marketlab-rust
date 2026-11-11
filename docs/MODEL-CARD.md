@@ -1,5 +1,14 @@
 # Model card: MarketLab 1.0 reference model (C99H1)
 
+> **Update (release 1.1.0).** This card is unchanged since 1.0.0. Later evidence on new data is reported separately:
+> the pre-registered six-hour validation of 21 September – 7 November 2026 did **not** confirm the domain of validity
+> of section 3 out of sample under its original criteria ([VALIDATION-v1.0-6H.md](VALIDATION-v1.0-6H.md)); a post-hoc
+> re-reading with corrected criteria would pass the market conditions on the edge, which is not a validation
+> ([CRITERIA-REVIEW.md](CRITERIA-REVIEW.md)); the definitive verdict is the sealed holdout of 8–30 November 2026,
+> pending. Where this card says "validated", read "within band in the official evaluation of the design windows"; it
+> is not an out-of-sample validation (out of sample, A8 held by one window, 79/83). 1.0 remains the reference model; the experimental 1.1 is described in [MODEL-CARD-v1.1.md](MODEL-CARD-v1.1.md)
+> and compared in [COMPARISON-v1.0-v1.1.md](COMPARISON-v1.0-v1.1.md).
+
 Version 1.0 of MarketLab ships one reference model (designed by hand and validated against real data; the formal calibration in docs/CALIBRATION.md found no better candidate), **C99H1, with every parameter unchanged**, running on
 the validated Rust engine. This card says what it is, how to reproduce it, what it has been checked against and,
 above all, what it can and cannot be used for. Every number comes from a recorded run or measurement of the project;
