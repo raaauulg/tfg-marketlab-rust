@@ -1,6 +1,6 @@
 # Model card: MarketLab 1.0 reference model (C99H1)
 
-> **Update (release 1.1.0).** This card is unchanged since 1.0.0. Later evidence on new data is reported separately:
+> **Update (release 1.0.1).** This card is unchanged since 1.0.0. Later evidence on new data is reported separately:
 > the pre-registered six-hour validation of 21 September – 7 November 2026 did **not** confirm the domain of validity
 > of section 3 out of sample under its original criteria ([VALIDATION-v1.0-6H.md](VALIDATION-v1.0-6H.md)); a post-hoc
 > re-reading with corrected criteria would pass the market conditions on the edge, which is not a validation

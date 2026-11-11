@@ -7,11 +7,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-## [1.1.0] - 2026-11-11
+## [1.0.1] - 2026-11-11
 
 Adds the **experimental** model 1.1 (candidate V2c) next to the reference model. **1.0 (C99H1) remains the reference
 model and is unchanged**: every 1.0 crate is byte-identical to 1.0.0 and reproduces the 1.0 reference hashes. **1.1 is
 not validated** and does not replace 1.0 ([docs/MODEL-CARD-v1.1.md](docs/MODEL-CARD-v1.1.md)).
+
+The release number is that of the software, not of the model: 1.0.1 leaves the reference model 1.0 unchanged and adds
+the experimental model 1.1 (crate `marketlab-v11`, version 1.1.0) and its documents.
 
 ### Added
 - `crates/marketlab-v11` and the `marketlab-v11` binary (the `marketlab` command plus the 1.1 agent types, registered
@@ -39,7 +42,7 @@ not validated** and does not replace 1.0 ([docs/MODEL-CARD-v1.1.md](docs/MODEL-C
 - README (English and Spanish): a status table of the two models; the reference model is described as documented,
   not as validated; roadmap updated.
 - `docs/MODEL-CARD.md`: a pointer to the new evidence at the top; the card itself is unchanged.
-- `CITATION.cff`: version 1.1.0.
+- `CITATION.cff`: version 1.0.1.
 
 ## [1.0.0] - 2026-11-07
 

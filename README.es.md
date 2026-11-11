@@ -10,13 +10,18 @@ generan agentes que interactúan, con un modelo de referencia documentado de BTC
 
 [![CI](https://github.com/raaauulg/tfg-marketlab-rust/actions/workflows/ci.yml/badge.svg)](https://github.com/raaauulg/tfg-marketlab-rust/actions/workflows/ci.yml)
 [![Licencia: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-blue.svg)](LICENSE)
-[![Versión 1.1.0](https://img.shields.io/badge/version-1.1.0-informational.svg)](CHANGELOG.md)
+[![Versión 1.0.1](https://img.shields.io/badge/version-1.0.1-informational.svg)](CHANGELOG.md)
 [![MSRV 1.88](https://img.shields.io/badge/rustc-1.88%2B-orange.svg)](Cargo.toml)
 [![Docs](https://img.shields.io/badge/docs-guides-success.svg)](#documentación)
 
 [Documentación](#documentación) · [Inicio rápido](#inicio-rápido) · [Modelos](#modelos-y-estado) · [Rendimiento](#rendimiento) · [Citar](#citar) · [English](README.md)
 
 </div>
+
+> [!NOTE]
+> **Versión 1.0.1. El modelo de referencia sigue siendo el 1.0 (C99H1), sin cambios.** El número de versión es
+> el del software, no el del modelo: la 1.0.1 añade el modelo 1.1, experimental y no validado (crate `marketlab-v11`,
+> versión 1.1.0), y los documentos de la validación de seis horas. Ver [Modelos y estado](#modelos-y-estado).
 
 MarketLab es la pieza central de un Trabajo de Fin de Grado sobre microestructura de mercado (Universidad de León).
 
@@ -279,7 +284,7 @@ muestra un botón «Cite this repository»).
   author  = {G{\'o}mez Amat, Ra{\'u}l},
   title   = {{MarketLab}: a deterministic market microstructure laboratory},
   year    = {2026},
-  version = {1.1.0},
+  version = {1.0.1},
   url     = {https://github.com/raaauulg/tfg-marketlab-rust},
   note    = {Software of a bachelor's thesis, Universidad de Le{\'o}n}
 }

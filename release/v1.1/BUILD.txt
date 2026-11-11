@@ -17,7 +17,7 @@ Frozen build (research repository)
               V2c block, generated with apply_v2c.py (sha256 in SHA256SUMS). 23 Sep 06Z and 25 Sep 12Z were not
               evaluated in the 1.1 study (the perpetual hour before them was reserved).
 
-This repository (release 1.1.0)
+This repository (release 1.0.1)
   crate:      crates/marketlab-v11 = the frozen agent code with this repository's crate names (marketlab-core,
               marketlab-host, marketlab-c99h1 instead of the research crate names), rustfmt formatting and reworded
               comments; the 1.0 crates are byte-identical to release 1.0.0. The research-only options of the 1.1 study
