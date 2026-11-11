@@ -1,0 +1,51 @@
+MarketLab 1.1 (candidate V2c; EXPERIMENTAL, NOT VALIDATED) - provenance of the frozen build and of this package
+
+Frozen build (research repository)
+  binary:     marketlab-v11, sha256 7ff50fcf97d4c81515abc7ed02f86ad4e2aa37401021d350f273b940ebd0cc10 (BINARY.sha256)
+  code:       research repository, tag v1.1 = commit e39f2fbd; the Rust code of the model is unchanged since the commit
+              that added the far-book providers and the depth-sampling option (both off by default)
+  command:    CARGO_BUILD_JOBS=1 cargo build --release --locked -p marketlab-v11
+  toolchain:  rustc 1.99.1 (58cf8f9c3 2026-10-13), cargo 1.99.1 (5f94df478 2026-08-27), x86-64 Linux
+  checked:    2026-11-09, a fresh build gave the identical sha256. The screening and the confirmation of V2c used an
+              earlier build (sha256 3e499572...), from code before two options that are off by default; equivalence
+              3e499572 = 7ff50fcf shown by identical log and economic hashes on 126 plain runs of V2c and a sample of
+              control and probe runs. As for 1.0, a bit-identical binary needs the same source path, toolchain and
+              cargo home.
+  regression: without the V11HftArb group the binary reproduces 1.0 bit for bit
+              (26 Sep 2026 00Z, seed 101, 600 s: log_hash 083b9541..., economic_hash d3204e8b...).
+  configs:    the configurations of the frozen package are the 1.0 configurations of the 8 reference windows plus the
+              V2c block, generated with apply_v2c.py (sha256 in SHA256SUMS). 23 Sep 06Z and 25 Sep 12Z were not
+              evaluated in the 1.1 study (the perpetual hour before them was reserved).
+
+This repository (release 1.1.0)
+  crate:      crates/marketlab-v11 = the frozen agent code with this repository's crate names (marketlab-core,
+              marketlab-host, marketlab-c99h1 instead of the research crate names), rustfmt formatting and reworded
+              comments; the 1.0 crates are byte-identical to release 1.0.0. The research-only options of the 1.1 study
+              that live inside the reference market maker (post-only guard, jump response; all off in 1.1) are not
+              included, because they would change a 1.0 crate.
+  build:      cargo build --release -p marketlab-v11 (the binary bytes depend on the path; the results do not)
+  configs:    experimental/v11/v11-<window>.yaml = the frozen configurations, value for value, with this repository's input
+              paths (the intensity files are rebuilt with scripts/make_intensity.py from the perpetual zips; their
+              sha256 is pinned in each file). experimental/v11/v11.yaml = configs/c99h1/c99h1.yaml + the V2c block.
+  checked on 2026-11-11 with a release build of this repository:
+    - 1.0 regression, marketlab and marketlab-v11 binaries, research 1.0 configuration of 26 Sep 00Z
+      (sidecar schema line renamed to marketlab-behaviours/1), seed 101, 600 s:
+        log_hash 083b9541d0be8007f24f7f70bca745b876ce1699e7c9dca8553dd8f5cc4ac3ae
+        economic_hash d3204e8b6f2f6dbbae6fe4aec024ef22d1184698021439b22db4d891136bc736, 26,289,402 events (both binaries)
+    - 1.0 reference window, configs/c99h1/c99h1-20260921T12Z.yaml, 10 min: log_hash b16cd9a7...0bb3, economic_hash
+      2c95ee2f837048d5..., 60,447,785 events, with both binaries (the values of docs/MODEL-CARD.md)
+    - 1.1, frozen configurations, 6 h, recorded hashes of the frozen build reproduced:
+        26 Sep 00Z seed 101: log_hash d1398f6749e2f044f3bb1b481961248505851b2a9b97c63fd0d00188d8bea7d5
+                             economic_hash 19eab790027aa48132fda71f3b82244afadcc51d1d032d9f3522127c8e9df55c, 703,522,070 events
+        26 Sep 06Z seed 106: log_hash 070032bc70893bd640c9cd244ee1bd6d58b9ae23610b8d39a9ff6772091338b8
+                             economic_hash 96ad3ce5fadc702d00beebe6ed4273f1a2820db9d81630349a2a81c0a921fc63, 659,560,464 events
+    - 1.1, experimental/v11/v11-<window>.yaml against the frozen configuration of the same window, 10 min, configuration
+      seed: identical log_hash, economic_hash and event_count in all 8 windows (values in docs/MODEL-CARD-v1.1.md)
+      check one window with (inputs built as in the header of each configuration):
+        ./target/release/marketlab-v11 sim run --config experimental/v11/v11-<window>.yaml --duration 10m \
+            --event-log hash-only
+      and compare log_hash, economic_hash and event_count of the run's manifest.json with the table of docs/MODEL-CARD-v1.1.md
+    - crates/marketlab-v11/tests/regression.rs: the 1.0 synthetic regression with the 1.1 types registered, and 90 s of
+      experimental/v11/v11.yaml on the synthetic perpetual
+  note:       the docstring of apply_v2c.py names paths of the research repository; the file is kept byte for byte so
+              that its sha256 matches SHA256SUMS.

@@ -1,0 +1,33 @@
+[package]
+name = "marketlab-v11"
+description = "MarketLab 1.1 (EXPERIMENTAL, not validated): latency-arbitrage takers and evaluation agents, registered outside the core"
+version = "1.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+publish = false
+
+[lib]
+name = "marketlab_v11"
+path = "src/lib.rs"
+
+[[bin]]
+name = "marketlab-v11"
+path = "src/bin/marketlab-v11.rs"
+
+[dependencies]
+marketlab-core.workspace = true
+marketlab-host.workspace = true
+marketlab-c99h1.workspace = true
+anyhow.workspace = true
+rand.workspace = true
+rand_xoshiro.workspace = true
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+
+[dev-dependencies]
+marketlab-config.workspace = true
