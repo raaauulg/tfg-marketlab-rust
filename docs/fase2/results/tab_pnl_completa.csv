@@ -1,0 +1,617 @@
+estrategia,familia,entorno,comision,pnl_neta_bp_media,ic95_inf,ic95_sup,ventanas
+M1,creadores,R1,retail,-291564,-323004,-260113,83
+M2,creadores,R1,retail,-38202.8,-47184.2,-29530.8,83
+M3a,creadores,R1,retail,-5385.91,-6817.7,-4069.44,83
+M3b,creadores,R1,retail,-6801.24,-8465.7,-5242.62,83
+M4,creadores,R1,retail,-47823.4,-58616.4,-37318.8,83
+M5,creadores,R1,retail,-49312.6,-61662.9,-37526.1,83
+T1a,tomadoras,R1,retail,-83.8174,-94.19,-73.8968,83
+T1b,tomadoras,R1,retail,-37.2445,-43.523,-30.9322,83
+T2,tomadoras,R1,retail,-1724.49,-2294.86,-1198.76,83
+T3,tomadoras,R1,retail,-5671.47,-6002.94,-5342.36,83
+T4,tomadoras,R1,retail,-17853.2,-19047.4,-16707.9,83
+T5,tomadoras,R1,retail,-104321,-113599,-94313.3,83
+T6,tomadoras,R1,retail,-173.62,-294.481,-76.9659,83
+T7,tomadoras,R1,retail,-41148.6,-49453.9,-32942.9,83
+P1a,dos patas,R1,retail,-50555.7,-62386.9,-39104.7,83
+P1b,dos patas,R1,retail,-51198.5,-62656.5,-40013.1,83
+P2,dos patas,R1,retail,-10757,-14249.6,-7659.29,83
+M3a_1btc,creadores,R1,retail,-5385.91,-6817.7,-4069.44,83
+T4_1btc,tomadoras,R1,retail,-17853.2,-19047.4,-16707.9,83
+A0,anclas,R1,retail,0,0,0,83
+A1,anclas,R1,retail,-3165.49,-3194.95,-3137.27,83
+A2,anclas,R1,retail,-25.4088,-46.2859,-5.69283,83
+M1,creadores,R2,retail,-12650.1,-15824.9,-9641.25,83
+M2,creadores,R2,retail,-37622.4,-46454.7,-29106.1,83
+M3a,creadores,R2,retail,-5249.8,-6663.63,-3954.14,83
+M3b,creadores,R2,retail,-5407.06,-6906.88,-4039.47,83
+M4,creadores,R2,retail,-37828.7,-46594.7,-29302.6,83
+M5,creadores,R2,retail,-47092.1,-58842.3,-35870.4,83
+T1a,tomadoras,R2,retail,-84.1204,-94.5309,-74.1642,83
+T1b,tomadoras,R2,retail,-37.4301,-43.7294,-31.081,83
+T2,tomadoras,R2,retail,-1728.34,-2299.7,-1201.25,83
+T3,tomadoras,R2,retail,-5698.84,-6030.62,-5369.23,83
+T4,tomadoras,R2,retail,-17928.4,-19125.9,-16779.3,83
+T5,tomadoras,R2,retail,-104637,-113982,-94560.9,83
+T6,tomadoras,R2,retail,-177.22,-300.873,-78.0908,83
+T7,tomadoras,R2,retail,-41690.4,-50157.8,-33322.4,83
+P1a,dos patas,R2,retail,-49686.5,-61265.5,-38433,83
+P1b,dos patas,R2,retail,-43842.5,-53956.2,-34057.5,83
+P2,dos patas,R2,retail,-2619.88,-3832.64,-1597.74,83
+M3a_1btc,creadores,R2,retail,-5254.7,-6671.59,-3960.45,83
+T4_1btc,tomadoras,R2,retail,-18255.4,-19472.2,-17088.3,83
+A0,anclas,R2,retail,0,0,0,83
+A1,anclas,R2,retail,-3171.15,-3200.2,-3143.28,83
+A2,anclas,R2,retail,-25.5735,-46.4674,-5.87124,83
+M1,creadores,R2lo,retail,-12650.1,-15824.9,-9641.25,83
+M2,creadores,R2lo,retail,-37622.3,-46454.5,-29106,83
+M3a,creadores,R2lo,retail,-5249.63,-6663.42,-3953.98,83
+M3b,creadores,R2lo,retail,-5406.89,-6906.7,-4039.3,83
+M4,creadores,R2lo,retail,-37828.7,-46594.6,-29302.5,83
+M5,creadores,R2lo,retail,-47092,-58842.2,-35870.4,83
+T1a,tomadoras,R2lo,retail,-84.0468,-94.4508,-74.0983,83
+T1b,tomadoras,R2lo,retail,-37.3791,-43.6701,-31.0373,83
+T2,tomadoras,R2lo,retail,-1727.99,-2299.22,-1201.03,83
+T3,tomadoras,R2lo,retail,-5698.53,-6030.3,-5368.92,83
+T4,tomadoras,R2lo,retail,-17928.3,-19125.8,-16779.2,83
+T5,tomadoras,R2lo,retail,-104636,-113981,-94559.9,83
+T6,tomadoras,R2lo,retail,-177.19,-300.819,-78.0786,83
+T7,tomadoras,R2lo,retail,-41690.2,-50157.6,-33322.2,83
+P1a,dos patas,R2lo,retail,-49686.4,-61265.4,-38432.9,83
+P1b,dos patas,R2lo,retail,-43842.4,-53956.1,-34057.4,83
+P2,dos patas,R2lo,retail,-2618.74,-3830.97,-1597.03,83
+M3a_1btc,creadores,R2lo,retail,-5254.22,-6671.07,-3959.94,83
+T4_1btc,tomadoras,R2lo,retail,-18255.1,-19471.9,-17088,83
+A0,anclas,R2lo,retail,0,0,0,83
+A1,anclas,R2lo,retail,-3170.31,-3199.38,-3142.41,83
+A2,anclas,R2lo,retail,-25.5284,-46.4207,-5.82167,83
+M1,creadores,R2hi,retail,-12650.1,-15824.9,-9641.26,83
+M2,creadores,R2hi,retail,-37622.6,-46454.9,-29106.3,83
+M3a,creadores,R2hi,retail,-5249.97,-6663.83,-3954.31,83
+M3b,creadores,R2hi,retail,-5407.24,-6907.07,-4039.64,83
+M4,creadores,R2hi,retail,-37828.8,-46594.7,-29302.7,83
+M5,creadores,R2hi,retail,-47092.2,-58842.3,-35870.5,83
+T1a,tomadoras,R2hi,retail,-84.1936,-94.6126,-74.23,83
+T1b,tomadoras,R2hi,retail,-37.4811,-43.7821,-31.1251,83
+T2,tomadoras,R2hi,retail,-1728.68,-2300.18,-1201.47,83
+T3,tomadoras,R2hi,retail,-5699.15,-6030.94,-5369.54,83
+T4,tomadoras,R2hi,retail,-17928.5,-19126,-16779.4,83
+T5,tomadoras,R2hi,retail,-104638,-113983,-94562,83
+T6,tomadoras,R2hi,retail,-177.25,-300.925,-78.1028,83
+T7,tomadoras,R2hi,retail,-41690.6,-50158,-33322.5,83
+P1a,dos patas,R2hi,retail,-49686.7,-61265.7,-38433.1,83
+P1b,dos patas,R2hi,retail,-43842.7,-53956.4,-34057.6,83
+P2,dos patas,R2hi,retail,-2621.01,-3834.32,-1598.45,83
+M3a_1btc,creadores,R2hi,retail,-5255.17,-6672.1,-3960.96,83
+T4_1btc,tomadoras,R2hi,retail,-18255.7,-19472.6,-17088.6,83
+A0,anclas,R2hi,retail,0,0,0,83
+A1,anclas,R2hi,retail,-3172,-3200.99,-3144.18,83
+A2,anclas,R2hi,retail,-25.6187,-46.5142,-5.92078,83
+M1,creadores,R3sh1,retail,-564210,-568586,-559930,83
+M2,creadores,R3sh1,retail,-29781.2,-35798.9,-23823.1,83
+M3a,creadores,R3sh1,retail,-3041.15,-3685.63,-2413.03,83
+M3b,creadores,R3sh1,retail,-5189.26,-5538.63,-4880.43,83
+M4,creadores,R3sh1,retail,-45328.5,-52574.9,-38003.2,83
+M5,creadores,R3sh1,retail,-31289.8,-37583.5,-25146.4,83
+T1a,tomadoras,R3sh1,retail,-252.822,-268.274,-237.764,83
+T1b,tomadoras,R3sh1,retail,-109.281,-124.637,-94.2141,83
+T2,tomadoras,R3sh1,retail,0,0,0,83
+T3,tomadoras,R3sh1,retail,-6465.55,-6935.88,-5974.84,83
+T4,tomadoras,R3sh1,retail,-14767.6,-15621.4,-13895,83
+T5,tomadoras,R3sh1,retail,-45411,-50422.2,-40325.8,83
+T6,tomadoras,R3sh1,retail,-72.5807,-120.488,-33.6063,83
+T7,tomadoras,R3sh1,retail,-29124.8,-34149,-24101.2,83
+P1a,dos patas,R3sh1,retail,-39013.6,-46795.1,-31318.5,83
+P1b,dos patas,R3sh1,retail,-54934,-64796.7,-44972.9,83
+P2,dos patas,R3sh1,retail,-24546.7,-29858.7,-19383.3,83
+M3a_1btc,creadores,R3sh1,retail,-3041.15,-3685.63,-2413.03,83
+T4_1btc,tomadoras,R3sh1,retail,-14767.6,-15621.4,-13895,83
+A0,anclas,R3sh1,retail,0,0,0,83
+A1,anclas,R3sh1,retail,-3199.56,-3230.45,-3169.53,83
+A2,anclas,R3sh1,retail,-26.168,-47.3912,-6.10651,83
+M1,creadores,R3sh2,retail,-11931,-14459.5,-9472.68,83
+M2,creadores,R3sh2,retail,-29230.8,-35068.3,-23439.7,83
+M3a,creadores,R3sh2,retail,-2959.77,-3609.63,-2331.59,83
+M3b,creadores,R3sh2,retail,-2550.59,-3115.8,-2005.66,83
+M4,creadores,R3sh2,retail,-16552.9,-19689.3,-13437.1,83
+M5,creadores,R3sh2,retail,-26639.2,-31931.2,-21485,83
+T1a,tomadoras,R3sh2,retail,-253.409,-268.933,-238.285,83
+T1b,tomadoras,R3sh2,retail,-109.625,-125.002,-94.5533,83
+T2,tomadoras,R3sh2,retail,0,0,0,83
+T3,tomadoras,R3sh2,retail,-6495.04,-6968.74,-6002.01,83
+T4,tomadoras,R3sh2,retail,-14818.9,-15676.4,-13942.5,83
+T5,tomadoras,R3sh2,retail,-45804.1,-50893.7,-40647,83
+T6,tomadoras,R3sh2,retail,-74.526,-123.957,-34.1821,83
+T7,tomadoras,R3sh2,retail,-29632.5,-34753.4,-24508.7,83
+P1a,dos patas,R3sh2,retail,-38161.4,-45671.3,-30685.5,83
+P1b,dos patas,R3sh2,retail,-26138.6,-31794.2,-20627.2,83
+P2,dos patas,R3sh2,retail,-261.874,-389.795,-162.757,83
+M3a_1btc,creadores,R3sh2,retail,-2964.74,-3615.53,-2334.24,83
+T4_1btc,tomadoras,R3sh2,retail,-14878.1,-15740.1,-13996.5,83
+A0,anclas,R3sh2,retail,0,0,0,83
+A1,anclas,R3sh2,retail,-3204.2,-3234.85,-3174.36,83
+A2,anclas,R3sh2,retail,-26.2346,-47.4549,-6.17552,83
+M1,creadores,R3,retail,-10329.3,-12545.7,-8190.77,83
+M2,creadores,R3,retail,-19043.9,-22583.9,-15542.9,83
+M3a,creadores,R3,retail,-705.75,-831.151,-577.814,83
+M3b,creadores,R3,retail,-688.947,-818.985,-563.409,83
+M4,creadores,R3,retail,-13289.9,-15688.2,-10908,83
+M5,creadores,R3,retail,-20980.1,-25058.7,-17029.3,83
+T1a,tomadoras,R3,retail,-254.123,-271.097,-237.557,83
+T1b,tomadoras,R3,retail,-108.786,-123.063,-94.3963,83
+T2,tomadoras,R3,retail,0,0,0,83
+T3,tomadoras,R3,retail,-6351.97,-6809.45,-5863.67,83
+T4,tomadoras,R3,retail,-14928.7,-15792.3,-14046.6,83
+T5,tomadoras,R3,retail,-41080.7,-46764.4,-35343.4,83
+T6,tomadoras,R3,retail,-75.0266,-123.532,-35.2755,83
+T7,tomadoras,R3,retail,-28868.1,-34105.6,-23681.9,83
+P1a,dos patas,R3,retail,-24902,-29499.4,-20381.6,83
+P1b,dos patas,R3,retail,-20575.5,-24886.6,-16400.6,83
+P2,dos patas,R3,retail,-908.118,-1286.97,-624.581,83
+M3a_1btc,creadores,R3,retail,-399.52,-478.99,-323.518,83
+T4_1btc,tomadoras,R3,retail,-14984.2,-15847.8,-14096.9,83
+A0,anclas,R3,retail,0,0,0,83
+A1,anclas,R3,retail,-3202.36,-3232.87,-3172.55,83
+A2,anclas,R3,retail,-26.5487,-47.6939,-6.4354,83
+M1,creadores,R1,vip9,-34682.6,-38620.6,-30753.6,83
+M2,creadores,R1,vip9,-7892.01,-9763.51,-6086.85,83
+M3a,creadores,R1,vip9,-1211.06,-1538.73,-916.222,83
+M3b,creadores,R1,vip9,-1311.98,-1671.47,-985.599,83
+M4,creadores,R1,vip9,-9016.16,-11090.6,-7002.05,83
+M5,creadores,R1,vip9,-10057.2,-12569.9,-7653.61,83
+T1a,tomadoras,R1,vip9,-20.371,-25.0858,-16.2142,83
+T1b,tomadoras,R1,vip9,-5.69305,-8.97282,-2.16964,83
+T2,tomadoras,R1,vip9,-372.343,-495.169,-260.215,83
+T3,tomadoras,R1,vip9,-1175.43,-1249.55,-1101.96,83
+T4,tomadoras,R1,vip9,-4007.28,-4271.05,-3753.88,83
+T5,tomadoras,R1,vip9,-22944.5,-24836.8,-20852.5,83
+T6,tomadoras,R1,vip9,-30.3757,-52.4327,-12.7482,83
+T7,tomadoras,R1,vip9,-8969.44,-10759.4,-7198.92,83
+P1a,dos patas,R1,vip9,-11263.8,-13924.2,-8681.17,83
+P1b,dos patas,R1,vip9,-10866.6,-13349.1,-8456.26,83
+P2,dos patas,R1,vip9,-1857.22,-2469.35,-1313.35,83
+M3a_1btc,creadores,R1,vip9,-1211.06,-1538.73,-916.222,83
+T4_1btc,tomadoras,R1,vip9,-4007.28,-4271.05,-3753.88,83
+A0,anclas,R1,vip9,0,0,0,83
+A1,anclas,R1,vip9,-724.16,-734.232,-713.579,83
+A2,anclas,R1,vip9,-10.2918,-31.2931,9.574,83
+M1,creadores,R2,vip9,-2718.07,-3402.69,-2069.67,83
+M2,creadores,R2,vip9,-7778.94,-9619.5,-6001.4,83
+M3a,creadores,R2,vip9,-1194.66,-1515.41,-904.198,83
+M3b,creadores,R2,vip9,-1230.2,-1580.02,-915.311,83
+M4,creadores,R2,vip9,-7993.73,-9855.52,-6186.08,83
+M5,creadores,R2,vip9,-9948.36,-12431.3,-7566.58,83
+T1a,tomadoras,R2,vip9,-20.674,-25.381,-16.5097,83
+T1b,tomadoras,R2,vip9,-5.87869,-9.17235,-2.32938,83
+T2,tomadoras,R2,vip9,-376.191,-499.862,-263.128,83
+T3,tomadoras,R2,vip9,-1202.8,-1276.38,-1129.83,83
+T4,tomadoras,R2,vip9,-4082.43,-4350.12,-3825.86,83
+T5,tomadoras,R2,vip9,-23260.4,-25228.8,-21109.5,83
+T6,tomadoras,R2,vip9,-33.9763,-58.8206,-14.1248,83
+T7,tomadoras,R2,vip9,-9511.26,-11453.2,-7595.77,83
+P1a,dos patas,R2,vip9,-11089.4,-13707.4,-8550.06,83
+P1b,dos patas,R2,vip9,-9798.38,-12087.3,-7582.62,83
+P2,dos patas,R2,vip9,-630.038,-922.09,-383.511,83
+M3a_1btc,creadores,R2,vip9,-1198.57,-1518.86,-907.508,83
+T4_1btc,tomadoras,R2,vip9,-4409.46,-4698.37,-4127.64,83
+A0,anclas,R2,vip9,0,0,0,83
+A1,anclas,R2,vip9,-729.821,-739.306,-719.836,83
+A2,anclas,R2,vip9,-10.4566,-31.4751,9.39999,83
+M1,creadores,R2lo,vip9,-2718.06,-3402.68,-2069.66,83
+M2,creadores,R2lo,vip9,-7778.79,-9619.33,-6001.25,83
+M3a,creadores,R2lo,vip9,-1194.49,-1515.25,-904.041,83
+M3b,creadores,R2lo,vip9,-1230.02,-1579.83,-915.142,83
+M4,creadores,R2lo,vip9,-7993.64,-9855.43,-6186.02,83
+M5,creadores,R2lo,vip9,-9948.27,-12431.2,-7566.5,83
+T1a,tomadoras,R2lo,vip9,-20.6004,-25.3087,-16.4359,83
+T1b,tomadoras,R2lo,vip9,-5.82768,-9.11662,-2.28697,83
+T2,tomadoras,R2lo,vip9,-375.845,-499.411,-262.879,83
+T3,tomadoras,R2lo,vip9,-1202.49,-1276.08,-1129.54,83
+T4,tomadoras,R2lo,vip9,-4082.34,-4350.02,-3825.77,83
+T5,tomadoras,R2lo,vip9,-23259.2,-25227.4,-21108.5,83
+T6,tomadoras,R2lo,vip9,-33.9462,-58.7683,-14.1079,83
+T7,tomadoras,R2lo,vip9,-9511.08,-11452.9,-7595.64,83
+P1a,dos patas,R2lo,vip9,-11089.3,-13707.2,-8549.9,83
+P1b,dos patas,R2lo,vip9,-9798.23,-12087.1,-7582.48,83
+P2,dos patas,R2lo,vip9,-628.899,-920.548,-382.733,83
+M3a_1btc,creadores,R2lo,vip9,-1198.09,-1518.39,-907.067,83
+T4_1btc,tomadoras,R2lo,vip9,-4409.16,-4698.04,-4127.35,83
+A0,anclas,R2lo,vip9,0,0,0,83
+A1,anclas,R2lo,vip9,-728.98,-738.511,-718.982,83
+A2,anclas,R2lo,vip9,-10.4114,-31.4255,9.45017,83
+M1,creadores,R2hi,vip9,-2718.07,-3402.7,-2069.67,83
+M2,creadores,R2hi,vip9,-7779.1,-9619.66,-6001.55,83
+M3a,creadores,R2hi,vip9,-1194.83,-1515.58,-904.354,83
+M3b,creadores,R2hi,vip9,-1230.38,-1580.21,-915.478,83
+M4,creadores,R2hi,vip9,-7993.82,-9855.62,-6186.15,83
+M5,creadores,R2hi,vip9,-9948.44,-12431.4,-7566.66,83
+T1a,tomadoras,R2hi,vip9,-20.7472,-25.4535,-16.5776,83
+T1b,tomadoras,R2hi,vip9,-5.92965,-9.22518,-2.38144,83
+T2,tomadoras,R2hi,vip9,-376.535,-500.312,-263.377,83
+T3,tomadoras,R2hi,vip9,-1203.11,-1276.69,-1130.12,83
+T4,tomadoras,R2hi,vip9,-4082.52,-4350.22,-3825.94,83
+T5,tomadoras,R2hi,vip9,-23261.7,-25230.2,-21110.6,83
+T6,tomadoras,R2hi,vip9,-34.0061,-58.8693,-14.1412,83
+T7,tomadoras,R2hi,vip9,-9511.44,-11453.4,-7595.9,83
+P1a,dos patas,R2hi,vip9,-11089.6,-13707.6,-8550.21,83
+P1b,dos patas,R2hi,vip9,-9798.52,-12087.4,-7582.77,83
+P2,dos patas,R2hi,vip9,-631.176,-923.644,-384.303,83
+M3a_1btc,creadores,R2hi,vip9,-1199.04,-1519.33,-907.949,83
+T4_1btc,tomadoras,R2hi,vip9,-4409.76,-4698.69,-4127.93,83
+A0,anclas,R2hi,vip9,0,0,0,83
+A1,anclas,R2hi,vip9,-730.665,-740.106,-720.726,83
+A2,anclas,R2hi,vip9,-10.5017,-31.5247,9.35004,83
+M1,creadores,R3sh1,vip9,-63825.7,-64332.9,-63296.6,83
+M2,creadores,R3sh1,vip9,-6747.65,-8203.08,-5333.27,83
+M3a,creadores,R3sh1,vip9,-630.973,-777.082,-488.138,83
+M3b,creadores,R3sh1,vip9,-504.06,-638.139,-377.796,83
+M4,creadores,R3sh1,vip9,-6171.07,-7216.34,-5120.37,83
+M5,creadores,R3sh1,vip9,-6130.18,-7413.95,-4892.22,83
+T1a,tomadoras,R3sh1,vip9,-67.4161,-76.6355,-57.8482,83
+T1b,tomadoras,R3sh1,vip9,-28.6218,-40.6133,-17.135,83
+T2,tomadoras,R3sh1,vip9,0,0,0,83
+T3,tomadoras,R3sh1,vip9,-1308.53,-1410.39,-1201.69,83
+T4,tomadoras,R3sh1,vip9,-3033.35,-3207.41,-2861.27,83
+T5,tomadoras,R3sh1,vip9,-9438.31,-10359.4,-8494.72,83
+T6,tomadoras,R3sh1,vip9,-11.8541,-19.6326,-5.82555,83
+T7,tomadoras,R3sh1,vip9,-6201.33,-7242.06,-5157.43,83
+P1a,dos patas,R3sh1,vip9,-9498.28,-11459.6,-7570.67,83
+P1b,dos patas,R3sh1,vip9,-10627.5,-12662.3,-8616.4,83
+P2,dos patas,R3sh1,vip9,-3729.42,-4500.37,-2977.89,83
+M3a_1btc,creadores,R3sh1,vip9,-630.973,-777.082,-488.138,83
+T4_1btc,tomadoras,R3sh1,vip9,-3033.35,-3207.41,-2861.27,83
+A0,anclas,R3sh1,vip9,0,0,0,83
+A1,anclas,R3sh1,vip9,-731.913,-741.53,-722.022,83
+A2,anclas,R3sh1,vip9,-10.7727,-32.0124,9.3042,83
+M1,creadores,R3sh2,vip9,-2761.73,-3377.22,-2167.07,83
+M2,creadores,R3sh2,vip9,-6628.88,-8045.37,-5251.73,83
+M3a,creadores,R3sh2,vip9,-644.009,-795.866,-497.465,83
+M3b,creadores,R3sh2,vip9,-553.217,-686.41,-423.785,83
+M4,creadores,R3sh2,vip9,-3622.19,-4361.82,-2904.72,83
+M5,creadores,R3sh2,vip9,-6140.55,-7451.5,-4885.55,83
+T1a,tomadoras,R3sh2,vip9,-68.0668,-77.3872,-58.4479,83
+T1b,tomadoras,R3sh2,vip9,-28.9664,-40.9567,-17.4742,83
+T2,tomadoras,R3sh2,vip9,0,0,0,83
+T3,tomadoras,R3sh2,vip9,-1338.02,-1442.62,-1228.37,83
+T4,tomadoras,R3sh2,vip9,-3084.69,-3261.44,-2908.95,83
+T5,tomadoras,R3sh2,vip9,-9836.4,-10830.2,-8819.49,83
+T6,tomadoras,R3sh2,vip9,-13.7999,-23.0662,-6.56621,83
+T7,tomadoras,R3sh2,vip9,-6714.56,-7855.31,-5570.06,83
+P1a,dos patas,R3sh2,vip9,-9304.08,-11203.2,-7429.75,83
+P1b,dos patas,R3sh2,vip9,-6312.66,-7762.85,-4921.05,83
+P2,dos patas,R3sh2,vip9,-59.971,-90.2508,-36.5922,83
+M3a_1btc,creadores,R3sh2,vip9,-648.471,-801.817,-499.722,83
+T4_1btc,tomadoras,R3sh2,vip9,-3143.92,-3324.41,-2963.77,83
+A0,anclas,R3sh2,vip9,0,0,0,83
+A1,anclas,R3sh2,vip9,-736.555,-745.933,-727.033,83
+A2,anclas,R3sh2,vip9,-10.8394,-32.076,9.23519,83
+M1,creadores,R3,vip9,-2092.84,-2560.57,-1641.54,83
+M2,creadores,R3,vip9,-4395.45,-5278.59,-3545.46,83
+M3a,creadores,R3,vip9,-118.986,-155.202,-85.9043,83
+M3b,creadores,R3,vip9,-131.151,-169.309,-95.5656,83
+M4,creadores,R3,vip9,-2793.73,-3329.68,-2269.54,83
+M5,creadores,R3,vip9,-4686.39,-5689.64,-3737.04,83
+T1a,tomadoras,R3,vip9,-67.8615,-76.8663,-58.2293,83
+T1b,tomadoras,R3,vip9,-28.6864,-40.8585,-16.9869,83
+T2,tomadoras,R3,vip9,0,0,0,83
+T3,tomadoras,R3,vip9,-1302.82,-1403.79,-1194.68,83
+T4,tomadoras,R3,vip9,-3103.8,-3278.13,-2927.2,83
+T5,tomadoras,R3,vip9,-8670.35,-9792.63,-7523.5,83
+T6,tomadoras,R3,vip9,-11.7861,-19.3203,-6.08305,83
+T7,tomadoras,R3,vip9,-6422.23,-7580.43,-5271.92,83
+P1a,dos patas,R3,vip9,-6167.39,-7373.43,-4997.21,83
+P1b,dos patas,R3,vip9,-4980.8,-6082.97,-3926.21,83
+P2,dos patas,R3,vip9,-183.201,-261.706,-125.094,83
+M3a_1btc,creadores,R3,vip9,-68.4238,-98.8153,-38.2433,83
+T4_1btc,tomadoras,R3,vip9,-3165.43,-3345.25,-2982.52,83
+A0,anclas,R3,vip9,0,0,0,83
+A1,anclas,R3,vip9,-734.723,-744.084,-725.169,83
+A2,anclas,R3,vip9,-11.1538,-32.3153,8.97506,83
+M1,creadores,R1,lp_rebate,20156.1,18062.9,22225.9,83
+M2,creadores,R1,lp_rebate,-1428.94,-1787.97,-1078.6,83
+M3a,creadores,R1,lp_rebate,-327.936,-446.689,-227.213,83
+M3b,creadores,R1,lp_rebate,-146.135,-267.18,-49.8831,83
+M4,creadores,R1,lp_rebate,-737.147,-959.698,-523.14,83
+M5,creadores,R1,lp_rebate,-1681.43,-2108.51,-1271.5,83
+T1a,tomadoras,R1,lp_rebate,-20.371,-25.0858,-16.2142,83
+T1b,tomadoras,R1,lp_rebate,-5.69305,-8.97282,-2.16964,83
+T2,tomadoras,R1,lp_rebate,-372.343,-495.169,-260.215,83
+T3,tomadoras,R1,lp_rebate,-1175.43,-1249.55,-1101.96,83
+T4,tomadoras,R1,lp_rebate,-4007.28,-4271.05,-3753.88,83
+T5,tomadoras,R1,lp_rebate,-22944.5,-24836.8,-20852.5,83
+T6,tomadoras,R1,lp_rebate,-30.3757,-52.4327,-12.7482,83
+T7,tomadoras,R1,lp_rebate,-8969.44,-10759.4,-7198.92,83
+P1a,dos patas,R1,lp_rebate,-4800.75,-5948.16,-3686.86,83
+P1b,dos patas,R1,lp_rebate,-4124.43,-5098.7,-3177.01,83
+P2,dos patas,R1,lp_rebate,-475.244,-641.437,-330.805,83
+M3a_1btc,creadores,R1,lp_rebate,-327.936,-446.689,-227.213,83
+T4_1btc,tomadoras,R1,lp_rebate,-4007.28,-4271.05,-3753.88,83
+A0,anclas,R1,lp_rebate,0,0,0,83
+A1,anclas,R1,lp_rebate,-724.16,-734.232,-713.579,83
+A2,anclas,R1,lp_rebate,-10.2918,-31.2931,9.574,83
+M1,creadores,R2,lp_rebate,-598.628,-754.461,-451.166,83
+M2,creadores,R2,lp_rebate,-1415.49,-1771.77,-1069.12,83
+M3a,creadores,R2,lp_rebate,-337.303,-453.357,-237.325,83
+M3b,creadores,R2,lp_rebate,-346.951,-479.164,-235.192,83
+M4,creadores,R2,lp_rebate,-1629.58,-2030.71,-1241.14,83
+M5,creadores,R2,lp_rebate,-2023.9,-2539.91,-1531.61,83
+T1a,tomadoras,R2,lp_rebate,-20.674,-25.381,-16.5097,83
+T1b,tomadoras,R2,lp_rebate,-5.87869,-9.17235,-2.32938,83
+T2,tomadoras,R2,lp_rebate,-376.191,-499.862,-263.128,83
+T3,tomadoras,R2,lp_rebate,-1202.8,-1276.38,-1129.83,83
+T4,tomadoras,R2,lp_rebate,-4082.43,-4350.12,-3825.86,83
+T5,tomadoras,R2,lp_rebate,-23260.4,-25228.8,-21109.5,83
+T6,tomadoras,R2,lp_rebate,-33.9763,-58.8206,-14.1248,83
+T7,tomadoras,R2,lp_rebate,-9511.26,-11453.2,-7595.77,83
+P1a,dos patas,R2,lp_rebate,-4725.96,-5852.92,-3629.93,83
+P1b,dos patas,R2,lp_rebate,-4159.85,-5142.28,-3210.47,83
+P2,dos patas,R2,lp_rebate,-371.948,-531.188,-235.128,83
+M3a_1btc,creadores,R2,lp_rebate,-341.027,-457.161,-240.885,83
+T4_1btc,tomadoras,R2,lp_rebate,-4409.46,-4698.37,-4127.64,83
+A0,anclas,R2,lp_rebate,0,0,0,83
+A1,anclas,R2,lp_rebate,-729.821,-739.306,-719.836,83
+A2,anclas,R2,lp_rebate,-10.4566,-31.4751,9.39999,83
+M1,creadores,R2lo,lp_rebate,-598.621,-754.455,-451.161,83
+M2,creadores,R2lo,lp_rebate,-1415.34,-1771.61,-1068.98,83
+M3a,creadores,R2lo,lp_rebate,-337.133,-453.208,-237.15,83
+M3b,creadores,R2lo,lp_rebate,-346.774,-478.991,-235.007,83
+M4,creadores,R2lo,lp_rebate,-1629.5,-2030.63,-1241.04,83
+M5,creadores,R2lo,lp_rebate,-2023.82,-2539.82,-1531.52,83
+T1a,tomadoras,R2lo,lp_rebate,-20.6004,-25.3087,-16.4359,83
+T1b,tomadoras,R2lo,lp_rebate,-5.82768,-9.11662,-2.28697,83
+T2,tomadoras,R2lo,lp_rebate,-375.845,-499.411,-262.879,83
+T3,tomadoras,R2lo,lp_rebate,-1202.49,-1276.08,-1129.54,83
+T4,tomadoras,R2lo,lp_rebate,-4082.34,-4350.02,-3825.77,83
+T5,tomadoras,R2lo,lp_rebate,-23259.2,-25227.4,-21108.5,83
+T6,tomadoras,R2lo,lp_rebate,-33.9462,-58.7683,-14.1079,83
+T7,tomadoras,R2lo,lp_rebate,-9511.08,-11452.9,-7595.64,83
+P1a,dos patas,R2lo,lp_rebate,-4725.81,-5852.74,-3629.79,83
+P1b,dos patas,R2lo,lp_rebate,-4159.71,-5142.12,-3210.32,83
+P2,dos patas,R2lo,lp_rebate,-370.809,-529.656,-234.331,83
+M3a_1btc,creadores,R2lo,lp_rebate,-340.551,-456.674,-240.358,83
+T4_1btc,tomadoras,R2lo,lp_rebate,-4409.16,-4698.04,-4127.35,83
+A0,anclas,R2lo,lp_rebate,0,0,0,83
+A1,anclas,R2lo,lp_rebate,-728.98,-738.511,-718.982,83
+A2,anclas,R2lo,lp_rebate,-10.4114,-31.4255,9.45017,83
+M1,creadores,R2hi,lp_rebate,-598.634,-754.468,-451.172,83
+M2,creadores,R2hi,lp_rebate,-1415.65,-1771.92,-1069.28,83
+M3a,creadores,R2hi,lp_rebate,-337.473,-453.506,-237.506,83
+M3b,creadores,R2hi,lp_rebate,-347.128,-479.337,-235.377,83
+M4,creadores,R2hi,lp_rebate,-1629.67,-2030.78,-1241.25,83
+M5,creadores,R2hi,lp_rebate,-2023.99,-2540,-1531.71,83
+T1a,tomadoras,R2hi,lp_rebate,-20.7472,-25.4535,-16.5776,83
+T1b,tomadoras,R2hi,lp_rebate,-5.92965,-9.22518,-2.38144,83
+T2,tomadoras,R2hi,lp_rebate,-376.535,-500.312,-263.377,83
+T3,tomadoras,R2hi,lp_rebate,-1203.11,-1276.69,-1130.12,83
+T4,tomadoras,R2hi,lp_rebate,-4082.52,-4350.22,-3825.94,83
+T5,tomadoras,R2hi,lp_rebate,-23261.7,-25230.2,-21110.6,83
+T6,tomadoras,R2hi,lp_rebate,-34.0061,-58.8693,-14.1412,83
+T7,tomadoras,R2hi,lp_rebate,-9511.44,-11453.4,-7595.9,83
+P1a,dos patas,R2hi,lp_rebate,-4726.12,-5853.07,-3630.07,83
+P1b,dos patas,R2hi,lp_rebate,-4160,-5142.44,-3210.62,83
+P2,dos patas,R2hi,lp_rebate,-373.087,-532.72,-235.863,83
+M3a_1btc,creadores,R2hi,lp_rebate,-341.503,-457.649,-241.382,83
+T4_1btc,tomadoras,R2hi,lp_rebate,-4409.76,-4698.69,-4127.93,83
+A0,anclas,R2hi,lp_rebate,0,0,0,83
+A1,anclas,R2hi,lp_rebate,-730.665,-740.106,-720.726,83
+A2,anclas,R2hi,lp_rebate,-10.5017,-31.5247,9.35004,83
+M1,creadores,R3sh1,lp_rebate,42996.6,42275.1,43715.4,83
+M2,creadores,R3sh1,lp_rebate,-1836.83,-2335.98,-1370.59,83
+M3a,creadores,R3sh1,lp_rebate,-118.184,-166.446,-71.8324,83
+M3b,creadores,R3sh1,lp_rebate,493.934,380.837,604.894,83
+M4,creadores,R3sh1,lp_rebate,2183.91,1886.88,2476.27,83
+M5,creadores,R3sh1,lp_rebate,-761.959,-983.61,-559.508,83
+T1a,tomadoras,R3sh1,lp_rebate,-67.4161,-76.6355,-57.8482,83
+T1b,tomadoras,R3sh1,lp_rebate,-28.6218,-40.6133,-17.135,83
+T2,tomadoras,R3sh1,lp_rebate,0,0,0,83
+T3,tomadoras,R3sh1,lp_rebate,-1308.53,-1410.39,-1201.69,83
+T4,tomadoras,R3sh1,lp_rebate,-3033.35,-3207.41,-2861.27,83
+T5,tomadoras,R3sh1,lp_rebate,-9438.31,-10359.4,-8494.72,83
+T6,tomadoras,R3sh1,lp_rebate,-11.8541,-19.6326,-5.82555,83
+T7,tomadoras,R3sh1,lp_rebate,-6201.33,-7242.06,-5157.43,83
+P1a,dos patas,R3sh1,lp_rebate,-4587.47,-5579.78,-3625.26,83
+P1b,dos patas,R3sh1,lp_rebate,-3111.65,-3823.09,-2433.13,83
+P2,dos patas,R3sh1,lp_rebate,-487.806,-554.557,-419.658,83
+M3a_1btc,creadores,R3sh1,lp_rebate,-118.184,-166.446,-71.8324,83
+T4_1btc,tomadoras,R3sh1,lp_rebate,-3033.35,-3207.41,-2861.27,83
+A0,anclas,R3sh1,lp_rebate,0,0,0,83
+A1,anclas,R3sh1,lp_rebate,-731.913,-741.53,-722.022,83
+A2,anclas,R3sh1,lp_rebate,-10.7727,-32.0124,9.3042,83
+M1,creadores,R3sh2,lp_rebate,-805.309,-1014.33,-606.103,83
+M2,creadores,R3sh2,lp_rebate,-1810.07,-2300.12,-1353.78,83
+M3a,creadores,R3sh2,lp_rebate,-151.708,-205.759,-99.8384,83
+M3b,creadores,R3sh2,lp_rebate,-128.862,-180.409,-80.6814,83
+M4,creadores,R3sh2,lp_rebate,-865.2,-1096.95,-649.029,83
+M5,creadores,R3sh2,lp_rebate,-1768.27,-2227.07,-1332.59,83
+T1a,tomadoras,R3sh2,lp_rebate,-68.0668,-77.3872,-58.4479,83
+T1b,tomadoras,R3sh2,lp_rebate,-28.9664,-40.9567,-17.4742,83
+T2,tomadoras,R3sh2,lp_rebate,0,0,0,83
+T3,tomadoras,R3sh2,lp_rebate,-1338.02,-1442.62,-1228.37,83
+T4,tomadoras,R3sh2,lp_rebate,-3084.69,-3261.44,-2908.95,83
+T5,tomadoras,R3sh2,lp_rebate,-9836.4,-10830.2,-8819.49,83
+T6,tomadoras,R3sh2,lp_rebate,-13.7999,-23.0662,-6.56621,83
+T7,tomadoras,R3sh2,lp_rebate,-6714.56,-7855.31,-5570.06,83
+P1a,dos patas,R3sh2,lp_rebate,-4485.27,-5445.15,-3551.68,83
+P1b,dos patas,R3sh2,lp_rebate,-2977.62,-3717.91,-2275.81,83
+P2,dos patas,R3sh2,lp_rebate,-35.723,-52.5486,-22.69,83
+M3a_1btc,creadores,R3sh2,lp_rebate,-156.132,-213.203,-101.897,83
+T4_1btc,tomadoras,R3sh2,lp_rebate,-3143.92,-3324.41,-2963.77,83
+A0,anclas,R3sh2,lp_rebate,0,0,0,83
+A1,anclas,R3sh2,lp_rebate,-736.555,-745.933,-727.033,83
+A2,anclas,R3sh2,lp_rebate,-10.8394,-32.076,9.23519,83
+M1,creadores,R3,lp_rebate,-335.124,-433.852,-241.891,83
+M2,creadores,R3,lp_rebate,-1274.06,-1606.84,-966.422,83
+M3a,creadores,R3,lp_rebate,3.4864,-22.2662,29.0291,83
+M3b,creadores,R3,lp_rebate,-14.2153,-37.4287,7.09455,83
+M4,creadores,R3,lp_rebate,-556.275,-700.592,-420.815,83
+M5,creadores,R3,lp_rebate,-1210.69,-1558.62,-891.71,83
+T1a,tomadoras,R3,lp_rebate,-67.8615,-76.8663,-58.2293,83
+T1b,tomadoras,R3,lp_rebate,-28.6864,-40.8585,-16.9869,83
+T2,tomadoras,R3,lp_rebate,0,0,0,83
+T3,tomadoras,R3,lp_rebate,-1302.82,-1403.79,-1194.68,83
+T4,tomadoras,R3,lp_rebate,-3103.8,-3278.13,-2927.2,83
+T5,tomadoras,R3,lp_rebate,-8670.35,-9792.63,-7523.5,83
+T6,tomadoras,R3,lp_rebate,-11.7861,-19.3203,-6.08305,83
+T7,tomadoras,R3,lp_rebate,-6422.23,-7580.43,-5271.92,83
+P1a,dos patas,R3,lp_rebate,-3045.99,-3685.31,-2435.9,83
+P1b,dos patas,R3,lp_rebate,-2383.16,-2950.85,-1849.75,83
+P2,dos patas,R3,lp_rebate,-98.7965,-140.195,-69.0589,83
+M3a_1btc,creadores,R3,lp_rebate,-0.796328,-25.4441,26.4574,83
+T4_1btc,tomadoras,R3,lp_rebate,-3165.43,-3345.25,-2982.52,83
+A0,anclas,R3,lp_rebate,0,0,0,83
+A1,anclas,R3,lp_rebate,-734.723,-744.084,-725.169,83
+A2,anclas,R3,lp_rebate,-11.1538,-32.3153,8.97506,83
+M1,creadores,R1,zero,-2932.25,-3682.29,-2222.93,83
+M2,creadores,R1,zero,-4139.35,-5129.16,-3176.66,83
+M3a,creadores,R1,zero,-688.404,-885.835,-516.739,83
+M3b,creadores,R1,zero,-628.598,-837.274,-450.224,83
+M4,creadores,R1,zero,-4215.12,-5209.2,-3248.74,83
+M5,creadores,R1,zero,-5201.64,-6507.5,-3951.31,83
+T1a,tomadoras,R1,zero,-1.41949,-5.4768,2.39252,83
+T1b,tomadoras,R1,zero,3.7314,0.74977,7.02981,83
+T2,tomadoras,R1,zero,31.545,17.8124,46.9381,83
+T3,tomadoras,R1,zero,167.538,153.413,182.432,83
+T4,tomadoras,R1,zero,128.516,109.519,147.948,83
+T5,tomadoras,R1,zero,1362.79,1043.17,1695.75,83
+T6,tomadoras,R1,zero,12.4116,4.54963,21.9997,83
+T7,tomadoras,R1,zero,642.509,488.975,803.092,83
+P1a,dos patas,R1,zero,-2884.56,-3618.72,-2179.13,83
+P1b,dos patas,R1,zero,-2463.06,-3084.1,-1869.25,83
+P2,dos patas,R1,zero,188.666,140.64,239.849,83
+M3a_1btc,creadores,R1,zero,-688.404,-885.835,-516.739,83
+T4_1btc,tomadoras,R1,zero,128.516,109.519,147.948,83
+A0,anclas,R1,zero,0,0,0,83
+A1,anclas,R1,zero,5.06922,-6.67794,17.0095,83
+A2,anclas,R1,zero,-5.77639,-26.8203,14.1386,83
+M1,creadores,R2,zero,-1489.8,-1868.78,-1133.17,83
+M2,creadores,R2,zero,-4084.16,-5058.4,-3133.81,83
+M3a,creadores,R2,zero,-686.625,-879.756,-516.24,83
+M3b,creadores,R2,zero,-707.039,-921.557,-519.618,83
+M4,creadores,R2,zero,-4302.04,-5322.66,-3318.33,83
+M5,creadores,R2,zero,-5353.36,-6697.55,-4068.87,83
+T1a,tomadoras,R2,zero,-1.72245,-5.7903,2.07767,83
+T1b,tomadoras,R2,zero,3.54576,0.542944,6.85348,83
+T2,tomadoras,R2,zero,27.6977,15.0405,42.0364,83
+T3,tomadoras,R2,zero,140.171,127.676,153.011,83
+T4,tomadoras,R2,zero,53.3644,40.4342,66.6881,83
+T5,tomadoras,R2,zero,1046.87,797.065,1297.52,83
+T6,tomadoras,R2,zero,8.81085,2.85009,16.0623,83
+T7,tomadoras,R2,zero,100.693,55.6874,143.079,83
+P1a,dos patas,R2,zero,-2885.19,-3613.02,-2183.8,83
+P1b,dos patas,R2,zero,-2609.76,-3264.47,-1981.32,83
+P2,dos patas,R2,zero,-128.774,-201.04,-69.2716,83
+M3a_1btc,creadores,R2,zero,-690.373,-883.259,-519.924,83
+T4_1btc,tomadoras,R2,zero,-273.67,-314.241,-238.081,83
+A0,anclas,R2,zero,0,0,0,83
+A1,anclas,R2,zero,-0.591847,-12.1127,10.6895,83
+A2,anclas,R2,zero,-5.94111,-26.9884,13.9734,83
+M1,creadores,R2lo,zero,-1489.79,-1868.78,-1133.17,83
+M2,creadores,R2lo,zero,-4084.01,-5058.25,-3133.67,83
+M3a,creadores,R2lo,zero,-686.455,-879.571,-516.064,83
+M3b,creadores,R2lo,zero,-706.862,-921.376,-519.441,83
+M4,creadores,R2lo,zero,-4301.95,-5322.55,-3318.27,83
+M5,creadores,R2lo,zero,-5353.28,-6697.47,-4068.77,83
+T1a,tomadoras,R2lo,zero,-1.64885,-5.71336,2.15553,83
+T1b,tomadoras,R2lo,zero,3.59676,0.603135,6.90179,83
+T2,tomadoras,R2lo,zero,28.0431,15.2899,42.469,83
+T3,tomadoras,R2lo,zero,140.48,127.969,153.341,83
+T4,tomadoras,R2lo,zero,53.4569,40.5216,66.7892,83
+T5,tomadoras,R2lo,zero,1048.1,798.105,1299.07,83
+T6,tomadoras,R2lo,zero,8.84095,2.87237,16.1114,83
+T7,tomadoras,R2lo,zero,100.878,55.8577,143.257,83
+P1a,dos patas,R2lo,zero,-2885.04,-3612.88,-2183.63,83
+P1b,dos patas,R2lo,zero,-2609.62,-3264.32,-1981.18,83
+P2,dos patas,R2lo,zero,-127.635,-199.543,-68.4946,83
+M3a_1btc,creadores,R2lo,zero,-689.898,-882.738,-519.438,83
+T4_1btc,tomadoras,R2lo,zero,-273.371,-313.924,-237.808,83
+A0,anclas,R2lo,zero,0,0,0,83
+A1,anclas,R2lo,zero,0.249509,-11.2733,11.5754,83
+A2,anclas,R2lo,zero,-5.89596,-26.9436,14.0237,83
+M1,creadores,R2hi,zero,-1489.81,-1868.79,-1133.18,83
+M2,creadores,R2hi,zero,-4084.32,-5058.54,-3133.95,83
+M3a,creadores,R2hi,zero,-686.795,-879.942,-516.417,83
+M3b,creadores,R2hi,zero,-707.216,-921.738,-519.794,83
+M4,creadores,R2hi,zero,-4302.13,-5322.76,-3318.4,83
+M5,creadores,R2hi,zero,-5353.44,-6697.64,-4068.96,83
+T1a,tomadoras,R2hi,zero,-1.79565,-5.86675,1.9954,83
+T1b,tomadoras,R2hi,zero,3.49479,0.487813,6.80461,83
+T2,tomadoras,R2hi,zero,27.353,14.7948,41.6041,83
+T3,tomadoras,R2hi,zero,139.861,127.368,152.681,83
+T4,tomadoras,R2hi,zero,53.273,40.3461,66.5889,83
+T5,tomadoras,R2hi,zero,1045.64,796.028,1296.02,83
+T6,tomadoras,R2hi,zero,8.78108,2.83265,16.0179,83
+T7,tomadoras,R2hi,zero,100.515,55.5239,142.909,83
+P1a,dos patas,R2hi,zero,-2885.35,-3613.17,-2183.96,83
+P1b,dos patas,R2hi,zero,-2609.91,-3264.62,-1981.47,83
+P2,dos patas,R2hi,zero,-129.913,-202.568,-70.0278,83
+M3a_1btc,creadores,R2hi,zero,-690.849,-883.761,-520.409,83
+T4_1btc,tomadoras,R2hi,zero,-273.971,-314.553,-238.358,83
+A0,anclas,R2hi,zero,0,0,0,83
+A1,anclas,R2hi,zero,-1.43533,-12.947,9.80676,83
+A2,anclas,R2hi,zero,-5.9862,-27.038,13.9234,83
+M1,creadores,R3sh1,zero,-1979.57,-2467.12,-1511.35,83
+M2,creadores,R3sh1,zero,-3895.51,-4787.89,-3032.87,83
+M3a,creadores,R3sh1,zero,-331.657,-418.802,-246.638,83
+M3b,creadores,R3sh1,zero,76.8287,-42.1357,193.485,83
+M4,creadores,R3sh1,zero,-1327.72,-1616.04,-1048.51,83
+M5,creadores,R3sh1,zero,-3018.16,-3677.62,-2383.95,83
+T1a,tomadoras,R3sh1,zero,-12.0352,-20.4872,-3.2007,83
+T1b,tomadoras,R3sh1,zero,-4.52884,-16.2486,6.33934,83
+T2,tomadoras,R3sh1,zero,0,0,0,83
+T3,tomadoras,R3sh1,zero,231.876,213.033,251.431,83
+T4,tomadoras,R3sh1,zero,471.672,407.576,535.545,83
+T5,tomadoras,R3sh1,zero,1306.77,1012.69,1614.09,83
+T6,tomadoras,R3sh1,zero,6.28501,0.564577,13.8611,83
+T7,tomadoras,R3sh1,zero,645.947,502.455,794.419,83
+P1a,dos patas,R3sh1,zero,-3307.08,-4079.47,-2563.8,83
+P1b,dos patas,R3sh1,zero,-1594.7,-2039.95,-1177.9,83
+P2,dos patas,R3sh1,zero,1048.32,783.466,1328.41,83
+M3a_1btc,creadores,R3sh1,zero,-331.657,-418.802,-246.638,83
+T4_1btc,tomadoras,R3sh1,zero,471.672,407.576,535.545,83
+A0,anclas,R3sh1,zero,0,0,0,83
+A1,anclas,R3sh1,zero,5.1764,-5.85703,16.1587,83
+A2,anclas,R3sh1,zero,-6.17415,-27.4187,13.9074,83
+M1,creadores,R3sh2,zero,-1627.57,-2007.31,-1262.51,83
+M2,creadores,R3sh2,zero,-3830.21,-4704.31,-2992.23,83
+M3a,creadores,R3sh2,zero,-356.089,-449.158,-266.405,83
+M3b,creadores,R3sh2,zero,-304.669,-389.312,-224.786,83
+M4,creadores,R3sh2,zero,-2021.15,-2462.39,-1597.7,83
+M5,creadores,R3sh2,zero,-3603.88,-4416.98,-2824.22,83
+T1a,tomadoras,R3sh2,zero,-12.7048,-21.1951,-3.811,83
+T1b,tomadoras,R3sh2,zero,-4.87343,-16.6112,6.00147,83
+T2,tomadoras,R3sh2,zero,0,0,0,83
+T3,tomadoras,R3sh2,zero,202.383,183.672,221.771,83
+T4,tomadoras,R3sh2,zero,420.33,363.923,476.562,83
+T5,tomadoras,R3sh2,zero,907.187,684.755,1139.58,83
+T6,tomadoras,R3sh2,zero,4.33902,-0.387158,10.6027,83
+T7,tomadoras,R3sh2,zero,131.044,85.6692,179.776,83
+P1a,dos patas,R3sh2,zero,-3282.91,-4039.57,-2553.74,83
+P1b,dos patas,R3sh2,zero,-2221.88,-2802.33,-1674.88,83
+P2,dos patas,R3sh2,zero,-7.43796,-13.8026,-2.50365,83
+M3a_1btc,creadores,R3sh2,zero,-360.431,-455.955,-268.647,83
+T4_1btc,tomadoras,R3sh2,zero,361.088,309.016,413.406,83
+A0,anclas,R3sh2,zero,0,0,0,83
+A1,anclas,R3sh2,zero,0.534159,-10.5332,11.317,83
+A2,anclas,R3sh2,zero,-6.24079,-27.4823,13.8384,83
+M1,creadores,R3,zero,-1074.31,-1327.46,-831.334,83
+M2,creadores,R3,zero,-2580.22,-3135.89,-2046.86,83
+M3a,creadores,R3,zero,-44.1739,-73.2397,-16.9432,83
+M3b,creadores,R3,zero,-60.4509,-89.4222,-33.7708,83
+M4,creadores,R3,zero,-1493.74,-1802.1,-1197.1,83
+M5,creadores,R3,zero,-2670.33,-3287.17,-2086.47,83
+T1a,tomadoras,R3,zero,-12.225,-20.2709,-3.62113,83
+T1b,tomadoras,R3,zero,-4.7607,-16.7561,6.75579,83
+T2,tomadoras,R3,zero,0,0,0,83
+T3,tomadoras,R3,zero,205.373,186.583,225.261,83
+T4,tomadoras,R3,zero,428.311,368.73,489.153,83
+T5,tomadoras,R3,zero,1010.67,777.101,1255.57,83
+T6,tomadoras,R3,zero,7.10391,2.04756,13.0483,83
+T7,tomadoras,R3,zero,282.399,223.492,344.192,83
+P1a,dos patas,R3,zero,-2247.12,-2757.82,-1760.45,83
+P1b,dos patas,R3,zero,-1717.43,-2151.85,-1309.05,83
+P2,dos patas,R3,zero,7.70679,3.71251,10.8438,83
+M3a_1btc,creadores,R3,zero,-24.995,-51.3526,3.12508,83
+T4_1btc,tomadoras,R3,zero,364.841,312.147,418.903,83
+A0,anclas,R3,zero,0,0,0,83
+A1,anclas,R3,zero,2.36474,-8.71071,13.2035,83
+A2,anclas,R3,zero,-6.55529,-27.7216,13.5782,83
