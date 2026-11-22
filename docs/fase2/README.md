@@ -70,6 +70,12 @@ ejecutó la campaña; los ficheros agregados correspondientes están en `datos/`
 | fig10 | Descomposición por familia, con VIP9 y sin comisión |
 | fig11 | Fiabilidad entre mitades y techo de ruido |
 
+## Estudio 2: filtrado de señales con aprendizaje automático
+
+`mlfilter/README.md`: cuatro enfoques (meta-etiquetado, aprendizaje profundo, aprendizaje por refuerzo y
+descubrimiento automático de reglas) para filtrar las señales T3/T4/T5. Con VIP9 ninguno es rentable en R3; lo
+óptimo es abstenerse. Incluye prerregistros congelados, resultados y tablas oficiales.
+
 ## Sellado
 
 Todo el análisis usa datos de BTCUSDT hasta el 7 nov 2026. Los periodos de holdout (BTCUSDT ≥ 8 nov 2026 y

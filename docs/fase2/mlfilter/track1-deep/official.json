@@ -1,0 +1,90 @@
+{
+ "python": "/data/scratch-operator/mlfilter/track1-deep/.venv/bin/python",
+ "entries": {
+  "t1_T3": {
+   "base": "T3",
+   "filter": {
+    "module": "/data/scratch-operator/mlfilter/track1-deep/code/mlf1/filter_deep.py",
+    "sha256": "0e257e80b2f940e036890f927c893d48f6a39652022178c47d49f57ea6af3234",
+    "class": "DeepFilter",
+    "params": {
+     "policy": "ts",
+     "ts_margin": 0.0,
+     "size_max": 1.0
+    },
+    "artifacts": {
+     "model": {
+      "path": "/data/scratch-operator/mlfilter/track1-deep/artifacts/final/T3/model.pt",
+      "sha256": "1f760d0c6f28c1530a4bcd76cf408cdb0dab44eb136f39bc7b66f31971c15055"
+     },
+     "meta": {
+      "path": "/data/scratch-operator/mlfilter/track1-deep/artifacts/final/T3/meta.json",
+      "sha256": "beb3c081fbe82cef228680ba0cc5d7629b1ef6dfd712c22e9bf1ee736fb7cbcd"
+     }
+    }
+   },
+   "size_max": 1.0
+  },
+  "t1_T4": {
+   "base": "T4",
+   "filter": {
+    "module": "/data/scratch-operator/mlfilter/track1-deep/code/mlf1/filter_deep.py",
+    "sha256": "0e257e80b2f940e036890f927c893d48f6a39652022178c47d49f57ea6af3234",
+    "class": "DeepFilter",
+    "params": {
+     "policy": "ts",
+     "ts_margin": 0.0,
+     "size_max": 1.0
+    },
+    "artifacts": {
+     "model": {
+      "path": "/data/scratch-operator/mlfilter/track1-deep/artifacts/final/T4/model.pt",
+      "sha256": "22bd449303f2e0fe2ceb174b4561755a5af18201de28c68056f9a9293c69613e"
+     },
+     "meta": {
+      "path": "/data/scratch-operator/mlfilter/track1-deep/artifacts/final/T4/meta.json",
+      "sha256": "33567fdc2827fe28945fa167f7ea063c764c187249531c286cc905ba6f6c5c79"
+     }
+    }
+   },
+   "size_max": 1.0
+  },
+  "t1_T5": {
+   "base": "T5",
+   "filter": {
+    "module": "/data/scratch-operator/mlfilter/track1-deep/code/mlf1/filter_deep.py",
+    "sha256": "0e257e80b2f940e036890f927c893d48f6a39652022178c47d49f57ea6af3234",
+    "class": "DeepFilter",
+    "params": {
+     "policy": "ts",
+     "ts_margin": 0.0,
+     "size_max": 1.0
+    },
+    "artifacts": {
+     "model": {
+      "path": "/data/scratch-operator/mlfilter/track1-deep/artifacts/final/T5/model.pt",
+      "sha256": "33838846794a61d119594d0ce105043be033efee1f4a7bf3a3b230eeab85a3ad"
+     },
+     "meta": {
+      "path": "/data/scratch-operator/mlfilter/track1-deep/artifacts/final/T5/meta.json",
+      "sha256": "6e5ce7c67f3feccb37f484707ade535dd783d524193c83c973dbb6142532e4ec"
+     }
+    }
+   },
+   "size_max": 1.0
+  },
+  "t1_T4_gap": {
+   "base": "T4",
+   "filter": {
+    "module": "/data/scratch-operator/mlfilter/track1-deep/code/mlf1/filter_gap.py",
+    "sha256": "97afe293db8b7d6e218d02354fc131e78663ed26d7123cc960214791396ba08b",
+    "class": "GapFilter",
+    "params": {
+     "thr_bp": 5.0,
+     "hold_s": 10.0
+    }
+   },
+   "size_max": 1.0
+  }
+ }
+}
