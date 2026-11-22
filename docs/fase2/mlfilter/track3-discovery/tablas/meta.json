@@ -1,0 +1,196 @@
+{
+ "track": "track3-discovery",
+ "freeze": {
+  "track": "track3-discovery",
+  "dir": "/data/scratch-operator/mlfilter/track3-discovery",
+  "prereg_sha256": "dd58d081fa4fc1433a7b7d00e499553a5123319065ea3106ee160d96c378969d",
+  "official_sha256": "c5eee8d37c9be3718305cf177549c99520628a76794c594ed60d33375b91f713",
+  "python": "/data/scratch-operator/mlfilter/track3-discovery/.venv/bin/python",
+  "entries": {
+   "t3_T3": {
+    "base": "T3",
+    "filter": {
+     "module": "/data/scratch-operator/mlfilter/track3-discovery/t3d/filter_rule.py",
+     "sha256": "e0c9a5219d05b0453464aebee0ecd2afbfa0cb90710762c5ecd1ff0033f023d0",
+     "class": "RuleFilter",
+     "params": {},
+     "artifacts": {
+      "rule": {
+       "path": "/data/scratch-operator/mlfilter/track3-discovery/artifacts/t3_T3.json",
+       "sha256": "4297c5275d5fcdc3fb00e438b0fcb8e781450ff18a58a3a4e43688676d1e11d3"
+      }
+     }
+    },
+    "size_max": 1.0
+   },
+   "t3_T4": {
+    "base": "T4",
+    "filter": {
+     "module": "/data/scratch-operator/mlfilter/track3-discovery/t3d/filter_rule.py",
+     "sha256": "e0c9a5219d05b0453464aebee0ecd2afbfa0cb90710762c5ecd1ff0033f023d0",
+     "class": "RuleFilter",
+     "params": {},
+     "artifacts": {
+      "rule": {
+       "path": "/data/scratch-operator/mlfilter/track3-discovery/artifacts/t3_T4.json",
+       "sha256": "4212d348a6b68cb250bd69e893e0c4b47c74f906ad3246fb62e480b8a1b3cf58"
+      }
+     }
+    },
+    "size_max": 1.0
+   },
+   "t3_T5": {
+    "base": "T5",
+    "filter": {
+     "module": "/data/scratch-operator/mlfilter/track3-discovery/t3d/filter_rule.py",
+     "sha256": "e0c9a5219d05b0453464aebee0ecd2afbfa0cb90710762c5ecd1ff0033f023d0",
+     "class": "RuleFilter",
+     "params": {},
+     "artifacts": {
+      "rule": {
+       "path": "/data/scratch-operator/mlfilter/track3-discovery/artifacts/t3_T5.json",
+       "sha256": "93bf58e071cd019ff13e42511b4ecb368eb00e008752e784f156b97b40665a97"
+      }
+     }
+    },
+    "size_max": 1.0
+   }
+  }
+ },
+ "missing": {
+  "retail/R1": 0,
+  "retail/R2": 0,
+  "retail/R3sh1": 0,
+  "retail/R3sh2": 0,
+  "retail/R3": 0,
+  "vip9/R1": 0,
+  "vip9/R2": 0,
+  "vip9/R3sh1": 0,
+  "vip9/R3sh2": 0,
+  "vip9/R3": 0,
+  "lp_rebate/R1": 0,
+  "lp_rebate/R2": 0,
+  "lp_rebate/R3sh1": 0,
+  "lp_rebate/R3sh2": 0,
+  "lp_rebate/R3": 0,
+  "zero/R1": 0,
+  "zero/R2": 0,
+  "zero/R3sh1": 0,
+  "zero/R3sh2": 0,
+  "zero/R3": 0
+ },
+ "never_shortcut": {
+  "track0-metalabel:t0_T3": {
+   "verification": [
+    {
+     "log_hash": "1c0fe64b5d3422ca4bf3e24356bdef016ffdb4ed027dd9f01ecdadb7892d27c0",
+     "shadow": "1c0fe64b5d3422ca4bf3e24356bdef016ffdb4ed027dd9f01ecdadb7892d27c0",
+     "pnl_zero": true,
+     "n_fills": 0
+    },
+    {
+     "log_hash": "c61fd7d8f1746f549c6e0e6ab5825d9b3cf8b18b3b79c9210198a4bbacf81b5e",
+     "shadow": "c61fd7d8f1746f549c6e0e6ab5825d9b3cf8b18b3b79c9210198a4bbacf81b5e",
+     "pnl_zero": true,
+     "n_fills": 0
+    },
+    {
+     "log_hash": "19aef031260daa973f49f7a246fd3c097f5bb217c5a4a3f808b1dc50fd72b250",
+     "shadow": "19aef031260daa973f49f7a246fd3c097f5bb217c5a4a3f808b1dc50fd72b250",
+     "pnl_zero": true,
+     "n_fills": 0
+    },
+    {
+     "log_hash": "02453c0447c15803a4031bf5c3305e8934bdddc1055bfe2271740ea44982d124",
+     "shadow": "02453c0447c15803a4031bf5c3305e8934bdddc1055bfe2271740ea44982d124",
+     "pnl_zero": true,
+     "n_fills": 0
+    },
+    {
+     "log_hash": "a5eca74ee5a1f047941d4ac658dcb6217615c37df1970338a2c8f48dd660ddf4",
+     "shadow": "a5eca74ee5a1f047941d4ac658dcb6217615c37df1970338a2c8f48dd660ddf4",
+     "pnl_zero": true,
+     "n_fills": 0
+    }
+   ],
+   "all_ok": true,
+   "substituted": 78
+  },
+  "track0-metalabel:t0_T4": {
+   "verification": [
+    {
+     "log_hash": "1c0fe64b5d3422ca4bf3e24356bdef016ffdb4ed027dd9f01ecdadb7892d27c0",
+     "shadow": "1c0fe64b5d3422ca4bf3e24356bdef016ffdb4ed027dd9f01ecdadb7892d27c0",
+     "pnl_zero": true,
+     "n_fills": 0
+    },
+    {
+     "log_hash": "c61fd7d8f1746f549c6e0e6ab5825d9b3cf8b18b3b79c9210198a4bbacf81b5e",
+     "shadow": "c61fd7d8f1746f549c6e0e6ab5825d9b3cf8b18b3b79c9210198a4bbacf81b5e",
+     "pnl_zero": true,
+     "n_fills": 0
+    },
+    {
+     "log_hash": "19aef031260daa973f49f7a246fd3c097f5bb217c5a4a3f808b1dc50fd72b250",
+     "shadow": "19aef031260daa973f49f7a246fd3c097f5bb217c5a4a3f808b1dc50fd72b250",
+     "pnl_zero": true,
+     "n_fills": 0
+    },
+    {
+     "log_hash": "02453c0447c15803a4031bf5c3305e8934bdddc1055bfe2271740ea44982d124",
+     "shadow": "02453c0447c15803a4031bf5c3305e8934bdddc1055bfe2271740ea44982d124",
+     "pnl_zero": true,
+     "n_fills": 0
+    },
+    {
+     "log_hash": "a5eca74ee5a1f047941d4ac658dcb6217615c37df1970338a2c8f48dd660ddf4",
+     "shadow": "a5eca74ee5a1f047941d4ac658dcb6217615c37df1970338a2c8f48dd660ddf4",
+     "pnl_zero": true,
+     "n_fills": 0
+    }
+   ],
+   "all_ok": true,
+   "substituted": 78
+  },
+  "track0-metalabel:t0_T5": {
+   "verification": [
+    {
+     "log_hash": "1c0fe64b5d3422ca4bf3e24356bdef016ffdb4ed027dd9f01ecdadb7892d27c0",
+     "shadow": "1c0fe64b5d3422ca4bf3e24356bdef016ffdb4ed027dd9f01ecdadb7892d27c0",
+     "pnl_zero": true,
+     "n_fills": 0
+    },
+    {
+     "log_hash": "c61fd7d8f1746f549c6e0e6ab5825d9b3cf8b18b3b79c9210198a4bbacf81b5e",
+     "shadow": "c61fd7d8f1746f549c6e0e6ab5825d9b3cf8b18b3b79c9210198a4bbacf81b5e",
+     "pnl_zero": true,
+     "n_fills": 0
+    },
+    {
+     "log_hash": "19aef031260daa973f49f7a246fd3c097f5bb217c5a4a3f808b1dc50fd72b250",
+     "shadow": "19aef031260daa973f49f7a246fd3c097f5bb217c5a4a3f808b1dc50fd72b250",
+     "pnl_zero": true,
+     "n_fills": 0
+    },
+    {
+     "log_hash": "02453c0447c15803a4031bf5c3305e8934bdddc1055bfe2271740ea44982d124",
+     "shadow": "02453c0447c15803a4031bf5c3305e8934bdddc1055bfe2271740ea44982d124",
+     "pnl_zero": true,
+     "n_fills": 0
+    },
+    {
+     "log_hash": "a5eca74ee5a1f047941d4ac658dcb6217615c37df1970338a2c8f48dd660ddf4",
+     "shadow": "a5eca74ee5a1f047941d4ac658dcb6217615c37df1970338a2c8f48dd660ddf4",
+     "pnl_zero": true,
+     "n_fills": 0
+    }
+   ],
+   "all_ok": true,
+   "substituted": 78
+  }
+ },
+ "windows": 83,
+ "B": 10000,
+ "seed": 20261111,
+ "unfiltered_source": "/data/scratch-operator/xover/runs/eval"
+}

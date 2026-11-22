@@ -1,0 +1,29 @@
+fuente,variable,mediana_entre_ventanas,p10,p90,ventanas
+real (R1),vpin_q50,0.368813,0.304986,0.458031,82
+real (R1),vpin_q80,0.406684,0.325249,0.500284,82
+real (R1),vpin_q95,0.441889,0.356369,0.536999,82
+real (R1),vpin_q99,0.458394,0.363588,0.585618,82
+real (R1),abs_ti5_q50,0.817571,0.701358,0.890414,83
+real (R1),abs_ti5_q80,0.975683,0.946192,0.990897,83
+real (R1),abs_ti5_q95,0.99807,0.989248,1,83
+real (R1),abs_ti5_q99,1,0.997495,1,83
+real (R1),vpin_frac_defined,0.664182,0.30481,0.795315,83
+simulado (R3),vpin_q50,0.210259,0.176907,0.242825,83
+simulado (R3),vpin_q80,0.230583,0.193979,0.261041,83
+simulado (R3),vpin_q95,0.244957,0.206546,0.28218,83
+simulado (R3),vpin_q99,0.253179,0.211004,0.292513,83
+simulado (R3),abs_ti5_q50,0.516037,0.477084,0.545344,83
+simulado (R3),abs_ti5_q80,0.807572,0.7682,0.831817,83
+simulado (R3),abs_ti5_q95,0.951627,0.936488,0.962917,83
+simulado (R3),abs_ti5_q99,0.992244,0.9879,0.995652,83
+simulado (R3),vpin_frac_defined,0.77963,0.686241,0.859972,83
+R1,T2_fraccion_ventanas_activas,0.626506,,,83
+R2,T2_fraccion_ventanas_activas,0.626506,,,83
+R3sh1,T2_fraccion_ventanas_activas,0,,,83
+R3sh2,T2_fraccion_ventanas_activas,0,,,83
+R3,T2_fraccion_ventanas_activas,0,,,83
+R1,T6_fraccion_ventanas_activas,0.445783,,,83
+R2,T6_fraccion_ventanas_activas,0.445783,,,83
+R3sh1,T6_fraccion_ventanas_activas,0.361446,,,83
+R3sh2,T6_fraccion_ventanas_activas,0.361446,,,83
+R3,T6_fraccion_ventanas_activas,0.361446,,,83
