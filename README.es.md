@@ -240,6 +240,24 @@ unas 17 y 14 veces, antes de optimizaciones posteriores; una configuración de e
 después). El registro de eventos es el mayor coste individual; de ahí `--event-log hash-only`. Método y salvedades:
 [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
 
+## Estudios de estrategias (segunda parte)
+
+Dos estudios prerregistrados usan el simulador como el tercero de tres entornos de backtest para estrategias de alta
+frecuencia sobre BTCUSDT spot (83 ventanas de 6 h, 16 oct – 7 nov 2026): R1 (reproducción ingenua), R2 (reproducción
+con comisiones, posición en cola e impacto de propagador) y R3 (la simulación de agentes del modelo 1.0, con impacto
+endógeno). La documentación está en [docs/fase2/](docs/fase2/README.md).
+
+- **Estudio 1, cruce de rankings** ([resultados](docs/fase2/RESULTS.md)): ¿ordenan igual los tres entornos 17
+  estrategias de creación de mercado, direccionales y de ejecución? R2 y R3 coinciden mucho (Spearman 0,94), más que
+  R1 y R3 (0,84); la mayor parte de la diferencia entre R2 y R3 se debe a la fidelidad del mercado simulado y no al
+  impacto propio (R3-sombra frente a R3: 0,97); con comisiones reales ninguna estrategia es rentable en ningún entorno.
+- **Estudio 2, filtrado de señales con aprendizaje automático** ([resumen](docs/fase2/mlfilter/README.md)): cuatro
+  enfoques independientes (meta-etiquetado con gradient boosting, modelos profundos de secuencias, bandidos
+  contextuales / aprendizaje por refuerzo y programación genética tipada con control de sobreajuste) intentan que las
+  señales de microestructura sean rentables con comisiones VIP9. Ninguno lo consigue: la mejor ventaja filtrada es de
+  ~1–1,4 pb por operación frente a 4,6 pb de ida y vuelta como tomador, así que lo óptimo es abstenerse; las ganancias
+  que solo aparecen en R3 se deben a la fidelidad del simulador.
+
 ## Documentación
 
 | Guía (en inglés) | Contenido |
@@ -253,6 +271,7 @@ después). El registro de eventos es el mayor coste individual; de ahí `--event
 | [Ficha de la 1.1](docs/MODEL-CARD-v1.1.md) | la 1.1 experimental: identidad, hashes, evidencia, defectos conocidos |
 | [Validación de la 1.1, 6 h](docs/VALIDATION-v1.1-6H.md) · [1.0 frente a 1.1](docs/COMPARISON-v1.0-v1.1.md) | la prueba emparejada de la 1.1; D, J, C2ST y juicios de 6 h lado a lado |
 | [Revisión de criterios](docs/CRITERIA-REVIEW.md) | defectos del criterio frente a errores del modelo, criterios v2, holdout sellado |
+| [Estudios de estrategias](docs/fase2/README.md) | segunda parte: cruce de rankings R1/R2/R3 y filtrado de señales con aprendizaje automático |
 | [Calibración](docs/CALIBRATION.md) | el estudio de calibración pre-registrado y su bibliografía |
 | [Rendimiento](docs/PERFORMANCE.md) | mediciones, perfil, modos del registro de eventos |
 | [Cambios](CHANGELOG.md) · [Contribuir](CONTRIBUTING.md) | notas de versión; compilación, tests y reglas de determinismo |

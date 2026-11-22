@@ -7,6 +7,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- `docs/fase2/`: documentation of the second part (in Spanish), with no code changes. Study 1, the pre-registered
+  crossover of strategy rankings between R1, R2 and R3 (protocol, ADRs, pre-registration, results, 11 figures, tables
+  and aggregated data); study 2, ML filtering of the microstructure signals (`docs/fase2/mlfilter/`: common harness,
+  and for each of four approaches its literature, design, frozen pre-registration, results and official tables).
+- README (English and Spanish): a section on the strategy studies.
+
 ## [1.0.1] - 2026-11-11
 
 Adds the **experimental** model 1.1 (candidate V2c) next to the reference model. **1.0 (C99H1) remains the reference

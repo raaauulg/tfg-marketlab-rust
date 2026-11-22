@@ -235,6 +235,23 @@ repository the ratio was 14 to 24 (default and heavy configurations about 17× a
 high-activity stress configuration about 24×, after them). The event log is the largest single
 cost, hence `--event-log hash-only`. Method and caveats: [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
 
+## Strategy studies (second part)
+
+Two pre-registered studies use the simulator as the third of three backtesting environments for high-frequency
+strategies on BTCUSDT spot (83 six-hour windows, 16 Oct – 7 Nov 2026): R1 (naive replay), R2 (replay with fees,
+queue position and propagator impact) and R3 (the agent-based simulation of model 1.0, with endogenous impact). The
+documents are in Spanish, in [docs/fase2/](docs/fase2/README.md).
+
+- **Study 1, ranking crossover** ([results](docs/fase2/RESULTS.md)): do the three environments rank 17 market-making,
+  directional and execution strategies the same way? R2 and R3 agree closely (Spearman 0.94) and better than R1 and
+  R3 (0.84); most of the R2–R3 difference comes from the fidelity of the simulated market rather than from own
+  impact (R3-shadow against R3: 0.97); with real fees no strategy is profitable in any environment.
+- **Study 2, ML signal filtering** ([summary](docs/fase2/mlfilter/README.md)): four independent approaches
+  (meta-labelling with gradient boosting, deep sequence models, contextual bandits / reinforcement learning, typed
+  genetic programming with overfitting control) try to make the microstructure signals profitable at VIP9 fees. None
+  is: the best filtered edge is ~1–1.4 bp per trade against a 4.6 bp taker round trip, so abstaining is optimal; gains
+  that appear only in R3 are traced to simulator fidelity.
+
 ## Documentation
 
 | Guide | Contents |
@@ -248,6 +265,7 @@ cost, hence `--event-log hash-only`. Method and caveats: [docs/PERFORMANCE.md](d
 | [Model card 1.1](docs/MODEL-CARD-v1.1.md) | the experimental 1.1: identity, hashes, evidence, known defects |
 | [Validation of 1.1, 6 h](docs/VALIDATION-v1.1-6H.md) · [1.0 against 1.1](docs/COMPARISON-v1.0-v1.1.md) | the paired test of 1.1; D, J, C2ST and six-hour judgements side by side |
 | [Criteria review](docs/CRITERIA-REVIEW.md) | defects of the criteria against model errors, criteria v2, the sealed holdout |
+| [Strategy studies](docs/fase2/README.md) | second part: ranking crossover R1/R2/R3 and ML signal filtering (in Spanish) |
 | [Calibration](docs/CALIBRATION.md) | the pre-registered calibration study and its references |
 | [Performance](docs/PERFORMANCE.md) | measurements, profile, event-log modes |
 | [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) | release notes; build, test and determinism rules |
