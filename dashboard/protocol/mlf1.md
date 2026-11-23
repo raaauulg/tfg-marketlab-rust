@@ -1,6 +1,6 @@
 # MarketLab feed protocol, version 1 (`mlf/1`)
 
-Status: draft 2. The server (`marketlab-dash`) and the front end (`web/`) both implement this document. The
+Status: draft 3. The server (`marketlab-dash`) and the front end (`web/`) both implement this document. The
 same messages are sent over the WebSocket and stored in a recording, so a recording plays back in the browser
 without a server.
 
@@ -59,9 +59,9 @@ elements; every event array carries the quantum offset `k` (0 ≤ k < n) of each
   book: { key: true|absent,                                  # true: key frame, see below
           k_u16, s_i8, p_i32, q_f64 },                       # level rows: quantity after the change (0 removes the level)
   tr:   { ts_f64, p_i32, q_f64, a_i8, tg_u8, mg_u8,          # one row per trade, never merged
-          pb_i32, pa_i32, fl_u8 },                           # touch just before the trade; flags: 1 own seat, 2 injected
-  ref:  { ts_f64, p_i32, s_i8 },                             # reference (perpetual) prints, price offset from price_base
-  flow: { k_u16, g_u8, kind_u8, c_u32 },                     # order messages by group: 0 submit, 1 cancel, 2 amend, 3 reject
+          pb_i32, pa_i32, fl_u8 },                           # touch just before the trade (-2^31 = empty side); flags: 1 own seat, 2 injected
+  ref:  { ts_f64, p_i32, s_i8 },                             # prints of this feed's reference (perpetual); price offset from price_base
+  flow: { k_u16, g_u8, kind_u8, c_u32 },                     # order messages by group and kind, see below
   slow: { ... }                                              # optional, see below
 }
 ```
@@ -76,18 +76,39 @@ elements; every event array carries the quantum offset `k` (0 ≤ k < n) of each
 - **Continuity.** Frames of a feed are contiguous: `q0` of a frame equals `q0 + n` of the previous one. A client
   that receives a frame that is neither contiguous nor a key frame discards it and waits for the next key frame.
 - Trades are never merged or sampled.
-- `tg` / `mg` are the group ids of the taker and of the maker (`255` when the feed has no groups).
+- **Group ids.** `tg` / `mg` (and `g` in `flow`, `lat`, `own`) are the group ids of `hello`, plus three reserved
+  values: `253` the own desk (any seat), `254` the initial liquidity seeded by the exchange (not an agent), `255`
+  unknown (a feed without groups, such as a real tape).
+- **Reference.** A feed has at most one reference series (the perpetual that drives it); `ref` holds its prints
+  inside the frame's quanta, so it needs no feed index of its own. `s` is the aggressor side of the print when
+  known, else `0`.
+- **Flow.** `kind`: `0` submit, `1` cancel, `2` amend, `3` reject. A row counts the requests of one group in
+  quantum `q0 + k`, by requester (the agent that sent it); a reject is counted for the agent the exchange
+  attributes it to (the order's owner, or the requester when the order no longer rests). The exchange's
+  withdrawal of the initial liquidity is not a request of any agent and is not reported. Rows with `c = 0` are
+  omitted.
 
 `slow` is attached about once per simulated second:
 
 ```
 slow: { acct: { quote_f64, base_f64, mkr_f64, tkr_f64 },     # per agent: balances and cumulative maker / taker notional
-        lat:  { g_u8, dir_u8, bin_u8, c_u32 },               # latency samples since the last slow block, log-spaced bins
-        own:  { s_i8, p_i32, g_u8, q_f64 },                  # who owns the liquidity near the mid (level, group, quantity)
+        lat:  { g_u8, dir_u8, bin_u8, c_u32 },               # latency samples since the last slow block
+        own:  { s_i8, p_i32, g_u8, q_f64 },                  # who owns the resting liquidity near the touch
         hash: { log, events },                               # running log hash and event count
         perf: { speed, lag_ms, events_per_s },               # achieved speed, lag behind the pacing target
         seats: [ { seat, pos_f64, cash_f64, open: [...], reports: [...] } ] }
 ```
+
+- **`acct`.** Row `i` is the agent with id `i`; ids are dense from `0` (the groups of `hello` cover them with
+  `first_agent` and `count`, and seats follow the population). Balances in units of the quote and of the base
+  asset; `mkr` / `tkr` are cumulative traded notional in quote units as maker and as taker.
+- **`lat`.** `dir`: `0` inbound (market data and reports reaching the agent), `1` outbound (requests reaching the
+  exchange). `bin`: half-octave bins of nanoseconds, 96 in all: bin `0` holds 0 ns and bin `b ≥ 1` holds
+  `[2^((b−1)/2), 2^(b/2))` ns; the last bin also takes everything beyond. Rows with `c = 0` are omitted.
+- **`own`.** The 20 best price levels of each side; one row per (side, price, group) with the quantity that group
+  rests there, so the rows of a level add up to its quantity.
+- **`hash`.** `log` is the running log hash as 64 lowercase hex characters; `events` the number of events
+  dispatched so far (an integer below 2^53).
 
 ### 2.3 `ev` — session event
 
@@ -120,7 +141,7 @@ Actions follow the names of the strategy protocol of the ranking study:
 
 ```
 { kind: "large_order", seat, side, qty, limit_price? }
-{ kind: "cancel", seat, cid } | { kind: "cancel_all", seat }
+{ kind: "cancel", seat, order_id } | { kind: "cancel_all", seat }   # order_id as reported in `seats.open`
 { kind: "perp_shock", at_ns, bp, duration_ns?, ramp_ns? }
 { kind: "liquidity_withdrawal", at_ns?, groups, fraction, duration_ns }
 ```
