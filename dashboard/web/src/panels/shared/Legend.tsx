@@ -1,7 +1,7 @@
 import type { ReactElement } from "react";
 
 /** How a legend swatch mirrors its mark, and which token colours it. */
-export type SwatchShape = "area" | "line" | "dot";
+export type SwatchShape = "area" | "line" | "dot" | "square" | "ramp";
 export type SwatchColour =
   | "bid"
   | "ask"
@@ -9,6 +9,7 @@ export type SwatchColour =
   | "ask-strong"
   | "ink"
   | "ink-2"
+  | "muted"
   | "dotted"
   | "heat-bid"
   | "heat-ask"
@@ -27,7 +28,7 @@ export interface LegendItem {
   label: string;
 }
 
-/** Identity legend laid over a chart. Names stay in text ink; the swatch carries the colour. */
+/** Identity legend. Names stay in text ink; the swatch carries the colour. */
 export function Legend({
   items,
   side = "left",
@@ -35,17 +36,20 @@ export function Legend({
 }: {
   items: readonly LegendItem[];
   side?: "left" | "right";
-  /** Over the content at its top or bottom, or as a strip of its own below it (`PanelFrame.strip`). */
-  edge?: "top" | "bottom" | "strip";
+  /**
+   * Over the content at its top or bottom, as a strip of its own below it (`PanelFrame.strip`), or as a row
+   * of items in the header of the panel (`PanelFrame.legend`).
+   */
+  edge?: "top" | "bottom" | "strip" | "header";
 }): ReactElement {
   return (
-    <div className={`ml-legend ml-legend--${side} ml-legend--${edge}`}>
+    <span className={`ml-legend ml-legend--${side} ml-legend--${edge}`}>
       {items.map((item) => (
         <span className="ml-legend__item" key={item.label}>
           <span className={`ml-legend__swatch ml-legend__swatch--${item.shape} ml-legend__swatch--${item.colour}`} />
           {item.label}
         </span>
       ))}
-    </div>
+    </span>
   );
 }

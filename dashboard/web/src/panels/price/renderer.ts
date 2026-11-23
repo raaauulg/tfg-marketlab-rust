@@ -7,9 +7,9 @@ import { marksInWindow, useMarks } from "../../core/marks";
 import type { CandleIntervalS, FeedStore } from "../../core/store";
 import type { Formatters, Translate } from "../../i18n";
 import { readTheme, type Theme } from "../../ui";
-import { drawTimeMarks, topLegendInset, watchMarks } from "../shared/marks";
+import { drawTimeMarks, labelHeadroom, topLegendInset, watchMarks } from "../shared/marks";
 import { renderFlags, type PanelRenderer } from "../shared/renderer";
-import { axisLabelRegistry, chartPadding, cursor, idleLegend, streamData, timeAxis, uPlot, valueAxis } from "../shared/uplot";
+import { axisLabelRegistry, chartPadding, cursor, idleLegend, plotSurface, sharedCursorLine, streamData, timeAxis, uPlot, valueAxis } from "../shared/uplot";
 
 /** Index of the series in the aligned data. */
 const OPEN = 1;
@@ -26,6 +26,8 @@ export class PriceChartRenderer implements PanelRenderer {
   private theme: Theme;
   private readonly host: HTMLDivElement;
   private chart: uPlot | null = null;
+  /** Height of the legend laid over the top of the plot, in CSS pixels (kept free of candles). */
+  private legendInset = 0;
   private t: Translate;
   private fmt: Formatters;
   private interval: CandleIntervalS = 1;
@@ -128,7 +130,8 @@ export class PriceChartRenderer implements PanelRenderer {
         width: this.width,
         height: this.height,
         padding: chartPadding(theme),
-        scales: { x: { time: false }, y: { auto: true } },
+        // The top of the plot stays free of candles for the labels of the marks (the warm-up, injections).
+        scales: { x: { time: false }, y: { auto: true, range: labelHeadroom(theme, () => this.legendInset) } },
         series: [
           { label: t("panel.price.series.time"), value: (_u, value) => (value === null ? "–" : fmt.axisTime(value)) },
           hidden(t("panel.price.series.open")),
@@ -156,7 +159,7 @@ export class PriceChartRenderer implements PanelRenderer {
         axes: [timeAxis(theme, fmt.axisTime), valueAxis(theme, (offset) => fmt.fixed(store.priceOf(offset), decimals))],
         cursor: cursor(theme),
         legend: { show: true, live: true },
-        plugins: [idleLegend(), axisLabelRegistry()],
+        plugins: [plotSurface(theme), idleLegend({ hide: true }), axisLabelRegistry(), sharedCursorLine(theme, "price")],
         hooks: {
           drawSeries: [
             (chart, seriesIndex) => {
@@ -219,6 +222,7 @@ export class PriceChartRenderer implements PanelRenderer {
     const { left, top, width, height } = chart.bbox;
     const dpr = devicePixelRatio || 1;
     const inset = Math.max(0, topLegendInset(chart.over) - top / dpr);
+    this.legendInset = inset;
     drawTimeMarks(chart.ctx, this.theme, marks, (ns) => chart.valToPos(ns / 1e9, "x", true), { left, top, width, height }, this.t, dpr, 0, inset);
   }
 }

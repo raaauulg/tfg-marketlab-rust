@@ -51,6 +51,9 @@ interface AppState {
   stopRecording(): Promise<Uint8Array | null>;
 }
 
+/** History delivered at once before the instant of a jump: the longest default window of the charts. */
+const SEEK_PREROLL_NS = 180e9;
+
 const NO_CAPABILITIES: SourceCapabilities = { pause: false, step: false, speeds: [1], seek: false, inject: false };
 
 let writer: RecordingWriter | null = null;
@@ -185,7 +188,8 @@ export const useApp = create<AppState>((set, get) => ({
 
   seek(tNs) {
     const source = get().session?.source;
-    if (source?.capabilities.seek && source.seek) source.seek(tNs);
+    // The charts show minutes before the playhead: after a jump that history is filled at once.
+    if (source?.capabilities.seek && source.seek) source.seek(tNs, SEEK_PREROLL_NS);
   },
 
   startRecording() {

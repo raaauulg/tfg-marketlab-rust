@@ -14,7 +14,9 @@
 // After the capture the page is audited for text that does not fit (see overflow.mjs); the report goes to
 // stderr and the exit code is 1 when there are warnings. --no-overflow skips the audit; --allow replaces the
 // allow list with the entries of a JSON file (`[{ selector, kind?, text?, reason }]`).
-// Messages the page logs as errors are echoed to stderr; the exit code is 1 if the page threw.
+// The capture also fails (exit code 1) when the page threw, logged an error to the console, left the root of
+// the application empty or shows a panel that failed to render; --allow-console keeps console errors as
+// warnings only (a page that expects one, such as a source that cannot connect).
 import { mkdirSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { launchBrowser, parseArgs } from "./browser.mjs";
@@ -47,10 +49,12 @@ try {
   const page = context.pages()[0] ?? (await context.newPage());
   page.on("pageerror", (error) => {
     failed = true;
-    console.error(`[page error] ${error.message}`);
+    console.error(`[page error] ${error.stack ?? error.message}`);
   });
   page.on("console", (message) => {
-    if (message.type() === "error") console.error(`[console] ${message.text()}`);
+    if (message.type() !== "error") return;
+    if (!args["allow-console"]) failed = true;
+    console.error(`[console] ${message.text()}`);
   });
   await page.goto(url.href, { waitUntil: "load", timeout: 60_000 });
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
@@ -75,6 +79,22 @@ try {
     ...(clip ? { clip: { x: clip[0], y: clip[1], width: clip[2], height: clip[3] } } : {}),
   });
   console.log(out);
+  // A page that crashed renders nothing, or a panel's error message in place of the panel.
+  const health = await page.evaluate(() => {
+    const root = document.getElementById("root");
+    return {
+      empty: !root || root.childElementCount === 0 || (root.textContent ?? "").trim() === "",
+      failed: [...document.querySelectorAll(".ml-panel--failed")].map((panel) => panel.getAttribute("data-testid") ?? "?"),
+    };
+  });
+  if (health.empty) {
+    failed = true;
+    console.error("[page] the root of the application is empty");
+  }
+  if (health.failed.length > 0) {
+    failed = true;
+    console.error(`[page] panels that failed to render: ${health.failed.join(", ")}`);
+  }
   if (!args["no-overflow"]) {
     const allow = typeof args.allow === "string" ? JSON.parse(readFileSync(resolve(args.allow), "utf8")) : ALLOW;
     const report = await auditOverflow(page, { allow });

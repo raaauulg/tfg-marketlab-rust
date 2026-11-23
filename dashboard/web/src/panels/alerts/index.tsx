@@ -56,7 +56,8 @@ function History(): ReactElement {
   if (firings.length === 0) return <p className="ml-alerts__empty">{t("alert.history.empty")}</p>;
   return (
     <table className="ml-alerts__table" data-testid="alert-history">
-      <thead>
+      {/* A narrow panel may put a heading on two lines; the cells below wrap the same way. */}
+      <thead data-multiline>
         <tr>
           <th>{t("alert.history.time")}</th>
           <th>{t("alert.history.severity")}</th>

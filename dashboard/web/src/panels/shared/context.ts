@@ -1,6 +1,6 @@
 // What the panels get from the application: the store of the feed they show.
 
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { FeedStore } from "../../core/store";
 
 export const FeedStoreContext = createContext<FeedStore | null>(null);
@@ -18,11 +18,13 @@ export function useFeedStore(): FeedStore {
  */
 export function usePolled<T>(read: () => T, intervalMs = 500): T {
   const [value, setValue] = useState(read);
+  // The latest reader is used, so it may close over values that arrive later (the renderer of the panel).
+  const reader = useRef(read);
+  reader.current = read;
   useEffect(() => {
-    setValue(read());
-    const timer = setInterval(() => setValue(read()), intervalMs);
+    setValue(reader.current());
+    const timer = setInterval(() => setValue(reader.current()), intervalMs);
     return () => clearInterval(timer);
-    // The reader closes over the store, which is stable for the life of the panel.
   }, [intervalMs]);
   return value;
 }

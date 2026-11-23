@@ -268,7 +268,8 @@ export class FlowChartRenderer implements PanelRenderer {
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
     let lastRight = Number.NEGATIVE_INFINITY;
-    const startS = Math.ceil(firstNs / 1e9 / stepS) * stepS;
+    // Before the session starts there is no time to name: the first label is at 0 at the earliest.
+    const startS = Math.max(0, Math.ceil(firstNs / 1e9 / stepS) * stepS);
     for (let s = startS; s * 1e9 <= firstNs + spanNs; s += stepS) {
       const x = Math.round(xOf(s * 1e9)) + 0.5;
       ctx.strokeStyle = theme.axis;

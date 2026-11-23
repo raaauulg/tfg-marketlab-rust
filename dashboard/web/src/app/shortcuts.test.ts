@@ -38,6 +38,17 @@ describe("shortcuts", () => {
     expect(shortcutFor({ key: ".", altKey: true, target: element("BODY") })).toBeNull();
   });
 
+  it("switches the layout with Alt 1–3, by the physical key", () => {
+    const body = element("BODY");
+    expect(shortcutFor({ key: "1", code: "Digit1", altKey: true, target: body })).toBe("layout-1");
+    expect(shortcutFor({ key: "™", code: "Digit2", altKey: true, target: body })).toBe("layout-2");
+    expect(shortcutFor({ key: "3", altKey: true, target: body })).toBe("layout-3");
+    expect(shortcutFor({ key: "4", code: "Digit4", altKey: true, target: body })).toBeNull();
+    expect(shortcutFor({ key: "1", code: "Digit1", altKey: true, ctrlKey: true, target: body })).toBeNull();
+    expect(shortcutFor({ key: "1", code: "Digit1", altKey: true, target: element("INPUT", { type: "text" }) })).toBeNull();
+    expect(shortcutFor({ key: "1", code: "Digit1", target: body })).toBeNull();
+  });
+
   it("leaves Space to the controls that act on it, and never takes Tab", () => {
     expect(shortcutFor({ key: " ", target: element("BUTTON") })).toBeNull();
     expect(shortcutFor({ key: " ", target: element("DIV", { role: "radio" }) })).toBeNull();

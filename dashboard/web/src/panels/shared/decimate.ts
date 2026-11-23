@@ -1,5 +1,5 @@
 // Reduction per pixel before handing a long series to uPlot, which repaints everything on every `setData`
-// and slows down with the number of points (`refs/mediciones-h0-front.md` §5.3: keep to about 3 000 points
+// and slows down with the number of points (the front-end measurements of H0, §5.3: keep to about 3 000 points
 // per series). Within each column of the plot the minimum and the maximum of every series are kept, in the
 // order they occur, so the envelope of the line and its spikes look exactly as with all the points.
 

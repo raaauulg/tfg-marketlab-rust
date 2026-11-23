@@ -3,6 +3,8 @@
 
 export interface Theme {
   plane: string;
+  /** Sunken surface: the plot area of every chart, fields. */
+  surface0: string;
   surface1: string;
   surface2: string;
   surface3: string;
@@ -14,6 +16,10 @@ export interface Theme {
   border: string;
   borderStrong: string;
   accent: string;
+  /** Text and thin marks in the accent hue. */
+  accentInk: string;
+  /** The accent as a faint wash over a plot (the visible window of the rewinder). */
+  accentFaint: string;
   scrim: string;
   sideBid: string;
   sideAsk: string;
@@ -28,9 +34,17 @@ export interface Theme {
   seriesReference: string;
   seriesA: string;
   seriesB: string;
+  /** A single series of a chart, the muted series of a sparkline, and the wash under a single series. */
+  seriesSingle: string;
+  seriesMuted: string;
+  seriesArea: string;
   markWarmup: string;
   markGap: string;
   markFlag: string;
+  markFlagLine: string;
+  markFlagSpan: string;
+  markAlertLine: string;
+  markAlertSpan: string;
   statusGood: string;
   statusWarning: string;
   statusSerious: string;
@@ -44,24 +58,62 @@ export interface Theme {
   flash: string;
   hover: string;
   crosshair: string;
+  crosshairBand: string;
   fontFamily: string;
   /** Sequential ramps of the heat map, dark to light. */
   heatBid: string[];
   heatAsk: string[];
   /** Categorical slots, in their fixed order. */
   categorical: string[];
-  /** Type sizes and weights. */
+  /** Type sizes and weights: 10 px for axes and meta, 11 px for body and cells, 12 and 13 px for names. */
+  textXs: number;
   textSm: number;
   textMd: number;
+  textLg: number;
+  textXl: number;
   weightRegular: number;
   weightMedium: number;
+  weightBold: number;
+  radius: number;
+  radiusLg: number;
   /** Spacing steps, in CSS pixels. */
   space1: number;
   space2: number;
   space3: number;
   space4: number;
   space5: number;
+  space6: number;
   hairline: number;
+  /** Gap between the cards of «Libro protagonista». */
+  cardGap: number;
+  /** Width of the scale column of the lanes and height of a panel header. */
+  laneScaleWidth: number;
+  laneLabelWidth: number;
+  laneHeight: number;
+  laneHeightCompact: number;
+  laneFlowHeight: number;
+  laneFlowHeightCompact: number;
+  laneEventsHeight: number;
+  laneEventsHeightCompact: number;
+  laneAxisHeight: number;
+  laneBookMin: number;
+  lanePriceMin: number;
+  drawerBarHeight: number;
+  drawerOpenHeight: number;
+  rewinderWarmWidth: number;
+  panelHeaderHeight: number;
+  tileRowHeight: number;
+  ladderCumWidth: number;
+  focusNowWidth: number;
+  focusCumWidth: number;
+  focusPriceWidth: number;
+  tapeTimeWidth: number;
+  tapePriceWidth: number;
+  tapeQtyWidth: number;
+  tapeArrowWidth: number;
+  swatchDot: number;
+  ladderPriceWidth: number;
+  ladderBandHeight: number;
   /** Sizes inside the canvases, in CSS pixels. */
   rowHeight: number;
   tableHeaderHeight: number;
@@ -87,6 +139,7 @@ export interface Theme {
 
 const COLOURS = {
   plane: "--plane",
+  surface0: "--surface-0",
   surface1: "--surface-1",
   surface2: "--surface-2",
   surface3: "--surface-3",
@@ -98,6 +151,8 @@ const COLOURS = {
   border: "--border",
   borderStrong: "--border-strong",
   accent: "--accent",
+  accentFaint: "--accent-faint",
+  accentInk: "--accent-ink",
   scrim: "--scrim",
   sideBid: "--side-bid",
   sideAsk: "--side-ask",
@@ -113,6 +168,13 @@ const COLOURS = {
   markWarmup: "--mark-warmup",
   markGap: "--mark-gap",
   markFlag: "--mark-flag",
+  markFlagLine: "--mark-flag-line",
+  markFlagSpan: "--mark-flag-span",
+  markAlertLine: "--mark-alert-line",
+  markAlertSpan: "--mark-alert-span",
+  seriesSingle: "--series-single",
+  seriesMuted: "--series-muted",
+  seriesArea: "--series-area",
   statusGood: "--status-good",
   statusWarning: "--status-warning",
   statusSerious: "--status-serious",
@@ -122,20 +184,56 @@ const COLOURS = {
   flash: "--flash",
   hover: "--hover",
   crosshair: "--crosshair",
+  crosshairBand: "--crosshair-band",
   fontFamily: "--font-sans",
 } as const;
 
 const NUMBERS = {
+  textXs: "--text-xs",
   textSm: "--text-sm",
   textMd: "--text-md",
+  textLg: "--text-lg",
+  textXl: "--text-xl",
   weightRegular: "--weight-regular",
   weightMedium: "--weight-medium",
+  weightBold: "--weight-bold",
+  radius: "--radius",
+  radiusLg: "--radius-lg",
   space1: "--space-1",
   space2: "--space-2",
   space3: "--space-3",
   space4: "--space-4",
   space5: "--space-5",
+  space6: "--space-6",
   hairline: "--hairline",
+  cardGap: "--card-gap",
+  laneScaleWidth: "--lane-scale-w",
+  laneLabelWidth: "--lane-label-w",
+  laneHeight: "--lane-h",
+  laneHeightCompact: "--lane-h-compact",
+  laneFlowHeight: "--lane-flow-h",
+  laneFlowHeightCompact: "--lane-flow-h-compact",
+  laneEventsHeight: "--lane-events-h",
+  laneEventsHeightCompact: "--lane-events-h-compact",
+  laneAxisHeight: "--lane-axis-h",
+  laneBookMin: "--lane-book-min",
+  lanePriceMin: "--lane-price-min",
+  drawerBarHeight: "--drawer-bar-h",
+  drawerOpenHeight: "--drawer-open-h",
+  rewinderWarmWidth: "--rewinder-warm-w",
+  panelHeaderHeight: "--panel-header-h",
+  tileRowHeight: "--tile-row-h",
+  ladderCumWidth: "--ladder-cum-w",
+  focusNowWidth: "--focus-now-w",
+  focusCumWidth: "--focus-cum-w",
+  focusPriceWidth: "--focus-price-w",
+  tapeTimeWidth: "--tape-time-w",
+  tapePriceWidth: "--tape-price-w",
+  tapeQtyWidth: "--tape-qty-w",
+  tapeArrowWidth: "--tape-arrow-w",
+  swatchDot: "--swatch-dot",
+  ladderPriceWidth: "--ladder-price-w",
+  ladderBandHeight: "--ladder-band-h",
   rowHeight: "--row-h",
   tableHeaderHeight: "--table-header-h",
   axisWidth: "--axis-w",
@@ -241,8 +339,8 @@ function watch(): void {
   }
 }
 
-/** CSS font shorthand in the interface typeface, for canvas text. */
-export function canvasFont(theme: Theme, sizePx: number = theme.textSm, weight: number = theme.weightRegular): string {
+/** CSS font shorthand in the interface typeface, for canvas text; by default the size of axes and meta. */
+export function canvasFont(theme: Theme, sizePx: number = theme.textXs, weight: number = theme.weightRegular): string {
   return `${weight} ${sizePx}px ${theme.fontFamily}`;
 }
 

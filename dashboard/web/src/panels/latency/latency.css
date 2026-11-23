@@ -125,3 +125,11 @@
     display: none;
   }
 }
+
+/* The footer says who sees what late: it takes a second line rather than losing its end. */
+.ml-ag-lat__footer {
+  min-width: 0;
+  padding-block: var(--space-1);
+  line-height: 1.35;
+  white-space: normal;
+}

@@ -8,11 +8,15 @@ export interface StripTile {
   preset: string;
 }
 
-export const STRIP_STORAGE_KEY = "marketlab.studies.strip.v1";
+export const STRIP_STORAGE_KEY = "marketlab.studies.strip.v2";
 
-/** Every study with its default preset, in the order of the registry. */
+/** The studies a first visit shows (those of the design), with their default preset, in the order of the registry. */
+export const DEFAULT_STUDIES: readonly string[] = ["vpin", "book-imbalance", "resilience", "order-trade-ratio", "ti"];
+
 export function defaultTiles(): StripTile[] {
-  return [...STUDIES.values()].map((def) => ({ study: def.id, preset: def.presets[0]?.id ?? "default" }));
+  return [...STUDIES.values()]
+    .filter((def) => DEFAULT_STUDIES.includes(def.id))
+    .map((def) => ({ study: def.id, preset: def.presets[0]?.id ?? "default" }));
 }
 
 function valid(tiles: unknown): StripTile[] | null {

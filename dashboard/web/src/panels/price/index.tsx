@@ -1,8 +1,9 @@
 import { useEffect, useState, type ReactElement } from "react";
 import { CANDLE_INTERVALS_S, type CandleIntervalS } from "../../core/store";
 import { useI18n } from "../../i18n";
-import { Field, Segmented } from "../../ui";
+import { Choice } from "../../ui";
 import { useFeedStore } from "../shared/context";
+import { Legend } from "../shared/Legend";
 import { PanelFrame } from "../shared/PanelFrame";
 import { useRenderer } from "../shared/useRenderer";
 import type { PanelPlugin } from "../types";
@@ -34,11 +35,17 @@ function PricePanel(): ReactElement {
       panelId={plugin.id}
       title={plugin.title}
       bodyRef={containerRef}
-      toolbar={
-        <Field label={t("panel.price.interval")}>
-          <Segmented<CandleIntervalS> label={t("panel.price.interval")} value={interval} options={options} onChange={setIntervalS} />
-        </Field>
+      subtitle={t("panel.price.subtitle")}
+      legend={
+        <Legend
+          edge="header"
+          items={[
+            { shape: "line", colour: "ink", label: t("panel.heatmap.legend.mid") },
+            ...(store.feed.caps?.reference !== false ? [{ shape: "line" as const, colour: "dotted" as const, label: t("panel.heatmap.legend.ref") }] : []),
+          ]}
+        />
       }
+      toolbar={<Choice<CandleIntervalS> label={t("panel.price.interval")} value={interval} options={options} onChange={setIntervalS} testId="price-interval" />}
     />
   );
 }

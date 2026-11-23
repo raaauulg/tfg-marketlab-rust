@@ -1,0 +1,57 @@
+/* The notice of a fired alert, over the top right of the workspace, below the headers of the first row. */
+.ml-toast {
+  position: fixed;
+  top: calc(var(--topbar-h) + var(--sessionbar-h) + var(--toast-top-offset));
+  right: var(--space-5);
+  z-index: var(--z-toast);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: var(--toast-w);
+  max-width: calc(100vw - 2 * var(--space-5));
+  padding: var(--space-5) var(--space-5) var(--space-5) var(--space-6);
+  border: var(--hairline) solid var(--status-warning-ring);
+  border-radius: var(--radius-lg);
+  background: var(--status-warning-surface);
+  box-shadow: var(--shadow-float);
+  color: var(--ink-2);
+  font-size: var(--text-md);
+}
+.ml-toast--serious,
+.ml-toast--critical {
+  border-color: var(--status-serious);
+}
+.ml-toast__head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+.ml-toast__head .ml-status-icon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+.ml-toast__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  line-height: 1.35;
+  color: var(--ink-1);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-medium);
+}
+.ml-toast__time {
+  flex: none;
+  line-height: 1.6;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+.ml-toast__body {
+  margin: 0;
+  color: var(--ink-2);
+  line-height: 1.45;
+}
+.ml-toast__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}

@@ -129,10 +129,10 @@
     },
     "inventory-pnl": {
       "title": "Inventory and P&L",
-      "what": "The net position and the profit and loss of each agent group and of each agent. A selector picks the accounting fee schedule (retail, VIP9, lp_rebate or zero) used to compute net P&L.",
-      "how": "Inventory shows who is accumulating the asset and who is shedding it; P&L marks that position at the mid and adds cash. Switching table recomputes P&L instantly, with no new simulation: it is the same history under a different fee schedule.",
-      "units": "Inventory in BTC; P&L in USDT; the fees of each table in bp per side.",
-      "note": "Fees are accounting only: the agents do not decide on them, so switching table does not change their behaviour. The panel exists only for simulated sources, and absolute P&L is not among the things the model has been validated for.",
+      "what": "The net position and the profit and loss of each agent group and of each agent. A selector picks the fees P&L is read with: the model's, by default, or an accounting schedule (retail, VIP9, lp_rebate or zero).",
+      "how": "Inventory shows who is accumulating the asset and who is shedding it; P&L marks that position at the mid and adds cash. The simulator charges its fees inside the balances (0 to 10 bp by group; the buyer in BTC, the seller in USDT) and the model's option reads the balances as they are, with the BTC taken valued at the mid; an accounting schedule gives those fees back and charges its own on the notional, instantly and with no new simulation. In the footer, inventories add up to exactly minus what was taken in BTC and P&L to minus the schedule's fees.",
+      "units": "Inventory in BTC; P&L and fees in USDT; the schedules in bp per side.",
+      "note": "An accounting schedule does not change what the agents did: they decided while paying the model's fees. The initial liquidity is followed from the tape, without fees, and a source that does not send the model's fees can only be read with the model's. The panel exists only for simulated sources, and absolute P&L is not among the things the model has been validated for.",
       "terms": [
         "inventory",
         "pnl",
@@ -301,7 +301,7 @@
     "desk": {
       "title": "Own desk",
       "what": "Your seat inside the simulated market: position, P&L and live orders, plus the ticket for sending market orders or passive limit orders.",
-      "how": "An order sent from here enters the book with the desk's declared latency, and the other agents react to it. Position and P&L update with every fill, and live orders can be cancelled.",
+      "how": "An order sent from here enters the book with the desk's declared latency, and the other agents react to it. Position and P&L update with every fill, and live orders can be cancelled. The seat's account has already paid the model's fees; under an accounting schedule they are given back and the schedule's are charged.",
       "units": "Quantity and position in BTC; price in USDT; P&L in USDT; declared latency in ms.",
       "note": "A session is pure by default, identical to v1.0; enabling the desk means rebuilding it from t = 0 and changes its log_hash, though not the market's path as long as the desk does not trade. Whatever you do with it is stress analysis: the model underestimates the cost of large orders (by a factor of 6 to 11 up to 100,000 dollars) and its book is almost empty beyond 0.5–1 bp.",
       "terms": [
@@ -395,10 +395,10 @@
     },
     "timeline": {
       "title": "Timeline",
-      "what": "The session's time axis with everything that has happened in it: the warm-up stretch, the injections (a flag with its label), the alerts that fired and, on real tapes, the stretches without a valid book.",
-      "how": "Use it to get your bearings and to link cause and effect: find the flag of an injection and see which alerts fire afterwards. The same marks appear, aligned, on every time chart.",
-      "units": "Session time since the start of the window (hh:mm:ss.d); injection labels carry their magnitude (BTC, bp or % of market makers).",
-      "note": "The first 600 s are warm-up: statistics from that stretch are unreliable, and a study's alerts do not fire while that study is warming up. On real tapes the shaded stretches have no usable book (after a gap in the data the book can take 600 s to be considered valid again).",
+      "what": "The session as stacked lanes on one time axis: the book as a heat map, the price as candles, perp − spot, the spread, the aggressor flow by family, four studies and the events (injections and alerts). On the left, the name of each lane and its value now; on the right, its scale.",
+      "how": "Read from top to bottom at the same instant: the cursor draws a line across every lane and its card gives the value of each; injections and alerts cross every lane. The add button chooses which lanes are shown; the ones that do not fit the height give way from the bottom and the header says how many.",
+      "units": "Session time (hh:mm:ss.d) on the common axis; price in USDT; perp − spot in bp; spread in ticks; flow in BTC per interval; each study in its own units.",
+      "note": "The first 600 s are warm-up: the statistics of that stretch are not reliable, and the alerts of a study do not fire while that study warms up. On real tapes the shaded stretches have no usable book (after a gap in the data the book can take 600 s to be considered valid again).",
       "terms": [
         "warm-up",
         "event-injection",
@@ -436,6 +436,44 @@
         "tape",
         "event-injection",
         "own-desk"
+      ]
+    },
+    "book-focus": {
+      "title": "Order book",
+      "what": "The book in three zones that share one price axis: before (the heat map of the resting quantity over time), now (the quantity at each level at this instant) and cumulative (the quantity summed from the touch outwards, bid and ask).",
+      "how": "A row of the «now» zone measures the same as its bucket in the map: follow a band from the past to its bar of today. The row of the touch is highlighted. «Group» joins levels into buckets of 1 to 1000 ticks; «Centred» keeps the touch in the middle and the wheel moves the price.",
+      "units": "Price in USDT; quantities and cumulative totals in BTC; session time (hh:mm:ss.d) on the axis of the «before» zone.",
+      "note": "In simulation nearly all the quantity sits at the touch and the book is empty beyond 0.5–1 bp, so the cumulative curve rises in a few steps. While paused the book is frozen: space resumes and the full stop steps once.",
+      "terms": [
+        "order-book",
+        "touch",
+        "mid",
+        "depth",
+        "tick-and-lot"
+      ]
+    },
+    "rewinder": {
+      "title": "Rewind the session",
+      "what": "All of the session held in memory, under the lanes: the shaded warm-up, the mid, the injections and the alerts, and the window shown above.",
+      "how": "Drag the window or click a place on the track to take the lanes there; click an icon to centre them on that event, or use «Previous event» and «Next event». «Live» follows the session again.",
+      "units": "Session time (hh:mm:ss) from the start; the visible window, in seconds or minutes.",
+      "note": "Only what is still in memory can be revisited: in long sessions the oldest part is let go and the track starts where what is kept starts.",
+      "terms": [
+        "warm-up",
+        "event-injection",
+        "mid"
+      ]
+    },
+    "market-drawer": {
+      "title": "Drawer of panels",
+      "what": "A bar with the panels that do not fit in the timeline: agents (flow and inventory), latencies, alerts and the own desk, each with its summary.",
+      "how": "Click a tab to see that panel and «Open» or «Fold» to show or hide the drawer; the panels are the same as in the other layouts.",
+      "units": "Those of each panel; the summaries give agents and groups, median latencies, alert firings and seats.",
+      "terms": [
+        "own-desk",
+        "latency",
+        "inventory",
+        "pnl"
       ]
     }
   }

@@ -129,10 +129,10 @@
     },
     "inventory-pnl": {
       "title": "Inventario y PnL",
-      "what": "La posición neta y las pérdidas y ganancias de cada grupo de agentes y de cada agente. Un selector elige la tabla de comisión contable (retail, VIP9, lp_rebate o zero) con la que se calcula la PnL neta.",
-      "how": "El inventario dice quién está acumulando el activo y quién lo está soltando; la PnL valora esa posición al mid y le suma el efectivo. Cambiar de tabla recalcula la PnL al instante, sin volver a simular: es la misma historia con otra tarifa.",
-      "units": "Inventario en BTC; PnL en USDT; comisiones de cada tabla en pb por lado.",
-      "note": "Las comisiones son contables: los agentes no deciden con ellas, así que cambiar de tabla no altera su comportamiento. El panel solo existe en simulado, y la PnL absoluta no está entre lo que el modelo tiene validado.",
+      "what": "La posición neta y las pérdidas y ganancias de cada grupo de agentes y de cada agente. Un selector elige la comisión con la que se lee la PnL: la del modelo, por defecto, o una tabla contable (retail, VIP9, lp_rebate o cero).",
+      "how": "El inventario dice quién está acumulando el activo y quién lo está soltando; la PnL valora esa posición al mid y le suma el efectivo. El simulador cobra sus comisiones dentro de los saldos (de 0 a 10 pb según el grupo; el comprador en BTC y el vendedor en USDT) y «del modelo» lee los saldos tal cual, con el BTC cobrado valorado al mid; una tabla contable devuelve esas comisiones y cobra las suyas sobre el nocional, al instante y sin volver a simular. En el pie, los inventarios suman exactamente menos lo cobrado en BTC y la PnL menos las comisiones de la tabla.",
+      "units": "Inventario en BTC; PnL y comisiones en USDT; las tablas, en pb por lado.",
+      "note": "Una tabla contable no cambia lo que hicieron los agentes, que decidieron pagando las comisiones del modelo. La liquidez inicial se sigue desde la cinta, sin comisiones, y una fuente que no envía las del modelo solo se lee «del modelo». El panel solo existe en simulado, y la PnL absoluta no está entre lo que el modelo tiene validado.",
       "terms": [
         "inventory",
         "pnl",
@@ -301,7 +301,7 @@
     "desk": {
       "title": "Mesa propia",
       "what": "Tu asiento dentro del mercado simulado: posición, PnL y órdenes vivas, y la boleta para enviar órdenes a mercado o límite pasivas.",
-      "how": "Una orden enviada desde aquí entra en el libro con la latencia declarada de la mesa, y el resto de los agentes reacciona a ella. La posición y la PnL se actualizan con cada llenado, y las órdenes vivas se pueden cancelar.",
+      "how": "Una orden enviada desde aquí entra en el libro con la latencia declarada de la mesa, y el resto de los agentes reacciona a ella. La posición y la PnL se actualizan con cada llenado, y las órdenes vivas se pueden cancelar. La cuenta del asiento ya pagó las comisiones del modelo; con una tabla contable se devuelven y se cobra la de la tabla.",
       "units": "Cantidad y posición en BTC; precio en USDT; PnL en USDT; latencia declarada en ms.",
       "note": "Una sesión es pura por defecto, idéntica a la v1.0; activar la mesa obliga a reconstruirla desde t = 0 y cambia su log_hash, aunque no la trayectoria del mercado mientras la mesa no opere. Lo que hagas con ella es análisis de estrés: el modelo subestima el coste de las órdenes grandes (entre 6 y 11 veces hasta 100 000 dólares) y su libro está casi vacío más allá de 0,5–1 pb.",
       "terms": [
@@ -395,9 +395,9 @@
     },
     "timeline": {
       "title": "Línea de tiempo",
-      "what": "El eje de tiempo de la sesión con todo lo que ha pasado en ella: el tramo de calentamiento, las inyecciones (una bandera con su etiqueta), las alertas disparadas y, en cintas reales, los tramos sin libro válido.",
-      "how": "Sirve para orientarse y para relacionar causa y efecto: busca la bandera de una inyección y mira qué alertas saltan después. Las mismas marcas aparecen, alineadas, en todas las gráficas de tiempo.",
-      "units": "Tiempo de sesión desde el inicio de la ventana (hh:mm:ss,d); las etiquetas de las inyecciones llevan su magnitud (BTC, pb o % de creadores).",
+      "what": "La sesión en carriles apilados sobre un mismo eje de tiempo: el libro como mapa de calor, el precio en velas, perp − spot, el spread, el flujo agresor por familia, cuatro estudios y los eventos (inyecciones y alertas). A la izquierda, el nombre de cada carril y su valor ahora; a la derecha, su escala.",
+      "how": "Lee de arriba abajo en el mismo instante: el cursor marca una línea en todos los carriles y su ficha da el valor de cada uno; las inyecciones y las alertas cruzan todos los carriles. El botón de añadir elige qué carriles se ven; los que no caben en la altura se retiran desde abajo y la cabecera dice cuántos.",
+      "units": "Tiempo de sesión (hh:mm:ss,d) en el eje común; precio en USDT; perp − spot en pb; spread en ticks; flujo en BTC por intervalo; cada estudio en sus propias unidades.",
       "note": "Los primeros 600 s son calentamiento: las estadísticas de ese tramo no son fiables, y las alertas de un estudio no saltan mientras ese estudio se calienta. En cintas reales los tramos sombreados no tienen libro utilizable (tras un hueco en los datos el libro puede tardar 600 s en volver a darse por válido).",
       "terms": [
         "warm-up",
@@ -436,6 +436,44 @@
         "tape",
         "event-injection",
         "own-desk"
+      ]
+    },
+    "book-focus": {
+      "title": "Libro de órdenes",
+      "what": "El libro en tres zonas que comparten el mismo eje de precio: antes (el mapa de calor de la cantidad en reposo en el tiempo), ahora (la cantidad en cada nivel en este instante) y acumulado (la cantidad sumada desde el toque hacia fuera, bid y ask).",
+      "how": "Una fila de la zona «ahora» mide lo mismo que su cubeta en el mapa: sigue una banda del pasado hasta su barra de hoy. La fila del toque va resaltada. «Agrupar» junta niveles en cubetas de 1 a 1000 ticks; «Centrado» mantiene el toque en el centro y la rueda desplaza el precio.",
+      "units": "Precio en USDT; cantidades y acumulados en BTC; tiempo de sesión (hh:mm:ss,d) en el eje de la zona «antes».",
+      "note": "En simulado casi toda la cantidad está en el toque y el libro queda vacío más allá de 0,5–1 pb, así que el acumulado sube en pocos escalones. En pausa el libro queda congelado: el espacio reanuda y el punto avanza un paso.",
+      "terms": [
+        "order-book",
+        "touch",
+        "mid",
+        "depth",
+        "tick-and-lot"
+      ]
+    },
+    "rewinder": {
+      "title": "Rebobinar la sesión",
+      "what": "Toda la sesión que hay en memoria bajo los carriles: el calentamiento sombreado, el mid, las inyecciones y las alertas, y la ventana que se ve arriba.",
+      "how": "Arrastra la ventana o pulsa un punto de la pista para llevar allí los carriles; pulsa un icono para centrarlos en ese evento, o usa «Evento anterior» y «Evento siguiente». «En directo» vuelve a seguir la sesión.",
+      "units": "Tiempo de sesión (hh:mm:ss) desde el inicio; la ventana visible, en segundos o minutos.",
+      "note": "Solo se puede volver a lo que sigue en memoria: en sesiones largas lo más antiguo se descarta y la pista empieza donde empieza lo retenido.",
+      "terms": [
+        "warm-up",
+        "event-injection",
+        "mid"
+      ]
+    },
+    "market-drawer": {
+      "title": "Cajón de paneles",
+      "what": "Una barra con los paneles que no caben en la línea de tiempo: agentes (flujo e inventario), latencias, alertas y mesa propia, cada uno con su resumen.",
+      "how": "Pulsa una pestaña para ver ese panel y «Abrir» o «Plegar» para mostrar u ocultar el cajón; los paneles son los mismos que en las otras disposiciones.",
+      "units": "Las de cada panel; los resúmenes dan agentes y grupos, latencias medianas, disparos de alerta y asientos.",
+      "terms": [
+        "own-desk",
+        "latency",
+        "inventory",
+        "pnl"
       ]
     }
   }

@@ -62,7 +62,7 @@ function TakerMakerMatrix({ store }: { store: FeedStore }): ReactElement {
   if (view) for (const value of view.pct) max = Math.max(max, value);
   return (
     <div className="ml-ag-side" data-testid="flow-matrix">
-      <p className="ml-ag-side__title">
+      <p className="ml-ag-side__title" title={`${t("agents.flow.matrix.sub", { s: MATRIX_S })}. ${t("agents.flow.matrix.note")}`}>
         <span className="ml-ag-side__name">{t("agents.flow.matrix.title")}</span>
         <span className="ml-ag-side__sub">{t("agents.flow.matrix.sub", { s: MATRIX_S })}</span>
       </p>

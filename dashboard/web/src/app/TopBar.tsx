@@ -1,20 +1,34 @@
-// The bars common to every screen. The first says where we are (screen, language, cost of painting); the
-// second drives the session: its source, the transport, the simulated clock, the hash, the state of the
-// source (achieved speed and lag), the recorder and the layout of the screen.
+// The bars common to every screen (design: 36 + 32 px). The first says where we are: the mark, the seven
+// screens, the alert bell, the language, the help and the glossary. The second drives the session: its source,
+// the transport, the simulated clock, the hash, the state of the source (achieved speed and lag), the recorder
+// and the layout of the screen.
 
 import { useEffect, useRef, useState, type ReactElement } from "react";
+import { useAlertLog } from "../alerts/store";
 import { scheduler } from "../core/render/scheduler";
 import type { RecordingSource } from "../core/recording/recordingSource";
 import type { LiveSource } from "../core/sources/liveSource";
 import { LANGS, useI18n, type Lang } from "../i18n";
-import { Button, Field, PauseIcon, PlayIcon, Segmented, Select } from "../ui";
-import { useLayoutChoice } from "../workspace/layoutChoice";
-import { MARKET_LAYOUTS, type MarketLayoutId } from "../workspace/layouts";
-import { useAlertLog } from "../alerts/store";
+import { useHeaderFit } from "../panels/shared/PanelFrame";
+import {
+  BellIcon,
+  BookIcon,
+  BrandMark,
+  CopyIcon,
+  CriticalIcon,
+  GoodIcon,
+  InfoIcon,
+  PauseIcon,
+  PlayIcon,
+  Select,
+  StepIcon,
+  WarningIcon,
+} from "../ui";
 import { useApp } from "./appState";
-import { useUi } from "./uiState";
+import { LayoutPicker } from "./LayoutPicker";
 import { SourcePicker } from "./SourcePicker";
 import { sortedSpeeds } from "./speeds";
+import { SCREEN_INFO, SCREENS, useUi } from "./uiState";
 import "./topbar.css";
 
 /** Short form of a hash: its first four and last two characters. */
@@ -31,24 +45,6 @@ function download(bytes: Uint8Array, name: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
-const StepIcon = (): ReactElement => (
-  <svg viewBox="0 0 10 10" aria-hidden="true" focusable="false">
-    <path d="M1.5 1 L7 5 L1.5 9 Z M7.4 1 H9 V9 H7.4 Z" />
-  </svg>
-);
-
-const RecordIcon = (): ReactElement => (
-  <svg viewBox="0 0 10 10" aria-hidden="true" focusable="false">
-    <circle cx="5" cy="5" r="3.6" />
-  </svg>
-);
-
-const BellIcon = (): ReactElement => (
-  <svg viewBox="0 0 10 10" aria-hidden="true" focusable="false">
-    <path d="M5 0.8 C3.2 0.8 2.2 2.1 2.2 3.8 V6 L1.2 7.4 H8.8 L7.8 6 V3.8 C7.8 2.1 6.8 0.8 5 0.8 Z M3.8 8.2 H6.2 C6.2 8.9 5.7 9.4 5 9.4 C4.3 9.4 3.8 8.9 3.8 8.2 Z" />
-  </svg>
-);
-
 /** The alert bell: how many alerts that notify have not been seen; a click opens the alerts panel. */
 function AlertBell(): ReactElement {
   const { t, fmt } = useI18n();
@@ -57,40 +53,85 @@ function AlertBell(): ReactElement {
     useAlertLog.getState().markRead();
     useUi.getState().showPanel("alerts");
   };
+  const label = unread > 0 ? t("bell.unread", { n: fmt.integer(unread) }) : t("bell.none");
   return (
-    <Button
-      label={unread > 0 ? t("bell.unread", { n: fmt.integer(unread) }) : t("bell.none")}
-      icon={<BellIcon />}
-      pressed={unread > 0}
-      onClick={open}
-      testId="alert-bell"
-    >
-      {unread > 0 ? fmt.integer(unread) : undefined}
-    </Button>
+    <button type="button" className={`ml-bell${unread > 0 ? " ml-bell--unread" : ""}`} aria-label={label} title={label} onClick={open} data-testid="alert-bell">
+      <BellIcon size={14} />
+      {unread > 0 && <span className="ml-bell__count">{fmt.integer(unread)}</span>}
+    </button>
   );
 }
 
-const CopyIcon = (): ReactElement => (
-  <svg viewBox="0 0 10 10" aria-hidden="true" focusable="false">
-    <path d="M3 0.8 H9.2 V7 H7.8 V2.2 H3 Z M0.8 3 H7 V9.2 H0.8 Z M2.2 4.4 V7.8 H5.6 V4.4 Z" fillRule="evenodd" />
-  </svg>
-);
+/** Navigation of the seven screens. */
+function ScreenNav(): ReactElement {
+  const t = useI18n((state) => state.t);
+  const screen = useUi((state) => state.screen);
+  const setScreen = useUi((state) => state.setScreen);
+  return (
+    <nav className="ml-nav" aria-label={t("nav.label")}>
+      {SCREENS.map((id) => (
+        <a
+          key={id}
+          href={id === "mercado" ? "#" : `#${id}`}
+          className="ml-nav__item"
+          aria-current={id === screen ? "page" : undefined}
+          onClick={(event) => {
+            event.preventDefault();
+            setScreen(id);
+          }}
+          data-testid={`nav-${id}`}
+        >
+          {t(SCREEN_INFO[id].label)}
+        </a>
+      ))}
+    </nav>
+  );
+}
+
+/** How often the lag readout changes, in ms: a figure that changes every frame cannot be read. */
+const LAG_REFRESH_MS = 250;
+
+/** The verdict of a session checked against version 1.0 (the `verify` event), next to the hash. */
+function VerifyBadge(): ReactElement | null {
+  const t = useI18n((state) => state.t);
+  const fmt = useI18n((state) => state.fmt);
+  const verify = useApp((state) => state.verify);
+  if (!verify) return null;
+  const match = verify.match;
+  const state = match === true ? "match" : match === false ? "differs" : "none";
+  const short = (value: unknown): string => (typeof value === "string" && value.length > 0 ? value : "–");
+  const title = t("verify.title", {
+    log: short(verify.log_hash),
+    econ: short(verify.econ_hash),
+    events: typeof verify.events === "number" ? fmt.integer(verify.events) : "–",
+  });
+  return (
+    <span className={`ml-verify ml-verify--${state}`} title={title} data-testid="verify" data-state={state}>
+      {state === "match" ? <GoodIcon size={13} /> : state === "differs" ? <WarningIcon size={13} /> : <InfoIcon size={13} />}
+      <span>{t(state === "match" ? "verify.match" : state === "differs" ? "verify.differs" : "verify.none")}</span>
+    </span>
+  );
+}
 
 export function TopBar(): ReactElement {
   const { t, fmt, lang, setLang } = useI18n();
   const { session, store, hello, kind, status, speed, capabilities, recorder } = useApp();
   const { play, pause, step, setSpeed, seek, startRecording, stopRecording } = useApp();
-  const layout = useLayoutChoice((state) => state.market);
-  const setLayout = useLayoutChoice((state) => state.setMarket);
+  const activePanel = useUi((state) => state.activePanel);
   const [copied, setCopied] = useState(false);
   const clockRef = useRef<HTMLSpanElement>(null);
   const paintRef = useRef<HTMLSpanElement>(null);
-  const feedRef = useRef<HTMLSpanElement>(null);
   const hashRef = useRef<HTMLSpanElement>(null);
   const achievedRef = useRef<HTMLSpanElement>(null);
+  const lagRef = useRef<HTMLSpanElement>(null);
+  const stateRef = useRef<HTMLSpanElement>(null);
   const progressRef = useRef<HTMLSpanElement>(null);
   const recordRef = useRef<HTMLSpanElement>(null);
   const seekRef = useRef<HTMLInputElement>(null);
+  // The session bar gives up its small labels when its contents do not fit (a recording adds the seek bar, a
+  // verified session the badge).
+  const sessionRef = useRef<HTMLDivElement>(null);
+  useHeaderFit(sessionRef);
   const seeking = useRef(false);
   const fullHash = useRef("");
 
@@ -103,6 +144,7 @@ export function TopBar(): ReactElement {
     let speedSimNs = store?.timeNs ?? 0;
     let smoothed = 0;
     let achieved = Number.NaN;
+    let lagAt = -Infinity;
     const write = (element: HTMLElement | null, text: string): void => {
       if (element && element.textContent !== text) element.textContent = text;
     };
@@ -139,24 +181,46 @@ export function TopBar(): ReactElement {
         }
 
         // The achieved speed only means something while the session plays on its own: paused, stepping or
-        // filling in history, the baseline follows the clock and the readout is hidden.
+        // filling in history, the baseline follows the clock and the readout says the requested speed.
         const pacing = useApp.getState().status === "playing" && backfill === null && live?.materialising == null;
         const simNow = store?.timeNs ?? 0;
         if (!pacing) {
           speedAt = now;
           speedSimNs = simNow;
           achieved = Number.NaN;
-          write(achievedRef.current, "");
         } else if (now - speedAt >= 1000) {
           const measured = (simNow - speedSimNs) / 1e9 / ((now - speedAt) / 1000);
           achieved = Number.isNaN(achieved) || measured < 0 ? measured : achieved + (measured - achieved) * 0.5;
           speedAt = now;
           speedSimNs = simNow;
-          const lag = store?.slow?.perf?.lag_ms;
-          const parts = [t("transport.achieved", { x: fmt.fixed(Math.max(0, achieved), 2) })];
-          if (lag !== undefined && session?.source.kind !== "recording") parts.push(t("transport.lag", { ms: fmt.fixed(lag, 0) }));
-          write(achievedRef.current, parts.join(" · "));
         }
+        write(achievedRef.current, Number.isNaN(achieved) ? "" : t("transport.achieved", { x: fmt.fixed(Math.max(0, achieved), 2) }));
+        // «retraso» is how late what is on screen is (end to end, from the session) for a live source; the
+        // server's own pacing lag goes to the title. The synthetic source runs in the page: its pacing lag is
+        // the whole of it.
+        const paceLag = store?.slow?.perf?.lag_ms;
+        if (now - lagAt >= LAG_REFRESH_MS || !pacing) {
+          lagAt = now;
+          let lagText = "";
+          if (pacing && session && session.source.kind === "live") {
+            const lag = session.endToEndLagMs() ?? undefined;
+            if (lag !== undefined) lagText = t("transport.lagValue", { ms: fmt.fixed(lag, 0) });
+            else if (session.endToEndLag().kind === "unmeasurable") lagText = t("transport.lagUnmeasurable");
+          } else if (pacing && paceLag !== undefined && session?.source.kind !== "recording") {
+            lagText = t("transport.lagValue", { ms: fmt.fixed(paceLag, 0) });
+          }
+          write(lagRef.current, lagText);
+          const state = stateRef.current;
+          if (state) {
+            const title =
+              session?.source.kind === "live" && paceLag !== undefined
+                ? `${t("transport.achievedHelp")} ${t("transport.serverPace", { ms: fmt.fixed(paceLag, 0) })}`
+                : t("transport.achievedHelp");
+            if (state.title !== title) state.title = title;
+          }
+        }
+        if (lagRef.current?.parentElement) lagRef.current.parentElement.hidden = lagRef.current.textContent === "";
+        if (achievedRef.current?.parentElement) achievedRef.current.parentElement.hidden = achievedRef.current.textContent === "";
 
         smoothed += (scheduler.lastTotalMs - smoothed) * 0.1;
         if (now - lastAt >= 1000 && session) {
@@ -164,10 +228,9 @@ export function TopBar(): ReactElement {
           const rate = (session.totals.messages - lastMessages) / seconds;
           lastMessages = session.totals.messages;
           lastAt = now;
-          write(paintRef.current, t("perf.frame", { ms: fmt.fixed(smoothed, 1) }));
-          write(feedRef.current, t("perf.feed", { rate: fmt.fixed(rate, 0) }));
+          write(paintRef.current, `${t("perf.frame", { ms: fmt.fixed(smoothed, 1) })} · ${t("perf.feed", { rate: fmt.fixed(rate, 0) })}`);
           const started = useApp.getState().recorder?.startedAt;
-          write(recordRef.current, started ? t("record.active", { time: fmt.clock((Date.now() - started) * 1e6, 0) }) : "");
+          write(recordRef.current, started ? fmt.clock((Date.now() - started) * 1e6, 0).replace(/^00:/, "") : "");
         }
         return false;
       },
@@ -178,10 +241,8 @@ export function TopBar(): ReactElement {
     value: x,
     label: x === 0 ? t("transport.speedMax") : t("transport.speedValue", { x: fmt.compact(x) }),
   }));
-  const languages = LANGS.map((code) => ({ value: code, label: code.toUpperCase() }));
-  const layouts = [...MARKET_LAYOUTS].map(([id, entry]) => ({ value: id, label: t(entry.label) }));
   const playing = status === "playing";
-  const statusKey = `source.status.${status}` as const;
+  const paused = status === "paused";
 
   const toggleRecording = async (): Promise<void> => {
     if (!recorder) {
@@ -203,26 +264,86 @@ export function TopBar(): ReactElement {
     );
   };
 
+  const statusKey = `source.state.${status}` as const;
+  // A live session the server no longer has: the source stops in error, and the bar says why.
+  const gone = status === "error" && session?.source.kind === "live" && (session.source as LiveSource).gone;
+  const StatusIcon = status === "error" ? CriticalIcon : status === "playing" ? GoodIcon : status === "connecting" ? WarningIcon : PauseIcon;
+
   return (
     <header className="ml-bars" data-testid="topbar">
       <div className="ml-topbar">
-        <span className="ml-topbar__brand">{t("app.title")}</span>
-        <span className="ml-topbar__screen">{t("app.screen.market")}</span>
-        <span className="ml-topbar__spacer" />
-        <span className="ml-topbar__perf" title={t("perf.help")}>
-          <span ref={feedRef} />
-          <span ref={paintRef} />
+        <span className="ml-topbar__brand">
+          <BrandMark />
+          <span>{t("app.title")}</span>
         </span>
+        <ScreenNav />
+        <span className="ml-topbar__spacer" />
+        <span ref={paintRef} className="ml-topbar__perf" title={t("perf.help")} data-testid="perf" />
         <AlertBell />
-        <Segmented<Lang> label={t("app.language")} value={lang} options={languages} onChange={setLang} testId="language" />
+        <div role="group" aria-label={t("app.language")} className="ml-lang" data-testid="language">
+          {LANGS.map((code: Lang) => (
+            <button key={code} type="button" className="ml-lang__item" aria-pressed={code === lang} onClick={() => setLang(code)}>
+              {code.toUpperCase()}
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          className="ml-bar-btn"
+          title={t("topbar.helpTitle")}
+          onClick={() => useUi.getState().requestHelp(activePanel ?? undefined)}
+          data-testid="topbar-help"
+        >
+          <span className="ml-bar-btn__mark">?</span>
+          {t("topbar.help")}
+        </button>
+        <button type="button" className="ml-bar-btn" title={t("topbar.glossaryTitle")} onClick={() => useUi.getState().requestGlossary()} data-testid="topbar-glossary">
+          <BookIcon size={14} />
+          {t("topbar.glossary")}
+        </button>
       </div>
-      <div className="ml-sessionbar">
+      <div ref={sessionRef} className="ml-sessionbar">
         <SourcePicker />
-        <div className="ml-sessionbar__transport">
-          <Button label={t("transport.pause")} icon={<PauseIcon />} pressed={status === "paused"} disabled={!playing || !capabilities.pause} onClick={pause} testId="transport-pause" />
-          <Button label={t("transport.play")} icon={<PlayIcon />} pressed={playing} disabled={playing || !capabilities.pause || status === "connecting" || status === "error"} onClick={play} testId="transport-play" />
-          <Button label={t("transport.step")} icon={<StepIcon />} disabled={status !== "paused" || !capabilities.step} onClick={() => step(1)} testId="transport-step" />
-          <Select<number> label={t("transport.speed")} value={speed} options={speeds} onChange={setSpeed} testId="transport-speed" />
+        <div role="group" aria-label={t("transport.label")} className="ml-transport">
+          <button
+            type="button"
+            className="ml-transport__btn ml-transport__btn--first"
+            aria-label={t("transport.pause")}
+            title={t("transport.pauseTitle")}
+            aria-pressed={paused}
+            disabled={!playing || !capabilities.pause}
+            onClick={pause}
+            data-testid="transport-pause"
+          >
+            <PauseIcon />
+          </button>
+          <button
+            type="button"
+            className={`ml-transport__btn${paused ? "" : " ml-transport__btn--last-play"}`}
+            aria-label={t("transport.play")}
+            title={t("transport.playTitle")}
+            aria-pressed={playing}
+            disabled={playing || !capabilities.pause || status === "connecting" || status === "error"}
+            onClick={play}
+            data-testid="transport-play"
+          >
+            <PlayIcon />
+          </button>
+          <button
+            type="button"
+            className={`ml-transport__btn ml-transport__btn--last${paused ? " ml-transport__btn--step" : ""}`}
+            aria-label={t("transport.step")}
+            title={paused ? t("transport.stepTitle") : t("transport.stepDisabled")}
+            disabled={!paused || !capabilities.step}
+            onClick={() => step(1)}
+            data-testid="transport-step"
+          >
+            <StepIcon />
+            {paused && <span>{t("transport.stepLabel")}</span>}
+          </button>
+          <span className="ml-transport__speed">
+            <Select<number> label={t("transport.speed")} value={speed} options={speeds} onChange={setSpeed} testId="transport-speed" size="bar" />
+          </span>
         </div>
         {kind === "recording" && (
           <input
@@ -238,42 +359,63 @@ export function TopBar(): ReactElement {
             data-testid="transport-seek"
           />
         )}
-        <span className={`ml-sessionbar__clock${status === "paused" ? " ml-sessionbar__clock--paused" : ""}`} title={t("transport.clock")}>
-          <span className="ml-sessionbar__label">{t("transport.clock")}</span>
-          <span ref={clockRef} className="ml-sessionbar__time" data-testid="clock">
+        <span className={`ml-clock${paused ? " ml-clock--paused" : ""}`} title={t("transport.clock")} data-testid="clock-box">
+          {paused ? (
+            <>
+              <PauseIcon size={11} className="ml-clock__icon" />
+              <span className="ml-clock__paused">{t("transport.paused")}</span>
+            </>
+          ) : (
+            <span className="ml-caps" data-collapse="5">
+              {t("transport.clock")}
+            </span>
+          )}
+          <span ref={clockRef} className="ml-clock__time" data-testid="clock">
             {fmt.clock(store?.timeNs ?? 0, 1)}
           </span>
         </span>
         <span ref={progressRef} className="ml-sessionbar__progress" data-testid="progress" hidden />
-        <span className="ml-sessionbar__hash" title={t("hash.help")}>
-          <span className="ml-sessionbar__label">{t("hash.label")}</span>
-          <span ref={hashRef} className="ml-sessionbar__mono" data-testid="hash">
+        <span className="ml-hash" title={t("hash.help")}>
+          <span className="ml-caps" data-collapse="4">
+            {t("hash.label")}
+          </span>
+          <span ref={hashRef} className="ml-hash__value" data-testid="hash">
             –
           </span>
-          <Button label={copied ? t("hash.copied") : t("hash.copy")} icon={<CopyIcon />} onClick={copyHash} testId="hash-copy" />
+          <button type="button" className="ml-icon-btn" aria-label={copied ? t("hash.copied") : t("hash.copy")} title={copied ? t("hash.copied") : t("hash.copy")} onClick={copyHash} data-testid="hash-copy">
+            <CopyIcon />
+          </button>
         </span>
-        <span className={`ml-sessionbar__status ml-sessionbar__status--${status}`} title={t("transport.achievedHelp")} data-testid="source-status">
-          <span className="ml-sessionbar__dot" />
-          <span>{t(statusKey)}</span>
-          <span ref={achievedRef} className="ml-sessionbar__muted" />
+        <VerifyBadge />
+        <span ref={stateRef} className={`ml-source-state ml-source-state--${status}`} title={t("transport.achievedHelp")} data-testid="source-status">
+          <StatusIcon size={13} className="ml-source-state__icon" />
+          <span className="ml-source-state__text" data-testid="source-status-text">
+            {gone ? t("source.gone") : t(statusKey)}
+          </span>
+          <span hidden>
+            <span className="ml-source-state__sep">·</span>
+            <span ref={achievedRef} className="ml-strong" />
+          </span>
+          <span hidden>
+            <span className="ml-source-state__sep">· {t("transport.lagLabel")}</span>
+            <span ref={lagRef} className="ml-strong" />
+          </span>
         </span>
-        <span className="ml-sessionbar__record">
-          <Button
-            label={recorder ? t("record.stop") : t("record.start")}
-            icon={<RecordIcon />}
-            pressed={recorder !== null}
-            disabled={!hello || kind === "recording"}
-            onClick={() => void toggleRecording()}
-            testId="record"
-          >
-            {t("record.label")}
-          </Button>
-          <span ref={recordRef} className="ml-sessionbar__muted" data-testid="record-time" />
-        </span>
+        <button
+          type="button"
+          className={`ml-record${recorder ? " ml-record--on" : ""}${recorder && paused ? " ml-record--paused" : ""}`}
+          aria-label={recorder ? t("record.stop") : t("record.start")}
+          title={recorder ? t("record.stop") : t("record.start")}
+          disabled={!hello || kind === "recording"}
+          onClick={() => void toggleRecording()}
+          data-testid="record"
+        >
+          <span className="ml-record__dot" />
+          <span>{recorder ? (paused ? t("record.pausedLabel") : t("record.activeLabel")) : t("record.label")}</span>
+          <span ref={recordRef} className="ml-strong" data-testid="record-time" />
+        </button>
         <span className="ml-topbar__spacer" />
-        <Field label={t("layout.label")}>
-          <Select<MarketLayoutId> label={t("layout.label")} value={layout} options={layouts} onChange={setLayout} testId="layout" />
-        </Field>
+        <LayoutPicker />
       </div>
     </header>
   );

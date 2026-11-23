@@ -1,19 +1,111 @@
-// Icons drawn here, as plain paths on a 10 × 10 grid.
+// Icons of the interface, on the 16 × 16 grid of the token sheet: round strokes in the current colour (the
+// typeface has no arrows, triangles or filled circles, so every such glyph is an icon). The size comes from the
+// `size` prop (12 px by default, the size of the panel controls).
 
 import type { ReactElement } from "react";
 
-const icon = (path: string): ReactElement => (
-  <svg viewBox="0 0 10 10" aria-hidden="true" focusable="false">
-    <path d={path} />
-  </svg>
-);
+export interface IconProps {
+  size?: number;
+  className?: string;
+}
 
-export const PlayIcon = (): ReactElement => icon("M2 1 L9 5 L2 9 Z");
-export const PauseIcon = (): ReactElement => icon("M2 1 H4.2 V9 H2 Z M5.8 1 H8 V9 H5.8 Z");
-export const ChevronIcon = (): ReactElement => icon("M1.5 3 L5 7.5 L8.5 3 Z");
-export const PlusIcon = (): ReactElement => icon("M4.2 1 H5.8 V4.2 H9 V5.8 H5.8 V9 H4.2 V5.8 H1 V4.2 H4.2 Z");
-export const MinusIcon = (): ReactElement => icon("M1 4.2 H9 V5.8 H1 Z");
-export const TargetIcon = (): ReactElement =>
-  icon("M5 0.5 A4.5 4.5 0 1 0 5 9.5 A4.5 4.5 0 1 0 5 0.5 Z M5 2 A3 3 0 1 1 5 8 A3 3 0 1 1 5 2 Z M5 3.6 A1.4 1.4 0 1 0 5 6.4 A1.4 1.4 0 1 0 5 3.6 Z");
-export const HelpIcon = (): ReactElement =>
-  icon("M3 3.4 C3 1.9 4 1 5.1 1 C6.3 1 7.2 1.8 7.2 3 C7.2 4.6 5.7 4.6 5.7 6.2 H4.4 C4.4 4.2 5.8 4.2 5.8 3.1 C5.8 2.6 5.5 2.3 5.1 2.3 C4.6 2.3 4.3 2.7 4.3 3.4 Z M4.3 7.4 H5.8 V9 H4.3 Z");
+function strokeIcon(d: string, width = 1.6) {
+  return function StrokeIcon({ size = 12, className }: IconProps): ReactElement {
+    return (
+      <svg
+        viewBox="0 0 16 16"
+        width={size}
+        height={size}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={width}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+        focusable="false"
+        className={className ? `ml-icon ${className}` : "ml-icon"}
+      >
+        <path d={d} />
+      </svg>
+    );
+  };
+}
+
+function solidIcon(d: string) {
+  return function SolidIcon({ size = 12, className }: IconProps): ReactElement {
+    return (
+      <svg
+        viewBox="0 0 16 16"
+        width={size}
+        height={size}
+        fill="currentColor"
+        aria-hidden="true"
+        focusable="false"
+        className={className ? `ml-icon ${className}` : "ml-icon"}
+      >
+        <path d={d} />
+      </svg>
+    );
+  };
+}
+
+export const PlayIcon = solidIcon("M5 3l8.5 5L5 13z");
+export const PauseIcon = strokeIcon("M5.2 3.5v9M10.8 3.5v9", 2.4);
+export function StepIcon({ size = 12, className }: IconProps): ReactElement {
+  return (
+    <svg viewBox="0 0 16 16" width={size} height={size} aria-hidden="true" focusable="false" className={className ? `ml-icon ${className}` : "ml-icon"}>
+      <path d="M3.5 3.4l6.2 4.6-6.2 4.6z" fill="currentColor" stroke="currentColor" strokeWidth={1.4} strokeLinejoin="round" />
+      <path d="M12.4 3.5v9" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" />
+    </svg>
+  );
+}
+export const ChevronIcon = strokeIcon("M4 6l4 4 4-4", 2);
+export const ChevronUpIcon = strokeIcon("M4 10l4-4 4 4", 2);
+export const ChevronLeftIcon = strokeIcon("M10 4L6 8l4 4", 2);
+export const ChevronRightIcon = strokeIcon("M6 4l4 4-4 4", 2);
+export const PlusIcon = strokeIcon("M8 3.5v9M3.5 8h9");
+export const MinusIcon = strokeIcon("M3.5 8h9");
+export const TargetIcon = strokeIcon("M12.5 8a4.5 4.5 0 1 1-9 0a4.5 4.5 0 1 1 9 0ZM8 1.5v3M8 11.5v3M1.5 8h3M11.5 8h3");
+export const PopOutIcon = strokeIcon("M9 3h4v4M13 3 8 8M11 9.5V13H3V5h3.5");
+export const DockBackIcon = strokeIcon("M8 8 13 3M8 4.5V8h3.5M11 9.5V13H3V5h3.5");
+export const CloseIcon = strokeIcon("M4 4l8 8M12 4l-8 8", 1.8);
+export const CopyIcon = strokeIcon("M5.5 5.5h7v7h-7zM3.5 10.5v-7h7", 1.5);
+export const BellIcon = strokeIcon("M4 11V7.5a4 4 0 0 1 8 0V11l1.2 1.5H2.8L4 11ZM6.5 14a1.6 1.6 0 0 0 3 0", 1.5);
+export const MuteIcon = strokeIcon("M4 11V7.5a4 4 0 0 1 8 0V11l1.2 1.5H2.8L4 11ZM2.5 2.5l11 11", 1.5);
+export const BookIcon = strokeIcon("M3 3.2h4a1.5 1.5 0 0 1 1 .5 1.5 1.5 0 0 1 1-.5h4v9H9a1.5 1.5 0 0 0-1 .5 1.5 1.5 0 0 0-1-.5H3zM8 3.7v9", 1.4);
+export const PinIcon = strokeIcon("M6 2.5h4l-.6 4 2 2.2H4.6l2-2.2zM8 8.7v4.8", 1.5);
+export const RewindIcon = strokeIcon("M3 8a5 5 0 1 0 1.6-3.7M3 3v3h3");
+export const SearchIcon = strokeIcon("M11.5 7a4.5 4.5 0 1 1-9 0a4.5 4.5 0 1 1 9 0ZM10.3 10.3l3.2 3.2");
+export const LayoutIcon = strokeIcon("M2.5 3h11v10h-11zM6.5 3v10M6.5 8h7", 1.4);
+export const ResizeIcon = strokeIcon("M13 7v6H7M13 13 9 9", 1.4);
+/** An injection: a flag on its pole. */
+export const FlagIcon = strokeIcon("M4 14V2.5M4 3h7.5L9.7 5.6l1.8 2.6H4");
+/** The shapes of the states (token sheet): each state has its own shape, so colour never carries it alone. */
+export const GoodIcon = strokeIcon("M14.2 8a6.2 6.2 0 1 1-12.4 0a6.2 6.2 0 1 1 12.4 0ZM5.2 8.2l1.9 1.9 3.7-4", 1.8);
+export const WarningIcon = strokeIcon("M8 2.6l6 10.6H2zM8 6.6v3M8 11.4v.2", 1.7);
+export const SeriousIcon = strokeIcon("M8 1.8 14.2 8 8 14.2 1.8 8zM8 5.4v3.2M8 10.8v.2", 1.7);
+export const CriticalIcon = strokeIcon("M5.5 2h5L14 5.5v5L10.5 14h-5L2 10.5v-5zM8 5v3.6M8 11v.2", 1.7);
+export const InfoIcon = strokeIcon("M14.2 8a6.2 6.2 0 1 1-12.4 0a6.2 6.2 0 1 1 12.4 0ZM8 7.2v4M8 4.8v.2", 1.5);
+/** A buy (up) and a sell (down) on the tape. */
+export const UpIcon = solidIcon("M8 4l4.5 7h-9z");
+export const DownIcon = solidIcon("M8 12 3.5 5h9z");
+
+/** Six dots: the handle that moves a floating window. */
+export function GripIcon({ className }: IconProps): ReactElement {
+  return (
+    <svg viewBox="0 0 10 14" width={10} height={14} fill="currentColor" aria-hidden="true" focusable="false" className={className ? `ml-icon ${className}` : "ml-icon"}>
+      {[3, 7, 11].map((y) => [2.5, 7.5].map((x) => <circle key={`${x}-${y}`} cx={x} cy={y} r={1.1} />))}
+    </svg>
+  );
+}
+
+/** The mark of the application: three bars, the middle one in the accent. */
+export function BrandMark(): ReactElement {
+  return (
+    <svg viewBox="0 0 18 18" width={18} height={18} aria-hidden="true" focusable="false" className="ml-brand-mark">
+      <rect x="2" y="3" width="9" height="2.6" rx="1" className="ml-brand-mark__side" />
+      <rect x="2" y="7.7" width="14" height="2.6" rx="1" className="ml-brand-mark__mid" />
+      <rect x="7" y="12.4" width="9" height="2.6" rx="1" className="ml-brand-mark__side" />
+    </svg>
+  );
+}

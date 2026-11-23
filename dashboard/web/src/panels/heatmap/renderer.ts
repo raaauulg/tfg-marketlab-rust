@@ -8,9 +8,11 @@ import { marksInWindow, useMarks } from "../../core/marks";
 import { DEPTH_LN_MAX, DEPTH_META_STRIDE, dequantizeDepth, type FeedStore } from "../../core/store";
 import type { Formatters, Translate } from "../../i18n";
 import { buildRampLut, canvasFont, hexToRgb, readTheme, type Theme } from "../../ui";
-import { setCanvasLabels } from "../shared/canvasLabels";
+import { drawAxisFlag, drawCard, type CardRow } from "../shared/card";
+import { setCanvasLabels, type CanvasLabel } from "../shared/canvasLabels";
+import { sharedCursor } from "../shared/cursor";
 import { drawTimeMarks, topLegendInset, watchMarks } from "../shared/marks";
-import { createCanvas, drawValueBox, forceRaster, niceStep, renderFlags, sizeCanvas, type PanelRenderer } from "../shared/renderer";
+import { createCanvas, forceRaster, niceStep, renderFlags, sizeCanvas, type PanelRenderer } from "../shared/renderer";
 import { DEPTH_FRAGMENT, FULLSCREEN_VERTEX, TRADE_FRAGMENT, TRADE_VERTEX } from "./shaders";
 
 /** Trades kept on the GPU. */
@@ -86,6 +88,36 @@ export interface HeatmapCallbacks {
   onFollowChange(follow: boolean): void;
 }
 
+/** What the renderer draws around the heat; the defaults are those of the «Profundidad en el tiempo» panel. */
+export interface HeatmapOptions {
+  /** Price axis on the right (default true). */
+  priceAxis?: boolean;
+  /** Time axis at the bottom (default true). */
+  timeAxis?: boolean;
+  /** Time marks of the session (default true). */
+  marks?: boolean;
+  /** The crosshair with its card (default true). */
+  readout?: boolean;
+  /** Name of the plot for the shared cursor (default "heatmap"). */
+  cursorSource?: string;
+  /** The price axis is set from outside (`setPriceView`): no follow, no wheel zoom, no drag (default false). */
+  externalPrice?: boolean;
+  /** Width of the price axis in CSS pixels (default: the axis token; the lanes of the timeline use their scale column). */
+  axisWidth?: number;
+}
+
+/** The view of the price axis, for plots that share it (the book-focused panel). */
+export interface HeatmapView {
+  /** Price at the vertical middle of the plot, in tick offsets. */
+  center: number;
+  ticksPerPx: number;
+  plotWidth: number;
+  plotHeight: number;
+  /** Quanta in view and quanta between the right edge and the newest quantum. */
+  spanQuanta: number;
+  endBack: number;
+}
+
 export class HeatmapRenderer implements PanelRenderer {
   readonly id = "heatmap";
   /** False when the browser has no WebGL2; the panel then shows a message. */
@@ -131,9 +163,14 @@ export class HeatmapRenderer implements PanelRenderer {
   private lastFrame = 0;
   private pointer: { x: number; y: number } | null = null;
   private readonly stopMarks: () => void;
+  private readonly stopCursor: () => void;
   private drag: { y: number; center: number } | null = null;
+  private readonly options: Required<HeatmapOptions>;
+  /** Quanta between the right edge of the view and the newest quantum (0: the view ends now). */
+  private endBack = 0;
 
-  constructor(container: HTMLElement, store: FeedStore, t: Translate, fmt: Formatters, callbacks: HeatmapCallbacks) {
+  constructor(container: HTMLElement, store: FeedStore, t: Translate, fmt: Formatters, callbacks: HeatmapCallbacks, options: HeatmapOptions = {}) {
+    this.options = { priceAxis: true, timeAxis: true, marks: true, readout: true, cursorSource: "heatmap", externalPrice: false, axisWidth: 0, ...options };
     this.container = container;
     this.store = store;
     this.t = t;
@@ -155,6 +192,46 @@ export class HeatmapRenderer implements PanelRenderer {
     this.overlay.addEventListener("pointerleave", this.onPointerLeave);
     this.overlay.addEventListener("dblclick", this.onDoubleClick);
     this.stopMarks = watchMarks(() => (this.dirty = true));
+    this.stopCursor = sharedCursor.watch(() => (this.dirty = true));
+  }
+
+  /** The view of the price axis and of the time window. */
+  get view(): HeatmapView {
+    return {
+      center: this.center,
+      ticksPerPx: this.ticksPerPx,
+      plotWidth: this.plotWidth,
+      plotHeight: this.plotHeight,
+      spanQuanta: this.spanQuanta,
+      endBack: this.endBack,
+    };
+  }
+
+  /** Places the price axis: the price at the vertical middle (tick offset) and the ticks per pixel. */
+  setPriceView(center: number, ticksPerPx: number): void {
+    if (center === this.center && ticksPerPx === this.ticksPerPx) return;
+    this.center = this.centerGoal = center;
+    this.ticksPerPx = ticksPerPx;
+    this.centered = true;
+    this.dirty = true;
+  }
+
+  /** Ends the view `quanta` before the newest quantum (0 follows the newest). */
+  setViewEnd(quanta: number): void {
+    const next = Math.max(0, Math.round(quanta));
+    if (next === this.endBack) return;
+    this.endBack = next;
+    this.dirty = true;
+  }
+
+  /** Ends of the colour scale, in base units per price bucket, and the bucket in ticks. */
+  get scale(): { lo: number; hi: number; bucketTicks: number } {
+    const depth = this.store.depth;
+    return {
+      lo: this.store.qtyOf(Math.exp(this.lnLo)),
+      hi: this.store.qtyOf(Math.exp(this.lnHi)),
+      bucketTicks: depth ? depth.lods[this.preferredLod()] : 1,
+    };
   }
 
   setI18n(t: Translate, fmt: Formatters): void {
@@ -213,13 +290,15 @@ export class HeatmapRenderer implements PanelRenderer {
   /** Writes the two colour ramps into the bound lookup texture. */
   private uploadLut(gl: WebGL2RenderingContext): void {
     const lut = new Uint8Array(256 * 2 * 4);
-    lut.set(buildRampLut(this.theme.surface1, this.theme.heatBid), 0);
-    lut.set(buildRampLut(this.theme.surface1, this.theme.heatAsk), 256 * 4);
+    lut.set(buildRampLut(this.theme.surface0, this.theme.heatBid), 0);
+    lut.set(buildRampLut(this.theme.surface0, this.theme.heatAsk), 256 * 4);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 256, 2, gl.RGBA, gl.UNSIGNED_BYTE, lut);
   }
 
   dispose(): void {
     this.stopMarks();
+    this.stopCursor();
+    sharedCursor.set(this.options.cursorSource, null);
     this.glCanvas.removeEventListener("webglcontextlost", this.onContextLost);
     this.glCanvas.removeEventListener("webglcontextrestored", this.onContextRestored);
     this.state?.gl.getExtension("WEBGL_lose_context")?.loseContext();
@@ -236,8 +315,9 @@ export class HeatmapRenderer implements PanelRenderer {
     this.lastFrame = now;
 
     // Follow the price: when the mid leaves the middle band of the plot, glide the view back onto it.
-    const mid = store.touch.mid.last();
-    if (mid === mid) {
+    const endIndex = store.touch.t.total - 1 - this.endBack;
+    const mid = endIndex >= store.touch.t.first ? store.touch.mid.at(endIndex) : Number.NaN;
+    if (mid === mid && !this.options.externalPrice) {
       if (!this.centered) {
         this.center = this.centerGoal = mid;
         this.centered = true;
@@ -247,7 +327,7 @@ export class HeatmapRenderer implements PanelRenderer {
       }
     }
     let easing = false;
-    if (this.follow && !this.drag && this.center !== this.centerGoal) {
+    if (this.follow && !this.drag && this.center !== this.centerGoal && !this.options.externalPrice) {
       const gap = this.centerGoal - this.center;
       const easeMs = this.theme.easeMs;
       if (easeMs <= 0 || Math.abs(gap) < 0.25 * this.ticksPerPx) this.center = this.centerGoal;
@@ -277,11 +357,15 @@ export class HeatmapRenderer implements PanelRenderer {
   }
 
   private get plotWidth(): number {
-    return Math.max(1, this.width - this.theme.axisWidth);
+    return Math.max(1, this.width - (this.options.priceAxis ? this.axisWidth : 0));
+  }
+
+  private get axisWidth(): number {
+    return this.options.axisWidth > 0 ? this.options.axisWidth : this.theme.axisWidth;
   }
 
   private get plotHeight(): number {
-    return Math.max(1, this.height - this.theme.axisHeight);
+    return Math.max(1, this.height - (this.options.timeAxis ? this.theme.axisHeight : 0));
   }
 
   /** Resolution whose buckets are at least one device pixel tall, so no bucket is skipped when sampling. */
@@ -456,16 +540,25 @@ export class HeatmapRenderer implements PanelRenderer {
     const lod = this.preferredLod();
     const histogram = this.histogram;
     histogram.fill(0);
-    const base = ((depth.total - 1) % depth.capacity) * depth.rowBytes + lod * depth.rows * 2;
+    const slot = (depth.total - 1) % depth.capacity;
+    const base = slot * depth.rowBytes + lod * depth.rows * 2;
+    // Only the buckets in view count: far walls of a real book would otherwise set a range in which the levels
+    // near the touch, the ones on screen, all come out dark.
+    const half = depth.rows / 2;
+    const ticks = depth.lods[lod];
+    const rowCenter = depth.meta[slot * DEPTH_META_STRIDE];
+    const reach = (this.plotHeight / 2) * this.ticksPerPx;
+    const rLo = Math.max(0, Math.floor((this.center - reach - rowCenter) / ticks) + half);
+    const rHi = Math.min(depth.rows - 1, Math.floor((this.center + reach - rowCenter) / ticks) + half);
     let occupied = 0;
-    for (let i = 0; i < depth.rows * 2; i++) {
+    for (let i = rLo * 2; i <= rHi * 2 + 1; i++) {
       const b = depth.data[base + i];
       if (b > 0) {
         histogram[b]++;
         occupied++;
       }
     }
-    if (occupied < 8) return;
+    if (occupied < 4) return;
     const quantile = (p: number): number => {
       let seen = 0;
       for (let b = 1; b < 256; b++) {
@@ -488,7 +581,7 @@ export class HeatmapRenderer implements PanelRenderer {
     const dpr = this.dpr;
     const plotW = this.glCanvas.width;
     const plotH = this.glCanvas.height;
-    const surface = hexToRgb(theme.surface1).map((c) => c / 255);
+    const surface = hexToRgb(theme.surface0).map((c) => c / 255);
 
     this.uploadDepth(state);
     this.uploadTrades(state);
@@ -500,7 +593,7 @@ export class HeatmapRenderer implements PanelRenderer {
       gl.clear(gl.COLOR_BUFFER_BIT);
       return;
     }
-    const head = depth.total - 1;
+    const head = depth.total - 1 - this.endBack;
     const lod = this.preferredLod();
     const u = state.depthUniforms;
     gl.useProgram(state.depthProgram);
@@ -532,9 +625,10 @@ export class HeatmapRenderer implements PanelRenderer {
     // Trades inside the visible time span, oldest first.
     const trades = this.store.trades;
     const quantumNs = this.store.quantumNs;
-    const headTime = this.store.lastQ + 1 - this.store.baseQ;
-    const fromSeq = this.firstTradeAt((this.store.lastQ + 1 - this.spanQuanta - 2) * quantumNs);
-    let left = trades.count - fromSeq;
+    const headTime = this.store.lastQ + 1 - this.store.baseQ - this.endBack;
+    const fromSeq = this.firstTradeAt((this.store.lastQ + 1 - this.endBack - this.spanQuanta - 2) * quantumNs);
+    const toSeq = this.endBack > 0 ? this.firstTradeAt((this.store.lastQ + 1 - this.endBack) * quantumNs) : trades.count;
+    let left = toSeq - fromSeq;
     if (left <= 0) return;
     const buy = hexToRgb(theme.sideBidStrong).map((c) => c / 255);
     const sell = hexToRgb(theme.sideAskStrong).map((c) => c / 255);
@@ -567,7 +661,8 @@ export class HeatmapRenderer implements PanelRenderer {
     gl.bindVertexArray(null);
   }
 
-  private priceToY(price: number): number {
+  /** Vertical position of a price (tick offset) in the plot. */
+  priceToY(price: number): number {
     return this.plotHeight / 2 - (price - this.center) / this.ticksPerPx;
   }
 
@@ -579,14 +674,19 @@ export class HeatmapRenderer implements PanelRenderer {
     const dpr = this.dpr;
     const plotW = this.plotWidth;
     const plotH = this.plotHeight;
+    const painted: CanvasLabel[] = [];
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, this.width, this.height);
 
     const touch = store.touch;
-    const total = touch.t.total;
+    // Index one past the last quantum in view.
+    const total = touch.t.total - this.endBack;
     const pxPerQuantum = plotW / this.spanQuanta;
+    const tick = store.feed.tick_size;
+    const decimals = Math.max(0, Math.round(-Math.log10(tick)));
+    const base = store.feed.price_base;
+    const reference = store.feed.caps?.reference !== false && store.refs.count > 0;
 
-    // Best bid, best ask and mid as step lines.
     if (total > 0) {
       ctx.save();
       ctx.beginPath();
@@ -596,15 +696,7 @@ export class HeatmapRenderer implements PanelRenderer {
       // With more quanta than pixels, one point per pixel column is all that can be seen.
       const stride = Math.max(1, Math.floor(1 / pxPerQuantum));
       const pxPerTick = 1 / this.ticksPerPx;
-      const series = [
-        { ring: touch.bid, colour: theme.sideBidStrong, offset: 0.5, show: true },
-        { ring: touch.ask, colour: theme.sideAskStrong, offset: 0.5, show: true },
-        { ring: touch.mid, colour: theme.ink1, offset: 0.5, show: pxPerTick >= 3 },
-      ];
-      ctx.lineWidth = theme.hairline;
-      for (const { ring, colour, offset, show } of series) {
-        if (!show) continue;
-        ctx.strokeStyle = colour;
+      const steps = (ring: { at(i: number): number }): void => {
         ctx.beginPath();
         let pen = false;
         for (let j = first; j < total; j += stride) {
@@ -614,155 +706,160 @@ export class HeatmapRenderer implements PanelRenderer {
             continue;
           }
           const x0 = plotW - (total - j) * pxPerQuantum;
-          const y = Math.round(this.priceToY(value + offset)) + 0.5;
+          const y = Math.round(this.priceToY(value + 0.5)) + 0.5;
           if (pen) ctx.lineTo(x0, y);
           else ctx.moveTo(x0, y);
           ctx.lineTo(x0 + pxPerQuantum * stride, y);
           pen = true;
         }
-        ctx.stroke();
+      };
+      // Best bid and best ask only once the ticks are far enough apart to tell them from the mid.
+      if (pxPerTick >= 3) {
+        ctx.lineWidth = theme.hairline;
+        for (const [ring, colour] of [
+          [touch.bid, theme.sideBidStrong],
+          [touch.ask, theme.sideAskStrong],
+        ] as const) {
+          steps(ring);
+          ctx.strokeStyle = colour;
+          ctx.stroke();
+        }
       }
+      // The mid: primary ink on a halo of the plot surface, so it reads over any colour of the heat.
+      steps(touch.mid);
+      ctx.lineJoin = "round";
+      ctx.strokeStyle = theme.surface0;
+      ctx.lineWidth = theme.lineWidth + 2 * theme.hairline;
+      ctx.stroke();
+      ctx.strokeStyle = theme.seriesMid;
+      ctx.lineWidth = theme.lineWidth;
+      ctx.stroke();
 
-      // The perpetual: a dotted line in the secondary ink, through the last print of every quantum. Over the
-      // heat every dot sits on a disc of the plot surface, so the line reads on any colour.
-      if (store.feed.caps?.reference !== false && store.refs.count > 0) {
-        const dot = theme.lineWidth * 1.5;
+      // The perpetual: round dots in primary ink, each on a disc of the plot surface, through the last print of
+      // every quantum; bigger than the line of the mid so that the two never read as one.
+      if (reference) {
+        const dot = theme.lineWidth + theme.hairline;
         ctx.lineCap = "round";
         ctx.lineJoin = "round";
-        ctx.setLineDash([theme.dotDash, theme.dotGap + dot]);
+        // Separate dots, one every few pixels of time: a jump of the perpetual reads as two levels of dots, not as
+        // a dotted stroke up the plot.
+        const spacing = theme.dotGap + dot + theme.dotDash;
         ctx.beginPath();
-        let pen = false;
+        let lastX = -Infinity;
         for (let j = first; j < total; j += stride) {
           const value = touch.ref.at(j);
-          if (value !== value) {
-            pen = false;
-            continue;
-          }
+          if (value !== value) continue;
           const x = plotW - (total - j - 0.5) * pxPerQuantum;
+          if (x - lastX < spacing) continue;
           const y = this.priceToY(value + 0.5);
-          if (pen) ctx.lineTo(x, y);
-          else ctx.moveTo(x, y);
-          pen = true;
+          lastX = x;
+          if (y < -dot || y > plotH + dot) continue;
+          ctx.moveTo(x, y);
+          ctx.lineTo(x, y);
         }
-        ctx.strokeStyle = theme.surface1;
-        ctx.lineWidth = dot + 2 * theme.hairline;
+        ctx.strokeStyle = theme.surface0;
+        ctx.lineWidth = dot + 2 * theme.hairline + theme.hairline;
         ctx.stroke();
-        ctx.strokeStyle = theme.seriesReference;
+        ctx.strokeStyle = theme.seriesMid;
         ctx.lineWidth = dot;
         ctx.stroke();
-        ctx.setLineDash([]);
         ctx.lineCap = "butt";
       }
       ctx.restore();
     }
 
     // Time marks of the session over the plot.
-    const headNs = store.timeNs;
+    const headNs = store.timeNs - this.endBack * store.quantumNs;
     const spanNs = this.spanQuanta * store.quantumNs;
-    const marks = marksInWindow(useMarks.getState().marks, headNs - spanNs, headNs, store.feed.feed);
-    // Span labels go above the colour scale, which sits in the bottom left corner.
-    const scaleInset = this.store.depth ? this.scaleHeight() + theme.space4 : 0;
-    drawTimeMarks(ctx, theme, marks, (ns) => plotW - ((headNs - ns) / spanNs) * plotW, { left: 0, top: 0, width: plotW, height: plotH }, this.t, 1, scaleInset, topLegendInset(this.overlay));
+    const xOfNs = (ns: number): number => plotW - ((headNs - ns) / spanNs) * plotW;
+    if (this.options.marks) {
+      const marks = marksInWindow(useMarks.getState().marks, headNs - spanNs, headNs, store.feed.feed);
+      drawTimeMarks(ctx, theme, marks, xOfNs, { left: 0, top: 0, width: plotW, height: plotH }, this.t, 1, 0, topLegendInset(this.overlay));
+    }
 
-    // Axes.
-    ctx.fillStyle = theme.surface1;
-    const AXIS_WIDTH = theme.axisWidth;
+    // The cursor of another plot: a line at the same instant.
+    const shared = sharedCursor.get();
+    if (shared && shared.source !== this.options.cursorSource && shared.timeNs <= headNs && shared.timeNs >= headNs - spanNs) {
+      const x = Math.round(xOfNs(shared.timeNs)) + 0.5;
+      ctx.strokeStyle = theme.crosshair;
+      ctx.lineWidth = theme.hairline;
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, plotH);
+      ctx.stroke();
+    }
+
+    const AXIS_WIDTH = this.axisWidth;
     const AXIS_HEIGHT = theme.axisHeight;
     const tickSize = theme.tickSize;
     const rowH = theme.rowHeight;
-    ctx.fillRect(plotW, 0, AXIS_WIDTH, this.height);
-    ctx.fillRect(0, plotH, this.width, AXIS_HEIGHT);
-    ctx.strokeStyle = theme.axis;
-    ctx.lineWidth = theme.hairline;
-    ctx.beginPath();
-    ctx.moveTo(plotW + 0.5, 0);
-    ctx.lineTo(plotW + 0.5, plotH + 0.5);
-    ctx.lineTo(0, plotH + 0.5);
-    ctx.stroke();
-
-    ctx.font = canvasFont(theme);
+    ctx.font = canvasFont(theme, theme.textXs);
     ctx.textBaseline = "middle";
-    ctx.textAlign = "left";
-    ctx.fillStyle = theme.ink3;
-    const tick = store.feed.tick_size;
-    const spanTicks = plotH * this.ticksPerPx;
-    const step = Math.max(1, niceStep(spanTicks, Math.max(2, Math.floor(plotH / (3 * rowH)))));
-    const decimals = Math.max(0, Math.round(-Math.log10(tick)));
-    const lowest = this.center - spanTicks / 2;
-    const base = store.feed.price_base;
-    const mid = touch.mid.last();
-    const midY = mid === mid ? Math.min(plotH - rowH / 2, Math.max(rowH / 2, this.priceToY(mid + 0.5))) : Number.NaN;
-    for (let p = Math.ceil((base + lowest) / step) * step; p <= base + lowest + spanTicks; p += step) {
-      const y = this.priceToY(p - base);
-      if (y < rowH / 2 || y > plotH - rowH / 2) continue;
-      // The label of the mid takes precedence over a tick label it would cover.
-      if (Math.abs(y - midY) < rowH) continue;
-      ctx.fillRect(plotW, Math.round(y), tickSize, theme.hairline);
-      ctx.fillText(fmt.fixed(p * tick, decimals), plotW + tickSize + theme.space2, y);
-    }
-    if (mid === mid) {
-      const y = midY;
-      ctx.fillStyle = theme.surface3;
-      ctx.fillRect(plotW + theme.hairline, y - rowH / 2, AXIS_WIDTH - theme.hairline, rowH);
-      ctx.fillStyle = theme.ink1;
-      ctx.fillText(fmt.fixed(store.priceOf(mid), decimals + 1), plotW + tickSize + theme.space2, y);
+    const label = (text: string, x: number, y: number, align: CanvasTextAlign, colour: string): void => {
+      ctx.textAlign = align;
+      ctx.fillStyle = colour;
+      ctx.fillText(text, x, y);
+      const w = ctx.measureText(text).width;
+      painted.push({ text, x: align === "left" ? x : align === "right" ? x - w : x - w / 2, y: y - rowH / 2, width: w, height: rowH });
+    };
+
+    if (this.options.priceAxis) {
+      ctx.fillStyle = theme.surface1;
+      ctx.fillRect(plotW, 0, AXIS_WIDTH, this.height);
+      ctx.fillStyle = theme.axis;
+      ctx.fillRect(plotW, 0, theme.hairline, plotH);
+      const spanTicks = plotH * this.ticksPerPx;
+      const step = Math.max(1, niceStep(spanTicks, Math.max(2, Math.floor(plotH / (3 * rowH)))));
+      const lowest = this.center - spanTicks / 2;
+      const midIndex = total - 1;
+      const mid = midIndex >= touch.t.first ? touch.mid.at(midIndex) : Number.NaN;
+      const midY = mid === mid ? Math.min(plotH - rowH / 2, Math.max(rowH / 2, this.priceToY(mid + 0.5))) : Number.NaN;
+      for (let p = Math.ceil((base + lowest) / step) * step; p <= base + lowest + spanTicks; p += step) {
+        const y = this.priceToY(p - base);
+        if (y < rowH / 2 || y > plotH - rowH / 2) continue;
+        // The label of the mid takes precedence over a tick label it would cover.
+        if (Math.abs(y - midY) < rowH) continue;
+        ctx.fillStyle = theme.axis;
+        ctx.fillRect(plotW, Math.round(y), tickSize, theme.hairline);
+        label(fmt.fixed(p * tick, decimals), plotW + tickSize + theme.space2, y, "left", theme.ink2);
+      }
+      if (mid === mid) {
+        ctx.fillStyle = theme.surface3;
+        ctx.fillRect(plotW + theme.hairline, midY - rowH / 2, AXIS_WIDTH - theme.hairline, rowH);
+        // The mid keeps its half tick while it fits the axis.
+        let midText = fmt.fixed(store.priceOf(mid), decimals + 1);
+        if (ctx.measureText(midText).width > AXIS_WIDTH - 2 * theme.space2) midText = fmt.fixed(store.priceOf(mid), decimals);
+        label(midText, plotW + theme.space2, midY, "left", theme.ink1);
+      }
+      if (this.options.timeAxis) label(this.t("unit.quote"), plotW + tickSize + theme.space2, plotH + AXIS_HEIGHT / 2, "left", theme.ink3);
     }
 
-    ctx.textAlign = "center";
-    ctx.fillStyle = theme.ink3;
-    const spanSeconds = (this.spanQuanta * store.quantumNs) / 1e9;
-    const timeStep = Math.max(1, niceStep(spanSeconds, Math.max(2, Math.floor(plotW / (1.25 * AXIS_WIDTH)))));
-    const headSeconds = store.timeNs / 1e9;
-    for (let s = Math.floor(headSeconds / timeStep) * timeStep; s > headSeconds - spanSeconds; s -= timeStep) {
-      const x = plotW - ((headSeconds - s) / spanSeconds) * plotW;
-      if (x < AXIS_WIDTH / 4 || x > plotW - AXIS_WIDTH / 4 || s < 0) continue;
-      ctx.fillRect(Math.round(x), plotH, theme.hairline, tickSize);
-      ctx.fillText(fmt.axisTime(s), x, plotH + AXIS_HEIGHT / 2 + theme.hairline);
+    if (this.options.timeAxis) {
+      ctx.fillStyle = theme.surface1;
+      ctx.fillRect(0, plotH, plotW, AXIS_HEIGHT);
+      ctx.fillStyle = theme.axis;
+      ctx.fillRect(0, plotH, plotW, theme.hairline);
+      const spanSeconds = spanNs / 1e9;
+      const timeStep = Math.max(1, niceStep(spanSeconds, Math.max(2, Math.floor(plotW / (1.25 * AXIS_WIDTH)))));
+      const headSeconds = headNs / 1e9;
+      // While the view ends now, the right end of the axis says so.
+      let rightLimit = plotW - AXIS_WIDTH / 4;
+      if (this.endBack === 0) {
+        const now = this.t("panel.heatmap.now");
+        label(now, plotW - theme.space2, plotH + AXIS_HEIGHT / 2 + theme.hairline, "right", theme.ink1);
+        rightLimit = plotW - theme.space2 - ctx.measureText(now).width - AXIS_WIDTH / 2;
+      }
+      for (let s = Math.floor(headSeconds / timeStep) * timeStep; s > headSeconds - spanSeconds; s -= timeStep) {
+        const x = plotW - ((headSeconds - s) / spanSeconds) * plotW;
+        if (x < AXIS_WIDTH / 2 || x > rightLimit || s < 0) continue;
+        ctx.fillStyle = theme.axis;
+        ctx.fillRect(Math.round(x), plotH, theme.hairline, tickSize);
+        label(fmt.axisTime(s), x, plotH + AXIS_HEIGHT / 2 + theme.hairline, "center", theme.ink2);
+      }
     }
 
-    this.drawScale(ctx, plotH);
-    if (this.pointer && !this.drag) this.drawReadout(ctx, this.pointer.x, this.pointer.y);
-  }
-
-  /**
-   * The colour scale: both ramps and the quantities at their ends (per price bucket of the resolution in
-   * use, in base units).
-   */
-  /** Height of the box of the colour scale. */
-  private scaleHeight(): number {
-    const theme = this.theme;
-    return 2 * theme.space2 + theme.hairline + theme.rowHeight + 2 * theme.space2;
-  }
-
-  private drawScale(ctx: CanvasRenderingContext2D, plotH: number): void {
-    const theme = this.theme;
-    const fmt = this.fmt;
-    if (!this.store.depth) return;
-    const pad = theme.space2;
-    const bar = theme.space2;
-    const w = theme.axisWidth * 2;
-    const h = this.scaleHeight();
-    const x = theme.space4;
-    const y = plotH - theme.space4 - h;
-    ctx.fillStyle = theme.scrim;
-    ctx.fillRect(x, y, w + 2 * pad, h);
-    for (const [ramp, row] of [[theme.heatBid, 0], [theme.heatAsk, 1]] as const) {
-      const gradient = ctx.createLinearGradient(x + pad, 0, x + pad + w, 0);
-      ramp.forEach((colour, i) => gradient.addColorStop(i / (ramp.length - 1), colour));
-      ctx.fillStyle = gradient;
-      ctx.fillRect(x + pad, y + pad + row * (bar + theme.hairline), w, bar);
-    }
-    ctx.font = canvasFont(theme);
-    ctx.textBaseline = "middle";
-    ctx.textAlign = "left";
-    ctx.fillStyle = theme.ink2;
-    const text = this.t("panel.heatmap.scale", {
-      lo: fmt.compact(this.store.qtyOf(Math.exp(this.lnLo)), 2),
-      hi: fmt.compact(this.store.qtyOf(Math.exp(this.lnHi)), 2),
-      unit: this.t("unit.base"),
-    });
-    ctx.fillText(text, x + pad, y + h - pad - theme.rowHeight / 2);
-    setCanvasLabels(this.overlay, "heatmap.scale", [{ text, x: x + pad, y: y + h - pad - theme.rowHeight, width: ctx.measureText(text).width, height: theme.rowHeight }]);
+    if (this.options.readout && this.pointer && !this.drag) painted.push(...this.drawReadout(ctx, this.pointer.x, this.pointer.y));
+    setCanvasLabels(this.overlay, "heatmap", painted);
   }
 
   /** Quantity resting at (quantum, price), read back from the history with the shader's own rule. */
@@ -781,13 +878,20 @@ export class HeatmapRenderer implements PanelRenderer {
     return 0;
   }
 
-  private drawReadout(ctx: CanvasRenderingContext2D, x: number, y: number): void {
+  /** Index of the quantum under a horizontal position of the plot. */
+  private indexAt(x: number): number {
+    return this.store.touch.t.total - 1 - this.endBack - Math.floor(((this.plotWidth - x) / this.plotWidth) * this.spanQuanta);
+  }
+
+  /** The crosshair, its card and the flags of the instant and the level on the axes. */
+  private drawReadout(ctx: CanvasRenderingContext2D, x: number, y: number): CanvasLabel[] {
     const plotW = this.plotWidth;
     const plotH = this.plotHeight;
-    if (x < 0 || x >= plotW || y < 0 || y >= plotH) return;
+    if (x < 0 || x >= plotW || y < 0 || y >= plotH) return [];
     const theme = this.theme;
     const store = this.store;
     const fmt = this.fmt;
+    const t = this.t;
     ctx.strokeStyle = theme.crosshair;
     ctx.lineWidth = theme.hairline;
     ctx.beginPath();
@@ -796,20 +900,52 @@ export class HeatmapRenderer implements PanelRenderer {
     ctx.moveTo(0, Math.round(y) + 0.5);
     ctx.lineTo(plotW, Math.round(y) + 0.5);
     ctx.stroke();
+    ctx.fillStyle = theme.surface0;
+    ctx.strokeStyle = theme.ink1;
+    ctx.lineWidth = theme.lineWidth;
+    const ring = theme.markerSize / 2 + theme.hairline;
+    ctx.beginPath();
+    ctx.arc(Math.round(x) + 0.5, Math.round(y) + 0.5, ring, 0, 2 * Math.PI);
+    ctx.fill();
+    ctx.stroke();
 
-    const total = store.touch.t.total;
-    const index = total - 1 - Math.floor(((plotW - x) / plotW) * this.spanQuanta);
+    const touch = store.touch;
+    const index = this.indexAt(x);
     const price = Math.floor(this.center + (plotH / 2 - y) * this.ticksPerPx);
     const decimals = Math.max(0, Math.round(-Math.log10(store.feed.tick_size)));
     const qty = index >= 0 ? this.quantityAt(index, price) : 0;
-    const params = {
-      time: fmt.clock((store.baseQ + index + 1) * store.quantumNs, 1),
-      price: fmt.fixed(store.priceOf(price), decimals),
-      qty: fmt.compact(store.qtyOf(qty), 3),
-      unit: this.t("unit.base"),
-    };
-    const text = qty > 0 ? this.t("panel.heatmap.readout", params) : this.t("panel.heatmap.readoutEmpty", params);
-    drawValueBox(ctx, theme, text, x, y, plotW, plotH);
+    const time = fmt.clock((store.baseQ + index + 1) * store.quantumNs, 1);
+    const level = fmt.fixed(store.priceOf(price), decimals);
+    const quote = t("unit.quote");
+    const valid = index >= touch.t.first && index < touch.t.total;
+    const mid = valid ? touch.mid.at(index) : Number.NaN;
+    const bid = valid ? touch.bid.at(index) : Number.NaN;
+    const ask = valid ? touch.ask.at(index) : Number.NaN;
+    const ref = valid ? touch.ref.at(index) : Number.NaN;
+    const isBid = mid === mid ? price < mid : true;
+    const rows: CardRow[] = [
+      {
+        swatch: { kind: "square", colour: isBid ? theme.sideBid : theme.sideAsk },
+        label: t("panel.heatmap.card.resting", { side: isBid ? "bid" : "ask" }),
+        value: `${fmt.fixed(store.qtyOf(qty), 3)} ${t("unit.base")}`,
+      },
+    ];
+    if (mid === mid) rows.push({ swatch: { kind: "line", colour: theme.seriesMid }, label: t("panel.heatmap.card.mid"), value: `${fmt.fixed(store.priceOf(mid), decimals + 1)} ${quote}` });
+    if (ref === ref) rows.push({ swatch: { kind: "dotted", colour: theme.seriesMid }, label: t("panel.heatmap.card.perp"), value: `${fmt.fixed(store.priceOf(ref), decimals)} ${quote}` });
+    if (bid === bid && ask === ask) {
+      const spread = Math.round(ask - bid);
+      const spreadText = t(spread === 1 ? "panel.ladder.tick" : "panel.ladder.ticks", { n: fmt.integer(spread) });
+      const basis = ref === ref && mid === mid ? ((store.priceOf(ref) - store.priceOf(mid)) / store.priceOf(mid)) * 1e4 : Number.NaN;
+      rows.push({
+        swatch: { kind: "none", colour: theme.ink2 },
+        label: basis === basis ? t("panel.heatmap.card.spreadBasis") : t("panel.heatmap.card.spread"),
+        value: basis === basis ? `${spreadText} · ${fmt.signed(basis, 2)} ${t("unit.bp")}` : spreadText,
+      });
+    }
+    const painted = drawCard(ctx, theme, { title: time, aside: t("panel.heatmap.card.level", { price: level, unit: quote }), rows }, x, y, plotW, plotH);
+    if (this.options.priceAxis) painted.push(drawAxisFlag(ctx, theme, level, plotW + theme.hairline, y, "left", this.width));
+    if (this.options.timeAxis) painted.push(drawAxisFlag(ctx, theme, time, x, plotH + theme.axisHeight / 2, "center", plotW));
+    return painted;
   }
 
   private localPoint(event: MouseEvent): { x: number; y: number } {
@@ -818,18 +954,21 @@ export class HeatmapRenderer implements PanelRenderer {
   }
 
   private readonly onWheel = (event: WheelEvent): void => {
+    if (this.options.externalPrice) return;
     event.preventDefault();
     this.zoomBy(Math.exp(-event.deltaY * 0.0015), this.localPoint(event).y);
   };
 
   private readonly onPointerDown = (event: PointerEvent): void => {
-    if (event.button !== 0) return;
+    if (event.button !== 0 || this.options.externalPrice) return;
     this.overlay.setPointerCapture(event.pointerId);
     this.drag = { y: event.clientY, center: this.center };
   };
 
   private readonly onPointerMove = (event: PointerEvent): void => {
     this.pointer = this.localPoint(event);
+    const inside = this.pointer.x >= 0 && this.pointer.x < this.plotWidth && this.pointer.y >= 0 && this.pointer.y < this.plotHeight;
+    sharedCursor.set(this.options.cursorSource, inside ? (this.store.baseQ + this.indexAt(this.pointer.x) + 1) * this.store.quantumNs : null);
     if (this.drag) {
       const moved = event.clientY - this.drag.y;
       if (this.follow && Math.abs(moved) > 3) {
@@ -852,10 +991,12 @@ export class HeatmapRenderer implements PanelRenderer {
 
   private readonly onPointerLeave = (): void => {
     this.pointer = null;
+    sharedCursor.set(this.options.cursorSource, null);
     this.dirty = true;
   };
 
   private readonly onDoubleClick = (): void => {
+    if (this.options.externalPrice) return;
     this.follow = true;
     const mid = this.store.touch.mid.last();
     if (mid === mid) this.centerGoal = mid;

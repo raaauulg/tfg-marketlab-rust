@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState, type ReactElement } from "react";
+import { FAMILIES } from "../../core/agents/families";
 import { useI18n } from "../../i18n";
-import { Button, Field, Segmented, TargetIcon } from "../../ui";
+import { Button, Select, TargetIcon } from "../../ui";
 import { useFeedStore, usePolled } from "../shared/context";
+import { Legend } from "../shared/Legend";
 import { PanelFrame } from "../shared/PanelFrame";
 import { useRenderer } from "../shared/useRenderer";
 import type { PanelPlugin } from "../types";
-import { FAMILIES } from "../../core/agents/families";
-import { Legend } from "../shared/Legend";
 import { LadderRenderer, type LadderColouring, type LadderLabels } from "./renderer";
 
 /** Row sizes offered, in ticks. */
@@ -18,7 +18,7 @@ function LadderPanel(): ReactElement {
   const [group, setGroup] = useState(1);
   const [centered, setCentered] = useState(true);
   const hasOwners = store.agents !== null && store.feed.caps?.groups !== false;
-  const [colouring, setColouring] = useState<LadderColouring>(hasOwners ? "owner" : "side");
+  const [colouring, setColouring] = useState<LadderColouring>("side");
   const labels = useMemo<LadderLabels>(
     () => ({
       cumBid: t("panel.ladder.col.cumBid", { unit: t("unit.base") }),
@@ -26,8 +26,12 @@ function LadderPanel(): ReactElement {
       price: t("panel.ladder.col.price", { unit: t("unit.quote") }),
       ask: t("panel.ladder.col.ask", { unit: t("unit.base") }),
       cumAsk: t("panel.ladder.col.cumAsk", { unit: t("unit.base") }),
+      mid: t("panel.ladder.mid"),
+      spread: t("panel.ladder.spread"),
+      quote: t("unit.quote"),
+      ticks: (n: number) => t(n === 1 ? "panel.ladder.tick" : "panel.ladder.ticks", { n: fmt.integer(n) }),
     }),
-    [t],
+    [t, fmt],
   );
   const { containerRef, renderer } = useRenderer(
     (container) => new LadderRenderer(container, store, fmt, labels, { onCenterChange: setCentered }),
@@ -51,45 +55,46 @@ function LadderPanel(): ReactElement {
     <PanelFrame
       panelId={plugin.id}
       title={plugin.title}
+      subtitle={t("panel.ladder.subtitle")}
       bodyRef={containerRef}
-      status={t("panel.ladder.levels", { bids: fmt.integer(bids), asks: fmt.integer(asks) })}
-      toolbar={
+      status={
         <>
-          <Field label={t("panel.ladder.group")}>
-            <Segmented<number> label={t("panel.ladder.group")} value={group} options={options} onChange={setGroup} />
-          </Field>
-          <Button label={t("panel.ladder.center")} icon={<TargetIcon />} pressed={centered} onClick={() => setCentered(!centered)} />
+          <Select<number> label={t("panel.ladder.group")} prefix={t("panel.ladder.group")} value={group} options={options} onChange={setGroup} testId="ladder-group" />
+          <Button label={t("panel.ladder.center")} icon={<TargetIcon />} pressed={centered} onClick={() => setCentered(!centered)} testId="ladder-center">
+            {t("panel.ladder.centered")}
+          </Button>
           {hasOwners && (
-            <Field label={t("panel.ladder.colour")}>
-              <Segmented<LadderColouring>
-                label={t("panel.ladder.ownerHelp")}
-                value={colouring}
-                options={[
-                  { value: "side", label: t("panel.ladder.colour.side") },
-                  { value: "owner", label: t("panel.ladder.colour.owner") },
-                ]}
-                onChange={setColouring}
-              />
-            </Field>
+            <Button
+              label={t("panel.ladder.ownerHelp")}
+              pressed={colouring === "owner"}
+              onClick={() => setColouring(colouring === "owner" ? "side" : "owner")}
+              testId="ladder-owner"
+            >
+              {t("panel.ladder.ownerColour")}
+            </Button>
           )}
+          <span className="ml-panel__spacer" />
+          <span className="ml-muted" data-collapse="1">
+            {t("panel.ladder.levels", { bids: fmt.integer(bids), asks: fmt.integer(asks) })}
+          </span>
         </>
       }
       strip={
         colouring === "owner" &&
         ownersSeen && (
-        <Legend
-          side="right"
-          edge="strip"
-          items={[
-            ...FAMILIES.map((family, i) => ({
-              shape: "area" as const,
-              colour: (family === "own" ? "fam-own" : `fam-${i + 1}`) as "fam-own",
-              label: t(`family.${family}`),
-            })),
-            { shape: "area" as const, colour: "owner-seeded" as const, label: t("family.seeded") },
-            { shape: "area" as const, colour: "owner-other" as const, label: t("family.other") },
-          ]}
-        />
+          <Legend
+            side="right"
+            edge="strip"
+            items={[
+              ...FAMILIES.map((family, i) => ({
+                shape: "area" as const,
+                colour: (family === "own" ? "fam-own" : `fam-${i + 1}`) as "fam-own",
+                label: t(`family.${family}`),
+              })),
+              { shape: "area" as const, colour: "owner-seeded" as const, label: t("family.seeded") },
+              { shape: "area" as const, colour: "owner-other" as const, label: t("family.other") },
+            ]}
+          />
         )
       }
     />

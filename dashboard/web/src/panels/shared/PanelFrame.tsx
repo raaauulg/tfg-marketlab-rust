@@ -1,8 +1,9 @@
-import { useContext, useEffect, useRef, useState, type ReactElement, type ReactNode, type RefObject } from "react";
-import { useApp } from "../../app/appState";
+import { useContext, useEffect, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode, type RefObject } from "react";
 import { useUi } from "../../app/uiState";
 import { useI18n, type MessageKey } from "../../i18n";
-import { HelpButton } from "../../ui";
+import { useApp } from "../../app/appState";
+import { DockBackIcon, HelpButton, IconButton, Kbd, PauseIcon, PopOutIcon, type HelpContent } from "../../ui";
+import { DockContext, floatPanel, useDock, usePlacement } from "../../workspace/dock";
 import { badgeOf, missingCaps, type CapName } from "./caps";
 import { FeedStoreContext } from "./context";
 import { usePanelHelp } from "./help";
@@ -12,24 +13,30 @@ export interface PanelFrameProps {
   /** Identifier of the panel plugin; also the key of its help. */
   panelId: string;
   title: MessageKey;
-  /** Controls of the panel, in one row above its content. */
+  /** Muted words after the title and the badge («profundidad completa», «velas · mid»). */
+  subtitle?: ReactNode;
+  /** A key written in the header itself (`Legend` with `edge="header"`). */
+  legend?: ReactNode;
+  /** Controls of the panel, on the right of the header. */
   toolbar?: ReactNode;
-  /** Status line shown in the footer; without it the panel has no footer. */
+  /** Status line or controls shown in the footer; without it the panel has no footer. */
   status?: ReactNode;
   /** A key that must not cover the content (a `Legend` with `edge="strip"`): a strip between body and footer. */
   strip?: ReactNode;
   /** Container the renderer draws into. */
-  bodyRef: RefObject<HTMLDivElement | null>;
+  bodyRef?: RefObject<HTMLDivElement | null>;
   /**
    * What the panel needs from its feed. When the feed lacks any of it, the body says so in a sentence instead
    * of staying empty.
    */
   requires?: readonly CapName[];
+  /** The panel draws its own header (the strip of studies in a row): the frame keeps body and footer only. */
+  bare?: boolean;
   children?: ReactNode;
 }
 
 /** The badge that names the feed a panel shows: SIM, REAL, or A / B when two worlds are compared. */
-function SourceBadge(): ReactElement | null {
+export function SourceBadge(): ReactElement | null {
   const store = useContext(FeedStoreContext);
   const hello = useApp((state) => state.hello);
   const t = useI18n((state) => state.t);
@@ -44,16 +51,91 @@ function SourceBadge(): ReactElement | null {
 }
 
 /**
- * The frame of a panel: header (the source badge, its controls and the help), body and footer (status).
- * Every panel is an instance of this one component, so the anatomy of a panel changes in a single place.
+ * Keeps a header on one line: when its content does not fit, rows of keys (`Choice`) become menus; then the
+ * parts marked `data-collapse` give way, the highest number first; if it still does not fit, the header wraps
+ * onto a second line. Nothing is ever cut.
  */
-export function PanelFrame({ panelId, title, toolbar, status, strip, bodyRef, requires, children }: PanelFrameProps): ReactElement {
-  const { t, lang } = useI18n();
-  const help = usePanelHelp(panelId, t(title), lang);
-  const store = useContext(FeedStoreContext);
-  const [helpOpen, setHelpOpen] = useState(false);
+const fitChecks = new Set<{ header: HTMLElement; fit: () => void }>();
+let fitTimer: ReturnType<typeof setInterval> | null = null;
 
-  // The `?` key toggles the help of the active panel.
+function checkFits(): void {
+  // Headers that overflow now, and headers that gave something up earlier and may have room for it again.
+  const pending = [...fitChecks].filter(
+    ({ header }) =>
+      header.isConnected &&
+      (header.scrollWidth > header.clientWidth + 0.5 || header.hasAttribute("data-wrap") || header.querySelector("[data-collapse][hidden]") !== null),
+  );
+  for (const { fit } of pending) fit();
+}
+
+export function useHeaderFit(ref: RefObject<HTMLElement | null>): void {
+  const fit = (): void => {
+    const header = ref.current;
+    if (!header) return;
+    const parts = [...header.querySelectorAll<HTMLElement>("[data-collapse]")].sort(
+      (a, b) => Number(b.dataset.collapse) - Number(a.dataset.collapse),
+    );
+    header.removeAttribute("data-wrap");
+    header.removeAttribute("data-compact");
+    for (const part of parts) part.hidden = false;
+    const fits = (): boolean => header.scrollWidth <= header.clientWidth + 0.5;
+    if (fits()) return;
+    // Rows of keys become menus first; then the optional parts give way; then the header takes a second line.
+    if (header.querySelector(".ml-choice")) header.setAttribute("data-compact", "");
+    for (const part of parts) {
+      if (fits()) return;
+      part.hidden = true;
+    }
+    if (!fits()) header.setAttribute("data-wrap", "");
+  };
+  useLayoutEffect(fit);
+  useEffect(() => {
+    const header = ref.current;
+    if (!header) return;
+    let width = header.clientWidth;
+    const observer = new ResizeObserver(() => {
+      if (header.clientWidth === width) return;
+      width = header.clientWidth;
+      fit();
+    });
+    observer.observe(header);
+    // Figures in a header change without the frame rendering again (a price, a total): every header is checked
+    // once a second, all in one pass that only reads, so the page lays out once.
+    const entry = { header, fit };
+    fitChecks.add(entry);
+    if (fitChecks.size === 1) fitTimer = setInterval(checkFits, 1000);
+    return () => {
+      observer.disconnect();
+      fitChecks.delete(entry);
+      if (fitChecks.size === 0 && fitTimer !== null) {
+        clearInterval(fitTimer);
+        fitTimer = null;
+      }
+    };
+    // `fit` only reads the ref.
+  }, []);
+}
+
+/** The help of a panel with the parts every help popover shares (the subtitle, the glossary link, the keys). */
+export function usePanelHelpContent(panelId: string, name: string): HelpContent {
+  const { t, lang } = useI18n();
+  const help = usePanelHelp(panelId, name, lang);
+  return {
+    ...help,
+    subtitle: t("help.subtitle"),
+    closeLabel: t("help.close"),
+    links: [{ label: t("help.openGlossary"), onSelect: () => useUi.getState().requestGlossary() }],
+    hint: (
+      <>
+        <Kbd>?</Kbd> {t("help.toggle")} · <Kbd>Esc</Kbd>
+      </>
+    ),
+  };
+}
+
+/** Opens and closes the help of a panel: its «?» and the `?` key when the panel is the active one. */
+export function useHelpToggle(panelId: string): [boolean, (open: boolean) => void] {
+  const [helpOpen, setHelpOpen] = useState(false);
   const helpRequest = useUi((state) => state.helpRequest);
   const seen = useRef(helpRequest?.nonce ?? 0);
   useEffect(() => {
@@ -61,15 +143,68 @@ export function PanelFrame({ panelId, title, toolbar, status, strip, bodyRef, re
     seen.current = helpRequest.nonce;
     if (helpRequest.panelId === panelId) setHelpOpen((open) => !open);
   }, [helpRequest, panelId]);
+  return [helpOpen, setHelpOpen];
+}
+
+/**
+ * The frame of a panel: header (title, source badge, subtitle, key, its controls, the help and «take out to a
+ * window»), body and footer (status). Every panel is an instance of this one component, so the anatomy of a
+ * panel changes in a single place. In tabs or in a floating window the dock header carries the title.
+ */
+export function PanelFrame({ panelId, title, subtitle, legend, toolbar, status, strip, bodyRef, requires, bare, children }: PanelFrameProps): ReactElement {
+  const t = useI18n((state) => state.t);
+  const name = t(title);
+  const content = usePanelHelpContent(panelId, name);
+  const store = useContext(FeedStoreContext);
+  const dock = useContext(DockContext);
+  const placement = usePlacement();
+  const [helpOpen, setHelpOpen] = useHelpToggle(panelId);
+  const paused = useApp((state) => state.status === "paused");
+  const headerRef = useRef<HTMLDivElement>(null);
+  const footerRef = useRef<HTMLDivElement>(null);
+  useHeaderFit(headerRef);
+  useHeaderFit(footerRef);
 
   const missing = store ? missingCaps(store.feed, requires) : [];
+  const showTitle = placement === "alone" || placement === "free";
   return (
-    <div className="ml-panel" data-testid={`panel-${panelId}`}>
-      <div className="ml-panel__header">
-        <SourceBadge />
-        {toolbar}
+    <section className={`ml-panel ml-panel--${placement}`} aria-label={name} data-testid={`panel-${panelId}`}>
+      <div className="ml-panel__header" ref={headerRef} hidden={bare}>
+        {showTitle && <h2 className="ml-panel__title">{name}</h2>}
+        {placement !== "embedded" && (
+          <span className="ml-panel__badge-slot" data-collapse="1">
+            <SourceBadge />
+          </span>
+        )}
+        {paused && placement !== "embedded" && (
+          <span className="ml-panel__frozen" data-collapse="0" data-testid="panel-frozen">
+            <PauseIcon size={9} />
+            {t("panel.frozen")}
+          </span>
+        )}
+        {subtitle !== undefined && (
+          <span className="ml-panel__subtitle" data-collapse="2">
+            {subtitle}
+          </span>
+        )}
+        {legend !== undefined && (
+          <span className="ml-panel__legend" data-collapse="3">
+            {legend}
+          </span>
+        )}
         <span className="ml-panel__spacer" />
-        <HelpButton label={t("panel.help")} content={help} open={helpOpen} onOpenChange={setHelpOpen} />
+        {toolbar}
+        <HelpButton label={t("panel.helpOf", { panel: name })} content={content} open={helpOpen} onOpenChange={setHelpOpen} />
+        {dock && placement === "floating" && (
+          <IconButton label={t("panel.dockBack", { panel: name })} onClick={() => useDock.getState().requestDock(panelId)} testId="panel-dock">
+            <DockBackIcon />
+          </IconButton>
+        )}
+        {dock && (placement === "alone" || placement === "tabs") && (
+          <IconButton label={t("panel.popOut", { panel: name })} onClick={() => floatPanel(dock)} testId="panel-popout">
+            <PopOutIcon />
+          </IconButton>
+        )}
       </div>
       <div className="ml-panel__body" ref={bodyRef}>
         {children}
@@ -77,13 +212,17 @@ export function PanelFrame({ panelId, title, toolbar, status, strip, bodyRef, re
           <p className="ml-panel__message" data-testid="panel-unavailable">
             {t("panel.unavailable", {
               source: store.feed.label,
-              what: missing.map((name) => t(`caps.${name}`)).join(", "),
+              what: missing.map((cap) => t(`caps.${cap}`)).join(", "),
             })}
           </p>
         )}
       </div>
       {strip}
-      {status !== undefined && <div className="ml-panel__footer">{status}</div>}
-    </div>
+      {status !== undefined && (
+        <div className="ml-panel__footer" ref={footerRef}>
+          {status}
+        </div>
+      )}
+    </section>
   );
 }

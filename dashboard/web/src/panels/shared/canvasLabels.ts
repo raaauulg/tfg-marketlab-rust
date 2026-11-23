@@ -12,6 +12,8 @@ export interface CanvasLabel {
   y: number;
   width: number;
   height: number;
+  /** Painted on an opaque plate over what is below (the flag of the cursor on an axis): it hides, not overlaps. */
+  cover?: boolean;
 }
 
 export interface PlacedCanvasLabel {
@@ -24,6 +26,7 @@ export interface PlacedCanvasLabel {
   top: number;
   width: number;
   height: number;
+  cover?: boolean;
   /** The box of the canvas, which the text must stay inside. */
   clip: { left: number; top: number; right: number; bottom: number };
 }
@@ -77,6 +80,7 @@ export function placedCanvasLabels(): PlacedCanvasLabel[] {
           top: box.top + label.y,
           width: label.width,
           height: label.height,
+          ...(label.cover ? { cover: true } : {}),
           clip: { left: box.left, top: box.top, right: box.right, bottom: box.bottom },
         });
       }

@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactElement } from "react";
 import { useI18n } from "../../i18n";
-import { Field, Segmented } from "../../ui";
+import { Choice } from "../../ui";
 import { useFeedStore } from "../shared/context";
+import { Legend } from "../shared/Legend";
 import { PanelFrame } from "../shared/PanelFrame";
 import { useRenderer } from "../shared/useRenderer";
 import type { PanelPlugin } from "../types";
@@ -35,11 +36,17 @@ function SpreadPanel(): ReactElement {
       panelId={plugin.id}
       title={plugin.title}
       bodyRef={containerRef}
-      toolbar={
-        <Field label={t("panel.spread.window")}>
-          <Segmented<number> label={t("panel.spread.window")} value={windowS} options={options} onChange={setWindowS} />
-        </Field>
+      subtitle={t("panel.spread.subtitle", { tick: fmt.fixed(store.feed.tick_size, Math.max(0, Math.round(-Math.log10(store.feed.tick_size)))), unit: t("unit.quote") })}
+      legend={
+        <Legend
+          edge="header"
+          items={[
+            { shape: "line", colour: "ink", label: t("panel.spread.legend.spread") },
+            { shape: "line", colour: "muted", label: t("panel.spread.legend.mean") },
+          ]}
+        />
       }
+      toolbar={<Choice<number> label={t("panel.spread.window")} prefix={t("panel.spread.window")} value={windowS} options={options} onChange={setWindowS} testId="spread-window" />}
     />
   );
 }

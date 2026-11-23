@@ -7,6 +7,7 @@ import { area, curveStepAfter, line } from "d3-shape";
 import type { BookSide, FeedStore } from "../../core/store";
 import type { Formatters, Translate } from "../../i18n";
 import { canvasFont, readTheme, type Theme } from "../../ui";
+import { topLegendInset } from "../shared/marks";
 import { createCanvas, drawValueBox, forceRaster, renderFlags, sizeCanvas, type PanelRenderer } from "../shared/renderer";
 
 /** Head-room kept above the highest point of the curves, as a share of it. */
@@ -40,6 +41,8 @@ export class DepthCurveRenderer implements PanelRenderer {
   private readonly bidPoints: Point[] = [];
   private readonly askPoints: Point[] = [];
   private yMax = 0;
+  /** Totals of each side inside the view and inside ±1 bp of the mid, in lots (for the key and the footer). */
+  readonly totals = { bid: 0, ask: 0, bidNear: 0, askNear: 0 };
 
   constructor(container: HTMLElement, store: FeedStore, t: Translate, fmt: Formatters) {
     this.store = store;
@@ -93,10 +96,20 @@ export class DepthCurveRenderer implements PanelRenderer {
     return true;
   }
 
-  /** Margins of the plot, from the tokens. */
-  private layout(): { AXIS_LEFT: number; AXIS_BOTTOM: number; PAD_TOP: number } {
+  /** Margins of the plot, from the tokens: the value axis on the right, the distance to the mid below. */
+  private layout(): { AXIS_RIGHT: number; AXIS_BOTTOM: number; PAD_TOP: number } {
     const theme = this.theme;
-    return { AXIS_LEFT: theme.axisWidthNarrow + theme.space4, AXIS_BOTTOM: theme.axisHeight, PAD_TOP: theme.space4 };
+    return { AXIS_RIGHT: theme.axisWidthNarrow + theme.space4, AXIS_BOTTOM: theme.axisHeight, PAD_TOP: theme.space4 };
+  }
+
+  /** Total of one side from the touch out to `reach` ticks from the mid. */
+  private totalWithin(points: Point[], mid: number, reach: number): number {
+    let total = 0;
+    for (const [price, cumulative] of points) {
+      if (Math.abs(price - mid) > reach) break;
+      total = cumulative;
+    }
+    return total;
   }
 
   /** Walks one side from the touch outwards, up to `reach` ticks from the mid. */
@@ -148,28 +161,48 @@ export class DepthCurveRenderer implements PanelRenderer {
     // The vertical scale eases towards the data so the curve does not pump on every frame.
     this.yMax = this.yMax === 0 ? top * HEADROOM : this.yMax + (top * HEADROOM - this.yMax) * SCALE_EASING;
 
-    const { AXIS_LEFT, AXIS_BOTTOM, PAD_TOP } = this.layout();
-    const plotLeft = AXIS_LEFT;
-    const plotRight = width - theme.space4;
+    const near = midAbsolute / 1e4;
+    this.totals.bid = bidPoints.length ? bidPoints[bidPoints.length - 1][1] : 0;
+    this.totals.ask = askPoints.length ? askPoints[askPoints.length - 1][1] : 0;
+    this.totals.bidNear = this.totalWithin(bidPoints, mid, near);
+    this.totals.askNear = this.totalWithin(askPoints, mid, near);
+
+    const { AXIS_RIGHT, AXIS_BOTTOM, PAD_TOP } = this.layout();
+    const plotLeft = 0;
+    const plotRight = width - AXIS_RIGHT;
     const plotBottom = height - AXIS_BOTTOM;
+    ctx.fillStyle = theme.surface0;
+    ctx.fillRect(plotLeft, 0, plotRight - plotLeft, plotBottom);
     const x = scaleLinear().domain([mid - reach, mid + reach]).range([plotLeft, plotRight]);
     const y = scaleLinear().domain([0, this.yMax]).range([plotBottom, PAD_TOP]);
     const lot = store.feed.lot_size;
 
-    // Grid and vertical axis.
-    ctx.font = canvasFont(theme);
+    // Grid and value axis on the right.
+    ctx.font = canvasFont(theme, theme.textXs);
     ctx.textBaseline = "middle";
-    ctx.textAlign = "right";
+    ctx.textAlign = "left";
+    const valueLabels: CanvasLabel[] = [];
+    // The key laid over the top right of the plot keeps the value labels below it.
+    const legendBottom = topLegendInset(this.canvas, ".ml-legend--right");
     for (const value of niceTicks(0, this.yMax * lot, Math.max(2, Math.floor((plotBottom - PAD_TOP) / (2 * theme.rowHeight))))) {
       const yy = Math.round(y(value / lot)) + 0.5;
       ctx.strokeStyle = theme.grid;
+      ctx.lineWidth = theme.hairline;
       ctx.beginPath();
       ctx.moveTo(plotLeft, yy);
       ctx.lineTo(plotRight, yy);
       ctx.stroke();
-      ctx.fillStyle = theme.ink3;
-      ctx.fillText(fmt.compact(value), plotLeft - theme.space3, yy);
+      if (yy < Math.max(theme.rowHeight / 2, legendBottom + theme.rowHeight / 2) || yy > plotBottom - theme.rowHeight / 2) continue;
+      const text = fmt.compact(value);
+      ctx.fillStyle = theme.ink2;
+      ctx.fillText(text, plotRight + theme.space3, yy);
+      valueLabels.push({ text, x: plotRight + theme.space3, y: yy - theme.rowHeight / 2, width: ctx.measureText(text).width, height: theme.rowHeight });
     }
+    const unitText = this.t("unit.base");
+    ctx.fillStyle = theme.ink3;
+    ctx.fillText(unitText, plotRight + theme.space3, plotBottom + AXIS_BOTTOM / 2);
+    valueLabels.push({ text: unitText, x: plotRight + theme.space3, y: plotBottom, width: ctx.measureText(unitText).width, height: AXIS_BOTTOM });
+    setCanvasLabels(this.canvas, "depth-curve.values", valueLabels);
 
     // The two curves: a wash under a thin line, stepping at every level.
     ctx.save();
@@ -209,7 +242,8 @@ export class DepthCurveRenderer implements PanelRenderer {
     ctx.lineWidth = theme.hairline;
     ctx.beginPath();
     ctx.moveTo(plotLeft, plotBottom + 0.5);
-    ctx.lineTo(plotRight, plotBottom + 0.5);
+    ctx.lineTo(plotRight + 0.5, plotBottom + 0.5);
+    ctx.lineTo(plotRight + 0.5, 0);
     ctx.moveTo(Math.round(x(mid)) + 0.5, PAD_TOP);
     ctx.lineTo(Math.round(x(mid)) + 0.5, plotBottom);
     ctx.stroke();
@@ -220,7 +254,7 @@ export class DepthCurveRenderer implements PanelRenderer {
     const reachBp = (reach / midAbsolute) * 1e4;
     const unit = this.t("unit.bp");
     const axisLabels: Array<{ text: string; at: number; align: CanvasTextAlign; colour: string }> = [
-      { text: fmt.fixed(store.priceOf(mid), decimals), at: x(mid), align: "center", colour: theme.ink2 },
+      { text: this.t("panel.ladder.mid"), at: x(mid), align: "center", colour: theme.ink2 },
     ];
     for (const fraction of [-1, 1, -0.5, 0.5]) {
       const sign = fraction < 0 ? "−" : "+";
@@ -228,7 +262,7 @@ export class DepthCurveRenderer implements PanelRenderer {
         text: `${sign}${fmt.compact(Math.abs(reachBp * fraction), 2)} ${unit}`,
         at: x(mid + reach * fraction),
         align: fraction === -1 ? "left" : fraction === 1 ? "right" : "center",
-        colour: theme.ink3,
+        colour: theme.ink2,
       });
     }
     const placed: CanvasLabel[] = [];
@@ -237,7 +271,7 @@ export class DepthCurveRenderer implements PanelRenderer {
       const w = ctx.measureText(label.text).width;
       const left = label.align === "left" ? label.at : label.align === "right" ? label.at - w : label.at - w / 2;
       const clear = placed.every((other) => left + w + theme.space3 <= other.x || other.x + other.width + theme.space3 <= left);
-      if (!clear || left < 0 || left + w > width) continue;
+      if (!clear || left < 0 || left + w > plotRight) continue;
       ctx.fillStyle = label.colour;
       ctx.textAlign = label.align;
       ctx.fillText(label.text, label.at, yLabel);
@@ -282,7 +316,7 @@ export class DepthCurveRenderer implements PanelRenderer {
     ctx.lineTo(xx, plotBottom);
     ctx.stroke();
     // The marker: a dot in the colour of its side inside a ring of the surface colour.
-    ctx.fillStyle = theme.surface1;
+    ctx.fillStyle = theme.surface0;
     ctx.beginPath();
     ctx.arc(xx, yy, theme.markerSize / 2 + theme.ringWidth, 0, Math.PI * 2);
     ctx.fill();
@@ -299,13 +333,13 @@ export class DepthCurveRenderer implements PanelRenderer {
     ctx.font = canvasFont(theme);
     ctx.textBaseline = "middle";
     ctx.textAlign = "left";
-    drawValueBox(ctx, theme, text, xx, yy, this.width, plotBottom);
+    drawValueBox(ctx, theme, text, xx, yy, this.width - this.layout().AXIS_RIGHT, plotBottom);
   }
 
   private readonly onPointerMove = (event: PointerEvent): void => {
     const rect = this.canvas.getBoundingClientRect();
     const px = event.clientX - rect.left;
-    this.pointerX = px >= this.layout().AXIS_LEFT && px <= this.width - this.theme.space4 ? px : null;
+    this.pointerX = px >= 0 && px <= this.width - this.layout().AXIS_RIGHT ? px : null;
     this.dirty = true;
   };
 

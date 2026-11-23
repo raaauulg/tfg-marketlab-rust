@@ -53,3 +53,8 @@
 .ml-chart .ml-legend-idle .u-legend th::after {
   content: none;
 }
+
+/* A chart with its key in the header: the legend appears only with the cursor, as its readout. */
+.ml-chart .ml-legend-readout.ml-legend-idle .u-legend {
+  display: none;
+}

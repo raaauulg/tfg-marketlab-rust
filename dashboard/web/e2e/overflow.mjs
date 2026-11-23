@@ -14,12 +14,13 @@
 //             ancestor with the attribute data-multiline.
 //   word      a line break falls inside a word (a letter or a digit on both sides).
 //   overlap   two text boxes overlap (more than 1 px across and 2 px down) and neither sits on an opaque positioned
-//             layer that covers the other (a popover, a dialog, a tooltip).
+//             layer that covers the other (a popover, a dialog, a tooltip, a notice marked data-cover).
 //   outside   the text leaves the viewport (to the left, the right or below).
 //   hscroll   the page, or a container without the attribute data-scrolls, scrolls horizontally.
 // Text painted on canvases takes part in the overlap check when the page registers it (`window.__mlCanvasLabels`,
 // on with `?labels=1`; see src/panels/shared/canvasLabels.ts). A canvas label covered by text of the page (a
-// legend over the plot) is a warning; only a popover, a dialog or a tooltip may cover it.
+// legend over the plot) is a warning; only a popover, a dialog, a tooltip or a notice marked data-cover may cover it,
+// and among canvas labels only one registered with `cover` (painted on its own opaque plate, as the cursor flags).
 // An element with data-overflow-ok="reason" (or inside one) is left out; so is whatever matches an entry of the
 // allow list. The report counts these exemptions and their reasons.
 
@@ -227,13 +228,15 @@ function audit({ width: VW, height: VH, allow }) {
     }
     const r = { l: Math.max(0, label.left), r: Math.min(VW, label.left + label.width), tp: Math.max(0, label.top), b: Math.min(VH, label.top + label.height) };
     if (r.r - r.l <= 0.5 || r.b - r.tp <= 0.5) continue;
-    leaves.push({ el, t: `${label.text} [canvas ${label.source}]`, canvas: true, rects: [r] });
+    leaves.push({ el, t: `${label.text} [canvas ${label.source}]`, canvas: true, cover: Boolean(label.cover), rects: [r] });
   }
 
   // An opaque positioned layer between one text and another (a popover, a dialog): the one below is covered on
-  // purpose. Over a canvas label only a popover, a dialog or a tooltip counts.
-  const COVER = "[data-radix-popper-content-wrapper],[role=dialog],[role=tooltip],[role=menu],[role=listbox]";
+  // purpose. Over a canvas label only a popover, a dialog, a tooltip or a floating notice (data-cover) counts.
+  const COVER = "[data-radix-popper-content-wrapper],[role=dialog],[role=tooltip],[role=menu],[role=listbox],[data-cover]";
   const plateOver = (a, b) => {
+    // A canvas label painted on its own opaque plate (the flag of the cursor on an axis) hides what is below it.
+    if (a.canvas && a.cover && b.canvas) return true;
     if (b.canvas) return Boolean(a.el.closest?.(COVER));
     if (a.canvas) return false;
     for (let p = a.el; p && p !== document.body; p = p.parentElement) {

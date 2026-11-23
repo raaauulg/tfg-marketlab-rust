@@ -68,7 +68,11 @@ function LatencyPanel(): ReactElement {
       title={plugin.title}
       bodyRef={bodyRef}
       requires={["groups"]}
-      status={<span className="ml-ag-ellipsis">{t("agents.latency.footer")}</span>}
+      status={
+        <span className="ml-ag-lat__footer" data-multiline>
+          {t("agents.latency.footer")}
+        </span>
+      }
       toolbar={
         <>
           <Segmented<number>

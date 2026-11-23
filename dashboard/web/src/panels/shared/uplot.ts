@@ -4,6 +4,7 @@ import uPlot from "uplot";
 import "uplot/dist/uPlot.min.css";
 import { canvasFont, type Theme } from "../../ui";
 import { canvasLabelsEnabled, setCanvasLabels, type CanvasLabel } from "./canvasLabels";
+import { sharedCursor } from "./cursor";
 import "./uplot.css";
 
 export { uPlot };
@@ -15,9 +16,11 @@ const TIME_INCREMENTS = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600
  * Without a cursor the legend only names the series: no values (they would be dashes), no colon and no row
  * for the time. The class `ml-legend-idle` on the root of the chart says so to the style sheet.
  */
-export function idleLegend(): uPlot.Plugin {
+export function idleLegend({ hide = false }: { hide?: boolean } = {}): uPlot.Plugin {
   const update = (chart: uPlot): void => {
     chart.root.classList.toggle("ml-legend-idle", chart.cursor.idx == null);
+    // A chart whose key is in the header of its panel shows the legend only as the readout of the cursor.
+    if (hide) chart.root.classList.add("ml-legend-readout");
   };
   return { hooks: { ready: [update], setCursor: [update] } };
 }
@@ -70,11 +73,80 @@ export function axisLabelRegistry(): uPlot.Plugin {
   return { hooks: { draw: [register] } };
 }
 
+/** The plot area on the plot surface (design: plots on surface 0, axes on the surface of the panel). */
+export function plotSurface(theme: Theme): uPlot.Plugin {
+  return {
+    hooks: {
+      drawClear: [
+        (chart) => {
+          const { left, top, width, height } = chart.bbox;
+          chart.ctx.save();
+          chart.ctx.fillStyle = theme.surface0;
+          chart.ctx.fillRect(left, top, width, height);
+          chart.ctx.restore();
+        },
+      ],
+    },
+  };
+}
+
+/**
+ * The shared cursor (`cursor.ts`) in a chart whose x values are seconds of session time: the chart publishes
+ * the instant under its own cursor and draws a line at the instant under the cursor of any other plot.
+ */
+export function sharedCursorLine(theme: Theme, source: string): uPlot.Plugin {
+  let stop: (() => void) | null = null;
+  return {
+    hooks: {
+      ready: [
+        (chart) => {
+          stop = sharedCursor.watch(() => {
+            const shared = sharedCursor.get();
+            if (shared?.source !== source) chart.redraw(false, false);
+          });
+        },
+      ],
+      setCursor: [
+        (chart) => {
+          const left = chart.cursor.left;
+          sharedCursor.set(source, left == null || left < 0 ? null : chart.posToVal(left, "x") * 1e9);
+        },
+      ],
+      draw: [
+        (chart) => {
+          const shared = sharedCursor.get();
+          if (!shared || shared.source === source) return;
+          const scale = chart.scales.x;
+          const seconds = shared.timeNs / 1e9;
+          if (scale.min == null || scale.max == null || seconds < scale.min || seconds > scale.max) return;
+          const dpr = devicePixelRatio || 1;
+          const x = Math.round(chart.valToPos(seconds, "x", true)) + 0.5;
+          const { top, height } = chart.bbox;
+          chart.ctx.save();
+          chart.ctx.strokeStyle = theme.crosshair;
+          chart.ctx.lineWidth = theme.hairline * dpr;
+          chart.ctx.beginPath();
+          chart.ctx.moveTo(x, top);
+          chart.ctx.lineTo(x, top + height);
+          chart.ctx.stroke();
+          chart.ctx.restore();
+        },
+      ],
+      destroy: [
+        () => {
+          stop?.();
+          sharedCursor.set(source, null);
+        },
+      ],
+    },
+  };
+}
+
 /** Horizontal axis in session time; values are seconds. */
 export function timeAxis(theme: Theme, format: (seconds: number) => string): uPlot.Axis {
   return {
     scale: "x",
-    stroke: theme.ink3,
+    stroke: theme.ink2,
     font: canvasFont(theme),
     size: theme.axisHeight + theme.space1,
     gap: theme.space2,
@@ -83,7 +155,9 @@ export function timeAxis(theme: Theme, format: (seconds: number) => string): uPl
     incrs: TIME_INCREMENTS,
     grid: { stroke: theme.grid, width: theme.hairline },
     ticks: { stroke: theme.axis, width: theme.hairline, size: theme.tickSize },
-    values: (_u, splits) => splits.map(format),
+    // Before the session started there is no time to name (a window longer than the session so far): no label,
+    // rather than «00:00» repeated.
+    values: (_u, splits) => splits.map((seconds) => (seconds < 0 ? "" : format(seconds))),
   };
 }
 
@@ -92,7 +166,7 @@ export function valueAxis(theme: Theme, format: (value: number) => string, size:
   return {
     scale: "y",
     side: 1,
-    stroke: theme.ink3,
+    stroke: theme.ink2,
     font: canvasFont(theme),
     size,
     gap: theme.space3,

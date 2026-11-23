@@ -17,6 +17,8 @@ export interface Formatters {
   fixed(value: number, decimals: number): string;
   /** Integer with thousands grouping. */
   integer(value: number): string;
+  /** Like `fixed`, with a plus sign for values that round above zero (`+0,27`, `−0,27`, `0,00`). */
+  signed(value: number, decimals: number): string;
   /** Session time as `hh:mm:ss` plus `decimals` fractional digits, from nanoseconds. */
   clock(ns: number, decimals?: number): string;
   /** Session time as `mm:ss` (or `h:mm:ss` past the hour), from seconds; for axis labels. */
@@ -93,6 +95,10 @@ export function createFormatters(lang: Lang): Formatters {
     decimalSeparator,
     fixed,
     integer: (value) => fixed(value, 0),
+    signed(value, decimals) {
+      const text = fixed(value, decimals);
+      return value > 0 && text !== fixed(0, decimals) ? `+${text}` : text;
+    },
     clock(ns, decimals = 1) {
       if (!Number.isFinite(ns)) return "–";
       const scale = POW10[decimals];

@@ -9,16 +9,75 @@
   text-overflow: ellipsis;
 }
 
-/* Strip of tiles. */
+/* Strip of tiles (dense layout): a label cell, the tiles that fit, the add and help keys; joined by the grid. */
 .ml-strip {
   position: absolute;
   inset: 0;
   display: flex;
-  flex-wrap: wrap;
-  align-content: flex-start;
-  gap: var(--space-3);
-  padding: var(--space-3);
-  overflow: auto;
+  gap: var(--hairline);
+  background: var(--grid);
+}
+.ml-strip__label {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  justify-content: center;
+  gap: calc(var(--space-2) - var(--hairline));
+  width: var(--strip-label-w);
+  padding: 0 var(--space-4-5);
+  background: var(--surface-1);
+  white-space: nowrap;
+}
+.ml-strip__name {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+.ml-strip__note {
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+.ml-strip > .ml-tile {
+  flex: 1 1 0;
+}
+.ml-strip > .ml-tile[hidden] {
+  display: none;
+}
+.ml-strip__end {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  width: var(--strip-end-w);
+  background: var(--surface-1);
+}
+.ml-strip__more {
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+/* List of tiles (book-focused layout and windows): one row per study. */
+.ml-strip-list {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+.ml-strip-list > .ml-tile {
+  flex: none;
+}
+/* A narrow list keeps the question whole: the state shows only its icon (the tile's title still names it). */
+.ml-strip-list {
+  container: strip-list / inline-size;
+}
+@container strip-list (max-width: 520px) {
+  .ml-strip-list > .ml-tile--list {
+    grid-template-columns: minmax(0, 1fr) minmax(var(--tile-value-w), auto) var(--tile-spark-w) auto;
+  }
+  .ml-strip-list .ml-tile__status-text {
+    display: none;
+  }
 }
 .ml-strip__chooser {
   display: flex;
@@ -35,7 +94,7 @@
 .ml-spark {
   display: block;
   width: 100%;
-  height: calc(3 * var(--space-4));
+  height: 100%;
   overflow: visible;
 }
 .ml-spark path {
@@ -121,6 +180,7 @@
   height: var(--table-header-h);
   padding: 0 var(--space-3);
   border-bottom: var(--hairline) solid var(--border);
+  line-height: 1.25;
 }
 .ml-alerts__table td {
   height: var(--row-h);

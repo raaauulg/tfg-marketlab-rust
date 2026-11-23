@@ -7,7 +7,7 @@ import { readTheme, type Theme } from "../../ui";
 import { decimateMinMax } from "../shared/decimate";
 import { drawTimeMarks, topLegendInset, watchMarks } from "../shared/marks";
 import { renderFlags, type PanelRenderer } from "../shared/renderer";
-import { axisLabelRegistry, chartPadding, cursor, idleLegend, streamData, timeAxis, uPlot, valueAxis } from "../shared/uplot";
+import { axisLabelRegistry, chartPadding, cursor, idleLegend, plotSurface, sharedCursorLine, streamData, timeAxis, uPlot, valueAxis } from "../shared/uplot";
 
 export class SpreadChartRenderer implements PanelRenderer {
   readonly id = "spread";
@@ -117,7 +117,7 @@ export class SpreadChartRenderer implements PanelRenderer {
           },
           {
             label: t("panel.spread.series.mean"),
-            stroke: theme.seriesB,
+            stroke: theme.seriesMuted,
             width: theme.lineWidth,
             points: { show: false },
             value: (_u, value) => (value === null ? "–" : fmt.fixed(value, 2)),
@@ -126,7 +126,7 @@ export class SpreadChartRenderer implements PanelRenderer {
         axes: [timeAxis(theme, fmt.axisTime), valueAxis(theme, (value) => fmt.compact(value), theme.axisWidthNarrow)],
         cursor: cursor(theme),
         legend: { show: true, live: true },
-        plugins: [idleLegend(), axisLabelRegistry()],
+        plugins: [plotSurface(theme), idleLegend({ hide: true }), axisLabelRegistry(), sharedCursorLine(theme, "spread")],
         hooks: { draw: [(chart) => this.drawMarks(chart)] },
       },
       [[], [], []],

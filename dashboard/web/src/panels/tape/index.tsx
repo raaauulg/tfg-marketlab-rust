@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactElement } from "react";
 import { useI18n } from "../../i18n";
-import { Button, Field, Select } from "../../ui";
+import { Button, DownIcon, Select, UpIcon } from "../../ui";
 import { useFeedStore, usePolled } from "../shared/context";
 import { PanelFrame } from "../shared/PanelFrame";
 import { useRenderer } from "../shared/useRenderer";
@@ -9,6 +9,8 @@ import { TapeRenderer, type TapeLabels } from "./renderer";
 
 /** Minimum sizes offered by the filter, in base units; 0 shows every trade. */
 const FILTERS = [0, 0.01, 0.1, 1];
+/** Window of the summary in the footer, in seconds. */
+const SUMMARY_S = 60;
 
 function TapePanel(): ReactElement {
   const store = useFeedStore();
@@ -20,6 +22,9 @@ function TapePanel(): ReactElement {
       time: t("panel.tape.col.time"),
       price: t("panel.tape.col.price", { unit: t("unit.quote") }),
       qty: t("panel.tape.col.qty", { unit: t("unit.base") }),
+      taker: t("panel.tape.col.taker"),
+      own: t("family.own"),
+      seeded: t("family.seeded"),
     }),
     [t],
   );
@@ -29,11 +34,26 @@ function TapePanel(): ReactElement {
   );
   useEffect(() => renderer?.setI18n(fmt, labels), [renderer, fmt, labels]);
   useEffect(() => renderer?.setMinLots(minQty / store.feed.lot_size), [renderer, minQty, store]);
-  const count = usePolled(() => store.trades.count);
+
+  // Trades and volume of the last minute of session time.
+  const summary = usePolled(() => {
+    const trades = store.trades;
+    const from = store.timeNs - SUMMARY_S * 1e9;
+    let n = 0;
+    let lots = 0;
+    for (let seq = trades.count - 1; seq >= trades.first; seq--) {
+      const at = seq & trades.mask;
+      if (trades.ts[at] < from) break;
+      n++;
+      lots += trades.q[at];
+    }
+    return `${n}:${lots}`;
+  });
+  const [trades, lots] = summary.split(":").map(Number);
 
   const options = FILTERS.map((qty) => ({
     value: qty,
-    label: qty === 0 ? t("panel.tape.filterAll") : t("panel.tape.filterValue", { qty: fmt.compact(qty), unit: t("unit.base") }),
+    label: qty === 0 ? t("panel.tape.filterAll") : t("panel.tape.filterValue", { qty: fmt.fixed(qty, 3), unit: t("unit.base") }),
   }));
 
   return (
@@ -41,12 +61,23 @@ function TapePanel(): ReactElement {
       panelId={plugin.id}
       title={plugin.title}
       bodyRef={containerRef}
-      status={t("panel.tape.count", { n: fmt.integer(count) })}
+      status={
+        <>
+          <span className="ml-legend__item">
+            <UpIcon size={8} className="ml-tape__buy" />
+            {t("panel.tape.buy")}
+          </span>
+          <span className="ml-legend__item">
+            <DownIcon size={8} className="ml-tape__sell" />
+            {t("panel.tape.sell")}
+          </span>
+          <span className="ml-muted" data-collapse="1">
+            {t("panel.tape.summary", { s: fmt.integer(SUMMARY_S), n: fmt.integer(trades), qty: fmt.fixed(lots * store.feed.lot_size, 2), unit: t("unit.base") })}
+          </span>
+        </>
+      }
       toolbar={
         <>
-          <Field label={t("panel.tape.filter")}>
-            <Select<number> label={t("panel.tape.filter")} value={minQty} options={options} onChange={setMinQty} />
-          </Field>
           {!live && (
             <Button
               label={t("panel.tape.live")}
@@ -58,6 +89,7 @@ function TapePanel(): ReactElement {
               {t("panel.tape.live")}
             </Button>
           )}
+          <Select<number> label={t("panel.tape.filter")} prefix={t("panel.tape.filter")} value={minQty} options={options} onChange={setMinQty} testId="tape-filter" />
         </>
       }
     />

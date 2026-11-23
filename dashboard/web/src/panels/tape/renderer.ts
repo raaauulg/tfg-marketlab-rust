@@ -1,19 +1,25 @@
 // The tape: every trade, newest first, on a 2D canvas that only ever draws the rows in view.
+//
+// Design («Cinta»): columns hora · precio · BTC · aggressor arrow · tomador (the group of the taker with the
+// colour of its family). The price keeps its leading digits muted and its last two in primary ink, as in the
+// ladder, so that the digits that move stand out.
 
+import { FAMILIES } from "../../core/agents/families";
+import { GROUP_OWN_DESK, GROUP_SEEDED } from "../../core/protocol/types";
 import type { FeedStore } from "../../core/store";
 import type { Formatters } from "../../i18n";
 import { canvasFont, readTheme, type Theme } from "../../ui";
+import { setCanvasLabels, type CanvasLabel } from "../shared/canvasLabels";
 import { createCanvas, forceRaster, renderFlags, sizeCanvas, type PanelRenderer } from "../shared/renderer";
-
-/** Right edge of the time and of the price columns, as a share of the width; the quantity takes the rest. */
-const COLUMNS = [0.31, 0.62];
-/** A size bar is full at this many lots (one base unit); it grows with the square root of the size. */
-const FULL_BAR_LOTS = 100_000;
 
 export interface TapeLabels {
   time: string;
   price: string;
   qty: string;
+  taker: string;
+  /** Names of the reserved takers. */
+  own: string;
+  seeded: string;
 }
 
 export interface TapeCallbacks {
@@ -101,7 +107,7 @@ export class TapeRenderer implements PanelRenderer {
   }
 
   private get visibleRows(): number {
-    return Math.max(1, Math.floor((this.height - this.theme.tableHeaderHeight) / this.theme.rowHeight));
+    return Math.max(0, Math.floor((this.height - this.theme.tableHeaderHeight) / this.theme.rowHeight));
   }
 
   /** Fills `rowSeq` with the sequence numbers of the trades to draw, newest first. */
@@ -122,40 +128,60 @@ export class TapeRenderer implements PanelRenderer {
     }
   }
 
+  /** Name and colour of the group of a taker, or null when the trade carries none. */
+  private taker(g: number): { name: string; colour: string } | null {
+    const agents = this.store.agents;
+    if (!agents) return null;
+    if (g === GROUP_OWN_DESK) return { name: this.labels.own, colour: this.theme.families[FAMILIES.indexOf("own")] };
+    if (g === GROUP_SEEDED) return { name: this.labels.seeded, colour: this.theme.ownerSeededBar };
+    const group = agents.groups.find((candidate) => candidate.g === g);
+    if (!group) return null;
+    return { name: group.name, colour: group.familyIndex >= 0 ? this.theme.families[group.familyIndex] : this.theme.ink3 };
+  }
+
   private draw(): void {
     const ctx = this.ctx;
     const theme = this.theme;
     const fmt = this.fmt;
     const store = this.store;
     const trades = store.trades;
+    const labels = this.labels;
     const { width, height, dpr } = this;
-    const ROW_HEIGHT = theme.rowHeight;
-    const HEADER_HEIGHT = theme.tableHeaderHeight;
-    const barHeight = ROW_HEIGHT - theme.hairline;
+    const ROW = theme.rowHeight;
+    const HEAD = theme.tableHeaderHeight;
     const pad = theme.space4;
-    const half = theme.markerSize / 2;
+    const gap = theme.space2;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = theme.surface1;
     ctx.fillRect(0, 0, width, height);
 
-    // Columns: time, side marker and price, quantity (right-aligned).
-    const timeRight = Math.round(width * COLUMNS[0]);
-    const priceRight = Math.round(width * COLUMNS[1]);
-    const qtyRight = width - pad;
-    const barRight = width - theme.space2;
-    const barWidth = barRight - priceRight - pad;
+    // Columns: hora | precio | BTC | arrow | tomador.
+    const xTime = pad;
+    const xPrice = xTime + theme.tapeTimeWidth + gap;
+    const xQty = xPrice + theme.tapePriceWidth + gap;
+    const xArrow = xQty + theme.tapeQtyWidth + gap;
+    const xTaker = xArrow + theme.tapeArrowWidth + gap;
+    const takerRoom = width - pad - xTaker;
+    const hasTakers = store.agents !== null;
 
-    ctx.fillStyle = theme.surface2;
-    ctx.fillRect(0, 0, width, HEADER_HEIGHT);
-    ctx.fillStyle = theme.border;
-    ctx.fillRect(0, HEADER_HEIGHT - theme.hairline, width, theme.hairline);
-    ctx.font = canvasFont(theme, theme.textSm, theme.weightMedium);
+    const painted: CanvasLabel[] = [];
+    const text = (value: string, x: number, y: number, colour: string, room: number, h = ROW): void => {
+      const w = ctx.measureText(value).width;
+      if (w > room) return;
+      ctx.fillStyle = colour;
+      ctx.fillText(value, x, y);
+      painted.push({ text: value, x, y: y - h / 2, width: w, height: h });
+    };
+
     ctx.textBaseline = "middle";
-    ctx.textAlign = "right";
-    ctx.fillStyle = theme.ink3;
-    ctx.fillText(this.labels.time, timeRight, HEADER_HEIGHT / 2);
-    ctx.fillText(this.labels.price, priceRight, HEADER_HEIGHT / 2);
-    ctx.fillText(this.labels.qty, qtyRight, HEADER_HEIGHT / 2);
+    ctx.textAlign = "left";
+    ctx.font = canvasFont(theme, theme.textXs);
+    ctx.fillStyle = theme.grid;
+    ctx.fillRect(0, HEAD - theme.hairline, width, theme.hairline);
+    text(labels.time, xTime, HEAD / 2, theme.ink3, theme.tapeTimeWidth, HEAD);
+    text(labels.price, xPrice, HEAD / 2, theme.ink3, theme.tapePriceWidth + gap + theme.tapeQtyWidth / 2, HEAD);
+    text(labels.qty, xQty, HEAD / 2, theme.ink3, theme.tapeQtyWidth, HEAD);
+    if (hasTakers) text(labels.taker, xTaker, HEAD / 2, theme.ink3, takerRoom, HEAD);
 
     this.selectRows();
     const rows = this.rowSeq;
@@ -163,44 +189,65 @@ export class TapeRenderer implements PanelRenderer {
     const lot = store.feed.lot_size;
     const base = store.feed.price_base;
     const decimals = Math.max(0, Math.round(-Math.log10(tick)));
-    const { ts, p, q, a, mask } = trades;
+    const { ts, p, q, a, tg, mask } = trades;
+    const half = theme.markerSize / 2;
+    const dot = theme.swatchDot;
 
+    ctx.font = canvasFont(theme, theme.textSm);
     for (let row = 0; row < rows.length; row++) {
       const at = rows[row] & mask;
-      const y = HEADER_HEIGHT + row * ROW_HEIGHT;
+      const y = HEAD + row * ROW;
+      const cy = y + ROW / 2;
+      // The hour is left out while it is zero, as in the design («14:26,99»).
+      let time = fmt.clock(ts[at], 2);
+      if (ctx.measureText(time).width > theme.tapeTimeWidth) time = time.replace(/^00:/, "");
+      text(time, xTime, cy, theme.ink2, theme.tapeTimeWidth);
+
+      const price = fmt.fixed((base + p[at]) * tick, decimals);
+      const head = price.slice(0, -2);
+      const wHead = ctx.measureText(head).width;
+      const wPrice = ctx.measureText(price).width;
+      if (wPrice <= theme.tapePriceWidth) {
+        ctx.fillStyle = theme.ink3;
+        ctx.fillText(head, xPrice, cy);
+        ctx.fillStyle = theme.ink1;
+        ctx.fillText(price.slice(-2), xPrice + wHead, cy);
+        painted.push({ text: price, x: xPrice, y, width: wPrice, height: ROW });
+      }
+      const qty = fmt.fixed(q[at] * lot, 3);
+      const wQty = ctx.measureText(qty).width;
+      if (wQty <= theme.tapeQtyWidth) {
+        ctx.textAlign = "right";
+        ctx.fillStyle = theme.ink1;
+        ctx.fillText(qty, xQty + theme.tapeQtyWidth, cy);
+        ctx.textAlign = "left";
+        painted.push({ text: qty, x: xQty + theme.tapeQtyWidth - wQty, y, width: wQty, height: ROW });
+      }
+
+      // Aggressor: a triangle pointing up for a buy and down for a sell.
       const buy = a[at] > 0;
-      ctx.fillStyle = buy ? theme.sideBidBar : theme.sideAskBar;
-      const w = Math.max(1, Math.min(1, Math.sqrt(q[at] / FULL_BAR_LOTS)) * barWidth);
-      ctx.fillRect(barRight - w, y, w, barHeight);
-      // Aggressor marker: a triangle pointing up for a buy and down for a sell.
-      const mx = timeRight + pad + half;
-      const my = y + barHeight / 2;
+      const mx = xArrow + theme.tapeArrowWidth / 2;
       ctx.fillStyle = buy ? theme.sideBid : theme.sideAsk;
       ctx.beginPath();
       if (buy) {
-        ctx.moveTo(mx - half, my + half);
-        ctx.lineTo(mx + half, my + half);
-        ctx.lineTo(mx, my - half);
+        ctx.moveTo(mx - half, cy + half);
+        ctx.lineTo(mx + half, cy + half);
+        ctx.lineTo(mx, cy - half);
       } else {
-        ctx.moveTo(mx - half, my - half);
-        ctx.lineTo(mx + half, my - half);
-        ctx.lineTo(mx, my + half);
+        ctx.moveTo(mx - half, cy - half);
+        ctx.lineTo(mx + half, cy - half);
+        ctx.lineTo(mx, cy + half);
       }
       ctx.fill();
-    }
 
-    ctx.font = canvasFont(theme);
-    ctx.textAlign = "right";
-    for (let row = 0; row < rows.length; row++) {
-      const at = rows[row] & mask;
-      const y = HEADER_HEIGHT + row * ROW_HEIGHT + ROW_HEIGHT / 2;
-      ctx.fillStyle = theme.ink3;
-      ctx.fillText(fmt.clock(ts[at], 2), timeRight, y);
-      ctx.fillStyle = theme.ink1;
-      ctx.fillText(fmt.fixed((base + p[at]) * tick, decimals), priceRight, y);
-      ctx.fillStyle = q[at] >= FULL_BAR_LOTS / 10 ? theme.ink1 : theme.ink2;
-      ctx.fillText(fmt.fixed(q[at] * lot, 4), qtyRight, y);
+      const taker = hasTakers ? this.taker(tg[at]) : null;
+      if (taker && takerRoom > dot + gap) {
+        ctx.fillStyle = taker.colour;
+        ctx.fillRect(xTaker, Math.round(cy - dot / 2), dot, dot);
+        text(taker.name, xTaker + dot + gap, cy, theme.ink2, takerRoom - dot - gap);
+      }
     }
+    setCanvasLabels(this.canvas, "tape", painted);
   }
 
   private readonly onWheel = (event: WheelEvent): void => {

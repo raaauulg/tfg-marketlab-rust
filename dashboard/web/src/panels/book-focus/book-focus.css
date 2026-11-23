@@ -1,0 +1,85 @@
+/* The book-focused panel: a row naming the three zones over the three plots that share the price axis. */
+.ml-focus {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+}
+.ml-focus__zones {
+  display: grid;
+  flex: none;
+  grid-template-columns: minmax(0, 1fr) var(--focus-now-w) var(--focus-cum-w);
+  height: var(--zone-head-h);
+  border-bottom: var(--hairline) solid var(--grid);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+.ml-focus__zone {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  min-width: 0;
+  padding: 0 calc(var(--space-6) - var(--space-1));
+}
+.ml-focus__zone + .ml-focus__zone {
+  gap: var(--space-4);
+  padding: 0 var(--space-4-5);
+  border-left: var(--hairline) solid var(--grid);
+}
+.ml-focus__zone-name {
+  color: var(--ink-1);
+}
+.ml-focus__plots {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.ml-zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+.ml-zone > canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.ml-focus__frozen {
+  position: absolute;
+  left: var(--space-5);
+  bottom: calc(var(--axis-h) + var(--space-5));
+  z-index: var(--z-legend);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4-5) var(--space-2) var(--space-4);
+  border: var(--hairline) solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--scrim);
+  color: var(--ink-1);
+  font-size: var(--text-sm);
+  pointer-events: none;
+}
+.ml-focus__frozen .ml-icon {
+  color: var(--accent-ink);
+}
+/* The price of the moment in the header of the panel. */
+.ml-focus-price {
+  display: inline-flex;
+  flex: none;
+  align-items: baseline;
+  gap: var(--space-3);
+  margin-right: var(--space-4);
+  white-space: nowrap;
+}
+.ml-focus-price__value {
+  color: var(--ink-1);
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-bold);
+  line-height: 1;
+}
+.ml-focus-price__touch {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}

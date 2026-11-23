@@ -1,10 +1,13 @@
-// Base controls shared by the top bar and the panels.
+// Base controls shared by the bars and the panels. Two sizes: the controls of a panel header (18 px, 10 px
+// type) and the controls of the top bars (24 px, 11 px type).
 
 import { Popover, Select as RadixSelect, ToggleGroup } from "radix-ui";
 import type { ReactElement, ReactNode } from "react";
-import { ChevronIcon, HelpIcon } from "./icons";
+import { ChevronIcon, CloseIcon, InfoIcon } from "./icons";
 import { readTheme } from "./theme";
 import "./controls.css";
+
+export type ControlSize = "panel" | "bar";
 
 export interface ButtonProps {
   /** Accessible name; also the tooltip. Required for icon-only buttons. */
@@ -15,15 +18,23 @@ export interface ButtonProps {
   disabled?: boolean;
   onClick(): void;
   testId?: string;
+  size?: ControlSize;
+  /** `primary`: the accent frame of the main action; `ghost`: no frame, for the icons of a header. */
+  variant?: "default" | "primary" | "ghost";
+  /** Tooltip when it must say more than the accessible name (a shortcut, why it is disabled). */
+  title?: string;
 }
 
-export function Button({ label, children, icon, pressed, disabled, onClick, testId }: ButtonProps): ReactElement {
+export function Button({ label, children, icon, pressed, disabled, onClick, testId, size = "panel", variant = "default", title }: ButtonProps): ReactElement {
+  const classes = ["ml-btn", `ml-btn--${size}`];
+  if (children === undefined) classes.push("ml-btn--icon");
+  if (variant !== "default") classes.push(`ml-btn--${variant}`);
   return (
     <button
       type="button"
-      className={children === undefined ? "ml-btn ml-btn--icon" : "ml-btn"}
+      className={classes.join(" ")}
       aria-label={label}
-      title={label}
+      title={title ?? label}
       aria-pressed={pressed}
       disabled={disabled}
       onClick={onClick}
@@ -47,14 +58,15 @@ export interface ChoiceProps<T extends string | number> {
   options: ReadonlyArray<Option<T>>;
   onChange(value: T): void;
   testId?: string;
+  size?: ControlSize;
 }
 
 /** A row of mutually exclusive options. */
-export function Segmented<T extends string | number>({ label, value, options, onChange, testId }: ChoiceProps<T>): ReactElement {
+export function Segmented<T extends string | number>({ label, value, options, onChange, testId, size = "panel" }: ChoiceProps<T>): ReactElement {
   return (
     <ToggleGroup.Root
       type="single"
-      className="ml-segmented"
+      className={`ml-segmented ml-segmented--${size}`}
       aria-label={label}
       value={String(value)}
       onValueChange={(next) => {
@@ -73,8 +85,37 @@ export function Segmented<T extends string | number>({ label, value, options, on
   );
 }
 
-/** A drop-down list, for choices that do not fit in a row. */
-export function Select<T extends string | number>({ label, value, options, onChange, testId }: ChoiceProps<T>): ReactElement {
+/**
+ * A choice that is a row of keys while the header of its panel has room and a drop-down list once it has not
+ * (the header sets `data-compact`, see `useHeaderFit`). Both are rendered; the style sheet shows one.
+ */
+export function Choice<T extends string | number>(props: ChoiceProps<T> & { prefix?: string; keys?: readonly Option<T>[] }): ReactElement {
+  const { keys, ...rest } = props;
+  return (
+    <span className="ml-choice">
+      <span className="ml-choice__wide">
+        <Segmented<T> {...rest} options={keys ?? rest.options} />
+      </span>
+      <span className="ml-choice__narrow">
+        <Select<T> {...rest} testId={rest.testId ? `${rest.testId}-menu` : undefined} />
+      </span>
+    </span>
+  );
+}
+
+/**
+ * A drop-down list, for choices that do not fit in a row. `prefix` is a name written inside the button before
+ * the value, in muted ink («Ventana 3 min»), the way the design labels its menus.
+ */
+export function Select<T extends string | number>({
+  label,
+  value,
+  options,
+  onChange,
+  testId,
+  size = "panel",
+  prefix,
+}: ChoiceProps<T> & { prefix?: string }): ReactElement {
   return (
     <RadixSelect.Root
       value={String(value)}
@@ -83,10 +124,13 @@ export function Select<T extends string | number>({ label, value, options, onCha
         if (option) onChange(option.value);
       }}
     >
-      <RadixSelect.Trigger className="ml-select__trigger" aria-label={label} title={label} data-testid={testId}>
-        <RadixSelect.Value />
-        <RadixSelect.Icon>
-          <ChevronIcon />
+      <RadixSelect.Trigger className={`ml-select__trigger ml-select__trigger--${size}`} aria-label={label} title={label} data-testid={testId}>
+        {prefix !== undefined && <span className="ml-select__prefix">{prefix}</span>}
+        <span className="ml-select__value">
+          <RadixSelect.Value />
+        </span>
+        <RadixSelect.Icon className="ml-select__icon">
+          <ChevronIcon size={size === "bar" ? 10 : 9} />
         </RadixSelect.Icon>
       </RadixSelect.Trigger>
       <RadixSelect.Portal>
@@ -114,13 +158,77 @@ export function Field({ label, children }: { label: string; children: ReactNode 
   );
 }
 
+/** A keyboard key, as the help and the menus write it. */
+export function Kbd({ children }: { children: ReactNode }): ReactElement {
+  return <kbd className="ml-kbd">{children}</kbd>;
+}
+
 /** What a help popover says: a title and headed paragraphs (what it shows, how to read it, units…). */
 export interface HelpContent {
   title: string;
-  sections: ReadonlyArray<{ heading: string; text: string }>;
+  /** Muted words after the title («ayuda del panel»). */
+  subtitle?: string;
+  /** `note` paragraphs are set apart in a box with an information icon. */
+  sections: ReadonlyArray<{ heading: string; text: string; note?: boolean }>;
+  /** Links at the foot (to the glossary). */
+  links?: ReadonlyArray<{ label: string; onSelect(): void }>;
+  /** Right side of the foot: how to open and close it. */
+  hint?: ReactNode;
+  /** Accessible name of the close button. */
+  closeLabel?: string;
 }
 
-/** The "?" of a panel. Uncontrolled by default; `open` and `onOpenChange` let a shortcut open it. */
+/** The body of a help popover; also used by the help that a top bar button opens. */
+export function HelpBody({ content, onClose }: { content: HelpContent; onClose?(): void }): ReactElement {
+  return (
+    <>
+      <div className="ml-help__head">
+        <span className="ml-help__mark" aria-hidden="true">
+          ?
+        </span>
+        <h3 className="ml-help__title">{content.title}</h3>
+        {content.subtitle && <span className="ml-help__subtitle">{content.subtitle}</span>}
+        <span className="ml-help__spacer" />
+        {onClose && (
+          <button type="button" className="ml-help__close" aria-label={content.closeLabel ?? ""} title={content.closeLabel} onClick={onClose}>
+            <CloseIcon size={12} />
+          </button>
+        )}
+      </div>
+      <div className="ml-help__body">
+        {content.sections.map((section) =>
+          section.note ? (
+            <div key={section.heading} className="ml-help__note">
+              <InfoIcon size={14} />
+              <div>
+                <h4 className="ml-help__heading ml-help__heading--note">{section.heading}</h4>
+                <p className="ml-help__text">{section.text}</p>
+              </div>
+            </div>
+          ) : (
+            <div key={section.heading} className="ml-help__section">
+              <h4 className="ml-help__heading">{section.heading}</h4>
+              <p className="ml-help__text">{section.text}</p>
+            </div>
+          ),
+        )}
+      </div>
+      {(content.links?.length || content.hint) && (
+        <div className="ml-help__foot">
+          {content.links?.map((link) => (
+            <button key={link.label} type="button" className="ml-link" onClick={link.onSelect}>
+              {link.label}
+            </button>
+          ))}
+          <span className="ml-help__spacer" />
+          {content.hint && <span className="ml-help__hint">{content.hint}</span>}
+        </div>
+      )}
+    </>
+  );
+}
+
+/** The «?» of a panel. Uncontrolled by default; `open` and `onOpenChange` let a shortcut open it. */
 export function HelpButton({
   label,
   content,
@@ -132,26 +240,43 @@ export function HelpButton({
   open?: boolean;
   onOpenChange?(open: boolean): void;
 }): ReactElement {
+  const theme = readTheme();
   return (
     <Popover.Root open={open} onOpenChange={onOpenChange}>
       <Popover.Trigger asChild>
-        <button type="button" className="ml-btn ml-btn--icon" aria-label={label} title={label} data-testid="help">
-          <HelpIcon />
+        <button type="button" className="ml-icon-btn ml-icon-btn--help" aria-label={label} title={label} data-testid="help">
+          ?
         </button>
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content className="ml-popover" side="bottom" align="end" sideOffset={readTheme().space2} collisionPadding={readTheme().space4}>
-          <p className="ml-popover__title">{content.title}</p>
-          {content.sections.map((section) => (
-            <div key={section.heading}>
-              <p className="ml-popover__heading">{section.heading}</p>
-              <p className="ml-popover__text">{section.text}</p>
-            </div>
-          ))}
-          <Popover.Arrow className="ml-popover__arrow" />
+        <Popover.Content className="ml-help" side="bottom" align="end" sideOffset={theme.space2} collisionPadding={theme.space4} data-testid="help-popover">
+          <HelpBody content={content} onClose={onOpenChange ? () => onOpenChange(false) : undefined} />
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>
+  );
+}
+
+/** An icon-only button of a header (20 px, no frame). */
+export function IconButton({
+  label,
+  children,
+  onClick,
+  pressed,
+  testId,
+  title,
+}: {
+  label: string;
+  children: ReactNode;
+  onClick(): void;
+  pressed?: boolean;
+  testId?: string;
+  title?: string;
+}): ReactElement {
+  return (
+    <button type="button" className="ml-icon-btn" aria-label={label} title={title ?? label} aria-pressed={pressed} onClick={onClick} data-testid={testId}>
+      {children}
+    </button>
   );
 }
 

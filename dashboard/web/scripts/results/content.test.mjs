@@ -31,6 +31,7 @@ const PANELS = [
   'ladder', 'depth-curve', 'heatmap', 'tape', 'price', 'spread', 'perp-spot', 'flow-by-agent', 'inventory-pnl', 'latency',
   'study-vpin', 'study-book-imbalance', 'study-resilience', 'study-order-trade-ratio', 'study-ti', 'study-ofi', 'study-volatility', 'study-depth', 'study-mid-v',
   'alerts', 'desk', 'parameters', 'injections', 'ab-compare', 'real-vs-sim', 'studies-strip', 'timeline', 'impact', 'sessions',
+  'book-focus', 'rewinder', 'market-drawer',
 ];
 const CATEGORIES = ['model', 'validation', 'phase2', 'studies', 'market'];
 

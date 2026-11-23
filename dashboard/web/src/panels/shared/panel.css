@@ -1,4 +1,6 @@
-/* The frame of every panel: header (controls and help), body (what the renderer draws) and footer (status). */
+/* The frame of every panel (design: «anatomía del panel»): a 24 px header with the title in small capitals,
+   the source badge, a muted subtitle, the key, the controls, «?» and «take out to a window»; the body; an
+   optional 22 px footer. Panels are separated by the hairline gap of the dock, in the grid ink. */
 .ml-panel {
   container: panel / inline-size;
   display: flex;
@@ -9,29 +11,54 @@
   min-height: 0;
   background: var(--surface-1);
 }
-/* The controls wrap onto a second row when the panel is too narrow for them: nothing is ever cut. */
 .ml-panel__header {
   display: flex;
   flex: none;
-  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-1) var(--space-4);
-  min-height: var(--toolbar-h);
-  padding: calc((var(--toolbar-h) - var(--control-h)) / 2) var(--space-3);
-  border-bottom: var(--hairline) solid var(--border);
+  gap: var(--space-3);
+  min-width: 0;
+  min-height: var(--panel-header-h);
+  padding: 0 var(--space-2) 0 var(--space-4);
+  border-bottom: var(--hairline) solid var(--grid);
+  white-space: nowrap;
+}
+.ml-panel__header[data-wrap] {
+  flex-wrap: wrap;
+  row-gap: var(--space-1);
+  padding-block: var(--space-1);
+}
+.ml-panel__title {
+  flex: none;
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.ml-panel__subtitle {
+  flex: none;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+.ml-panel__legend {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-5);
+  margin-left: var(--space-2);
 }
 /* In a narrow panel the names of the fields give way to the controls (each control keeps its name for
    assistive technology in its own label). */
-@container panel (max-width: 520px) {
-  .ml-panel__header {
-    column-gap: var(--space-2);
-  }
+@container panel (max-width: 420px) {
   .ml-panel__header .ml-field > span:first-child {
     display: none;
   }
 }
 .ml-panel__spacer {
   flex: 1 1 auto;
+  min-width: 0;
 }
 .ml-panel__body {
   position: relative;
@@ -48,13 +75,22 @@
   display: flex;
   flex: none;
   align-items: center;
-  height: var(--footer-h);
-  padding: 0 var(--space-3);
-  border-top: var(--hairline) solid var(--border);
-  overflow: hidden;
-  color: var(--ink-3);
-  font-size: var(--text-sm);
+  gap: var(--space-4);
+  min-width: 0;
+  min-height: var(--panel-footer-h);
+  padding: 0 var(--space-4);
+  border-top: var(--hairline) solid var(--grid);
+  color: var(--ink-2);
+  font-size: var(--text-xs);
   white-space: nowrap;
+}
+.ml-panel__footer[data-wrap] {
+  flex-wrap: wrap;
+  row-gap: var(--space-1);
+  padding-block: var(--space-1);
+}
+.ml-panel__footer .ml-muted {
+  color: var(--ink-3);
 }
 .ml-panel__message {
   position: absolute;
@@ -67,6 +103,7 @@
   background: var(--surface-1);
   color: var(--ink-2);
   text-align: center;
+  white-space: normal;
 }
 /* The badge of the feed a panel shows (SIM, REAL, A, B). */
 .ml-panel__badge {
@@ -74,18 +111,29 @@
   padding: 0 var(--space-2);
   border: var(--hairline) solid var(--border-strong);
   border-radius: var(--radius-sm);
-  color: var(--ink-2);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
-  letter-spacing: var(--tracking-caps);
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-regular);
   line-height: var(--badge-h);
 }
 .ml-panel__overlay-canvas {
   z-index: var(--z-overlay);
   cursor: crosshair;
 }
+.ml-panel__gl-canvas {
+  z-index: 0;
+}
+/* Muted text inside a line (a unit after a figure, the integer part of a price). */
+.ml-muted {
+  color: var(--ink-3);
+}
+.ml-strong {
+  color: var(--ink-1);
+  font-weight: var(--weight-bold);
+}
 
-/* Identity legend laid over a chart: a swatch that mirrors the mark, then the name in text ink. */
+/* Identity legend: a swatch that mirrors the mark, then the name in text ink. Over a chart it sits in a box;
+   in a header it is a row of items; as a strip it is a line of its own below the body. */
 .ml-legend {
   position: absolute;
   top: var(--space-3);
@@ -94,12 +142,12 @@
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-5);
   max-width: calc(100% - var(--axis-w) - var(--space-6));
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-1) var(--space-3);
   border: var(--hairline) solid var(--border);
   border-radius: var(--radius);
   background: var(--scrim);
   color: var(--ink-2);
-  font-size: var(--text-sm);
+  font-size: var(--text-xs);
   pointer-events: none;
 }
 .ml-legend--left {
@@ -117,8 +165,18 @@
   flex: none;
   max-width: none;
   border-width: var(--hairline) 0 0;
+  border-color: var(--grid);
   border-radius: 0;
   background: var(--surface-1);
+}
+.ml-legend--header {
+  position: static;
+  flex-wrap: nowrap;
+  max-width: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  white-space: nowrap;
 }
 .ml-legend__item {
   display: inline-flex;
@@ -141,6 +199,11 @@
   height: var(--mark-marker);
   border-radius: var(--radius-round);
 }
+.ml-legend__swatch--square {
+  width: var(--swatch);
+  height: var(--swatch);
+  border-radius: var(--radius-xs);
+}
 .ml-legend__swatch--bid {
   background: var(--side-bid);
 }
@@ -159,9 +222,12 @@
 .ml-legend__swatch--ink-2 {
   background: var(--ink-2);
 }
+.ml-legend__swatch--muted {
+  background: var(--series-muted);
+}
 .ml-legend__swatch--dotted {
   height: 0;
-  border-top: var(--mark-line) dotted var(--ink-2);
+  border-top: var(--mark-line) dotted var(--ink-1);
   background: none;
 }
 .ml-legend__swatch--fam-1 {
@@ -189,11 +255,53 @@
   background: var(--side-mid);
 }
 .ml-legend__swatch--heat-bid {
-  background: linear-gradient(90deg, var(--heat-bid-1), var(--heat-bid-7), var(--heat-bid-13));
+  background: linear-gradient(90deg, var(--heat-bid-1), var(--heat-bid-4), var(--heat-bid-5), var(--heat-bid-7), var(--heat-bid-9), var(--heat-bid-11), var(--heat-bid-12));
 }
 .ml-legend__swatch--heat-ask {
-  background: linear-gradient(90deg, var(--heat-ask-1), var(--heat-ask-7), var(--heat-ask-13));
+  background: linear-gradient(90deg, var(--heat-ask-1), var(--heat-ask-4), var(--heat-ask-5), var(--heat-ask-7), var(--heat-ask-9), var(--heat-ask-11), var(--heat-ask-12));
 }
-.ml-panel__gl-canvas {
-  z-index: 0;
+.ml-legend__swatch--ramp {
+  width: calc(var(--legend-swatch-w) * 5);
+}
+.ml-panel__header[hidden] {
+  display: none;
+}
+
+/* Keys of the tape: the aggressor arrows in the colours of the sides. */
+.ml-tape__buy {
+  color: var(--side-bid);
+}
+.ml-tape__sell {
+  color: var(--side-ask);
+}
+.ml-panel__badge-slot {
+  display: inline-flex;
+  flex: none;
+}
+.ml-panel__badge-slot[hidden] {
+  display: none;
+}
+
+/* A part of a header or footer that gave way to the rest. */
+[data-collapse][hidden] {
+  display: none !important;
+}
+
+/* «Congelado»: the panel shows the instant the session was paused at. */
+.ml-panel__frozen {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  height: 16px;
+  padding: 0 var(--space-3);
+  border: var(--hairline) solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--accent-wash);
+  color: var(--ink-1);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+.ml-panel__frozen .ml-icon {
+  color: var(--accent-ink);
 }

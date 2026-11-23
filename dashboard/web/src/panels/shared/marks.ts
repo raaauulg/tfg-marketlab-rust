@@ -2,8 +2,10 @@
 // valid book are shaded, an injection is a flag on a thin line, an alert is the icon of its status. Icons and
 // flags are drawn shapes, never characters, so they look the same with any typeface. Every label is in ink.
 
+import type { uPlot } from "./uplot";
 import { useMarks, type MarkSeverity, type TimeMark } from "../../core/marks";
-import { DICTIONARIES, type MessageKey, type Translate } from "../../i18n";
+import { useApp } from "../../app/appState";
+import { DICTIONARIES, useI18n, type MessageKey, type Translate } from "../../i18n";
 import { canvasFont, type Theme } from "../../ui";
 import { canvasLabelsEnabled, setCanvasLabels, type CanvasLabel } from "./canvasLabels";
 
@@ -76,7 +78,7 @@ export function drawStatusIcon(ctx: CanvasRenderingContext2D, theme: Theme, seve
 }
 
 /** A pennant on a staff whose top is (x, y). */
-function drawFlag(ctx: CanvasRenderingContext2D, theme: Theme, x: number, y: number, width: number, height: number): void {
+export function drawFlag(ctx: CanvasRenderingContext2D, theme: Theme, x: number, y: number, width: number, height: number): void {
   ctx.fillStyle = theme.markFlag;
   ctx.beginPath();
   ctx.moveTo(x, y);
@@ -86,13 +88,18 @@ function drawFlag(ctx: CanvasRenderingContext2D, theme: Theme, x: number, y: num
   ctx.fill();
 }
 
+/** Rows of labels the point marks may use, from the top of the plot. */
+const POINT_ROWS = 3;
+
 /**
  * Draws the marks that fall in the window. `xOf` maps session time in ns to x in the context; `scale` is the
- * size of a CSS pixel in the context (the device pixel ratio for a context in device pixels). Labels of the
- * point marks go along the top, on two rows when they would overlap; labels of the spans along the bottom,
- * `spanLabelInset` (CSS pixels) above it when the chart keeps something of its own in that corner. Point
- * labels start `pointLabelInset` (CSS pixels) below the top, to clear a legend laid over the plot.
+ * size of a CSS pixel in the context (the device pixel ratio for a context in device pixels). Every label goes
+ * along the top, in the band the charts keep free of data (`labelHeadroom`): the label of a span (the warm-up)
+ * at the top left of its band, `spanLabelInset` (CSS pixels) lower when the chart keeps something of its own
+ * there; the labels of the point marks in the first of up to three rows where they clear the others. Labels
+ * start `pointLabelInset` (CSS pixels) below the top, to clear a legend laid over the plot.
  */
+
 export function drawTimeMarks(
   ctx: CanvasRenderingContext2D,
   theme: Theme,
@@ -114,7 +121,6 @@ export function drawTimeMarks(
     return;
   }
   const right = area.left + area.width;
-  const bottom = area.top + area.height;
   ctx.save();
   ctx.beginPath();
   ctx.rect(area.left, area.top, area.width, area.height);
@@ -124,8 +130,11 @@ export function drawTimeMarks(
   ctx.textAlign = "left";
   const pad = theme.space2 * scale;
   const row = theme.rowHeight * scale;
+  const top0 = area.top + pad + pointLabelInset * scale;
+  const rowCount = Math.max(1, Math.min(POINT_ROWS, Math.floor((area.height / 2 - pad - pointLabelInset * scale) / (row + pad))));
+  const rowEnds: number[] = new Array<number>(rowCount).fill(Number.NEGATIVE_INFINITY);
 
-  // Spans first, under everything else.
+  // Spans first, under everything else; their label takes the first row at the left of the band.
   for (const mark of marks) {
     if (mark.kind !== "warmup" && mark.kind !== "gap") continue;
     const x0 = Math.max(area.left, xOf(mark.tsNs));
@@ -135,18 +144,20 @@ export function drawTimeMarks(
     ctx.fillRect(x0, area.top, x1 - x0, area.height);
     const label = markLabel(mark, t);
     const w = ctx.measureText(label).width;
-    if (label && x1 - x0 > w + 4 * pad) {
-      const y = bottom - row - pad - spanLabelInset * scale;
+    if (label && x1 - x0 > w + 4 * pad && rowEnds[0] <= x0 + pad) {
+      const y = top0 + spanLabelInset * scale;
       ctx.fillStyle = theme.scrim;
       ctx.fillRect(x0 + pad, y, w + 2 * pad, row);
       ctx.fillStyle = theme.ink2;
       ctx.fillText(label, x0 + 2 * pad, y + row / 2);
       note(label, x0 + pad, y, w + 2 * pad, row);
+      if (spanLabelInset === 0) rowEnds[0] = x0 + w + 4 * pad;
     }
   }
 
-  // Point marks: a line across the plot, then a flag or an icon with its label at the top.
-  const rowEnds = [Number.NEGATIVE_INFINITY, Number.NEGATIVE_INFINITY];
+  // Point marks: a line across the plot, then a flag or an icon with its label at the top. Each label takes the
+  // first row where it clears every label already placed; with no such row it keeps only its icon, and with no
+  // room even for that it is left out (the line is still drawn and the card of the cursor names it).
   const line = Math.max(1, Math.round(theme.hairline * scale));
   for (const mark of marks) {
     if (mark.kind !== "injection" && mark.kind !== "alert") continue;
@@ -164,14 +175,24 @@ export function drawTimeMarks(
       }
     }
     ctx.globalAlpha = 1;
-    const label = markLabel(mark, t);
+    const fullLabel = markLabel(mark, t);
     const marker = (injection ? theme.flagWidth : theme.iconSize) * scale;
-    const textW = label ? ctx.measureText(label).width : 0;
-    const boxW = marker + (label ? pad + textW : 0) + 2 * pad;
-    const start = Math.min(x, right - boxW);
-    const r = rowEnds[0] <= start ? 0 : rowEnds[1] <= start ? 1 : 0;
+    const fit = (text: string): { start: number; boxW: number; r: number } | null => {
+      const boxW = marker + (text ? pad + ctx.measureText(text).width : 0) + 2 * pad;
+      const start = Math.max(area.left, Math.min(x, right - boxW));
+      const r = rowEnds.findIndex((end) => end <= start);
+      return r < 0 ? null : { start, boxW, r };
+    };
+    let label = fullLabel;
+    let placed = fit(label);
+    if (!placed && label) {
+      label = "";
+      placed = fit(label);
+    }
+    if (!placed) continue;
+    const { start, boxW, r } = placed;
     rowEnds[r] = start + boxW + pad;
-    const y = area.top + pad + pointLabelInset * scale + r * (row + pad);
+    const y = top0 + r * (row + pad);
     ctx.fillStyle = theme.scrim;
     ctx.fillRect(start, y, boxW, row);
     note(label, start, y, boxW, row);
@@ -183,20 +204,68 @@ export function drawTimeMarks(
       ctx.fillText(label, start + pad + marker + pad, cy);
     }
   }
+  // The session paused: a line in the accent at the instant it stopped, with «detenido en …» beside it at the
+  // top, on its own plate (design: «Estado · Transporte en pausa»).
+  const app = useApp.getState();
+  if (app.status === "paused" && app.store) {
+    const stopNs = app.store.timeNs;
+    const x = Math.round(xOf(stopNs));
+    if (x >= area.left - 1 && x <= right + 1) {
+      const width = Math.max(1, Math.round(1.5 * theme.hairline * scale));
+      ctx.fillStyle = theme.accent;
+      ctx.fillRect(Math.min(x, right - width), area.top, width, area.height);
+      const text = t("marks.pausedAt", { clock: useI18n.getState().fmt.clock(stopNs, 1) });
+      const boxW = ctx.measureText(text).width + 2 * pad;
+      const start = Math.max(area.left, x - pad - boxW);
+      // The first row free at that place, so that it does not cover the warm-up or a mark's label.
+      // In a short plot with every row taken it goes one row lower, while the plot has room for it.
+      const free = rowEnds.findIndex((end) => end <= start);
+      const below = top0 + rowCount * (row + pad);
+      const y = free >= 0 ? top0 + free * (row + pad) : below + row <= area.top + area.height ? below : top0;
+      if (start + boxW <= right) {
+        ctx.fillStyle = theme.surface2;
+        ctx.fillRect(start, y, boxW, row);
+        ctx.strokeStyle = theme.accent;
+        ctx.lineWidth = line;
+        ctx.strokeRect(start + line / 2, y + line / 2, boxW - line, row - line);
+        ctx.fillStyle = theme.ink1;
+        ctx.fillText(text, start + pad, y + row / 2);
+        if (canvasLabelsEnabled) painted.push({ text, x: start / scale, y: y / scale, width: boxW / scale, height: row / scale, cover: true });
+      }
+    }
+  }
   ctx.restore();
   setCanvasLabels(ctx.canvas as HTMLCanvasElement, "marks", painted);
+}
+
+/**
+ * A y range for uPlot that keeps a band free of data at the top of the plot for the labels of the marks: the
+ * range of the data, padded, and stretched upwards by one row of labels plus `inset()` (a legend laid over the
+ * top, in CSS pixels).
+ */
+export function labelHeadroom(theme: Theme, inset: () => number = () => 0): uPlot.Range.Function {
+  return (u, min, max) => {
+    if (min == null || max == null || !Number.isFinite(min) || !Number.isFinite(max)) return [min, max];
+    const span = max > min ? max - min : Math.max(Math.abs(max) * 1e-6, 1e-9);
+    const lo = min - span * 0.05;
+    const hi = max + span * 0.05;
+    const plotH = u.bbox.height > 0 ? u.bbox.height / (devicePixelRatio || 1) : 0;
+    const room = theme.rowHeight + 2 * theme.space2 + inset();
+    if (plotH <= room * 2) return [lo, hi];
+    return [lo, hi + ((hi - lo) * room) / (plotH - room)];
+  };
 }
 
 /**
  * How far below the top of `plot` (CSS pixels) the legends laid over the top of its panel reach, so point
  * labels can start below them. 0 without such a legend.
  */
-export function topLegendInset(plot: Element): number {
+export function topLegendInset(plot: Element, selector = ".ml-legend--top, .u-legend"): number {
   const body = plot.closest(".ml-panel__body");
   if (!body) return 0;
   const top = plot.getBoundingClientRect().top;
   let inset = 0;
-  for (const legend of body.querySelectorAll(".ml-legend--top, .u-legend")) {
+  for (const legend of body.querySelectorAll(selector)) {
     const box = legend.getBoundingClientRect();
     if (box.height === 0 || box.top - top > box.height) continue;
     inset = Math.max(inset, box.bottom - top);
@@ -206,5 +275,13 @@ export function topLegendInset(plot: Element): number {
 
 /** Calls `onChange` whenever the marks change; returns the function that stops it. */
 export function watchMarks(onChange: () => void): () => void {
-  return useMarks.subscribe(onChange);
+  const stopMarks = useMarks.subscribe(onChange);
+  // Pausing and resuming draw or take away the line of the paused instant.
+  const stopApp = useApp.subscribe((state, before) => {
+    if (state.status !== before.status) onChange();
+  });
+  return () => {
+    stopMarks();
+    stopApp();
+  };
 }

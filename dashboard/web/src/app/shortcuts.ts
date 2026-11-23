@@ -1,12 +1,15 @@
 // Keyboard shortcuts of the terminal: space (pause / resume), `.` (step), `+` / `−` (speed), `?` (help of the
-// active panel), `g` (glossary). They stay quiet while the focus is in a text field, never take a key pressed
-// with Ctrl, Alt or Meta, and leave Tab alone, so keyboard navigation keeps working.
+// active panel), `g` (glossary), Alt 1–3 (layout of the market screen). They stay quiet while the focus is in a
+// text field, take no other key pressed with Ctrl, Alt or Meta, and leave Tab alone, so keyboard navigation
+// keeps working.
 
-export type ShortcutAction = "toggle-pause" | "step" | "faster" | "slower" | "help" | "glossary";
+export type ShortcutAction = "toggle-pause" | "step" | "faster" | "slower" | "help" | "glossary" | "layout-1" | "layout-2" | "layout-3";
 
 /** The part of a keyboard event and of its target the shortcuts look at. */
 export interface KeyLike {
   key: string;
+  /** Physical key (`Digit1`): with Alt held, some keyboards turn the digits into other characters. */
+  code?: string;
   ctrlKey?: boolean;
   altKey?: boolean;
   metaKey?: boolean;
@@ -49,8 +52,12 @@ function takesSpace(target: unknown): boolean {
 
 /** The action of a key press, or null when the press is not a shortcut. */
 export function shortcutFor(event: KeyLike): ShortcutAction | null {
-  if (event.ctrlKey || event.altKey || event.metaKey) return null;
   if (isTextField(event.target)) return null;
+  if (event.altKey && !event.ctrlKey && !event.metaKey && !event.repeat) {
+    const digit = /^Digit([1-3])$/.exec(event.code ?? "")?.[1] ?? (/^[1-3]$/.test(event.key) ? event.key : undefined);
+    return digit ? (`layout-${digit}` as ShortcutAction) : null;
+  }
+  if (event.ctrlKey || event.altKey || event.metaKey) return null;
   switch (event.key) {
     case " ":
     case "Spacebar":
