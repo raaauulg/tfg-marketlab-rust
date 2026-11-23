@@ -1,0 +1,164 @@
+/* Inventory and P&L table: group, family, agents, inventory bar and value, P&L bar and value. */
+.ml-ag-pnl {
+  --ag-pnl-columns: calc(4.5 * var(--space-5)) calc(5.5 * var(--space-5)) calc(3 * var(--space-5)) minmax(0, 1fr)
+    calc(5 * var(--space-5)) minmax(0, 1fr) calc(6.5 * var(--space-5));
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  font-size: var(--text-sm);
+}
+.ml-ag-pnl__row {
+  display: grid;
+  grid-template-columns: var(--ag-pnl-columns);
+  gap: var(--space-3);
+  align-items: center;
+  min-height: calc(1.5 * var(--space-5));
+  padding: 0 var(--space-4);
+}
+.ml-ag-pnl__row--head {
+  flex: none;
+  min-height: var(--table-header-h);
+  border-bottom: var(--hairline) solid var(--border);
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+.ml-ag-pnl__barhead {
+  text-align: center;
+}
+.ml-ag-pnl__rows {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: space-evenly;
+  min-height: 0;
+  padding: var(--space-1) 0;
+  overflow: auto;
+}
+.ml-ag-pnl__name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  font-weight: var(--weight-bold);
+  white-space: nowrap;
+}
+.ml-ag-pnl__name--wide {
+  grid-column: span 3;
+}
+.ml-ag-pnl__label--short {
+  display: none;
+}
+.ml-ag-pnl__toggle {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  text-align: left;
+}
+.ml-ag-pnl__toggle:hover {
+  color: var(--ink-1);
+}
+.ml-ag-pnl__chevron {
+  flex: none;
+  width: 0;
+  height: 0;
+  margin-left: calc(-1 * var(--space-1));
+  border-top: var(--space-1) solid transparent;
+  border-bottom: var(--space-1) solid transparent;
+  border-left: var(--space-2) solid var(--ink-3);
+  transition: transform var(--motion-ease);
+}
+.ml-ag-pnl__chevron--open {
+  transform: rotate(90deg);
+}
+.ml-ag-pnl__row--agent {
+  min-height: calc(1.25 * var(--space-5));
+  color: var(--ink-2);
+}
+.ml-ag-pnl__row--agent .ml-ag-pnl__name {
+  padding-left: var(--space-4);
+  font-weight: var(--weight-regular);
+}
+.ml-ag-pnl__row--agent .ml-ag-mark {
+  opacity: 0.5;
+}
+.ml-ag-pnl__agents {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  max-height: calc(14 * var(--space-5));
+  margin: var(--space-1) var(--space-4);
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  overflow: auto;
+}
+.ml-ag-pnl__agents .ml-ag-pnl__row {
+  padding: 0 var(--space-3);
+}
+.ml-ag-pnl__agents-note {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  color: var(--ink-3);
+}
+.ml-ag-pnl__divider {
+  flex: none;
+  height: 0;
+  margin: var(--space-1) var(--space-4);
+  border-top: var(--hairline) solid var(--border);
+}
+
+/* Divergent bar: zero line in the middle, the bar in muted ink grows left (negative) or right (positive). */
+.ml-ag-bar {
+  position: relative;
+  display: block;
+  height: calc(var(--space-5) - var(--space-1));
+}
+.ml-ag-bar::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(50% - var(--hairline) / 2);
+  width: var(--hairline);
+  background: var(--axis);
+}
+.ml-ag-bar__fill {
+  position: absolute;
+  top: var(--space-1);
+  bottom: var(--space-1);
+  border-radius: var(--hairline);
+  background: var(--ink-3);
+}
+
+/* Narrow panels keep the group, the bars and the values; the family and the head count give way. */
+/* The footer says it in full when it fits, in short otherwise (the full text stays in its title). */
+.ml-ag-pnl__status-short {
+  display: none;
+}
+@container panel (max-width: 600px) {
+  .ml-ag-pnl__status-full {
+    display: none;
+  }
+  .ml-ag-pnl__status-short {
+    display: inline;
+  }
+}
+@container panel (max-width: 520px) {
+  .ml-ag-pnl {
+    --ag-pnl-columns: calc(4.5 * var(--space-5)) minmax(0, 1fr) calc(5 * var(--space-5)) minmax(0, 1fr) calc(6.5 * var(--space-5));
+  }
+  .ml-ag-pnl__family,
+  .ml-ag-pnl__count,
+  .ml-ag-pnl__label--full {
+    display: none;
+  }
+  .ml-ag-pnl__label--short {
+    display: inline;
+  }
+  .ml-ag-pnl__name--wide {
+    grid-column: span 1;
+  }
+}
