@@ -52,8 +52,11 @@ export function SourceBadge(): ReactElement | null {
 
 /**
  * Keeps a header on one line: when its content does not fit, rows of keys (`Choice`) become menus; then the
- * parts marked `data-collapse` give way, the highest number first; if it still does not fit, the header wraps
- * onto a second line. Nothing is ever cut.
+ * parts marked `data-collapse` give way, the highest number first, down to 1; then the header tightens
+ * (`data-tight`: smaller gaps, and menus drop the name written before their value, which stays in their tooltip
+ * and accessible name), and the parts that fit again come back; then the parts numbered 0 give way; if it still
+ * does not fit, the header wraps onto a second line, which the overflow checker reports as a defect. Nothing is
+ * ever cut.
  */
 const fitChecks = new Set<{ header: HTMLElement; fit: () => void }>();
 let fitTimer: ReturnType<typeof setInterval> | null = null;
@@ -63,7 +66,10 @@ function checkFits(): void {
   const pending = [...fitChecks].filter(
     ({ header }) =>
       header.isConnected &&
-      (header.scrollWidth > header.clientWidth + 0.5 || header.hasAttribute("data-wrap") || header.querySelector("[data-collapse][hidden]") !== null),
+      (header.scrollWidth > header.clientWidth + 0.5 ||
+        header.hasAttribute("data-wrap") ||
+        header.hasAttribute("data-tight") ||
+        header.querySelector("[data-collapse][hidden]") !== null),
   );
   for (const { fit } of pending) fit();
 }
@@ -77,14 +83,33 @@ export function useHeaderFit(ref: RefObject<HTMLElement | null>): void {
     );
     header.removeAttribute("data-wrap");
     header.removeAttribute("data-compact");
+    header.removeAttribute("data-tight");
     for (const part of parts) part.hidden = false;
     const fits = (): boolean => header.scrollWidth <= header.clientWidth + 0.5;
     if (fits()) return;
-    // Rows of keys become menus first; then the optional parts give way; then the header takes a second line.
-    if (header.querySelector(".ml-choice")) header.setAttribute("data-compact", "");
+    // Rows of keys become menus first; then the header tightens; then the optional parts give way; then the
+    // header takes a second line.
+    if (header.querySelector(".ml-choice")) {
+      header.setAttribute("data-compact", "");
+      if (fits()) return;
+    }
+    // The optional parts give way first (a chip of state, number 0, last of all); the header tightens before
+    // that last one, and whatever fits again once it is tight comes back, the most important first.
     for (const part of parts) {
       if (fits()) return;
+      if (Number(part.dataset.collapse) <= 0 && !header.hasAttribute("data-tight")) {
+        header.setAttribute("data-tight", "");
+        if (fits()) break;
+      }
       part.hidden = true;
+    }
+    if (!fits() && !header.hasAttribute("data-tight")) header.setAttribute("data-tight", "");
+    if (header.hasAttribute("data-tight")) {
+      for (const part of [...parts].reverse()) {
+        if (!part.hidden || !fits()) continue;
+        part.hidden = false;
+        if (!fits()) part.hidden = true;
+      }
     }
     if (!fits()) header.setAttribute("data-wrap", "");
   };

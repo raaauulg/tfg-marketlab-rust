@@ -2,7 +2,7 @@ import { useMemo, useRef, useState, type ReactElement } from "react";
 import type { LatencyWindow } from "../../core/agents";
 import type { FeedStore } from "../../core/store";
 import { useI18n } from "../../i18n";
-import { Segmented } from "../../ui";
+import { Choice } from "../../ui";
 import { FamilyMark, formatDuration, usePoll } from "../flow-by-agent/common";
 import { useFeedStore } from "../shared/context";
 import { PanelFrame } from "../shared/PanelFrame";
@@ -75,7 +75,7 @@ function LatencyPanel(): ReactElement {
       }
       toolbar={
         <>
-          <Segmented<number>
+          <Choice<number>
             label={t("agents.latency.direction")}
             value={direction}
             options={[
@@ -85,7 +85,7 @@ function LatencyPanel(): ReactElement {
             onChange={setDirection}
             testId="latency-direction"
           />
-          <Segmented<LatencyWindow>
+          <Choice<LatencyWindow>
             label={t("agents.window")}
             value={span}
             options={[

@@ -10,7 +10,7 @@ import type { LayoutEntry, LayoutSpec, MarketLayoutId } from "./index";
  */
 const terminalDenso: LayoutSpec = {
   id: "terminal-denso",
-  version: 3,
+  version: 4,
   root: {
     column: [
       { panels: ["studies-strip"], px: 54, fixed: true },
@@ -31,10 +31,10 @@ const terminalDenso: LayoutSpec = {
       {
         weight: 1,
         row: [
-          { panels: ["flow-by-agent"], weight: 1.2 },
-          { panels: ["inventory-pnl"], weight: 1.25 },
-          { panels: ["latency"], weight: 1.25 },
-          { px: 360, column: [{ panels: ["alerts"], weight: 0.9 }, { panels: ["desk"], weight: 1.2 }] },
+          { panels: ["flow-by-agent"], weight: 1.3 },
+          { panels: ["inventory-pnl"], weight: 1.15 },
+          { panels: ["latency"], weight: 1.1 },
+          { px: 330, column: [{ panels: ["alerts"], weight: 0.9 }, { panels: ["desk"], weight: 1.2 }] },
         ],
       },
     ],

@@ -227,7 +227,8 @@ export class PerpSpotRenderer implements PanelRenderer {
       }
     }
     const marks = marksInWindow(useMarks.getState().marks, scale.min * 1e9, scale.max * 1e9, this.store.feed.feed);
-    const inset = Math.max(0, topLegendInset(chart.over) - top / dpr);
+    // Measured from the top of the plot (the overlay of uPlot sits on it), in CSS pixels.
+    const inset = topLegendInset(chart.over);
     drawTimeMarks(ctx, this.theme, marks, (ns) => chart.valToPos(ns / 1e9, "x", true), { left, top, width, height }, this.t, dpr, 0, inset);
   }
 }

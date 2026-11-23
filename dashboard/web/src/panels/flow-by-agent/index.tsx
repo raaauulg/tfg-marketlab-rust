@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { FAMILIES, FLOW_KIND_COUNT } from "../../core/agents";
 import type { FeedStore } from "../../core/store";
 import { useI18n, type MessageKey } from "../../i18n";
-import { Field, Segmented, Select } from "../../ui";
+import { Choice, Field, Select } from "../../ui";
 import { useFeedStore } from "../shared/context";
 import { PanelFrame } from "../shared/PanelFrame";
 import { useRenderer } from "../shared/useRenderer";
@@ -189,7 +189,7 @@ function FlowPanel(): ReactElement {
       status={status}
       toolbar={
         <>
-          <Segmented<FlowMeasure>
+          <Choice<FlowMeasure>
             label={t("agents.flow.measure")}
             value={measure}
             options={[

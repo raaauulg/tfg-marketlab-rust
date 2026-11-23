@@ -17,6 +17,8 @@
 //             layer that covers the other (a popover, a dialog, a tooltip, a notice marked data-cover).
 //   outside   the text leaves the viewport (to the left, the right or below).
 //   hscroll   the page, or a container without the attribute data-scrolls, scrolls horizontally.
+//   header-wrap  the header of a panel takes two lines (its items wrapped onto a second row because they did not
+//             fit even after the parts marked data-collapse gave way): every header must fit on one line.
 // Text painted on canvases takes part in the overlap check when the page registers it (`window.__mlCanvasLabels`,
 // on with `?labels=1`; see src/panels/shared/canvasLabels.ts). A canvas label covered by text of the page (a
 // legend over the plot) is a warning; only a popover, a dialog, a tooltip or a notice marked data-cover may cover it,
@@ -52,7 +54,7 @@ export const ALLOW = [
   },
 ];
 
-export const KINDS = ["clipped", "wrapped", "word", "overlap", "outside", "hscroll"];
+export const KINDS = ["clipped", "wrapped", "word", "overlap", "outside", "hscroll", "header-wrap"];
 
 /** Runs inside the page. Returns the warnings, each with its kind, selector, text and measurements. */
 function audit({ width: VW, height: VH, allow }) {
@@ -129,6 +131,23 @@ function audit({ width: VW, height: VH, allow }) {
     const s = getComputedStyle(el);
     if (/auto|scroll/.test(s.overflowX) && el.scrollWidth > el.clientWidth + 1 && !el.closest("[data-scrolls]")) {
       push("hscroll", el, "", `scrollWidth ${el.scrollWidth} > clientWidth ${el.clientWidth} ${at(el.getBoundingClientRect())}`);
+    }
+  }
+
+  // Headers of panels on more than one line.
+  for (const header of document.querySelectorAll(".ml-panel__header")) {
+    const box = header.getBoundingClientRect();
+    if (box.width === 0 || box.height === 0 || getComputedStyle(header).visibility === "hidden") continue;
+    const tops = [];
+    for (const child of header.children) {
+      const c = child.getBoundingClientRect();
+      if (c.width === 0 || c.height === 0) continue;
+      const mid = c.top + c.height / 2;
+      if (!tops.some((t) => Math.abs(t - mid) < c.height / 2)) tops.push(mid);
+    }
+    if (header.hasAttribute("data-wrap") || tops.length > 1) {
+      const title = header.querySelector(".ml-panel__title")?.textContent?.trim() ?? "";
+      push("header-wrap", header, title, `${Math.max(tops.length, 2)} rows ${at(box)}`);
     }
   }
 
