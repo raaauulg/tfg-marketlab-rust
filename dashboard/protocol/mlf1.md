@@ -95,7 +95,7 @@ elements; every event array carries the quantum offset `k` (0 ≤ k < n) of each
 `slow` is attached about once per simulated second:
 
 ```
-slow: { acct: { quote_f64, base_f64, mkr_f64, tkr_f64 },     # per agent: balances and cumulative maker / taker notional
+slow: { acct: { quote_f64, base_f64, mkr_f64, tkr_f64, fee_f64 }, # per agent: balances, maker / taker notional, fees
         lat:  { g_u8, dir_u8, bin_u8, c_u32 },               # latency samples since the last slow block
         own:  { s_i8, p_i32, g_u8, q_f64 },                  # who owns the resting liquidity near the touch
         hash: { log, events },                               # running log hash and event count
@@ -105,7 +105,10 @@ slow: { acct: { quote_f64, base_f64, mkr_f64, tkr_f64 },     # per agent: balanc
 
 - **`acct`.** Row `i` is the agent with id `i` (units: asset units, not ticks or lots); ids are dense from `0` (the groups of `hello` cover them with
   `first_agent` and `count`, and seats follow the population). Balances in units of the quote and of the base
-  asset; `mkr` / `tkr` are cumulative traded notional in quote units as maker and as taker.
+  asset; `mkr` / `tkr` are cumulative traded notional in quote units as maker and as taker; `fee` is the cumulative
+  fee the agent paid to the exchange in quote units (a fee charged in the base asset is valued at the price of its
+  trade; a rebate is negative). The balances already include those fees, so a P&L under another fee schedule is
+  `marked-to-market balances + fee − schedule(mkr, tkr)`. `fee` is optional: a feed without it cannot re-price fees.
 - **`lat`.** `dir`: `0` towards the agent (execution reports, market data and reference prints reaching it: the
   probe's *outbound* latency), `1` towards the exchange (the agent's requests reaching it: the probe's *inbound*
   latency, which the glossary calls «latencia de entrada»). The `latency` of a group in `hello` keeps the probe's
