@@ -1,5 +1,7 @@
-// The P&L table against what the server sends: the recordings of `protocol/fixtures/` were written by the
-// server from real sessions of the model. The group rows are recomputed by hand from the raw account columns
+// The P&L table against what the server sends: the recordings of `protocol/fixtures/` and of `__fixtures__/`
+// were written by the server from real sessions of the model (the latter, `marketlab-dash record --preset
+// sintetico --seed 1 --duration 20s --seats 1`, with the desk buying 20 000 lots at 4 s and selling 8 000 at 11 s:
+// its seat holds 10^7 BTC, so its balances are where the rounding of the account blocks shows). The group rows are recomputed by hand from the raw account columns
 // (`slow.acct`, asset units). The accounts and the tape (lots and tick·lot) are two independent records of the
 // same trades, and the table adds both (the groups from the accounts, the initial liquidity from the tape), so
 // a mistake of units would leave a gap of the size of the traded volume.
@@ -14,7 +16,7 @@
 
 import { describe, expect, it } from "vitest";
 import { FEE_SCHEDULE_IDS, FEE_SCHEDULES, feesOn } from "../../core/agents";
-import type { FrameMessage, SlowBlock } from "../../core/protocol";
+import { GROUP_OWN_DESK, type FrameMessage, type SlowBlock } from "../../core/protocol";
 import { decodeMessage } from "../../core/protocol";
 import { bufferSource } from "../../core/recording/bytes";
 import { RecordingReader } from "../../core/recording/reader";
@@ -29,8 +31,12 @@ interface FileSystem {
 }
 const fs = (await import(/* @vite-ignore */ ["node", "fs"].join(":"))) as FileSystem;
 const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {};
-const DIRECTORY = env.MLF_FIXTURES ?? new URL("../../../../protocol/fixtures/", import.meta.url).pathname;
-const recordings = fs.existsSync(DIRECTORY) ? fs.readdirSync(DIRECTORY).filter((name) => name.endsWith(".mlrec")).sort() : [];
+const DIRECTORIES = env.MLF_FIXTURES
+  ? [env.MLF_FIXTURES.endsWith("/") ? env.MLF_FIXTURES : `${env.MLF_FIXTURES}/`]
+  : [new URL("../../../../protocol/fixtures/", import.meta.url).pathname, new URL("./__fixtures__/", import.meta.url).pathname];
+const recordings = DIRECTORIES.flatMap((directory) =>
+  fs.existsSync(directory) ? fs.readdirSync(directory).filter((name) => name.endsWith(".mlrec")).sort().map((name) => directory + name) : [],
+);
 
 type Acct = NonNullable<SlowBlock["acct"]>;
 
@@ -38,6 +44,12 @@ type Acct = NonNullable<SlowBlock["acct"]>;
 const MAX_RATE = 10 / 1e4;
 /** One cent, in quote units. */
 const CENT = 0.01;
+/**
+ * Rounding allowed for a sum of differences of account columns, against the magnitude of the values subtracted:
+ * each f64 sent is off by up to half an ulp (EPSILON / 2 of its size) and every subtraction, product and addition
+ * rounds once more; four EPSILON of the magnitude covers them with margin.
+ */
+const ROUNDING = 4 * Number.EPSILON;
 
 /** What the tape says a group did, in asset units: base and cash moved, and base bought. */
 interface Flow {
@@ -48,8 +60,8 @@ interface Flow {
 
 const noFlow = (): Flow => ({ base: 0, cash: 0, bought: 0 });
 
-async function replay(name: string): Promise<{ store: FeedStore; first: Acct; last: Acct; seededTrades: number; flows: Map<number, Flow> }> {
-  const reader = await RecordingReader.open(bufferSource(new Uint8Array(fs.readFileSync(DIRECTORY + name))));
+async function replay(path: string): Promise<{ store: FeedStore; first: Acct; last: Acct; seededTrades: number; flows: Map<number, Flow> }> {
+  const reader = await RecordingReader.open(bufferSource(new Uint8Array(fs.readFileSync(path))));
   const feed = reader.hello.session.feeds[0];
   const store = new FeedStore(feed, reader.quantumNs, { historyQuanta: 1 << 16, depth: false });
   trackerOf(store);
@@ -106,9 +118,10 @@ async function replay(name: string): Promise<{ store: FeedStore; first: Acct; la
 }
 
 describe.skipIf(recordings.length === 0)("P&L against the server's accounts", () => {
-  for (const name of recordings) {
+  for (const path of recordings) {
+    const name = path.slice(path.lastIndexOf("/") + 1);
     it(`closes the books of ${name} to the cent under every schedule, with no remainder`, async () => {
-      const { store, first, last, seededTrades, flows } = await replay(name);
+      const { store, first, last, seededTrades, flows } = await replay(path);
       const agents = store.agents!;
       const tracker = trackerOf(store);
       expect(tracker.complete).toBe(true);
@@ -120,22 +133,37 @@ describe.skipIf(recordings.length === 0)("P&L against the server's accounts", ()
       expect(mid).toBeGreaterThan(1_000);
       expect(mid).toBeLessThan(1_000_000);
 
-      // Each group by hand from the raw columns, and its fees a second time from the tape.
+      // Each group, and the desk (the seats follow the population), by hand from the raw columns, and its fees a
+      // second time from the tape.
       interface Group {
         name: string;
+        g: number;
+        from: number;
+        to: number;
         inventory: number;
         cash: number;
         maker: number;
         taker: number;
         feeq: number;
         feeb: number;
+        /** Size of the values subtracted, in base and in quote units (for the rounding). */
+        baseSize: number;
+        quoteSize: number;
       }
+      const population = agents.groups.reduce((max, group) => Math.max(max, group.firstAgent + group.count), 0);
+      const parts = agents.groups.map((group) => ({ name: group.name, g: group.g, from: group.firstAgent, to: group.firstAgent + group.count }));
+      const deskTraded = flows.has(GROUP_OWN_DESK);
+      if (last.quote.length > population) parts.push({ name: "desk", g: GROUP_OWN_DESK, from: population, to: last.quote.length });
       const groups: Group[] = [];
       let quoteFees = 0;
       let baseFees = 0;
-      for (const group of agents.groups) {
-        const sums: Group = { name: group.name, inventory: 0, cash: 0, maker: 0, taker: 0, feeq: 0, feeb: 0 };
-        for (let agent = group.firstAgent; agent < group.firstAgent + group.count; agent++) {
+      let baseSize = 0;
+      let quoteSize = 0;
+      for (const part of parts) {
+        const sums: Group = { ...part, inventory: 0, cash: 0, maker: 0, taker: 0, feeq: 0, feeb: 0, baseSize: 0, quoteSize: 0 };
+        for (let agent = part.from; agent < part.to; agent++) {
+          sums.baseSize += Math.abs(last.base[agent]) + Math.abs(first.base[agent]);
+          sums.quoteSize += Math.abs(last.quote[agent]) + Math.abs(first.quote[agent]);
           sums.inventory += last.base[agent] - first.base[agent];
           sums.cash += last.quote[agent] - first.quote[agent];
           sums.maker += last.mkr[agent] - first.mkr[agent];
@@ -144,17 +172,21 @@ describe.skipIf(recordings.length === 0)("P&L against the server's accounts", ()
           sums.feeb += last.feeb![agent] - first.feeb![agent];
         }
         groups.push(sums);
-        const flow = flows.get(group.g) ?? noFlow();
+        const flow = flows.get(part.g) ?? noFlow();
         // What the trades moved minus what the balances moved: the fees, in quote and in base, which the
         // server sends as they are.
         const quoteFee = flow.cash - sums.cash;
         const baseFee = flow.base - sums.inventory;
-        expect(baseFee, group.name).toBeLessThanOrEqual(MAX_RATE * flow.bought + 1e-12);
-        expect(Math.abs(sums.feeq - quoteFee), group.name).toBeLessThan(1e-6);
-        expect(Math.abs(sums.feeb - baseFee), group.name).toBeLessThan(1e-12);
+        const baseRounding = 1e-12 + ROUNDING * sums.baseSize;
+        expect(baseFee, part.name).toBeLessThanOrEqual(MAX_RATE * flow.bought + baseRounding);
+        expect(Math.abs(sums.feeq - quoteFee), part.name).toBeLessThan(1e-6 + ROUNDING * sums.quoteSize);
+        expect(Math.abs(sums.feeb - baseFee), part.name).toBeLessThan(baseRounding);
         quoteFees += sums.feeq;
         baseFees += sums.feeb;
+        baseSize += sums.baseSize;
+        quoteSize += sums.quoteSize;
       }
+      if (deskTraded) expect(groups.find((group) => group.name === "desk")?.feeb, "desk").toBeGreaterThan(0);
       expect(quoteFees).toBeGreaterThan(0);
       expect(baseFees).toBeGreaterThan(0);
 
@@ -164,8 +196,11 @@ describe.skipIf(recordings.length === 0)("P&L against the server's accounts", ()
         const table = pnlTable(agents, tracker, schedule);
         expect(table.seededKnown).toBe(true);
         expect(table.modelFees).toBe(true);
+        expect(table.rows.some((row) => row.kind === "desk"), id).toBe(deskTraded);
         for (const group of groups) {
-          const row = table.rows.find((candidate) => candidate.key === group.name)!;
+          const row = table.rows.find((candidate) => candidate.key === group.name);
+          if (!row && group.name === "desk" && !deskTraded) continue;
+          if (!row) throw new Error(`no row for ${group.name}`);
           const model = group.feeq + group.feeb * mid;
           const fees = schedule.model ? model : feesOn(schedule, group.maker, group.taker);
           expect(row.inventory).toBeCloseTo(group.inventory, 9);
@@ -175,7 +210,7 @@ describe.skipIf(recordings.length === 0)("P&L against the server's accounts", ()
         }
         // The inventories lack exactly the base the exchange took from the groups, and the P&L exactly the fees
         // of the schedule: no remainder, to the cent.
-        expect(table.inventory, id).toBeCloseTo(-baseFees, 12);
+        expect(Math.abs(table.inventory + baseFees), id).toBeLessThan(1e-12 + ROUNDING * baseSize);
         expect(table.feeBase, id).toBeCloseTo(baseFees, 12);
         expect(Math.abs(table.pnl + table.fees), id).toBeLessThan(CENT / 100);
         largest = Math.max(largest, Math.abs(table.pnl + table.fees));
@@ -189,7 +224,7 @@ describe.skipIf(recordings.length === 0)("P&L against the server's accounts", ()
       const retail = pnlTable(agents, tracker, FEE_SCHEDULES.retail);
       expect(retail.fees).toBeGreaterThan(0);
       if (seededTrades > 0) expect(retail.rows.find((row) => row.kind === "seeded")!.inventory).not.toBe(0);
-      if (env.MLF_REPORT) console.log(JSON.stringify({ name, quoteFees, baseFees, mid, pnl: model.pnl, largest }));
+      if (env.MLF_REPORT) console.log(JSON.stringify({ name, quoteFees, baseFees, mid, pnl: model.pnl, largest, baseSize, quoteSize }));
     });
   }
 });

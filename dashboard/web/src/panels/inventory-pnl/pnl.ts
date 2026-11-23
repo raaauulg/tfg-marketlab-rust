@@ -53,6 +53,42 @@ export interface PnlTable {
   seededKnown: boolean;
   /** Whether the source sends the model's fees (`acct.feeq` / `feeb`); without them only "model" can be read. */
   modelFees: boolean;
+  /**
+   * What the rounding of the account blocks can leave in the sums, in base units and in quote units
+   * (`roundingOf`): the books close within it.
+   */
+  rounding: { base: number; quote: number };
+}
+
+/**
+ * Bound on the rounding of a sum of differences of account columns, relative to the size of the values subtracted.
+ * Each f64 of a block is off by up to half an ulp (EPSILON / 2 of its size): the seats of the desk hold 10^7 BTC, so
+ * their balances carry about 10^-9 BTC of rounding (about 10^-4 USDT at the mid) that no subtraction can recover.
+ * Each difference, product by the mid and addition rounds once more, on values no larger than those; four EPSILON
+ * covers them with margin.
+ */
+const ROUNDING = 4 * Number.EPSILON;
+/** Floor of the bounds, for the sums of small numbers (base units, quote units). */
+const ROUNDING_FLOOR = { base: 1e-12, quote: 1e-6 };
+
+/**
+ * What the rounding can leave in the sums of the table: `ROUNDING` times the size of every column subtracted (the
+ * latest block and the baseline; the base, its fees and the base of the initial liquidity marked at the mid),
+ * plus the floors.
+ */
+export function roundingOf(latest: Accounts | null, baseline: AccountBaseline | null, mid: number, seeded = { base: 0, quote: 0 }): { base: number; quote: number } {
+  let base = Math.abs(seeded.base);
+  let quote = Math.abs(seeded.quote);
+  const add = (columns: { quote: ArrayLike<number>; base: ArrayLike<number>; mkr: ArrayLike<number>; tkr: ArrayLike<number> }, feeq?: ArrayLike<number> | null, feeb?: ArrayLike<number> | null) => {
+    for (let agent = 0; agent < columns.quote.length; agent++) {
+      base += Math.abs(columns.base[agent]) + (feeb ? Math.abs(feeb[agent]) : 0);
+      quote += Math.abs(columns.quote[agent]) + Math.abs(columns.mkr[agent]) + Math.abs(columns.tkr[agent]) + (feeq ? Math.abs(feeq[agent]) : 0);
+    }
+  };
+  if (latest) add(latest, latest.feeq, latest.feeb);
+  if (baseline) add(baseline, baseline.feeq, baseline.feeb);
+  const scale = mid === mid ? Math.abs(mid) : 0;
+  return { base: ROUNDING_FLOOR.base + ROUNDING * base, quote: ROUNDING_FLOOR.quote + ROUNDING * (quote + base * scale) };
 }
 
 type Accounts = NonNullable<AgentStore["accounts"]["latest"]>;
@@ -176,18 +212,19 @@ export function pnlTable(agents: AgentStore, tracker: AgentTracker, schedule: Fe
     fees += row.fees;
     feeBase += row.feeBase;
   }
-  return { rows, mid, inventory, pnl, fees, feeBase, seededKnown, modelFees: agents.accounts.hasFee };
+  const seeded = seededKnown ? { base: tracker.store.qtyOf(tracker.seededAtBlock.lots), quote: tracker.store.quoteOf(tracker.seededAtBlock.cash) } : undefined;
+  const rounding = roundingOf(agents.accounts.latest, tracker.baseline, mid, seeded);
+  return { rows, mid, inventory, pnl, fees, feeBase, seededKnown, modelFees: agents.accounts.hasFee, rounding };
 }
 
 /**
  * Whether the books close: with every account followed from the start and the model's fees known, the
  * inventories add up to minus the base the exchange kept and the P&L to minus the fees of the schedule. Only the
- * rounding of the account blocks is allowed for.
+ * rounding of the account blocks is allowed for (`rounding`).
  */
 export function booksClose(table: PnlTable): boolean {
   if (!table.seededKnown || !table.modelFees) return false;
-  const tolerance = 1e-6 * Math.max(1, Math.abs(table.fees));
-  return Math.abs(table.inventory + table.feeBase) < 1e-8 && Math.abs(table.pnl + table.fees) <= tolerance;
+  return Math.abs(table.inventory + table.feeBase) <= table.rounding.base && Math.abs(table.pnl + table.fees) <= table.rounding.quote;
 }
 
 /** The largest absolute value of a column over some rows (1 when all are zero), to scale divergent bars. */

@@ -162,6 +162,40 @@ describe("inventory and P&L", () => {
     expect(desk("vip9").fees / Q).toBeCloseTo(feesOn(FEE_SCHEDULES.vip9, 0, 10_020), 6);
   });
 
+  it("closes the books under every schedule when the seat holds 10^7 BTC, within the rounding of its balances", () => {
+    // As above, but the seat starts with 10^7 BTC (10^12 lots) and a mid of 85 000 USDT (8.5 million ticks), as
+    // the server's seats do: the f64 of its balance is off by about 10^-9 BTC, worth about 10^-4 USDT at the mid.
+    const store = testStore(testFeed([["mm", 2], ["zi", 1]], { price_base: 8_500_000 }));
+    const tracker = trackerOf(store);
+    const none = { q: [0, 0, 0, 0], b: [0, 0, 0, 0] };
+    const lots = 1e12;
+    const px = 8_500_002;
+    store.applyFrame(testFrame(0, 10, { slow: { acct: assetAcct([1000, 2000, 500, 1e15], [10, 20, 30, lots], [0, 0, 0, 0], [0, 0, 0, 0], none) } }), 0);
+    store.applyFrame(
+      testFrame(10, 10, {
+        trades: [{ k: 1, p: 2, q: 10, a: 1, tg: GROUP_OWN_DESK, mg: 0 }],
+        slow: {
+          acct: assetAcct([1000 + 10 * px, 2000, 500, 1e15 - 10 * px], [0, 20, 30, lots + 10 - 0.01], [10 * px, 0, 0, 0], [0, 0, 0, 10 * px], {
+            q: [0, 0, 0, 0],
+            b: [0, 0, 0, 0.01],
+          }),
+        },
+      }),
+      0,
+    );
+    const agents = store.agents!;
+    for (const id of FEE_SCHEDULE_IDS) {
+      const table = pnlTable(agents, tracker, FEE_SCHEDULES[id]);
+      expect(table.rows.some((row) => row.kind === "desk")).toBe(true);
+      // The rounding allowed is far below a cent, and the books close within it, "zero" included.
+      expect(table.rounding.quote, id).toBeLessThan(0.01);
+      expect(Math.abs(table.pnl + table.fees), id).toBeLessThanOrEqual(table.rounding.quote);
+      expect(booksClose(table), id).toBe(true);
+      // Twice the rounding is a missing account, not rounding.
+      expect(booksClose({ ...table, pnl: table.pnl - 2 * table.rounding.quote - 1e-9 }), id).toBe(false);
+    }
+  });
+
   it("follows the desk from the tape: position, cash, notional and average price", () => {
     const { tracker } = session();
     const desk = tracker.desk;

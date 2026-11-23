@@ -319,7 +319,12 @@ export class AccountSeries {
    * the "model" schedule can be read: the balances as they are.
    */
   hasFee = false;
-  private baseline: Float64Array | null = null;
+  /**
+   * The columns of the first block, which every later one is subtracted from agent by agent before adding up a
+   * group: the differences are small, so a group of large balances (the seats hold 10^7 BTC) loses no more than
+   * the rounding of the columns themselves.
+   */
+  private baseline: { quote: Float64Array; base: Float64Array; mkr: Float64Array; tkr: Float64Array; feeq: Float64Array | null; feeb: Float64Array | null } | null = null;
   private readonly sums: Float64Array;
 
   constructor(groups: readonly AgentGroup[], groupIds: number, capacity: number) {
@@ -356,6 +361,20 @@ export class AccountSeries {
     sums.fill(0);
     const agents = acct.quote.length;
     const withFee = acct.feeq !== undefined && acct.feeb !== undefined && acct.feeq.length === agents && acct.feeb.length === agents;
+    if (!this.baseline) {
+      this.baseline = {
+        quote: acct.quote.slice(),
+        base: acct.base.slice(),
+        mkr: acct.mkr.slice(),
+        tkr: acct.tkr.slice(),
+        feeq: withFee ? acct.feeq!.slice() : null,
+        feeb: withFee ? acct.feeb!.slice() : null,
+      };
+    }
+    const baseline = this.baseline;
+    // An agent the baseline lacks starts from zero; fees the baseline lacks are unknown.
+    const before = (column: Float64Array, agent: number) => (agent < column.length ? column[agent] : 0);
+    const feeKnown = withFee && baseline.feeq !== null && baseline.feeb !== null;
     for (const group of this.groups) {
       const to = Math.min(agents, group.firstAgent + group.count);
       let quote = 0;
@@ -365,13 +384,13 @@ export class AccountSeries {
       let paidQuote = 0;
       let paidBase = 0;
       for (let agent = group.firstAgent; agent < to; agent++) {
-        quote += acct.quote[agent];
-        base += acct.base[agent];
-        maker += acct.mkr[agent];
-        taker += acct.tkr[agent];
-        if (withFee) {
-          paidQuote += acct.feeq![agent];
-          paidBase += acct.feeb![agent];
+        quote += acct.quote[agent] - before(baseline.quote, agent);
+        base += acct.base[agent] - before(baseline.base, agent);
+        maker += acct.mkr[agent] - before(baseline.mkr, agent);
+        taker += acct.tkr[agent] - before(baseline.tkr, agent);
+        if (feeKnown) {
+          paidQuote += acct.feeq![agent] - before(baseline.feeq!, agent);
+          paidBase += acct.feeb![agent] - before(baseline.feeb!, agent);
         }
       }
       const at = group.g * SUMS;
@@ -379,21 +398,19 @@ export class AccountSeries {
       sums[at + 1] += quote;
       sums[at + 2] += maker;
       sums[at + 3] += taker;
-      sums[at + 4] += withFee ? paidQuote : Number.NaN;
-      sums[at + 5] += withFee ? paidBase : Number.NaN;
+      sums[at + 4] += feeKnown ? paidQuote : Number.NaN;
+      sums[at + 5] += feeKnown ? paidBase : Number.NaN;
     }
-    if (!this.baseline) this.baseline = sums.slice();
-    const baseline = this.baseline;
     this.t.push(tSeconds);
     this.mid.push(midPrice);
     for (let g = 0; g < this.inventory.length; g++) {
       const at = g * SUMS;
-      this.inventory[g].push(sums[at] - baseline[at]);
-      this.cash[g].push(sums[at + 1] - baseline[at + 1]);
-      this.makerNotional[g].push(sums[at + 2] - baseline[at + 2]);
-      this.takerNotional[g].push(sums[at + 3] - baseline[at + 3]);
-      this.feeQuote[g].push(sums[at + 4] - baseline[at + 4]);
-      this.feeBase[g].push(sums[at + 5] - baseline[at + 5]);
+      this.inventory[g].push(sums[at]);
+      this.cash[g].push(sums[at + 1]);
+      this.makerNotional[g].push(sums[at + 2]);
+      this.takerNotional[g].push(sums[at + 3]);
+      this.feeQuote[g].push(sums[at + 4]);
+      this.feeBase[g].push(sums[at + 5]);
     }
     this.latest = acct;
     this.hasFee = withFee;
