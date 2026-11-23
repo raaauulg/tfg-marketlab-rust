@@ -3,8 +3,9 @@
 //
 // In each layout a rule is written in the alert editor of the interface (study «Ratio órdenes/operaciones»
 // 60 s, output > a low threshold, held for a few seconds, actions notify + mark + pause) and the session plays
-// at 5× until it fires. Then the run checks that:
-//   1. the bell counts the firing and the notice of the alert is on screen;
+// at 5× with the history of the alerts on screen until it fires. Then the run checks that:
+//   1. the bell counts the firing although the history is on screen, the notice of the alert is on screen, and
+//      a click in the history marks the firing as seen;
 //   2. a mark of the alert is on the time axes at the instant of the firing (the marks of the page and the
 //      labels painted on the canvases of the price chart, the depth over time or the lanes);
 //   3. the session is paused at that instant (state of the transport, clock of the bar and time of the store);
@@ -24,8 +25,8 @@ const LAYOUTS = ["terminal-denso", "libro-protagonista", "linea-de-tiempo"];
 const LOCALES = { es: "es-ES", en: "en-US" };
 /** The words of the interface the run looks for, in each language. */
 const WORDS = {
-  es: { alerts: "Alertas", rules: "Reglas", history: "Historial", study: "Estudio", studyName: "Ratio órdenes/operaciones", name: "Nombre", sustain: "Sostenida (s)", pause: "Pausar", notify: "Notificar", mark: "Marcar", values: "Valores al disparar" },
-  en: { alerts: "Alerts", rules: "Rules", history: "History", study: "Study", studyName: "Order-to-trade ratio", name: "Name", sustain: "Sustained (s)", pause: "Pause", notify: "Notify", mark: "Mark", values: "Values at firing" },
+  es: { alerts: "Alertas", rules: "Reglas", history: "Historial", study: "Estudio", studyName: "Ratio órdenes/operaciones", name: "Nombre", sustain: "Sostenida (s)", pause: "Pausar", notify: "Notificar", mark: "Marcar", values: "Valores al disparar", empty: "Ninguna alerta disparada en esta sesión." },
+  en: { alerts: "Alerts", rules: "Rules", history: "History", study: "Study", studyName: "Order-to-trade ratio", name: "Name", sustain: "Sustained (s)", pause: "Pause", notify: "Notify", mark: "Mark", values: "Values at firing", empty: "No alert has fired in this session." },
 };
 const STUDY = "order-trade-ratio";
 const WINDOW_S = 60; // the preset the editor proposes first: a window of 60 s, defined once it is full
@@ -134,6 +135,10 @@ async function run(layout) {
     check(created, "the rule written in the editor is in the rules");
     if (!created) throw new Error("the rule was not saved");
 
+    // The history open while it plays: the firing must reach the bell all the same (it counts as seen only when
+    // the bell is opened or the history is used).
+    await chooseTab(page, words.history);
+    await page.locator('[data-testid="panel-alerts"]').getByText(words.empty, { exact: true }).waitFor({ state: "visible", timeout: 30_000 });
     // Play at 5× and follow the study and the rule until the rule fires.
     await page.locator('[data-testid="transport-play"]').click();
     await page.evaluate(() => (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : undefined));
@@ -186,7 +191,7 @@ async function run(layout) {
     check(Math.abs(clockSeconds(clockText) - state.timeNs / 1e9) < 0.11, `the clock of the bar shows the paused instant (${clockText})`);
     check(await page.locator('[data-testid="clock-box"].ml-clock--paused').isVisible(), "the transport shows «paused»");
 
-    // 1. The bell and the notice. The rules tab is open, so the history has not marked the firing read.
+    // 1. The bell and the notice, with the history on screen.
     const bell = page.locator('[data-testid="alert-bell"]');
     const count = ((await bell.locator(".ml-bell__count").textContent().catch(() => "")) ?? "").trim();
     facts.bell = count;
@@ -205,7 +210,6 @@ async function run(layout) {
     await capture(page, "disparada", layout, problems, checks);
 
     // 4. The row of the history with the values at firing.
-    await chooseTab(page, words.history);
     const history = page.locator('[data-testid="alert-history"]');
     await history.waitFor({ state: "visible", timeout: 30_000 });
     const headers = await history.locator("thead th").allTextContents();
@@ -217,6 +221,11 @@ async function run(layout) {
     facts.historyRow = cells.map((text) => text.trim());
     check(valuesAt >= 0 && /\d/.test(cells[valuesAt] ?? "") && /[<>]/.test(cells[valuesAt] ?? ""), `the row gives the values compared at the firing («${(cells[valuesAt] ?? "").trim()}»)`);
     check(Math.abs(clockSeconds(cells[0] ?? "") - firing.tsNs / 1e9) < 1, `the row gives the time of the firing (${(cells[0] ?? "").trim()})`);
+    // Using the history (a click in it) marks the firing as seen, and the bell goes quiet.
+    await row.click();
+    await page.waitForFunction(() => window.__mlAlerts?.().unread === 0, null, { timeout: 10_000 }).catch(() => undefined);
+    const after = await probe(page);
+    check(after.unread === 0 && (await bell.locator(".ml-bell__count").count()) === 0, "a click in the history marks the firing as seen");
     await capture(page, "historial", layout, problems, checks);
   } catch (error) {
     checks.push({ ok: false, what: `run failed: ${error.message}` });

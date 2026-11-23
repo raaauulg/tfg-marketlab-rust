@@ -1,6 +1,6 @@
 // Alerts: the history of the firings of the session and the rules, with their state and an editor.
 
-import { useEffect, useRef, useState, type ReactElement } from "react";
+import { useRef, useState, type ReactElement } from "react";
 import { useAlertLog, useAlertRules, newRuleId } from "../../alerts/store";
 import type { AlertFiring, AlertRule, RuleState } from "../../alerts/types";
 import { useI18n, type Formatters, type MessageKey } from "../../i18n";
@@ -49,9 +49,7 @@ function comparison(t: (key: MessageKey) => string, fmt: Formatters, rule: Alert
 function History(): ReactElement {
   const { t, fmt } = useI18n();
   const firings = useAlertLog((state) => state.firings);
-  const markRead = useAlertLog((state) => state.markRead);
   const rules = useAlertRules((state) => state.rules);
-  useEffect(() => markRead(), [firings.length, markRead]);
   const byId = new Map(rules.map((rule) => [rule.id, rule]));
   if (firings.length === 0) return <p className="ml-alerts__empty">{t("alert.history.empty")}</p>;
   return (
@@ -186,6 +184,10 @@ function AlertsPanel(): ReactElement {
   const put = useAlertRules((state) => state.put);
   const clear = useAlertLog((state) => state.clear);
   const count = useAlertLog((state) => state.firings.length);
+  const seen = (): void => {
+    const log = useAlertLog.getState();
+    if (log.unread > 0) log.markRead();
+  };
   const bodyRef = useRef<HTMLDivElement | null>(null);
 
   const toolbar = (
@@ -223,7 +225,14 @@ function AlertsPanel(): ReactElement {
       toolbar={toolbar}
       status={<span>{t("alert.panel.count", { n: count })}</span>}
     >
-      <div className="ml-alerts">
+      {/* Firings count as seen when the bell is opened or the history is used (a click or a scroll in it), not
+          when it is merely on screen: in «Terminal denso» it always is, and the bell must still count. */}
+      <div
+        className="ml-alerts"
+        onClick={tab === "history" ? seen : undefined}
+        onScroll={tab === "history" ? seen : undefined}
+        onWheel={tab === "history" ? seen : undefined}
+      >
         {tab === "history" && <History />}
         {tab === "rules" && editing && (
           <RuleEditor
