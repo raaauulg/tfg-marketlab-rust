@@ -28,11 +28,15 @@ jobs:
       - run: cargo fmt --all --check
 
   clippy:
-    name: clippy
+    name: clippy (1.99.1)
     runs-on: ubuntu-latest
+    env:
+      # Pinned to the compiler of the reference hashes. The 1.0 crates are frozen byte for byte, so lints added
+      # in later stable releases cannot be fixed in their code; tests and docs keep running on stable.
+      RUSTUP_TOOLCHAIN: "1.99.1"
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@1.99.1
         with:
           components: clippy
       - uses: Swatinem/rust-cache@v2
