@@ -38,10 +38,14 @@ Sent first, and again whenever the session description changes (a feed is added,
 Feed = { feed: 0, label, source: "sim" | "real",
          symbol, base?, quote?,                                # asset names ("BTC", "USDT"); optional
          tick_size, lot_size, price_base,
+         ref_base_ticks?,                                     # basis subtracted from reference prints to get V; see below
          caps: { interactive, groups, order_counts, l3, accounts, reference, hashes },
          groups: [ { g: 0, name: "zi", kind, count, first_agent, latency: {inbound, outbound} }, ... ],
          window: { label, t0_abs_ns? } }
 ```
+
+`ref_base_ticks` is the constant the model subtracts from the reference (perpetual) price to obtain its
+fundamental value V = ref − base, in ticks; absent when the feed has no reference or the basis is not defined.
 
 `caps` tells the panels what the feed can offer. A real tape has no groups, no order counts, no accounts and no
 hashes; panels that need them show an explanation instead of data.
