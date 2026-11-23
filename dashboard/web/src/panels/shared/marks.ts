@@ -112,15 +112,19 @@ export function drawTimeMarks(
   pointLabelInset = 0,
 ): void {
   const painted: CanvasLabel[] = [];
-  /** Registers a box of text, given in the units of the context, for the overflow checker. */
+  const within = { x: area.left / scale, y: area.top / scale, width: area.width / scale, height: area.height / scale };
+  /** Registers a box of text, given in the units of the context, for the overflow checker: it must stay in the plot. */
   const note = (text: string, x: number, y: number, w: number, h: number): void => {
-    if (canvasLabelsEnabled) painted.push({ text, x: x / scale, y: y / scale, width: w / scale, height: h / scale });
+    if (canvasLabelsEnabled) painted.push({ text, x: x / scale, y: y / scale, width: w / scale, height: h / scale, within });
   };
   if (marks.length === 0) {
     setCanvasLabels(ctx.canvas as HTMLCanvasElement, "marks", painted);
     return;
   }
   const right = area.left + area.width;
+  // Labels keep a margin from the right edge of the plot, where the value axis begins.
+  const pad0 = theme.space2 * scale;
+  const labelRight = right - pad0;
   ctx.save();
   ctx.beginPath();
   ctx.rect(area.left, area.top, area.width, area.height);
@@ -179,9 +183,9 @@ export function drawTimeMarks(
     const marker = (injection ? theme.flagWidth : theme.iconSize) * scale;
     const fit = (text: string): { start: number; boxW: number; r: number } | null => {
       const boxW = marker + (text ? pad + ctx.measureText(text).width : 0) + 2 * pad;
-      const start = Math.max(area.left, Math.min(x, right - boxW));
+      const start = Math.max(area.left, Math.min(x, labelRight - boxW));
       // A label wider than the plot (a long rule name over a narrow chart) does not fit in any row.
-      if (start + boxW > right + 0.5) return null;
+      if (start + boxW > labelRight + 0.5) return null;
       const r = rowEnds.findIndex((end) => end <= start);
       return r < 0 ? null : { start, boxW, r };
     };
@@ -224,7 +228,7 @@ export function drawTimeMarks(
       const free = rowEnds.findIndex((end) => end <= start);
       const below = top0 + rowCount * (row + pad);
       const y = free >= 0 ? top0 + free * (row + pad) : below + row <= area.top + area.height ? below : top0;
-      if (start + boxW <= right) {
+      if (start + boxW <= labelRight) {
         ctx.fillStyle = theme.surface2;
         ctx.fillRect(start, y, boxW, row);
         ctx.strokeStyle = theme.accent;
@@ -232,7 +236,8 @@ export function drawTimeMarks(
         ctx.strokeRect(start + line / 2, y + line / 2, boxW - line, row - line);
         ctx.fillStyle = theme.ink1;
         ctx.fillText(text, start + pad, y + row / 2);
-        if (canvasLabelsEnabled) painted.push({ text, x: start / scale, y: y / scale, width: boxW / scale, height: row / scale, cover: true });
+        // On its own plate, but it must not hide a label either: it is checked like any other.
+        note(text, start, y, boxW, row);
       }
     }
   }

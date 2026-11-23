@@ -18,15 +18,17 @@
 //   word      a line break falls inside a word (a letter or a digit on both sides).
 //   overlap   two text boxes overlap (more than 1 px across and 2 px down) and the one on top (the page says which,
 //             at the middle of the overlap) does not sit on an opaque positioned layer that covers the other (a
-//             popover, a dialog, a tooltip, a notice marked data-cover).
+//             popover, a dialog, a tooltip). A floating notice (data-cover, the notice of an alert) covers nothing
+//             on purpose: it must find a place without text below it, and never over the header of a panel.
 //   outside   the text leaves the viewport (to the left, the right or below).
 //   hscroll   the page, or a container without the attribute data-scrolls, scrolls horizontally.
 //   header-wrap  the header of a panel takes two lines (its items wrapped onto a second row because they did not
 //             fit even after the parts marked data-collapse gave way): every header must fit on one line.
 // Text painted on canvases takes part in the overlap check when the page registers it (`window.__mlCanvasLabels`,
 // on with `?labels=1`; see src/panels/shared/canvasLabels.ts). A canvas label covered by text of the page (a
-// legend over the plot) is a warning; only a popover, a dialog, a tooltip or a notice marked data-cover may cover it,
-// and among canvas labels only one registered with `cover` (painted on its own opaque plate, as the cursor flags).
+// legend over the plot) is a warning; only a popover, a dialog or a tooltip may cover it, and among canvas labels
+// only one registered with `cover` (painted on its own opaque plate, as the cursor flags). A canvas label must stay
+// in its canvas, or in the part of it it was registered for (the plot area, for the labels of the marks).
 // An element with data-overflow-ok="reason" (or inside one) is left out; so is whatever matches an entry of the
 // allow list. The report counts these exemptions and their reasons.
 
@@ -176,6 +178,23 @@ function audit({ width: VW, height: VH, allow }) {
     }
     return null;
   };
+  // A floating notice over the header of a panel, even where the header has no text.
+  for (const notice of document.querySelectorAll("[data-cover]")) {
+    if (notice.checkVisibility && !notice.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
+    const nb = notice.getBoundingClientRect();
+    if (nb.width === 0 || nb.height === 0) continue;
+    for (const header of document.querySelectorAll(".ml-panel__header")) {
+      const hb = header.getBoundingClientRect();
+      if (hb.width === 0 || hb.height === 0) continue;
+      const ox = Math.min(nb.right, hb.right) - Math.max(nb.left, hb.left);
+      const oy = Math.min(nb.bottom, hb.bottom) - Math.max(nb.top, hb.top);
+      if (ox > 1 && oy > 1) {
+        const title = header.querySelector(".ml-panel__title")?.textContent?.trim() ?? "";
+        push("overlap", notice, short(notice.textContent ?? ""), `covers the header of «${title}» (${r0(ox)}×${r0(oy)} at ${r0(Math.max(nb.left, hb.left))},${r0(Math.max(nb.top, hb.top))})`);
+      }
+    }
+  }
+
   // Rows taller than the height their scrolling container shows.
   for (const row of document.body.querySelectorAll("tr, li, [role=row], [data-row]")) {
     if (row.closest("thead")) continue;
@@ -294,14 +313,28 @@ function audit({ width: VW, height: VH, allow }) {
     leaves.push({ el, t: `${label.text} [canvas ${label.source}]`, canvas: true, cover: Boolean(label.cover), rects: [r] });
   }
 
+  // A floating notice covers no text with its box, its own text or not (that of the page or of a canvas).
+  for (const notice of document.querySelectorAll("[data-cover]")) {
+    if (notice.checkVisibility && !notice.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
+    const nb = notice.getBoundingClientRect();
+    if (nb.width === 0 || nb.height === 0) continue;
+    for (const leaf of leaves) {
+      if (!leaf.canvas && notice.contains(leaf.el)) continue;
+      const q = leaf.rects.find((r) => Math.min(r.r, nb.right) - Math.max(r.l, nb.left) > 1 && Math.min(r.b, nb.bottom) - Math.max(r.tp, nb.top) > 2);
+      if (q) push("overlap", notice, `${short(notice.textContent ?? "")} ~ ${leaf.t}`, `the notice ${at(nb)} covers text at ${r0(q.l)},${r0(q.tp)} of ${selectorOf(leaf.el)}`);
+    }
+  }
+
   // An opaque positioned layer between one text and another (a popover, a dialog): the one below is covered on
-  // purpose. Over a canvas label only a popover, a dialog, a tooltip or a floating notice (data-cover) counts.
-  const COVER = "[data-radix-popper-content-wrapper],[role=dialog],[role=tooltip],[role=menu],[role=listbox],[data-cover]";
+  // purpose. Over a canvas label only a popover, a dialog or a tooltip counts. A floating notice (data-cover)
+  // never covers on purpose.
+  const COVER = "[data-radix-popper-content-wrapper],[role=dialog],[role=tooltip],[role=menu],[role=listbox]";
   const plateOver = (a, b) => {
     // A canvas label painted on its own opaque plate (the flag of the cursor on an axis) hides what is below it.
     if (a.canvas && a.cover && b.canvas) return true;
     if (b.canvas) return Boolean(a.el.closest?.(COVER));
     if (a.canvas) return false;
+    if (a.el.closest("[data-cover]")) return false;
     for (let p = a.el; p && p !== document.body; p = p.parentElement) {
       if (p.contains(b.el)) return false;
       const s = getComputedStyle(p);

@@ -1,4 +1,4 @@
-// The notice of a fired alert (design: «Estado · Alerta disparada»): over the top right of the workspace, the
+// The notice of a fired alert (design: «Estado · Alerta disparada»): over a quiet corner of a plot, the
 // severity and the rule, how long it has held and against what, and three actions: see it in time, pause the
 // session there, and silence these notices for a minute. It goes away on its own after a while.
 
@@ -33,6 +33,7 @@ export function AlertToast(): ReactElement | null {
   const [shown, setShown] = useState<AlertFiring | null>(null);
   const seenUnread = useRef(unread);
   const seenId = useRef<string | null>(null);
+  const toastRef = useRef<HTMLDivElement>(null);
 
   // A firing that notifies raises the unread count: show the newest one.
   useEffect(() => {
@@ -52,25 +53,64 @@ export function AlertToast(): ReactElement | null {
     const timer = setTimeout(() => setShown(null), SHOW_MS);
     return () => clearTimeout(timer);
   }, [shown]);
-  // In «Línea de tiempo» the notice sits over the lanes, left of «now» and below the time axis: there it
-  // covers neither the touch of the ladder nor a header. Elsewhere it keeps its place under the first headers.
+  // The notice never covers the header of a panel, the touch of the book or any text: it sits over the part of
+  // a plot that matters least. In «Línea de tiempo», over the lanes left of «now» and below the time axis; in
+  // «Terminal denso», at the bottom left of the depth over time (the oldest history), above its time axis; in
+  // «Libro protagonista», at the bottom left of the zone «Antes», above the notice of the frozen book. Without
+  // that plot on screen it keeps its place under the first headers.
   const market = useLayoutChoice((state) => state.market);
   const [anchor, setAnchor] = useState<CSSProperties | undefined>(undefined);
   useLayoutEffect(() => {
-    if (!shown || market !== "linea-de-tiempo") {
+    if (!shown) {
       setAnchor(undefined);
       return;
     }
+    const toastWidth = (): number => toastRef.current?.getBoundingClientRect().width ?? 0;
+    let target: Element | null = null;
     const place = (): void => {
-      const lanes = document.querySelector('[data-testid="panel-timeline"] .ml-timeline__plots') ?? document.querySelector('[data-testid="panel-timeline"]');
-      if (!lanes) return setAnchor(undefined);
-      const box = lanes.getBoundingClientRect();
       const theme = readTheme();
-      setAnchor({ top: box.top + theme.laneAxisHeight + theme.space4, right: window.innerWidth - box.right + theme.laneScaleWidth + theme.space5 });
+      if (market === "linea-de-tiempo") {
+        const lanes = document.querySelector('[data-testid="panel-timeline"] .ml-timeline__plots') ?? document.querySelector('[data-testid="panel-timeline"]');
+        target = lanes;
+        if (!lanes) return setAnchor(undefined);
+        const box = lanes.getBoundingClientRect();
+        return setAnchor({ top: box.top + theme.laneAxisHeight + theme.space4, right: window.innerWidth - box.right + theme.laneScaleWidth + theme.space5 });
+      }
+      // The box of the plot (left, right, bottom above its time axis) whose bottom left corner the notice takes.
+      let plot: { left: number; right: number; top: number; bottom: number } | null = null;
+      if (market === "terminal-denso") {
+        const canvas = document.querySelector('[data-testid="panel-heatmap"] .ml-panel__overlay-canvas');
+        target = canvas;
+        const box = canvas?.getBoundingClientRect();
+        if (box && box.width > 0) plot = { left: box.left, right: box.right, top: box.top, bottom: box.bottom - theme.axisHeight };
+      } else if (market === "libro-protagonista") {
+        const plots = document.querySelector('[data-testid="panel-book-focus"] .ml-focus__plots');
+        const zone = document.querySelector('[data-testid="panel-book-focus"] .ml-focus__zone');
+        target = plots;
+        const box = plots?.getBoundingClientRect();
+        const before = zone?.getBoundingClientRect();
+        const frozen = plots?.querySelector('[data-testid="focus-frozen"]')?.getBoundingClientRect();
+        if (box && before && box.width > 0) {
+          plot = { left: box.left, right: before.right, top: box.top, bottom: frozen && frozen.height > 0 ? frozen.top - theme.space4 + theme.space5 : box.bottom - theme.axisHeight };
+        }
+      }
+      const width = toastWidth();
+      const height = toastRef.current?.getBoundingClientRect().height ?? 0;
+      if (!plot || plot.right - plot.left < width + 2 * theme.space5 || plot.bottom - plot.top < height + 2 * theme.space5) return setAnchor(undefined);
+      setAnchor({ top: "auto", right: "auto", left: plot.left + theme.space5, bottom: window.innerHeight - plot.bottom + theme.space5 });
     };
     place();
+    // The plot moves when the dock is resized, and the book shows its frozen notice on pause.
+    const observer = new ResizeObserver(place);
+    if (target) observer.observe(target);
+    const mutations = new MutationObserver(place);
+    if (target && market === "libro-protagonista") mutations.observe(target, { childList: true });
     window.addEventListener("resize", place);
-    return () => window.removeEventListener("resize", place);
+    return () => {
+      observer.disconnect();
+      mutations.disconnect();
+      window.removeEventListener("resize", place);
+    };
   }, [shown, market]);
   if (!current) return null;
 
@@ -102,7 +142,7 @@ export function AlertToast(): ReactElement | null {
   };
 
   return (
-    <div className={`ml-toast ml-toast--${current.severity}`} style={anchor} role="status" aria-live="polite" data-testid="alert-toast" data-cover="toast">
+    <div ref={toastRef} className={`ml-toast ml-toast--${current.severity}`} style={anchor} role="status" aria-live="polite" data-testid="alert-toast" data-cover="toast">
       <div className="ml-toast__head">
         <StatusIcon kind={current.severity} />
         <span className="ml-toast__title" data-multiline>

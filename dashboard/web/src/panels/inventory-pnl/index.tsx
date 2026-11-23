@@ -130,7 +130,7 @@ function AgentList({ store, group, schedule, t, fmt }: { store: FeedStore; group
   const maxPnl = extent(rows, "pnl");
   return (
     <div className="ml-ag-pnl__agents" data-testid={`pnl-agents-${group}`}>
-      <p className="ml-ag-pnl__agents-note">{t("agents.pnl.agentsScale", { group, n: fmt.integer(rows.length) })}</p>
+      <p className="ml-ag-pnl__agents-note">{t(rows.length === 1 ? "agents.pnl.agentsScale.one" : "agents.pnl.agentsScale.other", { group, n: fmt.integer(rows.length) })}</p>
       {rows.map((row) => (
         <Row
           key={row.key}
