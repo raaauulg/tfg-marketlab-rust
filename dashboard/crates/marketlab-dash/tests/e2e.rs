@@ -874,11 +874,16 @@ async fn the_laboratory_over_the_wire_twin_three_injections_save_and_verify() {
     .await;
     let a = read_until_ack(&mut ws, &mut seen, 4).await;
     assert_eq!(a["ok"], true, "{a}");
+    assert!(
+        a["data"]["at_ns"].as_i64().unwrap() >= 2_000_000_000,
+        "the instant the shock took: {a}"
+    );
     send(&mut ws, json!({"id": 5, "op": "inject", "action": {"kind": "liquidity_withdrawal", "fraction": 0.5, "duration_ns": 2_000_000_000i64}})).await;
     assert_eq!(read_until_ack(&mut ws, &mut seen, 5).await["ok"], true);
     // a held order, withdrawn; a refusal with its code and data
     send(&mut ws, json!({"id": 6, "op": "inject", "action": {"kind": "large_order", "seat": 0, "side": -1, "qty": 100000, "at_ns": 15_000_000_000i64}})).await;
-    assert_eq!(read_until_ack(&mut ws, &mut seen, 6).await["ok"], true);
+    let a = read_until_ack(&mut ws, &mut seen, 6).await;
+    assert_eq!(a["data"], json!({"scheduled": true, "at_ns": 15_000_000_000i64}), "{a}");
     send(
         &mut ws,
         json!({"id": 7, "op": "unschedule", "at_ns": 15_000_000_000i64, "kind": "large_order"}),
@@ -894,6 +899,15 @@ async fn the_laboratory_over_the_wire_twin_three_injections_save_and_verify() {
     );
     send(&mut ws, json!({"id": 9, "op": "subscribe", "from_q": 0, "feeds": [1]})).await;
     assert_eq!(read_until_ack(&mut ws, &mut seen, 9).await["ok"], true);
+    // another seed, the rest of the specification kept
+    send(&mut ws, json!({"id": 12, "op": "respec", "seed": 5})).await;
+    let a = read_until_ack(&mut ws, &mut seen, 12).await;
+    assert_eq!(a["ok"], true, "{a}");
+    let spec = &seen.hello.as_ref().unwrap()["session"]["spec"];
+    assert_eq!(
+        (spec["seed"].clone(), spec["overrides"].clone()),
+        (json!(5), json!({"mm.d_ticks": 150}))
+    );
     // to the horizon, then saved and replayed from the file
     send(&mut ws, json!({"id": 10, "op": "speed", "x": 0})).await;
     send(&mut ws, json!({"id": 11, "op": "play"})).await;

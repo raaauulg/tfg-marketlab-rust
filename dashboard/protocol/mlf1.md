@@ -55,6 +55,11 @@ Feed = { feed: 0, label, source: "sim" | "real",
          spec? }                                              # feed 1 only: what reproduces B (§3.2)
 ```
 
+`caveats` (absent when empty): `"intensity_fixed"`, the action log has a `perp_shock` (§3); `"outside_domain"`, a
+parameter lies outside its `calibrated` range (§5); `"stress"`, the session is a stress test rather than the
+calibrated model: a parameter that changes the world is overridden (any but `desk.latency` and the seed), or the
+log has a `perp_shock` or a `liquidity_withdrawal`. A changed seed alone is not a caveat.
+
 `ref_base_ticks` is the constant the model subtracts from the reference (perpetual) price to obtain its
 fundamental value V = ref − base, in ticks; absent when the feed has no reference or the basis is not defined.
 
@@ -167,17 +172,19 @@ reports = [ { ts, order_id, cid, status, qty, price?, remaining, reason? } ]   #
 | `status` | `state`: `"warming"`, `"running"`, `"paused"`, `"finished"` or `"materialising"`; `progress?` in [0, 1]; `speed` (the pacing factor, `0` = as fast as possible) |
 | `action` | `action` (the action record, see below), `ok`, `reason?` (when `ok` is false), `q` (boundary quantum at which it was applied) |
 | `swap` | `feed`, `reason` (the visible world was replaced; a key frame follows) |
-| `verify` | `log_hash`, `econ_hash`, `events`, `horizon_ns` (the horizon of the session), `finished` (whether the world reached it), `reference?` (name of the reference run), `expected?` (`{log_hash, econ_hash, events}` pinned for it), `match?` |
+| `verify` | `log_hash`, `econ_hash`, `events`, `horizon_ns` (the horizon of the session), `finished` (whether the world reached it), `reference?` (name of the reference run), `expected?` (`{log_hash, econ_hash, events}` pinned for it), `match?`, `twin?` (`{log_hash, econ_hash, events}` of B, with a twin) |
 | `error` | `message` |
 
 `ts` is the boundary at which the event was published, in ns. Events and frames go out in time order, with one
 exception: right after every `hello` the server sends the state of the session now (a `status`, or the `error`
 of a failed session), stamped now, before the history (§5).
 
-**Action record.** An accepted action is recorded as `{ boundary_ns, at_ns, action, cid?, order_ids? }`:
+**Action record.** An accepted action is recorded as `{ boundary_ns, at_ns, action, cid?, order_ids?, cids? }`:
 `boundary_ns` the boundary at which it was applied (`at_ns` the same, for actions that take effect later),
 `action` the control message's `action` as sent, `cid` the desk's id of a `large_order`, `order_ids` the exchange
-ids a `cancel` or `cancel_all` reached. A refused action is reported as `{ action }` with `ok: false` and
+ids a `cancel` or `cancel_all` reached and `cids` the desk's ids of the same orders, in the same order. A replay
+resolves a cancel by `cids` (the exchange ids of a rebuilt world need not be the same; `order_ids` is the
+fallback of records without `cids`). A refused action is reported as `{ action }` with `ok: false` and
 `reason`. The accepted records, in order, are the session's action log (`hello.session.spec.actions` of a saved
 recording).
 
@@ -196,7 +203,7 @@ Control messages are JSON text frames: `{ id, op, ... }`.
 | `step` | `quanta` | Advance a paused session by that many quanta. |
 | `inject` | `action` | See below. |
 | `fork` | `on` | Keep or drop the counterfactual twin (§3.2). |
-| `respec` | `overrides?`, `seats?`, `twin?` | Rebuild the session with another specification (§3.1). |
+| `respec` | `overrides?`, `seats?`, `seed?`, `twin?` | Rebuild the session with another specification (§3.1). |
 | `unschedule` | `at_ns`, `kind` | Withdraw an action held for later (§3). |
 | `subscribe` | `feeds`, `from_q` | Choose feeds and ask for the stream again from a quantum index (§5). |
 
@@ -213,6 +220,10 @@ Every accepted action is appended to the action log of the session with the boun
 The pair (specification, action log) reproduces the session: `POST /api/sessions` with `actions` (§5) and
 `marketlab-dash verify --recording <file>` replay it and must give the same `log_hash`.
 
+- **`large_order`**: `qty` travels in lots of the feed; its range in `/api/meta` `limits.inject.large_order` is
+  `qty_base`, in units of the base asset (BTC), so that it does not depend on the feed: the front end sends
+  `round(qty_base / lot_size)` and the server refuses a `qty` outside the range (`out_of_range` with `field: "qty"`
+  and the bounds in lots).
 - **`large_order`** in a session without seats: the server first rebuilds it with one seat (§3.1, `twin` false,
   the default seat of `/api/meta`), checks that the market trajectory is unchanged (`trajectory_digest`), swaps,
   and then applies the order; the `ack` comes after the order is applied, or with `ok: false` and the reason.
@@ -226,12 +237,18 @@ The pair (specification, action log) reproduces the session: `POST /api/sessions
 - **`liquidity_withdrawal`**: a `fraction` (0–1] of the agents of `groups` (group names of `hello`, market makers
   by default: `["mm", "mmq"]`) cancel their resting orders at `at_ns` (absent = the next boundary) and stop
   quoting for `duration_ns`; what they receive meanwhile is delivered to them in order afterwards and they resume
-  by themselves. It needs a session with probes (`spec.probes`); without them it is refused.
+  by themselves. It needs a session with probes (`spec.probes`); without them it is refused. `duration_ns` is
+  required (the default of `limits.inject` is the front end's to send). The agents taken are deterministic: within
+  each group they are ranked by a hash of their agent id (with salt `0`) and the first `round(fraction × count)`
+  are taken, so the same withdrawal takes the same agents in every world and every replay (and two withdrawals of
+  a group take the same agents, the smaller fraction a subset of the larger).
 - **`at_ns`** of `large_order` and `liquidity_withdrawal`: absent = the next boundary; later = the server holds
   the action and applies it at the first boundary at or after `at_ns` (it is recorded then). A held action can be
   withdrawn with `{ op: "unschedule", at_ns, kind }` while it has not been applied; a `perp_shock` already built
   into the world cannot (the `ack` says so: `code: "not_scheduled"`, `data: { built: true }`). A held action is
-  answered at once with `ack` `ok: true`; its `action` event comes when it is applied (or refused then).
+  answered at once with `ack` `ok: true` and `data: { scheduled: true, at_ns }`; its `action` event comes when it
+  is applied (or refused then). An accepted `perp_shock` is answered with `data: { at_ns }`, the instant it takes
+  (the one the server picked when `at_ns` was absent).
 - Validation: every field is checked (ranges of `/api/meta` `limits.inject`); a refusal says which field and why.
 - **Refusals** (`ack` and the `action` event with `ok: false`) carry, besides `reason` (English text), a stable
   `code` and, when useful, `data`: `out_of_range` (`field`, `min`, `max`), `too_late` (`earliest_ns`),
@@ -241,9 +258,11 @@ The pair (specification, action log) reproduces the session: `POST /api/sessions
 
 ### 3.1 Rebuilding (`respec`)
 
-`{ op: "respec", overrides?: { <param id>: value, ... }, seats?: n, twin?: bool }` replaces the parameter
-overrides and/or the number of seats of the specification (absent = unchanged; `overrides: {}` = the preset's
-values). Parameters are read when the population is created, so the server builds a new world from `t = 0` with
+`{ op: "respec", overrides?: { <param id>: value, ... }, seats?: n, seed?: n, twin?: bool }` replaces the
+parameter overrides, the number of seats and/or the seed of the specification (absent = unchanged; `overrides: {}`
+= the preset's values). The seed is not one of the overrides (`spec.seed` and `spec.overrides` are apart): `seed`
+absent keeps the session's seed whatever `overrides` says; a `seed` key inside `overrides` is taken too, and the
+`seed` field wins over it. Parameters are read when the population is created, so the server builds a new world from `t = 0` with
 the new specification and the session's action log, in a second thread, up to the instant the session has
 reached (about 25 times faster than real time); meanwhile the session keeps running or paused as it was, and
 the server sends `status` with `state: "materialising"` and `progress`. When the new world has caught up it
@@ -257,7 +276,18 @@ before it is also the history of the new world. After a `respec` it is not: each
 first quantum whose frames are of the world of that feed. Before `since_q`, the frames of feed `0` are of the
 world the `respec` replaced, and feed `1` (B) was feed `0`: a client that shows B before its `since_q` takes
 feed `0` (after a `fork`, B is A until the fork; after `respec` with `twin: true`, B *is* the replaced world).
-A recording keeps the same stream; `spec` and the action log reproduce each world from `t = 0`. Overrides are validated first (as `POST /api/validate`); an
+A recording keeps the same stream; `spec` and the action log reproduce each world from `t = 0`. A possible
+continuation, not in this version: a *generation* per feed in the stream and in the recording, so that after a
+`respec` the rebuild publishes the frames of the new world from `t = 0` (they cost about as much to build as the
+replay itself, and some 5 KB per simulated second to keep) and a client can ask for the history of A' as well.
+
+**A paused session at a swap** advances one quantum on the new world: the key frames that show it are built at
+the end of a quantum, so without it the client would keep showing the replaced world until the next `step` or
+`play`. That quantum is an ordinary step: it is not an action and is not in the action log (a `step` never is);
+the log keeps its boundaries, so a replay reaches the same worlds. A seat swap applies its `large_order` before
+that quantum, at the boundary of the swap.
+
+Overrides are validated first (as `POST /api/validate`); an
 invalid set is refused with the errors of every field and nothing is rebuilt. A `respec` while another rebuild
 runs is refused.
 

@@ -92,6 +92,8 @@ pub enum Op {
         overrides: Option<Map<String, Value>>,
         /// The new number of seats (`None` = unchanged).
         seats: Option<usize>,
+        /// The new seed (`None` = unchanged; a `seed` among the overrides is overridden by it).
+        seed: Option<u64>,
         /// Keep the replaced world as the twin.
         twin: bool,
     },
@@ -1032,7 +1034,12 @@ impl Runner {
             _ if self.rebuild.is_some() => Err(busy()),
             Op::Inject(action) => return self.inject(action, reply),
             Op::Fork(on) => self.fork(on),
-            Op::Respec { overrides, seats, twin } => return self.respec(overrides, seats, twin, reply),
+            Op::Respec {
+                overrides,
+                seats,
+                seed,
+                twin,
+            } => return self.respec(overrides, seats, seed, twin, reply),
             Op::Unschedule { at_ns, kind } => match self.engine.as_mut() {
                 None => Err(Refused::bad("the session has no world")),
                 Some(e) => e
@@ -1133,6 +1140,7 @@ impl Runner {
         &mut self,
         overrides: Option<Map<String, Value>>,
         seats: Option<usize>,
+        seed: Option<u64>,
         twin: bool,
         reply: &mut Option<oneshot::Sender<Reply>>,
     ) -> Option<Reply> {
@@ -1140,7 +1148,7 @@ impl Runner {
             return Some(Err(Refused::bad("the session has no world")));
         };
         let desc = engine.desc();
-        let values = match &overrides {
+        let mut values = match &overrides {
             None => current_values(desc),
             Some(raw) => {
                 let checked = params::check_overrides(&desc.defaults, raw);
@@ -1159,6 +1167,17 @@ impl Runner {
                 v
             }
         };
+        if let Some(seed) = seed {
+            if seed > u64::from(u32::MAX) {
+                return Some(Err(Refused::out_of_range(
+                    "seed",
+                    json!(0),
+                    json!(u32::MAX),
+                    format!("the seed must be between 0 and {}", u32::MAX),
+                )));
+            }
+            values.insert("seed".into(), seed as f64);
+        }
         let n_seats = seats.unwrap_or(desc.n_seats());
         if n_seats > crate::settings::MAX_SEATS {
             return Some(Err(Refused::out_of_range(

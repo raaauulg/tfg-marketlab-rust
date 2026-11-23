@@ -277,6 +277,7 @@ fn a_session_with_desk_twin_and_the_three_injections_replays_from_its_recording(
         .call(Op::Respec {
             overrides: Some(obj(json!({"mm.gain_fast": 0.99, "population.zi": 10}))),
             seats: None,
+            seed: None,
             twin: false,
         })
         .unwrap_err();
@@ -288,6 +289,7 @@ fn a_session_with_desk_twin_and_the_three_injections_replays_from_its_recording(
         .call(Op::Respec {
             overrides: Some(obj(json!({"population.zi": 200}))),
             seats: None,
+            seed: None,
             twin: false,
         })
         .unwrap();
@@ -335,8 +337,9 @@ fn a_respec_with_twin_keeps_the_replaced_world_as_b_and_a_log_starts_a_session()
     .unwrap();
     s.call(Op::Step(15)).unwrap();
     s.call(Op::Respec {
-        overrides: Some(obj(json!({"mm.d_ticks": 200, "seed": 9}))),
+        overrides: Some(obj(json!({"mm.d_ticks": 200}))),
         seats: None,
+        seed: Some(9),
         twin: true,
     })
     .unwrap();

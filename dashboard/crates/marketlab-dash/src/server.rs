@@ -699,11 +699,21 @@ fn control(text: &str, s: &Arc<Session>, out: &mpsc::Sender<Outgoing>) {
                     .map(|n| Some(n as usize))
                     .ok_or_else(|| Refused::bad("`seats` must be a whole number")),
             };
+            let seed = match v.get("seed") {
+                None | Some(Value::Null) => Ok(None),
+                Some(x) => x
+                    .as_u64()
+                    .map(Some)
+                    .ok_or_else(|| Refused::bad("`seed` must be a whole number")),
+            };
             overrides.and_then(|overrides| {
-                seats.map(|seats| Op::Respec {
-                    overrides,
-                    seats,
-                    twin: v.get("twin").and_then(Value::as_bool).unwrap_or(false),
+                seats.and_then(|seats| {
+                    seed.map(|seed| Op::Respec {
+                        overrides,
+                        seats,
+                        seed,
+                        twin: v.get("twin").and_then(Value::as_bool).unwrap_or(false),
+                    })
                 })
             })
         }
@@ -761,9 +771,24 @@ fn control(text: &str, s: &Arc<Session>, out: &mpsc::Sender<Outgoing>) {
     }
 }
 
+/// The `data` of an accepted `ack` (protocol §3): `{scheduled: true, at_ns}` for an action held for later,
+/// `{at_ns}` for a `perp_shock` (the instant it takes, picked by the server when absent).
+fn ack_data(reply: &Value) -> Option<Value> {
+    if reply.get("scheduled") == Some(&Value::Bool(true)) {
+        return Some(json!({"scheduled": true, "at_ns": reply["at_ns"]}));
+    }
+    (reply["action"]["kind"] == "perp_shock" && reply["at_ns"].is_i64()).then(|| json!({"at_ns": reply["at_ns"]}))
+}
+
 async fn send_ack(out: &mpsc::Sender<Outgoing>, id: &Value, reply: session::Reply) -> Result<()> {
     let ack = match &reply {
-        Ok(_) => wire::ack(id, true, None),
+        Ok(v) => {
+            let mut a = wire::ack(id, true, None);
+            if let Some(d) = ack_data(v) {
+                a["data"] = d;
+            }
+            a
+        }
         Err(r) => wire::refusal_ack(id, r),
     };
     let bytes = wire::encode_value(&ack)?;
