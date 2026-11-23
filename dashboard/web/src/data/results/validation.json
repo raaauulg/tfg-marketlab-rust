@@ -1,0 +1,1680 @@
+{
+  "schema": "marketlab-results/validation/1",
+  "status": {
+    "source": [
+      {"file":"docs/MODEL-CARD.md","kind":"markdown-text","heading":null,"table":null,"jsonPath":null,"note":"leading update note"},
+      {"file":"docs/VALIDATION-v1.0-6H.md","kind":"markdown-text","heading":null,"table":null,"jsonPath":null,"note":"bottom line and notation"}
+    ],
+    "model": "C99H1",
+    "release": "1.0",
+    "state": "valid_in_design_evaluation_not_confirmed_out_of_sample_holdout_pending",
+    "labelKey": "validation.status.label",
+    "detailKey": "validation.status.detail",
+    "oneSentenceKey": "validation.status.oneSentence",
+    "outOfSample": {"domainConfirmed":false,"period":{"from":"2026-10-16","to":"2026-11-07"},"windows":83,"days":22},
+    "holdout": {"state":"pending","period":{"from":"2026-11-08","to":"2026-11-30"}}
+  },
+  "criteria": {
+    "source": [
+      {"file":"docs/MODEL-CARD.md","kind":"markdown-text","heading":"3.1 Stylised facts (six-hour windows)","table":null,"jsonPath":null,"note":null},
+      {
+        "file": "docs/VALIDATION-v1.0-6H.md",
+        "kind": "markdown-text",
+        "heading": "3. Results by segment",
+        "table": null,
+        "jsonPath": null,
+        "note": "out-of-sample figures of the named criteria"
+      },
+      {
+        "file": "docs/VALIDATION-v1.0-6H.md",
+        "kind": "markdown-table",
+        "heading": "2. Pre-registered claims (OOS)",
+        "table": "Claim of the 1.0 card | Judgement | Margin",
+        "jsonPath": null,
+        "note": "acf1_r10s out of sample (claim A1)"
+      }
+    ],
+    "withinBand": 18,
+    "total": 21,
+    "designWindows": 8,
+    "allowedWindowsOut": 2,
+    "inSample": true,
+    "bandsPublished": false,
+    "readingKey": "validation.criteria.reading",
+    "cards": [
+      {
+        "id": "F0-1",
+        "status": "fail",
+        "nameKey": "validation.criteria.F0-1.name",
+        "noteKey": "validation.criteria.F0-1.note",
+        "windowsOut": {"count":7,"total":8},
+        "sim": {"id":"sim","labelKey":"validation.datum.sim","value":null,"range":[5.15,5.25],"ci95":null,"count":null,"qualifier":null,"unit":"btc"},
+        "band": {
+          "id": "band_ceiling",
+          "labelKey": "validation.datum.band_ceiling",
+          "value": 5.146,
+          "range": null,
+          "ci95": null,
+          "count": null,
+          "qualifier": "le",
+          "unit": "btc"
+        },
+        "real": {"id":"real","labelKey":"validation.datum.real","value":null,"range":[2.5,3.6],"ci95":null,"count":null,"qualifier":null,"unit":"btc"},
+        "outOfSample": {"sim":5.4,"real":3.1,"fractionOut":1,"windowsOut":null,"passes":false},
+        "bandPublished": true
+      },
+      {
+        "id": "sign_acf_10_100",
+        "status": "fail",
+        "nameKey": "validation.criteria.sign_acf_10_100.name",
+        "noteKey": "validation.criteria.sign_acf_10_100.note",
+        "windowsOut": {"count":8,"total":8},
+        "sim": {
+          "id": "sim",
+          "labelKey": "validation.datum.sim",
+          "value": null,
+          "range": [0.306,0.513],
+          "ci95": null,
+          "count": null,
+          "qualifier": null,
+          "unit": "dimensionless"
+        },
+        "band": {
+          "id": "band",
+          "labelKey": "validation.datum.band",
+          "value": null,
+          "range": [0.521,0.743],
+          "ci95": null,
+          "count": null,
+          "qualifier": null,
+          "unit": "dimensionless"
+        },
+        "real": null,
+        "outOfSample": {"sim":null,"real":null,"fractionOut":0.98,"windowsOut":null,"passes":false},
+        "bandPublished": true
+      },
+      {
+        "id": "spread_1tick_fraction",
+        "status": "fail",
+        "nameKey": "validation.criteria.spread_1tick_fraction.name",
+        "noteKey": "validation.criteria.spread_1tick_fraction.note",
+        "windowsOut": {"count":4,"total":8},
+        "sim": null,
+        "band": null,
+        "real": null,
+        "outOfSample": {"sim":null,"real":null,"fractionOut":null,"windowsOut":null,"passes":true},
+        "bandPublished": false
+      },
+      {
+        "id": "acf1_r10s",
+        "status": "pass_at_limit",
+        "nameKey": "validation.criteria.acf1_r10s.name",
+        "noteKey": "validation.criteria.acf1_r10s.note",
+        "windowsOut": {"count":2,"total":8},
+        "sim": null,
+        "band": null,
+        "real": null,
+        "outOfSample": {"sim":null,"real":null,"fractionOut":0.265,"windowsOut":{"count":22,"total":83},"passes":false},
+        "bandPublished": false
+      }
+    ],
+    "oneMoreWindowWouldGive": {"count":17,"total":21},
+    "engineEquivalence": {
+      "seedSets": 3,
+      "windows": 8,
+      "withinBand": {"count":18,"total":21},
+      "sameFailingSet": true,
+      "perWindowValuesFailed": {"count":2,"total":160},
+      "trackingChecksFailed": {"count":2,"total":16},
+      "localRawCount": {"count":17,"total":21},
+      "notMeasurableLocally": "notional_w1_log10",
+      "verdictKey": "validation.criteria.engineEquivalence"
+    }
+  },
+  "postOnly": {
+    "source": [{"file":"docs/MODEL-CARD.md","kind":"markdown-text","heading":"3.2 Validity checks","table":null,"jsonPath":null,"note":null}],
+    "limit": 10,
+    "window": "2026-09-21T12Z",
+    "prototype": 9.67,
+    "otherWindowsAtMost": 7.19,
+    "rustEngine": 9.31,
+    "probabilityAboveLimitPerBlock": {"value":0.065,"ci95":null,"range":[0.034,0.097]},
+    "probabilityAboveLimit12Z": {"value":0.22,"ci95":null,"range":[0.11,0.33]},
+    "readingKey": "validation.postOnly.reading"
+  },
+  "realVsModel": {
+    "source": [
+      {
+        "file": "docs/MODEL-CARD.md",
+        "kind": "markdown-table",
+        "heading": "3.4 Frequencies, costs and impact",
+        "table": "Measure | C99H1 | Real",
+        "jsonPath": null,
+        "note": null
+      },
+      {
+        "file": "docs/MODEL-CARD.md",
+        "kind": "markdown-text",
+        "heading": "3.4 Frequencies, costs and impact",
+        "table": null,
+        "jsonPath": null,
+        "note": "notes under the table"
+      }
+    ],
+    "tableRows": 9,
+    "rows": [
+      {
+        "id": "beta_1s",
+        "labelKey": "validation.realVsModel.beta_1s.label",
+        "model": [
+          {
+            "id": "headline",
+            "labelKey": "validation.datum.headline",
+            "value": 0.45,
+            "range": null,
+            "ci95": null,
+            "count": null,
+            "qualifier": "approx",
+            "unit": "dimensionless"
+          },
+          {
+            "id": "prototype",
+            "labelKey": "validation.datum.prototype",
+            "value": 0.447,
+            "range": null,
+            "ci95": [0.433,0.459],
+            "count": null,
+            "qualifier": null,
+            "unit": "dimensionless"
+          },
+          {
+            "id": "rust",
+            "labelKey": "validation.datum.rust",
+            "value": 0.443,
+            "range": null,
+            "ci95": [0.428,0.455],
+            "count": null,
+            "qualifier": null,
+            "unit": "dimensionless"
+          }
+        ],
+        "real": [
+          {
+            "id": "range",
+            "labelKey": "validation.datum.range",
+            "value": null,
+            "range": [0.73,0.81],
+            "ci95": null,
+            "count": null,
+            "qualifier": null,
+            "unit": "dimensionless"
+          },
+          {
+            "id": "pooled",
+            "labelKey": "validation.datum.pooled",
+            "value": 0.761,
+            "range": null,
+            "ci95": null,
+            "count": null,
+            "qualifier": null,
+            "unit": "dimensionless"
+          }
+        ]
+      },
+      {
+        "id": "beta_10s",
+        "labelKey": "validation.realVsModel.beta_10s.label",
+        "model": [
+          {
+            "id": "prototype",
+            "labelKey": "validation.datum.prototype",
+            "value": 0.84,
+            "range": null,
+            "ci95": null,
+            "count": null,
+            "qualifier": null,
+            "unit": "dimensionless"
+          },
+          {"id":"rust","labelKey":"validation.datum.rust","value":0.842,"range":null,"ci95":null,"count":null,"qualifier":null,"unit":"dimensionless"}
+        ],
+        "real": [
+          {
+            "id": "value",
+            "labelKey": "validation.datum.value",
+            "value": 0.918,
+            "range": null,
+            "ci95": null,
+            "count": null,
+            "qualifier": null,
+            "unit": "dimensionless"
+          }
+        ]
+      },
+      {
+        "id": "beta_60s",
+        "labelKey": "validation.realVsModel.beta_60s.label",
+        "model": [
+          {
+            "id": "prototype",
+            "labelKey": "validation.datum.prototype",
+            "value": 0.947,
+            "range": null,
+            "ci95": null,
+            "count": null,
+            "qualifier": null,
+            "unit": "dimensionless"
+          },
+          {"id":"rust","labelKey":"validation.datum.rust","value":0.952,"range":null,"ci95":null,"count":null,"qualifier":null,"unit":"dimensionless"}
+        ],
+        "real": [
+          {
+            "id": "value",
+            "labelKey": "validation.datum.value",
+            "value": 0.976,
+            "range": null,
+            "ci95": null,
+            "count": null,
+            "qualifier": null,
+            "unit": "dimensionless"
+          }
+        ]
+      },
+      {
+        "id": "jump_cover_50",
+        "labelKey": "validation.realVsModel.jump_cover_50.label",
+        "model": [{"id":"value","labelKey":"validation.datum.value","value":390,"range":null,"ci95":null,"count":null,"qualifier":"approx","unit":"ms"}],
+        "real": [{"id":"value","labelKey":"validation.datum.value","value":100,"range":null,"ci95":null,"count":null,"qualifier":"lt","unit":"ms"}]
+      },
+      {
+        "id": "jump_cover_77",
+        "labelKey": "validation.realVsModel.jump_cover_77.label",
+        "model": [{"id":"value","labelKey":"validation.datum.value","value":740,"range":null,"ci95":null,"count":null,"qualifier":null,"unit":"ms"}],
+        "real": [{"id":"value","labelKey":"validation.datum.value","value":150,"range":null,"ci95":null,"count":null,"qualifier":"approx","unit":"ms"}]
+      },
+      {
+        "id": "impact_battery",
+        "labelKey": "validation.realVsModel.impact_battery.label",
+        "model": [
+          {
+            "id": "within_band",
+            "labelKey": "validation.datum.within_band",
+            "value": null,
+            "range": null,
+            "ci95": null,
+            "count": {"count":3,"total":7},
+            "qualifier": null,
+            "unit": "count"
+          }
+        ],
+        "real": []
+      },
+      {
+        "id": "taker_cost",
+        "labelKey": "validation.realVsModel.taker_cost.label",
+        "model": [
+          {
+            "id": "median_range",
+            "labelKey": "validation.datum.median_range",
+            "value": null,
+            "range": [0.011,0.029],
+            "ci95": null,
+            "count": null,
+            "qualifier": null,
+            "unit": "bp"
+          }
+        ],
+        "real": [
+          {
+            "id": "median_range",
+            "labelKey": "validation.datum.median_range",
+            "value": null,
+            "range": [0.123,0.207],
+            "ci95": null,
+            "count": null,
+            "qualifier": null,
+            "unit": "bp"
+          },
+          {"id":"ratio","labelKey":"validation.datum.ratio","value":null,"range":[6,11],"ci95":null,"count":null,"qualifier":"approx","unit":"times"}
+        ]
+      },
+      {
+        "id": "book_beyond_best",
+        "labelKey": "validation.realVsModel.book_beyond_best.label",
+        "model": [
+          {
+            "id": "empty_beyond",
+            "labelKey": "validation.datum.empty_beyond",
+            "value": null,
+            "range": [0.5,1],
+            "ci95": null,
+            "count": null,
+            "qualifier": "approx",
+            "unit": "bp"
+          },
+          {
+            "id": "sweep_fill",
+            "labelKey": "validation.datum.sweep_fill",
+            "value": null,
+            "range": [0.46,0.47],
+            "ci95": null,
+            "count": null,
+            "qualifier": "approx",
+            "unit": "usd_million"
+          }
+        ],
+        "real": [
+          {
+            "id": "within_1bp",
+            "labelKey": "validation.datum.within_1bp",
+            "value": 0.53,
+            "range": null,
+            "ci95": null,
+            "count": null,
+            "qualifier": null,
+            "unit": "usd_million"
+          },
+          {
+            "id": "within_5bp",
+            "labelKey": "validation.datum.within_5bp",
+            "value": 3.4,
+            "range": null,
+            "ci95": null,
+            "count": null,
+            "qualifier": null,
+            "unit": "usd_million"
+          },
+          {
+            "id": "within_100bp",
+            "labelKey": "validation.datum.within_100bp",
+            "value": 22,
+            "range": null,
+            "ci95": null,
+            "count": null,
+            "qualifier": null,
+            "unit": "usd_million"
+          }
+        ]
+      },
+      {
+        "id": "depth_thinness",
+        "labelKey": "validation.realVsModel.depth_thinness.label",
+        "model": [
+          {"id":"at_5bp","labelKey":"validation.datum.at_5bp","value":8,"range":null,"ci95":null,"count":null,"qualifier":"approx","unit":"times"},
+          {"id":"at_10bp","labelKey":"validation.datum.at_10bp","value":16,"range":null,"ci95":null,"count":null,"qualifier":"approx","unit":"times"}
+        ],
+        "real": []
+      },
+      {
+        "id": "hf_battery",
+        "labelKey": "validation.realVsModel.hf_battery.label",
+        "model": [
+          {
+            "id": "within_band",
+            "labelKey": "validation.datum.within_band",
+            "value": null,
+            "range": null,
+            "ci95": null,
+            "count": {"count":15,"total":21},
+            "qualifier": null,
+            "unit": "count"
+          }
+        ],
+        "real": [{"id":"real_days","labelKey":"validation.datum.real_days","value":20,"range":null,"ci95":null,"count":null,"qualifier":null,"unit":"count"}]
+      },
+      {
+        "id": "adverse_selection",
+        "labelKey": "validation.realVsModel.adverse_selection.label",
+        "model": [
+          {
+            "id": "within_band",
+            "labelKey": "validation.datum.within_band",
+            "value": null,
+            "range": null,
+            "ci95": null,
+            "count": {"count":4,"total":4},
+            "qualifier": null,
+            "unit": "count"
+          },
+          {"id":"back_1s","labelKey":"validation.datum.back_1s","value":0.699,"range":null,"ci95":null,"count":null,"qualifier":null,"unit":"bp"},
+          {"id":"back_5s","labelKey":"validation.datum.back_5s","value":0.983,"range":null,"ci95":null,"count":null,"qualifier":null,"unit":"bp"},
+          {"id":"back_10s","labelKey":"validation.datum.back_10s","value":1.11,"range":null,"ci95":null,"count":null,"qualifier":null,"unit":"bp"},
+          {"id":"front_5s","labelKey":"validation.datum.front_5s","value":0.036,"range":null,"ci95":null,"count":null,"qualifier":null,"unit":"bp"}
+        ],
+        "real": [
+          {"id":"back_1s","labelKey":"validation.datum.back_1s","value":0.756,"range":null,"ci95":null,"count":null,"qualifier":null,"unit":"bp"},
+          {"id":"back_5s","labelKey":"validation.datum.back_5s","value":1.059,"range":null,"ci95":null,"count":null,"qualifier":null,"unit":"bp"},
+          {"id":"back_10s","labelKey":"validation.datum.back_10s","value":1.226,"range":null,"ci95":null,"count":null,"qualifier":null,"unit":"bp"},
+          {"id":"front_5s","labelKey":"validation.datum.front_5s","value":0.091,"range":null,"ci95":null,"count":null,"qualifier":null,"unit":"bp"}
+        ]
+      }
+    ],
+    "takerCostRatioByBucket": [
+      {"bucketUsd":[500,3000],"ratio":11},
+      {"bucketUsd":[3000,10000],"ratio":7.6},
+      {"bucketUsd":[10000,30000],"ratio":5.9},
+      {"bucketUsd":[30000,100000],"ratio":7.4}
+    ],
+    "notesKey": "validation.realVsModel.notes"
+  },
+  "passThrough": {
+    "source": [
+      {
+        "file": "scripts/figures/data/passthrough.csv",
+        "kind": "csv",
+        "heading": null,
+        "table": null,
+        "jsonPath": null,
+        "note": "the real series is the one of docs/MODEL-CARD.md, section 3.4"
+      }
+    ],
+    "unit": "dimensionless",
+    "modelSeriesKey": "validation.passThrough.modelSeries",
+    "realSeriesKey": "validation.passThrough.realSeries",
+    "readingKey": "validation.passThrough.reading",
+    "rows": [
+      {"horizonS":1,"model":{"value":0.443,"ci95":[0.428,0.455]},"real":{"value":0.761,"ci95":null}},
+      {"horizonS":10,"model":{"value":0.842,"ci95":null},"real":{"value":0.918,"ci95":null}},
+      {"horizonS":60,"model":{"value":0.952,"ci95":null},"real":{"value":0.976,"ci95":null}}
+    ]
+  },
+  "strategyControl": {
+    "source": [
+      {
+        "file": "docs/MODEL-CARD.md",
+        "kind": "markdown-text",
+        "heading": "3.5 Strategy control (3 simple strategies, 4 windows)",
+        "table": null,
+        "jsonPath": null,
+        "note": null
+      }
+    ],
+    "strategies": 3,
+    "windows": 4,
+    "rankingMatchesReal": {"count":4,"total":4},
+    "orderByNetUsdt": ["momentum","lead_lag","maker"],
+    "orderByGrossBp": ["lead_lag","momentum","maker"],
+    "earlierModel": {"criteriaWithinBand":{"count":16,"total":21},"rankingMatchesReal":{"count":8,"total":8}},
+    "unit": "bp",
+    "rows": [
+      {
+        "id": "lead_lag",
+        "nameKey": "validation.strategyControl.lead_lag.name",
+        "pnlBp": {"sim":0.833,"real":0.308},
+        "simOverReal": 2.7,
+        "hitRate": {"sim":0.82,"real":0.61}
+      },
+      {"id":"momentum","nameKey":"validation.strategyControl.momentum.name","pnlBp":{"sim":0.137,"real":0.06},"simOverReal":2.3,"hitRate":null},
+      {
+        "id": "maker",
+        "nameKey": "validation.strategyControl.maker.name",
+        "pnlBp": {"sim":-1.284,"real":-1.41},
+        "simOverReal": null,
+        "hitRate": {"sim":0.27,"real":0.03}
+      }
+    ],
+    "readingKey": "validation.strategyControl.reading",
+    "caveatKey": "validation.strategyControl.caveat"
+  },
+  "claims": {
+    "source": [
+      {
+        "file": "docs/VALIDATION-v1.0-6H.md",
+        "kind": "markdown-table",
+        "heading": "2. Pre-registered claims (OOS)",
+        "table": "Claim of the 1.0 card | Judgement | Margin",
+        "jsonPath": null,
+        "note": null
+      }
+    ],
+    "segment": "oos",
+    "criteria": "v1",
+    "preRegistered": true,
+    "rows": [
+      {
+        "id": "A1",
+        "inDomainRule": true,
+        "judgement": "not_confirmed",
+        "claimKey": "validation.claims.A1.claim",
+        "marginKey": "validation.claims.A1.margin",
+        "headline": [
+          {
+            "id": "acf1_r10s_out",
+            "labelKey": "validation.claims.metric.acf1_r10s_out",
+            "value": null,
+            "range": null,
+            "ci95": null,
+            "count": {"count":22,"total":83},
+            "qualifier": null,
+            "unit": "windows"
+          },
+          {
+            "id": "spread_median_real_out",
+            "labelKey": "validation.claims.metric.spread_median_real_out",
+            "value": null,
+            "range": null,
+            "ci95": null,
+            "count": {"count":80,"total":83},
+            "qualifier": null,
+            "unit": "windows"
+          }
+        ]
+      },
+      {
+        "id": "A2",
+        "inDomainRule": true,
+        "judgement": "confirmed_partial",
+        "claimKey": "validation.claims.A2.claim",
+        "marginKey": "validation.claims.A2.margin",
+        "headline": [
+          {
+            "id": "windows_checked",
+            "labelKey": "validation.claims.metric.windows_checked",
+            "value": 180,
+            "range": null,
+            "ci95": null,
+            "count": null,
+            "qualifier": null,
+            "unit": "windows"
+          },
+          {
+            "id": "post_only_predicted_above_limit",
+            "labelKey": "validation.claims.metric.post_only_predicted_above_limit",
+            "value": 11,
+            "range": null,
+            "ci95": null,
+            "count": null,
+            "qualifier": null,
+            "unit": "percent"
+          }
+        ]
+      },
+      {
+        "id": "A3",
+        "inDomainRule": false,
+        "judgement": "not_evaluable",
+        "claimKey": "validation.claims.A3.claim",
+        "marginKey": "validation.claims.A3.margin",
+        "headline": [
+          {
+            "id": "post_only_loglog_slope",
+            "labelKey": "validation.claims.metric.post_only_loglog_slope",
+            "value": 1.69,
+            "range": null,
+            "ci95": null,
+            "count": null,
+            "qualifier": null,
+            "unit": "dimensionless"
+          }
+        ]
+      },
+      {
+        "id": "A4",
+        "inDomainRule": true,
+        "judgement": "not_confirmed_marginal",
+        "claimKey": "validation.claims.A4.claim",
+        "marginKey": "validation.claims.A4.margin",
+        "headline": [
+          {
+            "id": "tracking_ratio",
+            "labelKey": "validation.claims.metric.tracking_ratio",
+            "value": 1.67,
+            "range": null,
+            "ci95": null,
+            "count": null,
+            "qualifier": null,
+            "unit": "times"
+          },
+          {
+            "id": "tracking_ratio_limit",
+            "labelKey": "validation.claims.metric.tracking_ratio_limit",
+            "value": 1.5,
+            "range": null,
+            "ci95": null,
+            "count": null,
+            "qualifier": "le",
+            "unit": "times"
+          },
+          {
+            "id": "tracking_t_oos",
+            "labelKey": "validation.claims.metric.tracking_t_oos",
+            "value": 0.203,
+            "range": null,
+            "ci95": null,
+            "count": null,
+            "qualifier": null,
+            "unit": "bp"
+          },
+          {
+            "id": "tracking_t_official",
+            "labelKey": "validation.claims.metric.tracking_t_official",
+            "value": 0.193,
+            "range": null,
+            "ci95": null,
+            "count": null,
+            "qualifier": null,
+            "unit": "bp"
+          }
+        ]
+      },
+      {
+        "id": "A5",
+        "inDomainRule": false,
+        "judgement": "confirmed",
+        "claimKey": "validation.claims.A5.claim",
+        "marginKey": "validation.claims.A5.margin",
+        "headline": [
+          {
+            "id": "beta_1s_sim",
+            "labelKey": "validation.claims.metric.beta_1s_sim",
+            "value": 0.447,
+            "range": null,
+            "ci95": null,
+            "count": null,
+            "qualifier": null,
+            "unit": "dimensionless"
+          },
+          {
+            "id": "beta_1s_real",
+            "labelKey": "validation.claims.metric.beta_1s_real",
+            "value": 0.728,
+            "range": null,
+            "ci95": null,
+            "count": null,
+            "qualifier": null,
+            "unit": "dimensionless"
+          }
+        ]
+      },
+      {
+        "id": "A6",
+        "inDomainRule": false,
+        "judgement": "confirmed",
+        "claimKey": "validation.claims.A6.claim",
+        "marginKey": "validation.claims.A6.margin",
+        "headline": [
+          {
+            "id": "depth_thin_5bp",
+            "labelKey": "validation.claims.metric.depth_thin_5bp",
+            "value": 7.7,
+            "range": null,
+            "ci95": null,
+            "count": null,
+            "qualifier": null,
+            "unit": "times"
+          },
+          {
+            "id": "depth_thin_10bp",
+            "labelKey": "validation.claims.metric.depth_thin_10bp",
+            "value": 15.1,
+            "range": null,
+            "ci95": null,
+            "count": null,
+            "qualifier": null,
+            "unit": "times"
+          }
+        ]
+      },
+      {
+        "id": "A7",
+        "inDomainRule": false,
+        "judgement": "confirmed",
+        "claimKey": "validation.claims.A7.claim",
+        "marginKey": "validation.claims.A7.margin",
+        "headline": [
+          {
+            "id": "windows_cohesive",
+            "labelKey": "validation.claims.metric.windows_cohesive",
+            "value": null,
+            "range": null,
+            "ci95": null,
+            "count": {"count":83,"total":83},
+            "qualifier": null,
+            "unit": "windows"
+          },
+          {
+            "id": "f0_2_floor",
+            "labelKey": "validation.claims.metric.f0_2_floor",
+            "value": 100,
+            "range": null,
+            "ci95": null,
+            "count": null,
+            "qualifier": "ge",
+            "unit": "ticks"
+          },
+          {
+            "id": "f0_2_minimum",
+            "labelKey": "validation.claims.metric.f0_2_minimum",
+            "value": 222,
+            "range": null,
+            "ci95": null,
+            "count": null,
+            "qualifier": null,
+            "unit": "ticks"
+          }
+        ]
+      },
+      {
+        "id": "A8",
+        "inDomainRule": true,
+        "judgement": "confirmed_at_threshold",
+        "claimKey": "validation.claims.A8.claim",
+        "marginKey": "validation.claims.A8.margin",
+        "headline": [
+          {
+            "id": "windows_within",
+            "labelKey": "validation.claims.metric.windows_within",
+            "value": null,
+            "range": null,
+            "ci95": null,
+            "count": {"count":79,"total":83},
+            "qualifier": null,
+            "unit": "windows"
+          },
+          {
+            "id": "fraction_within",
+            "labelKey": "validation.claims.metric.fraction_within",
+            "value": 0.952,
+            "range": null,
+            "ci95": null,
+            "count": null,
+            "qualifier": null,
+            "unit": "fraction"
+          },
+          {
+            "id": "fraction_required",
+            "labelKey": "validation.claims.metric.fraction_required",
+            "value": 0.95,
+            "range": null,
+            "ci95": null,
+            "count": null,
+            "qualifier": "ge",
+            "unit": "fraction"
+          },
+          {
+            "id": "mid_v_threshold",
+            "labelKey": "validation.claims.metric.mid_v_threshold",
+            "value": 1.2,
+            "range": null,
+            "ci95": null,
+            "count": null,
+            "qualifier": "le",
+            "unit": "bp"
+          },
+          {
+            "id": "mid_v_hard_limit",
+            "labelKey": "validation.claims.metric.mid_v_hard_limit",
+            "value": 5,
+            "range": null,
+            "ci95": null,
+            "count": null,
+            "qualifier": null,
+            "unit": "bp"
+          },
+          {
+            "id": "mid_v_maximum",
+            "labelKey": "validation.claims.metric.mid_v_maximum",
+            "value": 1.63,
+            "range": null,
+            "ci95": null,
+            "count": null,
+            "qualifier": null,
+            "unit": "bp"
+          },
+          {
+            "id": "windows_within_without_7nov",
+            "labelKey": "validation.claims.metric.windows_within_without_7nov",
+            "value": null,
+            "range": null,
+            "ci95": null,
+            "count": {"count":75,"total":79},
+            "qualifier": null,
+            "unit": "windows"
+          },
+          {
+            "id": "fraction_within_without_7nov",
+            "labelKey": "validation.claims.metric.fraction_within_without_7nov",
+            "value": 0.949,
+            "range": null,
+            "ci95": null,
+            "count": null,
+            "qualifier": null,
+            "unit": "fraction"
+          }
+        ]
+      },
+      {
+        "id": "domain",
+        "inDomainRule": true,
+        "judgement": "not_confirmed",
+        "claimKey": "validation.claims.domain.claim",
+        "marginKey": "validation.claims.domain.margin",
+        "headline": []
+      }
+    ],
+    "judgementLabelKeys": {
+      "not_confirmed": "common.judgement.not_confirmed",
+      "not_confirmed_marginal": "common.judgement.not_confirmed_marginal",
+      "confirmed": "common.judgement.confirmed",
+      "confirmed_partial": "common.judgement.confirmed_partial",
+      "confirmed_at_threshold": "common.judgement.confirmed_at_threshold",
+      "not_evaluable": "common.judgement.not_evaluable"
+    },
+    "bootstrapProbability": {"A4":0.19,"A8":0.61,"A1":0,"A1CountingSpreadMedianWithinBand":0.87},
+    "bootstrapNoteKey": "validation.claims.bootstrapNote"
+  },
+  "judgementsBySegment": {
+    "source": [
+      {
+        "file": "docs/COMPARISON-v1.0-v1.1.md",
+        "kind": "markdown-table",
+        "heading": "5. Six-hour windows, 21 September – 7 November (paired, pre-registered)",
+        "table": "Segment | A1 | A2 | A4 | A5 | A6 | A7 | A8 | domain",
+        "jsonPath": null,
+        "note": null
+      }
+    ],
+    "claims": ["A1","A2","A4","A5","A6","A7","A8","domain"],
+    "rows": [
+      {
+        "segment": "design",
+        "v10": {"A1":true,"A2":true,"A4":true,"A5":true,"A6":true,"A7":true,"A8":true,"domain":true},
+        "v11": {"A1":true,"A2":true,"A4":true,"A5":false,"A6":true,"A7":true,"A8":true,"domain":true}
+      },
+      {
+        "segment": "calibration",
+        "v10": {"A1":true,"A2":true,"A4":true,"A5":true,"A6":true,"A7":true,"A8":true,"domain":true},
+        "v11": {"A1":true,"A2":true,"A4":true,"A5":false,"A6":true,"A7":true,"A8":false,"domain":false}
+      },
+      {
+        "segment": "validation_used",
+        "v10": {"A1":false,"A2":true,"A4":true,"A5":true,"A6":true,"A7":true,"A8":false,"domain":false},
+        "v11": {"A1":false,"A2":true,"A4":true,"A5":false,"A6":true,"A7":true,"A8":false,"domain":false}
+      },
+      {
+        "segment": "oos",
+        "v10": {"A1":false,"A2":true,"A4":false,"A5":true,"A6":true,"A7":true,"A8":true,"domain":false},
+        "v11": {"A1":false,"A2":true,"A4":true,"A5":false,"A6":true,"A7":true,"A8":false,"domain":false}
+      },
+      {
+        "segment": "official_windows_campaign_seed",
+        "v10": {"A1":true,"A2":true,"A4":true,"A5":true,"A6":true,"A7":true,"A8":false,"domain":false},
+        "v11": {"A1":true,"A2":true,"A4":true,"A5":false,"A6":true,"A7":true,"A8":true,"domain":true}
+      },
+      {
+        "segment": "all",
+        "v10": {"A1":false,"A2":true,"A4":true,"A5":true,"A6":true,"A7":true,"A8":true,"domain":false},
+        "v11": {"A1":false,"A2":true,"A4":true,"A5":false,"A6":true,"A7":true,"A8":false,"domain":false}
+      }
+    ],
+    "noteKey": "validation.judgementsBySegment.note"
+  },
+  "segments": {
+    "source": [
+      {
+        "file": "docs/VALIDATION-v1.0-6H.md",
+        "kind": "markdown-table",
+        "heading": "3. Results by segment",
+        "table": "Segment | windows (days) | x_dev sim / real | real − sim | segment x_dev (of 20) | failing criteria (> 25 %)",
+        "jsonPath": null,
+        "note": null
+      },
+      {
+        "file": "docs/VALIDATION-v1.0-6H.md",
+        "kind": "markdown-table",
+        "heading": "3. Results by segment",
+        "table": "Segment | beta 1 s sim / real | beta 10 s sim / real | beta 60 s sim / real | depth real/sim at 1 / 5 / 10 bp | |mid − V| sim: median / max (bp) | ≤ 1.2 bp",
+        "jsonPath": null,
+        "note": null
+      },
+      {"file":"docs/VALIDATION-v1.0-6H.md","kind":"markdown-text","heading":"3. Results by segment","table":null,"jsonPath":null,"note":null}
+    ],
+    "measurableCriteria": 20,
+    "thresholdBp": 1.2,
+    "xDev": [
+      {
+        "segment": "design",
+        "period": {"from":"2026-09-21","to":"2026-09-28"},
+        "windows": 30,
+        "days": 8,
+        "xDevSim": 17.57,
+        "xDevReal": 19.13,
+        "realMinusSim": 1.57,
+        "segmentXDev": 18,
+        "failingCriteria": ["F0-1","sign_acf_10_100"]
+      },
+      {
+        "segment": "calibration",
+        "period": {"from":"2026-09-21","to":"2026-10-05"},
+        "windows": 58,
+        "days": 15,
+        "xDevSim": 17.26,
+        "xDevReal": 18.59,
+        "realMinusSim": 1.33,
+        "segmentXDev": 18,
+        "failingCriteria": ["F0-1","sign_acf_10_100"]
+      },
+      {
+        "segment": "validation_used",
+        "period": {"from":"2026-10-06","to":"2026-10-15"},
+        "windows": 39,
+        "days": 10,
+        "xDevSim": 16.28,
+        "xDevReal": 17.26,
+        "realMinusSim": 0.97,
+        "segmentXDev": 16,
+        "failingCriteria": ["F0-1","sign_acf_10_100","spread_median_bps","vol_60s_bps"]
+      },
+      {
+        "segment": "oos",
+        "period": {"from":"2026-10-16","to":"2026-11-07"},
+        "windows": 83,
+        "days": 22,
+        "xDevSim": 15.72,
+        "xDevReal": 16.9,
+        "realMinusSim": 1.18,
+        "segmentXDev": 16,
+        "failingCriteria": ["F0-1","acf1_r10s","sign_acf_10_100","spread_median_bps"]
+      },
+      {
+        "segment": "all",
+        "period": null,
+        "windows": 180,
+        "days": 47,
+        "xDevSim": 16.34,
+        "xDevReal": 17.52,
+        "realMinusSim": 1.18,
+        "segmentXDev": 17,
+        "failingCriteria": ["F0-1","sign_acf_10_100","spread_median_bps"]
+      }
+    ],
+    "detail": [
+      {
+        "segment": "design",
+        "beta1s": {"sim":0.447,"real":0.7},
+        "beta10s": {"sim":0.835,"real":0.898},
+        "beta60s": {"sim":0.953,"real":0.973},
+        "depthRealOverSim": {"at1bp":1.19,"at5bp":6.5,"at10bp":13.5},
+        "midVSimBp": {"median":0.62,"max":2.06},
+        "windowsWithinThreshold": {"count":29,"total":30}
+      },
+      {
+        "segment": "validation_used",
+        "beta1s": {"sim":0.434,"real":0.687},
+        "beta10s": {"sim":0.836,"real":0.895},
+        "beta60s": {"sim":0.95,"real":0.97},
+        "depthRealOverSim": {"at1bp":1.45,"at5bp":7.8,"at10bp":16.3},
+        "midVSimBp": {"median":0.63,"max":2.39},
+        "windowsWithinThreshold": {"count":37,"total":39}
+      },
+      {
+        "segment": "oos",
+        "beta1s": {"sim":0.447,"real":0.728},
+        "beta10s": {"sim":0.835,"real":0.916},
+        "beta60s": {"sim":0.956,"real":0.979},
+        "depthRealOverSim": {"at1bp":1.52,"at5bp":7.7,"at10bp":15.1},
+        "midVSimBp": {"median":0.63,"max":1.63},
+        "windowsWithinThreshold": {"count":79,"total":83}
+      }
+    ],
+    "xDevDropDesignToOos": {"sim":-1.85,"real":-2.23},
+    "tracking": [
+      {"id":"corr_r10","unit":"dimensionless","design":0.031,"oos":0.037},
+      {"id":"mid_v_whole_window","unit":"bp","design":0.121,"oos":0.203},
+      {"id":"mid_v_600_1800s","unit":"bp","design":0.154,"oos":0.167}
+    ],
+    "midVLevelBp": {"simRange":[0.66,0.68],"realDesign":0.53,"realOos":0.47,"oosWindowsSimAboveReal":{"count":79,"total":83}},
+    "largestMidVBp": {"value":2.39,"windows":180},
+    "oosWindowsAboveThreshold": [
+      {"window":"2026-10-29T12Z","midVBp":1.39},
+      {"window":"2026-11-02T00Z","midVBp":1.2016},
+      {"window":"2026-11-02T12Z","midVBp":1.63},
+      {"window":"2026-11-05T18Z","midVBp":1.49}
+    ],
+    "seedSensitivity": {"window":"2026-09-21T12Z","campaignSeedBp":2.06,"originalSeedBp":0.77},
+    "readingKey": "validation.segments.reading",
+    "trackingKey": "validation.segments.tracking",
+    "stabilityKey": "validation.segments.stability"
+  },
+  "moments": {
+    "source": [
+      {"file":"scripts/figures/data/validation_z.csv","kind":"csv","heading":null,"table":null,"jsonPath":null,"note":null},
+      {
+        "file": "docs/CALIBRATION.md",
+        "kind": "markdown-text",
+        "heading": "8. Validation",
+        "table": null,
+        "jsonPath": null,
+        "note": "cited by the file as its origin"
+      }
+    ],
+    "unit": "z_sd",
+    "blocks": 37,
+    "period": {"from":"2026-10-06","to":"2026-10-15"},
+    "definitionKey": "validation.moments.definition",
+    "readingKey": "validation.moments.reading",
+    "rows": [
+      {"moment":"beta_1s","c99h1":-2.44,"thetaHat":-2.44},
+      {"moment":"beta_10s","c99h1":-0.66,"thetaHat":-0.23},
+      {"moment":"F0-1","c99h1":1.31,"thetaHat":1.99},
+      {"moment":"depth_1bp","c99h1":-2.11,"thetaHat":0.23},
+      {"moment":"depth_5bp","c99h1":-15.88,"thetaHat":-11.81},
+      {"moment":"depth_10bp","c99h1":-21.83,"thetaHat":-16.19},
+      {"moment":"sign_acf_10_100","c99h1":-2.74,"thetaHat":-3.41},
+      {"moment":"sign_acf_1","c99h1":-0.47,"thetaHat":-1.32},
+      {"moment":"acf1_r10s","c99h1":0.4,"thetaHat":0.15},
+      {"moment":"acf_abs_r10s_1_30","c99h1":0,"thetaHat":0.07},
+      {"moment":"vol_60s_bps","c99h1":-0.04,"thetaHat":-0.02},
+      {"moment":"spread_1tick_fraction","c99h1":0.93,"thetaHat":1.06},
+      {"moment":"mid_static_fraction_1s","c99h1":0.17,"thetaHat":-0.36},
+      {"moment":"F0-2","c99h1":0.9,"thetaHat":-1.34},
+      {"moment":"trades_per_hour","c99h1":0.11,"thetaHat":-0.51},
+      {"moment":"fills_per_event_mean","c99h1":-1.45,"thetaHat":-1.97},
+      {"moment":"duration_cv","c99h1":0.1,"thetaHat":0.35}
+    ]
+  },
+  "horizon": {
+    "source": [
+      {
+        "file": "docs/CALIBRATION.md",
+        "kind": "markdown-table",
+        "heading": "10. Long runs",
+        "table": "Run | Period | Seeds | Six-hour blocks with mean |mid − V| > 1.2 bp | Max mean |mid − V| (bp)",
+        "jsonPath": null,
+        "note": null
+      },
+      {"file":"docs/MODEL-CARD.md","kind":"markdown-text","heading":"3.3 Time horizon","table":null,"jsonPath":null,"note":null}
+    ],
+    "thresholdBp": 1.2,
+    "rows": [
+      {"run":"L1","model":"c99h1","start":"2026-10-14T00Z","hours":24,"seeds":3,"blocksDecoupled":{"count":0,"total":12},"maxMeanMidVBp":0.7},
+      {"run":"L1","model":"theta_hat","start":"2026-10-14T00Z","hours":24,"seeds":3,"blocksDecoupled":{"count":6,"total":12},"maxMeanMidVBp":12.3},
+      {"run":"L2","model":"c99h1","start":"2026-10-10T00Z","hours":96,"seeds":2,"blocksDecoupled":{"count":10,"total":32},"maxMeanMidVBp":70.5},
+      {"run":"L2","model":"theta_hat","start":"2026-10-10T00Z","hours":96,"seeds":2,"blocksDecoupled":{"count":11,"total":32},"maxMeanMidVBp":27.2},
+      {"run":"L3","model":"c99h1","start":"2026-10-02T00Z","hours":336,"seeds":1,"blocksDecoupled":{"count":25,"total":56},"maxMeanMidVBp":294.2}
+    ],
+    "l3": {"sustainedEpisodeBp":95,"finalDriftBp":[85,188,294]},
+    "readings": [
+      {"run":"L1","verdict":"stable","textKey":"validation.horizon.L1"},
+      {"run":"L2","verdict":"decouples","textKey":"validation.horizon.L2"},
+      {"run":"L3","verdict":"decouples","textKey":"validation.horizon.L3"}
+    ],
+    "readingKey": "validation.horizon.reading"
+  },
+  "thetaHat": {
+    "source": [
+      {
+        "file": "docs/CALIBRATION.md",
+        "kind": "markdown-table",
+        "heading": "11. Comparison with C99H1",
+        "table": "Aspect | C99H1 | θ̂ (not released) | Reading",
+        "jsonPath": null,
+        "note": null
+      },
+      {
+        "file": "docs/CALIBRATION.md",
+        "kind": "markdown-table",
+        "heading": "8. Validation",
+        "table": "Measure | Real / band | C99H1 | θ̂",
+        "jsonPath": null,
+        "note": "criteria count and new failures of the candidate"
+      },
+      {
+        "file": "docs/CALIBRATION.md",
+        "kind": "markdown-table",
+        "heading": "7. Results with uncertainty",
+        "table": "Parameter | C99H1 | θ̂ | 95 % interval",
+        "jsonPath": null,
+        "note": null
+      }
+    ],
+    "released": false,
+    "criteriaWithinBand": {"c99h1":{"count":18,"total":21},"thetaHat":{"count":15,"total":21}},
+    "thetaHatNewFailures": [
+      {"criterion":"F0-2","windowsOut":{"count":5,"total":8}},
+      {"criterion":"fills_per_event_mean","windowsOut":{"count":8,"total":8}},
+      {"criterion":"notional_median_usdt","windowsOut":{"count":8,"total":8}}
+    ],
+    "rows": [
+      {
+        "id": "j_calibration",
+        "labelKey": "validation.thetaHat.j_calibration.label",
+        "c99h1": [
+          {
+            "id": "value",
+            "labelKey": "validation.datum.value",
+            "value": 915.9,
+            "range": null,
+            "ci95": null,
+            "count": null,
+            "qualifier": null,
+            "unit": "dimensionless"
+          }
+        ],
+        "thetaHat": [
+          {
+            "id": "value",
+            "labelKey": "validation.datum.value",
+            "value": 581.8,
+            "range": null,
+            "ci95": null,
+            "count": null,
+            "qualifier": null,
+            "unit": "dimensionless"
+          }
+        ],
+        "reading": "better"
+      },
+      {
+        "id": "j_validation",
+        "labelKey": "validation.thetaHat.j_validation.label",
+        "c99h1": [{"id":"value","labelKey":"validation.datum.value","value":949,"range":null,"ci95":null,"count":null,"qualifier":null,"unit":"dimensionless"}],
+        "thetaHat": [
+          {"id":"value","labelKey":"validation.datum.value","value":618,"range":null,"ci95":null,"count":null,"qualifier":null,"unit":"dimensionless"},
+          {
+            "id": "delta",
+            "labelKey": "validation.datum.delta",
+            "value": -331,
+            "range": null,
+            "ci95": [-357,-302],
+            "count": null,
+            "qualifier": null,
+            "unit": "dimensionless"
+          }
+        ],
+        "reading": "better"
+      },
+      {
+        "id": "beta_1s_pooled",
+        "labelKey": "validation.thetaHat.beta_1s_pooled.label",
+        "c99h1": [
+          {
+            "id": "value",
+            "labelKey": "validation.datum.value",
+            "value": 0.443,
+            "range": null,
+            "ci95": [0.428,0.455],
+            "count": null,
+            "qualifier": null,
+            "unit": "dimensionless"
+          }
+        ],
+        "thetaHat": [
+          {
+            "id": "value",
+            "labelKey": "validation.datum.value",
+            "value": 0.48,
+            "range": null,
+            "ci95": [0.464,0.494],
+            "count": null,
+            "qualifier": null,
+            "unit": "dimensionless"
+          }
+        ],
+        "reading": "better"
+      },
+      {
+        "id": "beta_1s_z",
+        "labelKey": "validation.thetaHat.beta_1s_z.label",
+        "c99h1": [{"id":"value","labelKey":"validation.datum.value","value":-2.44,"range":null,"ci95":null,"count":null,"qualifier":null,"unit":"z_sd"}],
+        "thetaHat": [{"id":"value","labelKey":"validation.datum.value","value":-2.44,"range":null,"ci95":null,"count":null,"qualifier":null,"unit":"z_sd"}],
+        "reading": "same"
+      },
+      {
+        "id": "depth_z",
+        "labelKey": "validation.thetaHat.depth_z.label",
+        "c99h1": [
+          {"id":"at_1bp","labelKey":"validation.datum.at_1bp","value":-2.1,"range":null,"ci95":null,"count":null,"qualifier":null,"unit":"z_sd"},
+          {"id":"at_5bp","labelKey":"validation.datum.at_5bp","value":-15.9,"range":null,"ci95":null,"count":null,"qualifier":null,"unit":"z_sd"},
+          {"id":"at_10bp","labelKey":"validation.datum.at_10bp","value":-21.8,"range":null,"ci95":null,"count":null,"qualifier":null,"unit":"z_sd"}
+        ],
+        "thetaHat": [
+          {"id":"at_1bp","labelKey":"validation.datum.at_1bp","value":0.2,"range":null,"ci95":null,"count":null,"qualifier":null,"unit":"z_sd"},
+          {"id":"at_5bp","labelKey":"validation.datum.at_5bp","value":-11.8,"range":null,"ci95":null,"count":null,"qualifier":null,"unit":"z_sd"},
+          {"id":"at_10bp","labelKey":"validation.datum.at_10bp","value":-16.2,"range":null,"ci95":null,"count":null,"qualifier":null,"unit":"z_sd"}
+        ],
+        "reading": "mixed"
+      },
+      {
+        "id": "f0_1_z",
+        "labelKey": "validation.thetaHat.f0_1_z.label",
+        "c99h1": [{"id":"value","labelKey":"validation.datum.value","value":1.31,"range":null,"ci95":null,"count":null,"qualifier":null,"unit":"z_sd"}],
+        "thetaHat": [{"id":"value","labelKey":"validation.datum.value","value":1.99,"range":null,"ci95":null,"count":null,"qualifier":null,"unit":"z_sd"}],
+        "reading": "worse"
+      },
+      {
+        "id": "sign_acf_10_100_z",
+        "labelKey": "validation.thetaHat.sign_acf_10_100_z.label",
+        "c99h1": [{"id":"value","labelKey":"validation.datum.value","value":-2.74,"range":null,"ci95":null,"count":null,"qualifier":null,"unit":"z_sd"}],
+        "thetaHat": [{"id":"value","labelKey":"validation.datum.value","value":-3.41,"range":null,"ci95":null,"count":null,"qualifier":null,"unit":"z_sd"}],
+        "reading": "worse"
+      },
+      {
+        "id": "f0_2_z",
+        "labelKey": "validation.thetaHat.f0_2_z.label",
+        "c99h1": [{"id":"value","labelKey":"validation.datum.value","value":0.9,"range":null,"ci95":null,"count":null,"qualifier":null,"unit":"z_sd"}],
+        "thetaHat": [
+          {"id":"value","labelKey":"validation.datum.value","value":-1.34,"range":null,"ci95":null,"count":null,"qualifier":null,"unit":"z_sd"},
+          {
+            "id": "blocks_below_floor",
+            "labelKey": "validation.datum.blocks_below_floor",
+            "value": 5,
+            "range": null,
+            "ci95": null,
+            "count": null,
+            "qualifier": null,
+            "unit": "count"
+          }
+        ],
+        "reading": "worse"
+      },
+      {
+        "id": "criteria_within_band",
+        "labelKey": "validation.thetaHat.criteria_within_band.label",
+        "c99h1": [
+          {
+            "id": "within_band",
+            "labelKey": "validation.datum.within_band",
+            "value": null,
+            "range": null,
+            "ci95": null,
+            "count": {"count":18,"total":21},
+            "qualifier": null,
+            "unit": "count"
+          }
+        ],
+        "thetaHat": [
+          {
+            "id": "within_band",
+            "labelKey": "validation.datum.within_band",
+            "value": null,
+            "range": null,
+            "ci95": null,
+            "count": {"count":15,"total":21},
+            "qualifier": null,
+            "unit": "count"
+          }
+        ],
+        "reading": "worse"
+      },
+      {
+        "id": "post_only_max",
+        "labelKey": "validation.thetaHat.post_only_max.label",
+        "c99h1": [
+          {
+            "id": "value",
+            "labelKey": "validation.datum.value",
+            "value": 9.31,
+            "range": null,
+            "ci95": null,
+            "count": null,
+            "qualifier": null,
+            "unit": "dimensionless"
+          }
+        ],
+        "thetaHat": [
+          {
+            "id": "value",
+            "labelKey": "validation.datum.value",
+            "value": 6.46,
+            "range": null,
+            "ci95": null,
+            "count": null,
+            "qualifier": null,
+            "unit": "dimensionless"
+          }
+        ],
+        "reading": "better"
+      },
+      {
+        "id": "impact_points",
+        "labelKey": "validation.thetaHat.impact_points.label",
+        "c99h1": [
+          {
+            "id": "within_band",
+            "labelKey": "validation.datum.within_band",
+            "value": null,
+            "range": null,
+            "ci95": null,
+            "count": {"count":3,"total":7},
+            "qualifier": null,
+            "unit": "count"
+          }
+        ],
+        "thetaHat": [
+          {
+            "id": "within_band",
+            "labelKey": "validation.datum.within_band",
+            "value": null,
+            "range": null,
+            "ci95": null,
+            "count": {"count":3,"total":7},
+            "qualifier": null,
+            "unit": "count"
+          }
+        ],
+        "reading": "same"
+      },
+      {
+        "id": "quoter_gain",
+        "labelKey": "validation.thetaHat.quoter_gain.label",
+        "c99h1": [
+          {
+            "id": "gain_1s",
+            "labelKey": "validation.datum.gain_1s",
+            "value": 0.56,
+            "range": null,
+            "ci95": null,
+            "count": null,
+            "qualifier": null,
+            "unit": "dimensionless"
+          },
+          {
+            "id": "gain_60s",
+            "labelKey": "validation.datum.gain_60s",
+            "value": 0.965,
+            "range": null,
+            "ci95": null,
+            "count": null,
+            "qualifier": null,
+            "unit": "dimensionless"
+          },
+          {
+            "id": "mm_taker_volume",
+            "labelKey": "validation.datum.mm_taker_volume",
+            "value": 0,
+            "range": null,
+            "ci95": null,
+            "count": null,
+            "qualifier": null,
+            "unit": "btc"
+          }
+        ],
+        "thetaHat": [
+          {
+            "id": "gain_1s",
+            "labelKey": "validation.datum.gain_1s",
+            "value": 0.667,
+            "range": null,
+            "ci95": null,
+            "count": null,
+            "qualifier": null,
+            "unit": "dimensionless"
+          },
+          {
+            "id": "gain_60s",
+            "labelKey": "validation.datum.gain_60s",
+            "value": 0.982,
+            "range": null,
+            "ci95": null,
+            "count": null,
+            "qualifier": null,
+            "unit": "dimensionless"
+          },
+          {
+            "id": "mm_taker_volume",
+            "labelKey": "validation.datum.mm_taker_volume",
+            "value": 0,
+            "range": null,
+            "ci95": null,
+            "count": null,
+            "qualifier": null,
+            "unit": "btc"
+          }
+        ],
+        "reading": "same"
+      },
+      {
+        "id": "tracking_t",
+        "labelKey": "validation.thetaHat.tracking_t.label",
+        "c99h1": [{"id":"value","labelKey":"validation.datum.value","value":0.165,"range":null,"ci95":null,"count":null,"qualifier":null,"unit":"bp"}],
+        "thetaHat": [{"id":"value","labelKey":"validation.datum.value","value":0.367,"range":null,"ci95":null,"count":null,"qualifier":null,"unit":"bp"}],
+        "reading": "worse"
+      },
+      {
+        "id": "long_runs",
+        "labelKey": "validation.thetaHat.long_runs.label",
+        "c99h1": [
+          {
+            "id": "L1",
+            "labelKey": "validation.datum.L1",
+            "value": null,
+            "range": null,
+            "ci95": null,
+            "count": {"count":0,"total":12},
+            "qualifier": null,
+            "unit": "count"
+          },
+          {
+            "id": "L2",
+            "labelKey": "validation.datum.L2",
+            "value": null,
+            "range": null,
+            "ci95": null,
+            "count": {"count":10,"total":32},
+            "qualifier": null,
+            "unit": "count"
+          },
+          {
+            "id": "L3",
+            "labelKey": "validation.datum.L3",
+            "value": null,
+            "range": null,
+            "ci95": null,
+            "count": {"count":25,"total":56},
+            "qualifier": null,
+            "unit": "count"
+          }
+        ],
+        "thetaHat": [
+          {
+            "id": "L1",
+            "labelKey": "validation.datum.L1",
+            "value": null,
+            "range": null,
+            "ci95": null,
+            "count": {"count":6,"total":12},
+            "qualifier": null,
+            "unit": "count"
+          },
+          {
+            "id": "L2",
+            "labelKey": "validation.datum.L2",
+            "value": null,
+            "range": null,
+            "ci95": null,
+            "count": {"count":11,"total":32},
+            "qualifier": null,
+            "unit": "count"
+          }
+        ],
+        "reading": "same"
+      }
+    ],
+    "readingLabelKeys": {"better":"common.reading.better","worse":"common.reading.worse","same":"common.reading.same","mixed":"common.reading.mixed"},
+    "parameters": [
+      {"parameter":"deep_size","qualifier":"USDT, E1","c99h1":null,"thetaHat":1302,"onRangeBoundary":false,"boundary":null,"interval95":[752,2255]},
+      {
+        "parameter": "quote_notional",
+        "qualifier": "USDT",
+        "c99h1": 20000,
+        "thetaHat": 30000,
+        "onRangeBoundary": true,
+        "boundary": "range_limit",
+        "interval95": [27450,30000]
+      },
+      {
+        "parameter": "deep_lo_bps",
+        "qualifier": "E1",
+        "c99h1": null,
+        "thetaHat": 0.62,
+        "onRangeBoundary": true,
+        "boundary": "range_limit",
+        "interval95": [0.6,1.05]
+      },
+      {"parameter":"deep_width_bps","qualifier":"E1","c99h1":null,"thetaHat":17.1,"onRangeBoundary":false,"boundary":null,"interval95":[5.1,20]},
+      {"parameter":"zi_wake","qualifier":"1/s","c99h1":0.2,"thetaHat":0.153,"onRangeBoundary":false,"boundary":null,"interval95":[0.112,0.209]},
+      {"parameter":"snap_ticks","qualifier":null,"c99h1":300,"thetaHat":126,"onRangeBoundary":true,"boundary":"range_limit","interval95":[120,175]},
+      {"parameter":"rs_p_start","qualifier":null,"c99h1":0.04,"thetaHat":0.1,"onRangeBoundary":true,"boundary":"range_limit","interval95":[0.05,0.1]},
+      {
+        "parameter": "gain_fast",
+        "qualifier": null,
+        "c99h1": 0.77,
+        "thetaHat": 0.948,
+        "onRangeBoundary": true,
+        "boundary": "endogeneity_cap",
+        "interval95": [0.83,0.95]
+      },
+      {"parameter":"qj_wake_scale","qualifier":null,"c99h1":1,"thetaHat":0.636,"onRangeBoundary":false,"boundary":null,"interval95":[0.5,0.85]},
+      {"parameter":"D_ticks","qualifier":null,"c99h1":300,"thetaHat":402,"onRangeBoundary":false,"boundary":null,"interval95":[184,600]}
+    ],
+    "parametersOnBoundary": {"count":5,"rangeLimits":4,"endogeneityCap":["gain_fast"]},
+    "parametersNoteKey": "validation.thetaHat.parametersNote",
+    "readingKey": "validation.thetaHat.reading"
+  },
+  "criteriaV2": {
+    "source": [
+      {"file":"docs/CRITERIA-REVIEW.md","kind":"markdown-text","heading":"1. Audit","table":null,"jsonPath":null,"note":null},
+      {"file":"docs/CRITERIA-REVIEW.md","kind":"markdown-text","heading":"2. Criteria v2","table":null,"jsonPath":null,"note":null},
+      {
+        "file": "docs/CRITERIA-REVIEW.md",
+        "kind": "markdown-table",
+        "heading": "3. Post-hoc re-reading (not a validation)",
+        "table": "OOS 16 Oct – 7 Nov | 1.0, criteria v1 | 1.0, criteria v2 | 1.1, criteria v1 | 1.1, criteria v2",
+        "jsonPath": null,
+        "note": null
+      },
+      {
+        "file": "docs/CRITERIA-REVIEW.md",
+        "kind": "markdown-text",
+        "heading": "4. Sealed holdout of 8–30 November 2026 (pre-registered, pending)",
+        "table": null,
+        "jsonPath": null,
+        "note": null
+      }
+    ],
+    "postHoc": true,
+    "isValidation": false,
+    "warningKey": "validation.criteriaV2.warning",
+    "audit": {
+      "elements": 30,
+      "sound": 21,
+      "defectiveByConstruction": 7,
+      "defective": ["A1","A4","the domain rule","spread_median_bps","vol_60s_bps","trades_per_hour","sign_acf_10_100"],
+      "genuineModelFailures": 2,
+      "genuine": ["F0-1","acf1_r10s"],
+      "both": ["sign_acf_10_100","A4"],
+      "realMidVMaxBp": 0.86,
+      "readingKey": "validation.criteriaV2.audit"
+    },
+    "rules": [
+      {"id":"K1","textKey":"validation.criteriaV2.rule.K1"},
+      {"id":"K2","textKey":"validation.criteriaV2.rule.K2"},
+      {"id":"K3","textKey":"validation.criteriaV2.rule.K3"},
+      {"id":"K4","textKey":"validation.criteriaV2.rule.K4"},
+      {"id":"A4v2","textKey":"validation.criteriaV2.rule.A4v2"},
+      {"id":"unchanged","textKey":"validation.criteriaV2.rule.unchanged"},
+      {"id":"domain_v2","textKey":"validation.criteriaV2.rule.domain_v2"}
+    ],
+    "unchangedClaims": ["A2","A3","A5","A6","A7","A8"],
+    "segment": "oos",
+    "cells": [
+      {"claim":"A1","model":"1.0","criteria":"v1","holds":false,"value":null,"unit":null,"detailKey":"validation.criteriaV2.cell.10.v1.A1"},
+      {"claim":"A1","model":"1.0","criteria":"v2","holds":true,"value":null,"unit":null,"detailKey":"validation.criteriaV2.cell.10.v2.A1"},
+      {"claim":"A1","model":"1.1","criteria":"v1","holds":false,"value":null,"unit":null,"detailKey":"validation.criteriaV2.cell.11.v1.A1"},
+      {"claim":"A1","model":"1.1","criteria":"v2","holds":false,"value":null,"unit":null,"detailKey":"validation.criteriaV2.cell.11.v2.A1"},
+      {"claim":"A2","model":"1.0","criteria":"v1","holds":true,"value":null,"unit":null,"detailKey":null},
+      {"claim":"A2","model":"1.0","criteria":"v2","holds":true,"value":null,"unit":null,"detailKey":null},
+      {"claim":"A2","model":"1.1","criteria":"v1","holds":true,"value":null,"unit":null,"detailKey":null},
+      {"claim":"A2","model":"1.1","criteria":"v2","holds":true,"value":null,"unit":null,"detailKey":null},
+      {"claim":"A4","model":"1.0","criteria":"v1","holds":false,"value":1.67,"unit":"times","detailKey":"validation.criteriaV2.cell.10.v1.A4"},
+      {"claim":"A4","model":"1.0","criteria":"v2","holds":true,"value":1.39,"unit":"times","detailKey":"validation.criteriaV2.cell.10.v2.A4"},
+      {"claim":"A4","model":"1.1","criteria":"v1","holds":true,"value":1.22,"unit":"times","detailKey":"validation.criteriaV2.cell.11.v1.A4"},
+      {"claim":"A4","model":"1.1","criteria":"v2","holds":true,"value":null,"unit":null,"detailKey":null},
+      {"claim":"A8","model":"1.0","criteria":"v1","holds":true,"value":0.952,"unit":"fraction","detailKey":"validation.criteriaV2.cell.10.v1.A8"},
+      {"claim":"A8","model":"1.0","criteria":"v2","holds":true,"value":0.952,"unit":"fraction","detailKey":"validation.criteriaV2.cell.10.v2.A8"},
+      {"claim":"A8","model":"1.1","criteria":"v1","holds":false,"value":0.94,"unit":"fraction","detailKey":"validation.criteriaV2.cell.11.v1.A8"},
+      {"claim":"A8","model":"1.1","criteria":"v2","holds":false,"value":null,"unit":null,"detailKey":"validation.criteriaV2.cell.11.v2.A8"}
+    ],
+    "readings": [
+      {
+        "model": "1.0",
+        "criteria": "v1",
+        "marketConditionsHold": null,
+        "domainConfirmed": false,
+        "bootstrapProbability": null,
+        "textKey": "validation.criteriaV2.reading.10.v1"
+      },
+      {
+        "model": "1.0",
+        "criteria": "v2",
+        "marketConditionsHold": true,
+        "domainConfirmed": null,
+        "bootstrapProbability": 0.41,
+        "textKey": "validation.criteriaV2.reading.10.v2"
+      },
+      {
+        "model": "1.1",
+        "criteria": "v1",
+        "marketConditionsHold": null,
+        "domainConfirmed": false,
+        "bootstrapProbability": null,
+        "textKey": "validation.criteriaV2.reading.11.v1"
+      },
+      {
+        "model": "1.1",
+        "criteria": "v2",
+        "marketConditionsHold": false,
+        "domainConfirmed": null,
+        "bootstrapProbability": 0.02,
+        "textKey": "validation.criteriaV2.reading.11.v2"
+      }
+    ],
+    "readingKey": "validation.criteriaV2.reading",
+    "limitationsKey": "validation.criteriaV2.limitations",
+    "holdout": {
+      "state": "pending",
+      "period": {"from":"2026-11-08T00:00Z","toExclusive":"2026-12-01T00:00Z"},
+      "sixHourBlocks": 92,
+      "seedBase": 7700,
+      "minJudgedWindows": 60,
+      "minDays": 15,
+      "bandsFromWindows": 180,
+      "frozenCommit": "cdaf825",
+      "frozenAt": "2026-11-09T23:20Z",
+      "preregistrationSha256": "7cd5424796b1e89f6ccc73a5cc6f0af9accf72810d95875dbe8ab42aae43c4bb",
+      "notBefore": "2026-12-01T06:00Z",
+      "deadline": "2026-12-20",
+      "labelKeys": [
+        "validation.holdout.label.domain_validated",
+        "validation.holdout.label.conditions_validated_ranking_fails",
+        "validation.holdout.label.conditions_validated_ranking_not_evaluated",
+        "validation.holdout.label.not_validated",
+        "validation.holdout.label.inconclusive"
+      ],
+      "whatKey": "validation.holdout.what",
+      "rulesKey": "validation.holdout.rules"
+    }
+  },
+  "use": {
+    "source": [
+      {"file":"docs/MODEL-CARD.md","kind":"markdown-text","heading":"4. Use it for / do not use it for","table":null,"jsonPath":null,"note":null},
+      {"file":"docs/MODEL-CARD.md","kind":"markdown-text","heading":"In one sentence","table":null,"jsonPath":null,"note":null}
+    ],
+    "summaryKey": "validation.use.summary",
+    "useFor": [
+      {"id":"ranking","textKey":"validation.use.for.ranking"},
+      {"id":"mechanics","textKey":"validation.use.for.mechanics"},
+      {"id":"microstructure","textKey":"validation.use.for.microstructure"}
+    ],
+    "doNotUseFor": [
+      {"id":"absolute_pnl","textKey":"validation.use.notFor.absolute_pnl"},
+      {"id":"large_orders","textKey":"validation.use.notFor.large_orders"},
+      {"id":"fast_lead_lag","textKey":"validation.use.notFor.fast_lead_lag"},
+      {"id":"stress","textKey":"validation.use.notFor.stress"},
+      {"id":"permanent_impact","textKey":"validation.use.notFor.permanent_impact"},
+      {"id":"queue_or_depth","textKey":"validation.use.notFor.queue_or_depth"},
+      {"id":"multi_day","textKey":"validation.use.notFor.multi_day"},
+      {"id":"other_assets","textKey":"validation.use.notFor.other_assets"}
+    ]
+  }
+}

@@ -1,0 +1,2319 @@
+{
+  "common.env.R1.name": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "2.2 R1: ingenuo (spec §1.3)"
+  },
+  "common.env.R1.definition": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "2.2 R1: ingenuo (spec §1.3)"
+  },
+  "common.env.R2.name": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "2.3 R2: con costes modelados"
+  },
+  "common.env.R2.definition": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "2.3 R2: con costes modelados"
+  },
+  "common.env.R2lo.name": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "2.3 R2: con costes modelados"
+  },
+  "common.env.R2lo.definition": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "2.3 R2: con costes modelados"
+  },
+  "common.env.R2hi.name": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "2.3 R2: con costes modelados"
+  },
+  "common.env.R2hi.definition": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "2.3 R2: con costes modelados"
+  },
+  "common.env.R3.name": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "2.4 R3: simulación de agentes"
+  },
+  "common.env.R3.definition": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "2.4 R3: simulación de agentes"
+  },
+  "common.env.R3sh1.name": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "2.5 R3-sombra"
+  },
+  "common.env.R3sh1.definition": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "2.5 R3-sombra"
+  },
+  "common.env.R3sh2.name": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "2.5 R3-sombra"
+  },
+  "common.env.R3sh2.definition": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "2.5 R3-sombra"
+  },
+  "common.family.makers": {
+    "file": "docs/fase2/results/FIGURAS.md",
+    "heading": "Figuras y tablas del capítulo de cruce de rankings"
+  },
+  "common.family.takers": {
+    "file": "docs/fase2/results/FIGURAS.md",
+    "heading": "Figuras y tablas del capítulo de cruce de rankings"
+  },
+  "common.family.two_leg": {
+    "file": "docs/fase2/results/FIGURAS.md",
+    "heading": "Figuras y tablas del capítulo de cruce de rankings"
+  },
+  "common.family.anchors": {
+    "file": "docs/fase2/results/FIGURAS.md",
+    "heading": "Figuras y tablas del capítulo de cruce de rankings"
+  },
+  "common.fee.retail.name": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "2.1 Comunes"
+  },
+  "common.fee.retail.description": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "2.1 Comunes"
+  },
+  "common.fee.vip9.name": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "2.1 Comunes"
+  },
+  "common.fee.vip9.description": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "2.1 Comunes"
+  },
+  "common.fee.lp_rebate.name": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "2.1 Comunes",
+    "also": [
+      "docs/fase2/results/FIGURAS.md"
+    ]
+  },
+  "common.fee.lp_rebate.description": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "2.1 Comunes"
+  },
+  "common.fee.zero.name": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "2.1 Comunes",
+    "also": [
+      "docs/fase2/results/FIGURAS.md"
+    ]
+  },
+  "common.fee.zero.description": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "2.1 Comunes"
+  },
+  "common.judgement.confirmed": {
+    "file": "docs/VALIDATION-v1.0-6H.md",
+    "heading": "2. Pre-registered claims (OOS)"
+  },
+  "common.judgement.confirmed_at_threshold": {
+    "file": "docs/VALIDATION-v1.0-6H.md",
+    "heading": "2. Pre-registered claims (OOS)"
+  },
+  "common.judgement.confirmed_partial": {
+    "file": "docs/VALIDATION-v1.0-6H.md",
+    "heading": "2. Pre-registered claims (OOS)"
+  },
+  "common.judgement.not_confirmed": {
+    "file": "docs/VALIDATION-v1.0-6H.md",
+    "heading": "2. Pre-registered claims (OOS)"
+  },
+  "common.judgement.not_confirmed_marginal": {
+    "file": "docs/VALIDATION-v1.0-6H.md",
+    "heading": "2. Pre-registered claims (OOS)"
+  },
+  "common.judgement.not_evaluable": {
+    "file": "docs/VALIDATION-v1.0-6H.md",
+    "heading": "2. Pre-registered claims (OOS)"
+  },
+  "common.reading.better": {
+    "file": "docs/CALIBRATION.md",
+    "heading": "11. Comparison with C99H1"
+  },
+  "common.reading.worse": {
+    "file": "docs/CALIBRATION.md",
+    "heading": "11. Comparison with C99H1"
+  },
+  "common.reading.same": {
+    "file": "docs/CALIBRATION.md",
+    "heading": "11. Comparison with C99H1"
+  },
+  "common.reading.mixed": {
+    "file": "docs/CALIBRATION.md",
+    "heading": "11. Comparison with C99H1"
+  },
+  "common.verdict.confirmed": {
+    "file": null,
+    "heading": null
+  },
+  "common.verdict.not_confirmed": {
+    "file": null,
+    "heading": null
+  },
+  "common.verdict.holds": {
+    "file": null,
+    "heading": null
+  },
+  "common.verdict.does_not_hold": {
+    "file": null,
+    "heading": null
+  },
+  "common.verdict.mixed": {
+    "file": null,
+    "heading": null
+  },
+  "common.verdict.below_expected": {
+    "file": null,
+    "heading": null
+  },
+  "common.unit.dimensionless": {
+    "file": null,
+    "heading": null
+  },
+  "common.unit.fraction": {
+    "file": null,
+    "heading": null
+  },
+  "common.unit.percent": {
+    "file": null,
+    "heading": null
+  },
+  "common.unit.times": {
+    "file": null,
+    "heading": null
+  },
+  "common.unit.bp": {
+    "file": null,
+    "heading": null
+  },
+  "common.unit.bp_clip_window": {
+    "file": "docs/fase2/results/FIGURAS.md",
+    "heading": "Figuras y tablas del capítulo de cruce de rankings"
+  },
+  "common.unit.bp_per_trade": {
+    "file": null,
+    "heading": null
+  },
+  "common.unit.btc": {
+    "file": null,
+    "heading": null
+  },
+  "common.unit.usdt": {
+    "file": null,
+    "heading": null
+  },
+  "common.unit.usd_million": {
+    "file": null,
+    "heading": null
+  },
+  "common.unit.ticks": {
+    "file": null,
+    "heading": null
+  },
+  "common.unit.lots": {
+    "file": null,
+    "heading": null
+  },
+  "common.unit.ms": {
+    "file": null,
+    "heading": null
+  },
+  "common.unit.s": {
+    "file": null,
+    "heading": null
+  },
+  "common.unit.min": {
+    "file": null,
+    "heading": null
+  },
+  "common.unit.h": {
+    "file": null,
+    "heading": null
+  },
+  "common.unit.count": {
+    "file": null,
+    "heading": null
+  },
+  "common.unit.rank": {
+    "file": null,
+    "heading": null
+  },
+  "common.unit.places": {
+    "file": null,
+    "heading": null
+  },
+  "common.unit.windows": {
+    "file": null,
+    "heading": null
+  },
+  "common.unit.z_sd": {
+    "file": null,
+    "heading": null
+  },
+  "common.unit.log10_usdt": {
+    "file": null,
+    "heading": null
+  },
+  "common.unit.ln_usdt": {
+    "file": null,
+    "heading": null
+  },
+  "validation.claims.A1.claim": {
+    "file": "docs/VALIDATION-v1.0-6H.md",
+    "heading": "2. Pre-registered claims (OOS)"
+  },
+  "validation.claims.A1.margin": {
+    "file": "docs/VALIDATION-v1.0-6H.md",
+    "heading": "2. Pre-registered claims (OOS)"
+  },
+  "validation.claims.A2.claim": {
+    "file": "docs/VALIDATION-v1.0-6H.md",
+    "heading": "2. Pre-registered claims (OOS)"
+  },
+  "validation.claims.A2.margin": {
+    "file": "docs/VALIDATION-v1.0-6H.md",
+    "heading": "2. Pre-registered claims (OOS)"
+  },
+  "validation.claims.A3.claim": {
+    "file": "docs/VALIDATION-v1.0-6H.md",
+    "heading": "2. Pre-registered claims (OOS)"
+  },
+  "validation.claims.A3.margin": {
+    "file": "docs/VALIDATION-v1.0-6H.md",
+    "heading": "2. Pre-registered claims (OOS)"
+  },
+  "validation.claims.A4.claim": {
+    "file": "docs/VALIDATION-v1.0-6H.md",
+    "heading": "2. Pre-registered claims (OOS)",
+    "also": [
+      "docs/CRITERIA-REVIEW.md"
+    ]
+  },
+  "validation.claims.A4.margin": {
+    "file": "docs/VALIDATION-v1.0-6H.md",
+    "heading": "2. Pre-registered claims (OOS)"
+  },
+  "validation.claims.A5.claim": {
+    "file": "docs/VALIDATION-v1.0-6H.md",
+    "heading": "2. Pre-registered claims (OOS)"
+  },
+  "validation.claims.A5.margin": {
+    "file": "docs/VALIDATION-v1.0-6H.md",
+    "heading": "2. Pre-registered claims (OOS)"
+  },
+  "validation.claims.A6.claim": {
+    "file": "docs/VALIDATION-v1.0-6H.md",
+    "heading": "2. Pre-registered claims (OOS)"
+  },
+  "validation.claims.A6.margin": {
+    "file": "docs/VALIDATION-v1.0-6H.md",
+    "heading": "2. Pre-registered claims (OOS)"
+  },
+  "validation.claims.A7.claim": {
+    "file": "docs/VALIDATION-v1.0-6H.md",
+    "heading": "2. Pre-registered claims (OOS)"
+  },
+  "validation.claims.A7.margin": {
+    "file": "docs/VALIDATION-v1.0-6H.md",
+    "heading": "2. Pre-registered claims (OOS)"
+  },
+  "validation.claims.A8.claim": {
+    "file": "docs/VALIDATION-v1.0-6H.md",
+    "heading": "2. Pre-registered claims (OOS)",
+    "also": [
+      "docs/CRITERIA-REVIEW.md"
+    ]
+  },
+  "validation.claims.A8.margin": {
+    "file": "docs/VALIDATION-v1.0-6H.md",
+    "heading": "2. Pre-registered claims (OOS)"
+  },
+  "validation.claims.bootstrapNote": {
+    "file": "docs/VALIDATION-v1.0-6H.md",
+    "heading": "2. Pre-registered claims (OOS)"
+  },
+  "validation.claims.domain.claim": {
+    "file": "docs/VALIDATION-v1.0-6H.md",
+    "heading": "2. Pre-registered claims (OOS)"
+  },
+  "validation.claims.domain.margin": {
+    "file": "docs/VALIDATION-v1.0-6H.md",
+    "heading": "2. Pre-registered claims (OOS)"
+  },
+  "validation.claims.metric.acf1_r10s_out": {
+    "file": "docs/VALIDATION-v1.0-6H.md",
+    "heading": "2. Pre-registered claims (OOS)"
+  },
+  "validation.claims.metric.beta_1s_real": {
+    "file": "docs/VALIDATION-v1.0-6H.md",
+    "heading": "2. Pre-registered claims (OOS)"
+  },
+  "validation.claims.metric.beta_1s_sim": {
+    "file": "docs/VALIDATION-v1.0-6H.md",
+    "heading": "2. Pre-registered claims (OOS)"
+  },
+  "validation.claims.metric.depth_thin_10bp": {
+    "file": "docs/VALIDATION-v1.0-6H.md",
+    "heading": "2. Pre-registered claims (OOS)"
+  },
+  "validation.claims.metric.depth_thin_5bp": {
+    "file": "docs/VALIDATION-v1.0-6H.md",
+    "heading": "2. Pre-registered claims (OOS)"
+  },
+  "validation.claims.metric.f0_2_floor": {
+    "file": "docs/VALIDATION-v1.0-6H.md",
+    "heading": "2. Pre-registered claims (OOS)"
+  },
+  "validation.claims.metric.f0_2_minimum": {
+    "file": "docs/VALIDATION-v1.0-6H.md",
+    "heading": "2. Pre-registered claims (OOS)"
+  },
+  "validation.claims.metric.fraction_required": {
+    "file": "docs/VALIDATION-v1.0-6H.md",
+    "heading": "2. Pre-registered claims (OOS)"
+  },
+  "validation.claims.metric.fraction_within": {
+    "file": "docs/VALIDATION-v1.0-6H.md",
+    "heading": "2. Pre-registered claims (OOS)"
+  },
+  "validation.claims.metric.fraction_within_without_7nov": {
+    "file": "docs/VALIDATION-v1.0-6H.md",
+    "heading": "2. Pre-registered claims (OOS)"
+  },
+  "validation.claims.metric.mid_v_hard_limit": {
+    "file": "docs/VALIDATION-v1.0-6H.md",
+    "heading": "2. Pre-registered claims (OOS)"
+  },
+  "validation.claims.metric.mid_v_maximum": {
+    "file": "docs/VALIDATION-v1.0-6H.md",
+    "heading": "2. Pre-registered claims (OOS)"
+  },
+  "validation.claims.metric.mid_v_threshold": {
+    "file": "docs/VALIDATION-v1.0-6H.md",
+    "heading": "2. Pre-registered claims (OOS)"
+  },
+  "validation.claims.metric.post_only_loglog_slope": {
+    "file": "docs/VALIDATION-v1.0-6H.md",
+    "heading": "2. Pre-registered claims (OOS)"
+  },
+  "validation.claims.metric.post_only_predicted_above_limit": {
+    "file": "docs/VALIDATION-v1.0-6H.md",
+    "heading": "2. Pre-registered claims (OOS)"
+  },
+  "validation.claims.metric.spread_median_real_out": {
+    "file": "docs/VALIDATION-v1.0-6H.md",
+    "heading": "2. Pre-registered claims (OOS)"
+  },
+  "validation.claims.metric.tracking_ratio": {
+    "file": "docs/VALIDATION-v1.0-6H.md",
+    "heading": "2. Pre-registered claims (OOS)"
+  },
+  "validation.claims.metric.tracking_ratio_limit": {
+    "file": "docs/VALIDATION-v1.0-6H.md",
+    "heading": "2. Pre-registered claims (OOS)"
+  },
+  "validation.claims.metric.tracking_t_official": {
+    "file": "docs/VALIDATION-v1.0-6H.md",
+    "heading": "2. Pre-registered claims (OOS)"
+  },
+  "validation.claims.metric.tracking_t_oos": {
+    "file": "docs/VALIDATION-v1.0-6H.md",
+    "heading": "2. Pre-registered claims (OOS)"
+  },
+  "validation.claims.metric.windows_checked": {
+    "file": "docs/VALIDATION-v1.0-6H.md",
+    "heading": "2. Pre-registered claims (OOS)"
+  },
+  "validation.claims.metric.windows_cohesive": {
+    "file": "docs/VALIDATION-v1.0-6H.md",
+    "heading": "2. Pre-registered claims (OOS)"
+  },
+  "validation.claims.metric.windows_within": {
+    "file": "docs/VALIDATION-v1.0-6H.md",
+    "heading": "2. Pre-registered claims (OOS)"
+  },
+  "validation.claims.metric.windows_within_without_7nov": {
+    "file": "docs/VALIDATION-v1.0-6H.md",
+    "heading": "2. Pre-registered claims (OOS)"
+  },
+  "validation.criteria.F0-1.name": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "3.1 Stylised facts (six-hour windows)"
+  },
+  "validation.criteria.F0-1.note": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "3.1 Stylised facts (six-hour windows)",
+    "also": [
+      "docs/VALIDATION-v1.0-6H.md"
+    ]
+  },
+  "validation.criteria.acf1_r10s.name": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "3.1 Stylised facts (six-hour windows)"
+  },
+  "validation.criteria.acf1_r10s.note": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "3.1 Stylised facts (six-hour windows)",
+    "also": [
+      "docs/VALIDATION-v1.0-6H.md"
+    ]
+  },
+  "validation.criteria.engineEquivalence": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "3.1 Stylised facts (six-hour windows)"
+  },
+  "validation.criteria.reading": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "3.1 Stylised facts (six-hour windows)"
+  },
+  "validation.criteria.sign_acf_10_100.name": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "3.1 Stylised facts (six-hour windows)",
+    "also": [
+      "docs/VALIDATION-v1.0-6H.md"
+    ]
+  },
+  "validation.criteria.sign_acf_10_100.note": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "3.1 Stylised facts (six-hour windows)",
+    "also": [
+      "docs/VALIDATION-v1.0-6H.md"
+    ]
+  },
+  "validation.criteria.spread_1tick_fraction.name": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "3.1 Stylised facts (six-hour windows)"
+  },
+  "validation.criteria.spread_1tick_fraction.note": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "3.1 Stylised facts (six-hour windows)",
+    "also": [
+      "docs/VALIDATION-v1.0-6H.md"
+    ]
+  },
+  "validation.criteriaV2.audit": {
+    "file": "docs/CRITERIA-REVIEW.md",
+    "heading": "1. Audit"
+  },
+  "validation.criteriaV2.cell.10.v1.A1": {
+    "file": "docs/CRITERIA-REVIEW.md",
+    "heading": "3. Post-hoc re-reading (not a validation)"
+  },
+  "validation.criteriaV2.cell.10.v1.A4": {
+    "file": "docs/CRITERIA-REVIEW.md",
+    "heading": "3. Post-hoc re-reading (not a validation)"
+  },
+  "validation.criteriaV2.cell.10.v1.A8": {
+    "file": "docs/CRITERIA-REVIEW.md",
+    "heading": "3. Post-hoc re-reading (not a validation)"
+  },
+  "validation.criteriaV2.cell.10.v2.A1": {
+    "file": "docs/CRITERIA-REVIEW.md",
+    "heading": "3. Post-hoc re-reading (not a validation)"
+  },
+  "validation.criteriaV2.cell.10.v2.A4": {
+    "file": "docs/CRITERIA-REVIEW.md",
+    "heading": "3. Post-hoc re-reading (not a validation)"
+  },
+  "validation.criteriaV2.cell.10.v2.A8": {
+    "file": "docs/CRITERIA-REVIEW.md",
+    "heading": "3. Post-hoc re-reading (not a validation)"
+  },
+  "validation.criteriaV2.cell.11.v1.A1": {
+    "file": "docs/CRITERIA-REVIEW.md",
+    "heading": "3. Post-hoc re-reading (not a validation)"
+  },
+  "validation.criteriaV2.cell.11.v1.A4": {
+    "file": "docs/CRITERIA-REVIEW.md",
+    "heading": "3. Post-hoc re-reading (not a validation)"
+  },
+  "validation.criteriaV2.cell.11.v1.A8": {
+    "file": "docs/CRITERIA-REVIEW.md",
+    "heading": "3. Post-hoc re-reading (not a validation)"
+  },
+  "validation.criteriaV2.cell.11.v2.A1": {
+    "file": "docs/CRITERIA-REVIEW.md",
+    "heading": "3. Post-hoc re-reading (not a validation)"
+  },
+  "validation.criteriaV2.cell.11.v2.A8": {
+    "file": "docs/CRITERIA-REVIEW.md",
+    "heading": "3. Post-hoc re-reading (not a validation)"
+  },
+  "validation.criteriaV2.limitations": {
+    "file": "docs/CRITERIA-REVIEW.md",
+    "heading": "Limitations of this review"
+  },
+  "validation.criteriaV2.reading": {
+    "file": "docs/CRITERIA-REVIEW.md",
+    "heading": "3. Post-hoc re-reading (not a validation)"
+  },
+  "validation.criteriaV2.reading.10.v1": {
+    "file": "docs/CRITERIA-REVIEW.md",
+    "heading": "3. Post-hoc re-reading (not a validation)"
+  },
+  "validation.criteriaV2.reading.10.v2": {
+    "file": "docs/CRITERIA-REVIEW.md",
+    "heading": "3. Post-hoc re-reading (not a validation)"
+  },
+  "validation.criteriaV2.reading.11.v1": {
+    "file": "docs/CRITERIA-REVIEW.md",
+    "heading": "3. Post-hoc re-reading (not a validation)"
+  },
+  "validation.criteriaV2.reading.11.v2": {
+    "file": "docs/CRITERIA-REVIEW.md",
+    "heading": "3. Post-hoc re-reading (not a validation)"
+  },
+  "validation.criteriaV2.rule.A4v2": {
+    "file": "docs/CRITERIA-REVIEW.md",
+    "heading": "2. Criteria v2"
+  },
+  "validation.criteriaV2.rule.K1": {
+    "file": "docs/CRITERIA-REVIEW.md",
+    "heading": "2. Criteria v2"
+  },
+  "validation.criteriaV2.rule.K2": {
+    "file": "docs/CRITERIA-REVIEW.md",
+    "heading": "2. Criteria v2"
+  },
+  "validation.criteriaV2.rule.K3": {
+    "file": "docs/CRITERIA-REVIEW.md",
+    "heading": "2. Criteria v2"
+  },
+  "validation.criteriaV2.rule.K4": {
+    "file": "docs/CRITERIA-REVIEW.md",
+    "heading": "2. Criteria v2"
+  },
+  "validation.criteriaV2.rule.domain_v2": {
+    "file": "docs/CRITERIA-REVIEW.md",
+    "heading": "2. Criteria v2"
+  },
+  "validation.criteriaV2.rule.unchanged": {
+    "file": "docs/CRITERIA-REVIEW.md",
+    "heading": "2. Criteria v2"
+  },
+  "validation.criteriaV2.warning": {
+    "file": "docs/CRITERIA-REVIEW.md",
+    "heading": "Review of the validation criteria and the sealed holdout"
+  },
+  "validation.datum.L1": {
+    "file": "docs/CALIBRATION.md",
+    "heading": "10. Long runs"
+  },
+  "validation.datum.L2": {
+    "file": "docs/CALIBRATION.md",
+    "heading": "10. Long runs"
+  },
+  "validation.datum.L3": {
+    "file": "docs/CALIBRATION.md",
+    "heading": "10. Long runs"
+  },
+  "validation.datum.at_10bp": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "3.4 Frequencies, costs and impact",
+    "also": [
+      "docs/CALIBRATION.md"
+    ]
+  },
+  "validation.datum.at_1bp": {
+    "file": "docs/CALIBRATION.md",
+    "heading": "11. Comparison with C99H1"
+  },
+  "validation.datum.at_5bp": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "3.4 Frequencies, costs and impact",
+    "also": [
+      "docs/CALIBRATION.md"
+    ]
+  },
+  "validation.datum.back_10s": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "3.4 Frequencies, costs and impact"
+  },
+  "validation.datum.back_1s": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "3.4 Frequencies, costs and impact"
+  },
+  "validation.datum.back_5s": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "3.4 Frequencies, costs and impact"
+  },
+  "validation.datum.band": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "3.1 Stylised facts (six-hour windows)"
+  },
+  "validation.datum.band_ceiling": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "3.1 Stylised facts (six-hour windows)"
+  },
+  "validation.datum.blocks_below_floor": {
+    "file": "docs/CALIBRATION.md",
+    "heading": "11. Comparison with C99H1"
+  },
+  "validation.datum.delta": {
+    "file": "docs/CALIBRATION.md",
+    "heading": "11. Comparison with C99H1"
+  },
+  "validation.datum.empty_beyond": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "3.4 Frequencies, costs and impact"
+  },
+  "validation.datum.front_5s": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "3.4 Frequencies, costs and impact"
+  },
+  "validation.datum.gain_1s": {
+    "file": "docs/CALIBRATION.md",
+    "heading": "11. Comparison with C99H1"
+  },
+  "validation.datum.gain_60s": {
+    "file": "docs/CALIBRATION.md",
+    "heading": "11. Comparison with C99H1"
+  },
+  "validation.datum.headline": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "3.4 Frequencies, costs and impact"
+  },
+  "validation.datum.median_range": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "3.4 Frequencies, costs and impact"
+  },
+  "validation.datum.mm_taker_volume": {
+    "file": "docs/CALIBRATION.md",
+    "heading": "11. Comparison with C99H1"
+  },
+  "validation.datum.pooled": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "3.4 Frequencies, costs and impact"
+  },
+  "validation.datum.prototype": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "3.4 Frequencies, costs and impact"
+  },
+  "validation.datum.range": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "3.4 Frequencies, costs and impact"
+  },
+  "validation.datum.ratio": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "3.4 Frequencies, costs and impact"
+  },
+  "validation.datum.real": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "3.1 Stylised facts (six-hour windows)"
+  },
+  "validation.datum.real_days": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "3.4 Frequencies, costs and impact"
+  },
+  "validation.datum.rust": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "3.4 Frequencies, costs and impact"
+  },
+  "validation.datum.sim": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "3.1 Stylised facts (six-hour windows)"
+  },
+  "validation.datum.sweep_fill": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "3.4 Frequencies, costs and impact"
+  },
+  "validation.datum.value": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "3.4 Frequencies, costs and impact"
+  },
+  "validation.datum.within_100bp": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "3.4 Frequencies, costs and impact"
+  },
+  "validation.datum.within_1bp": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "3.4 Frequencies, costs and impact"
+  },
+  "validation.datum.within_5bp": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "3.4 Frequencies, costs and impact"
+  },
+  "validation.datum.within_band": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "3.4 Frequencies, costs and impact"
+  },
+  "validation.holdout.label.conditions_validated_ranking_fails": {
+    "file": "docs/CRITERIA-REVIEW.md",
+    "heading": "4. Sealed holdout of 8–30 November 2026 (pre-registered, pending)"
+  },
+  "validation.holdout.label.conditions_validated_ranking_not_evaluated": {
+    "file": "docs/CRITERIA-REVIEW.md",
+    "heading": "4. Sealed holdout of 8–30 November 2026 (pre-registered, pending)"
+  },
+  "validation.holdout.label.domain_validated": {
+    "file": "docs/CRITERIA-REVIEW.md",
+    "heading": "4. Sealed holdout of 8–30 November 2026 (pre-registered, pending)"
+  },
+  "validation.holdout.label.inconclusive": {
+    "file": "docs/CRITERIA-REVIEW.md",
+    "heading": "4. Sealed holdout of 8–30 November 2026 (pre-registered, pending)"
+  },
+  "validation.holdout.label.not_validated": {
+    "file": "docs/CRITERIA-REVIEW.md",
+    "heading": "4. Sealed holdout of 8–30 November 2026 (pre-registered, pending)"
+  },
+  "validation.holdout.rules": {
+    "file": "docs/CRITERIA-REVIEW.md",
+    "heading": "4. Sealed holdout of 8–30 November 2026 (pre-registered, pending)"
+  },
+  "validation.holdout.what": {
+    "file": "docs/CRITERIA-REVIEW.md",
+    "heading": "4. Sealed holdout of 8–30 November 2026 (pre-registered, pending)"
+  },
+  "validation.horizon.L1": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "3.3 Time horizon"
+  },
+  "validation.horizon.L2": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "3.3 Time horizon"
+  },
+  "validation.horizon.L3": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "3.3 Time horizon"
+  },
+  "validation.horizon.reading": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "3.3 Time horizon",
+    "also": [
+      "docs/CALIBRATION.md"
+    ]
+  },
+  "validation.judgementsBySegment.note": {
+    "file": "docs/COMPARISON-v1.0-v1.1.md",
+    "heading": "5. Six-hour windows, 21 September – 7 November (paired, pre-registered)"
+  },
+  "validation.moments.definition": {
+    "file": "docs/CALIBRATION.md",
+    "heading": "4. Moments, transformations and weighting"
+  },
+  "validation.moments.reading": {
+    "file": "docs/CALIBRATION.md",
+    "heading": "8. Validation"
+  },
+  "validation.passThrough.modelSeries": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "3.4 Frequencies, costs and impact"
+  },
+  "validation.passThrough.reading": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "3.4 Frequencies, costs and impact"
+  },
+  "validation.passThrough.realSeries": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "3.4 Frequencies, costs and impact"
+  },
+  "validation.postOnly.reading": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "3.2 Validity checks"
+  },
+  "validation.realVsModel.adverse_selection.label": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "3.4 Frequencies, costs and impact"
+  },
+  "validation.realVsModel.beta_10s.label": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "3.4 Frequencies, costs and impact"
+  },
+  "validation.realVsModel.beta_1s.label": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "3.4 Frequencies, costs and impact"
+  },
+  "validation.realVsModel.beta_60s.label": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "3.4 Frequencies, costs and impact"
+  },
+  "validation.realVsModel.book_beyond_best.label": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "3.4 Frequencies, costs and impact"
+  },
+  "validation.realVsModel.depth_thinness.label": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "3.4 Frequencies, costs and impact"
+  },
+  "validation.realVsModel.hf_battery.label": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "3.4 Frequencies, costs and impact"
+  },
+  "validation.realVsModel.impact_battery.label": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "3.4 Frequencies, costs and impact"
+  },
+  "validation.realVsModel.jump_cover_50.label": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "3.4 Frequencies, costs and impact"
+  },
+  "validation.realVsModel.jump_cover_77.label": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "3.4 Frequencies, costs and impact"
+  },
+  "validation.realVsModel.notes": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "3.4 Frequencies, costs and impact"
+  },
+  "validation.realVsModel.taker_cost.label": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "3.4 Frequencies, costs and impact"
+  },
+  "validation.segments.reading": {
+    "file": "docs/VALIDATION-v1.0-6H.md",
+    "heading": "3. Results by segment"
+  },
+  "validation.segments.stability": {
+    "file": "docs/VALIDATION-v1.0-6H.md",
+    "heading": "3. Results by segment"
+  },
+  "validation.segments.tracking": {
+    "file": "docs/VALIDATION-v1.0-6H.md",
+    "heading": "3. Results by segment"
+  },
+  "validation.status.detail": {
+    "file": "docs/VALIDATION-v1.0-6H.md",
+    "heading": "Six-hour validation of MarketLab 1.0 (BTCUSDT, 21 September – 7 November 2026)",
+    "also": [
+      "docs/MODEL-CARD.md"
+    ]
+  },
+  "validation.status.label": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "Model card: MarketLab 1.0 reference model (C99H1)"
+  },
+  "validation.status.oneSentence": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "In one sentence"
+  },
+  "validation.strategyControl.caveat": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "3.5 Strategy control (3 simple strategies, 4 windows)"
+  },
+  "validation.strategyControl.lead_lag.name": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "3.5 Strategy control (3 simple strategies, 4 windows)"
+  },
+  "validation.strategyControl.maker.name": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "3.5 Strategy control (3 simple strategies, 4 windows)"
+  },
+  "validation.strategyControl.momentum.name": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "3.5 Strategy control (3 simple strategies, 4 windows)"
+  },
+  "validation.strategyControl.reading": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "3.5 Strategy control (3 simple strategies, 4 windows)"
+  },
+  "validation.thetaHat.beta_1s_pooled.label": {
+    "file": "docs/CALIBRATION.md",
+    "heading": "11. Comparison with C99H1"
+  },
+  "validation.thetaHat.beta_1s_z.label": {
+    "file": "docs/CALIBRATION.md",
+    "heading": "11. Comparison with C99H1"
+  },
+  "validation.thetaHat.criteria_within_band.label": {
+    "file": "docs/CALIBRATION.md",
+    "heading": "11. Comparison with C99H1"
+  },
+  "validation.thetaHat.depth_z.label": {
+    "file": "docs/CALIBRATION.md",
+    "heading": "11. Comparison with C99H1"
+  },
+  "validation.thetaHat.f0_1_z.label": {
+    "file": "docs/CALIBRATION.md",
+    "heading": "11. Comparison with C99H1"
+  },
+  "validation.thetaHat.f0_2_z.label": {
+    "file": "docs/CALIBRATION.md",
+    "heading": "11. Comparison with C99H1"
+  },
+  "validation.thetaHat.impact_points.label": {
+    "file": "docs/CALIBRATION.md",
+    "heading": "11. Comparison with C99H1"
+  },
+  "validation.thetaHat.j_calibration.label": {
+    "file": "docs/CALIBRATION.md",
+    "heading": "11. Comparison with C99H1"
+  },
+  "validation.thetaHat.j_validation.label": {
+    "file": "docs/CALIBRATION.md",
+    "heading": "11. Comparison with C99H1"
+  },
+  "validation.thetaHat.long_runs.label": {
+    "file": "docs/CALIBRATION.md",
+    "heading": "11. Comparison with C99H1"
+  },
+  "validation.thetaHat.parametersNote": {
+    "file": "docs/CALIBRATION.md",
+    "heading": "7. Results with uncertainty"
+  },
+  "validation.thetaHat.post_only_max.label": {
+    "file": "docs/CALIBRATION.md",
+    "heading": "11. Comparison with C99H1"
+  },
+  "validation.thetaHat.quoter_gain.label": {
+    "file": "docs/CALIBRATION.md",
+    "heading": "11. Comparison with C99H1"
+  },
+  "validation.thetaHat.reading": {
+    "file": "docs/CALIBRATION.md",
+    "heading": "11. Comparison with C99H1"
+  },
+  "validation.thetaHat.sign_acf_10_100_z.label": {
+    "file": "docs/CALIBRATION.md",
+    "heading": "11. Comparison with C99H1"
+  },
+  "validation.thetaHat.tracking_t.label": {
+    "file": "docs/CALIBRATION.md",
+    "heading": "11. Comparison with C99H1"
+  },
+  "validation.use.for.mechanics": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "4. Use it for / do not use it for"
+  },
+  "validation.use.for.microstructure": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "4. Use it for / do not use it for"
+  },
+  "validation.use.for.ranking": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "4. Use it for / do not use it for"
+  },
+  "validation.use.notFor.absolute_pnl": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "4. Use it for / do not use it for"
+  },
+  "validation.use.notFor.fast_lead_lag": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "4. Use it for / do not use it for"
+  },
+  "validation.use.notFor.large_orders": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "4. Use it for / do not use it for"
+  },
+  "validation.use.notFor.multi_day": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "4. Use it for / do not use it for"
+  },
+  "validation.use.notFor.other_assets": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "4. Use it for / do not use it for"
+  },
+  "validation.use.notFor.permanent_impact": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "4. Use it for / do not use it for"
+  },
+  "validation.use.notFor.queue_or_depth": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "4. Use it for / do not use it for"
+  },
+  "validation.use.notFor.stress": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "4. Use it for / do not use it for"
+  },
+  "validation.use.summary": {
+    "file": "docs/MODEL-CARD.md",
+    "heading": "In one sentence"
+  },
+  "xover.conclusion.1.point.1": {
+    "file": "docs/fase2/RESULTS.md",
+    "heading": "9. Conclusiones principales"
+  },
+  "xover.conclusion.1.point.2": {
+    "file": "docs/fase2/RESULTS.md",
+    "heading": "9. Conclusiones principales"
+  },
+  "xover.conclusion.1.point.3": {
+    "file": "docs/fase2/RESULTS.md",
+    "heading": "9. Conclusiones principales"
+  },
+  "xover.conclusion.1.point.4": {
+    "file": "docs/fase2/RESULTS.md",
+    "heading": "9. Conclusiones principales"
+  },
+  "xover.conclusion.1.title": {
+    "file": "docs/fase2/RESULTS.md",
+    "heading": "9. Conclusiones principales"
+  },
+  "xover.conclusion.2.point.1": {
+    "file": "docs/fase2/RESULTS.md",
+    "heading": "9. Conclusiones principales"
+  },
+  "xover.conclusion.2.point.2": {
+    "file": "docs/fase2/RESULTS.md",
+    "heading": "9. Conclusiones principales"
+  },
+  "xover.conclusion.2.point.3": {
+    "file": "docs/fase2/RESULTS.md",
+    "heading": "9. Conclusiones principales"
+  },
+  "xover.conclusion.2.point.4": {
+    "file": "docs/fase2/RESULTS.md",
+    "heading": "9. Conclusiones principales"
+  },
+  "xover.conclusion.2.point.5": {
+    "file": "docs/fase2/RESULTS.md",
+    "heading": "9. Conclusiones principales"
+  },
+  "xover.conclusion.2.title": {
+    "file": "docs/fase2/RESULTS.md",
+    "heading": "9. Conclusiones principales"
+  },
+  "xover.conclusion.3.point.1": {
+    "file": "docs/fase2/RESULTS.md",
+    "heading": "9. Conclusiones principales"
+  },
+  "xover.conclusion.3.point.2": {
+    "file": "docs/fase2/RESULTS.md",
+    "heading": "9. Conclusiones principales"
+  },
+  "xover.conclusion.3.point.3": {
+    "file": "docs/fase2/RESULTS.md",
+    "heading": "9. Conclusiones principales"
+  },
+  "xover.conclusion.3.title": {
+    "file": "docs/fase2/RESULTS.md",
+    "heading": "9. Conclusiones principales"
+  },
+  "xover.concordance.bootstrapNote": {
+    "file": "docs/fase2/results/FIGURAS.md",
+    "heading": "Figuras y tablas del capítulo de cruce de rankings"
+  },
+  "xover.concordance.factorial": {
+    "file": "docs/fase2/RESULTS.md",
+    "heading": "2. Concordancia de rankings por tabla de comisión (descriptivo)"
+  },
+  "xover.concordance.impactRobustness": {
+    "file": "docs/fase2/RESULTS.md",
+    "heading": "2. Concordancia de rankings por tabla de comisión (descriptivo)"
+  },
+  "xover.concordance.reading": {
+    "file": "docs/fase2/results/FIGURAS.md",
+    "heading": "Figuras y tablas del capítulo de cruce de rankings",
+    "also": [
+      "docs/fase2/RESULTS.md"
+    ]
+  },
+  "xover.concordance.zeroFee": {
+    "file": "docs/fase2/RESULTS.md",
+    "heading": "2. Concordancia de rankings por tabla de comisión (descriptivo)"
+  },
+  "xover.decomposition.costs.name": {
+    "file": "docs/fase2/RESULTS.md",
+    "heading": "4. Descomposición R3 − R1 = (R2 − R1) + (R3sh2 − R2) + (R3 − R3sh2)"
+  },
+  "xover.decomposition.costs.reading": {
+    "file": "docs/fase2/RESULTS.md",
+    "heading": "4. Descomposición R3 − R1 = (R2 − R1) + (R3sh2 − R2) + (R3 − R3sh2)"
+  },
+  "xover.decomposition.fidelity.name": {
+    "file": "docs/fase2/RESULTS.md",
+    "heading": "4. Descomposición R3 − R1 = (R2 − R1) + (R3sh2 − R2) + (R3 − R3sh2)"
+  },
+  "xover.decomposition.fidelity.reading": {
+    "file": "docs/fase2/RESULTS.md",
+    "heading": "4. Descomposición R3 − R1 = (R2 − R1) + (R3sh2 − R2) + (R3 − R3sh2)"
+  },
+  "xover.decomposition.identity": {
+    "file": "docs/fase2/RESULTS.md",
+    "heading": "4. Descomposición R3 − R1 = (R2 − R1) + (R3sh2 − R2) + (R3 − R3sh2)",
+    "also": [
+      "docs/fase2/PREREG.md"
+    ]
+  },
+  "xover.decomposition.relevanceRule": {
+    "file": "docs/fase2/RESULTS.md",
+    "heading": "4. Descomposición R3 − R1 = (R2 − R1) + (R3sh2 − R2) + (R3 − R3sh2)",
+    "also": [
+      "docs/fase2/PREREG.md"
+    ]
+  },
+  "xover.decomposition.response.name": {
+    "file": "docs/fase2/RESULTS.md",
+    "heading": "4. Descomposición R3 − R1 = (R2 − R1) + (R3sh2 − R2) + (R3 − R3sh2)"
+  },
+  "xover.decomposition.response.reading": {
+    "file": "docs/fase2/RESULTS.md",
+    "heading": "4. Descomposición R3 − R1 = (R2 − R1) + (R3sh2 − R2) + (R3 − R3sh2)",
+    "also": [
+      "docs/fase2/PREREG.md"
+    ]
+  },
+  "xover.decomposition.seedDivergence": {
+    "file": "docs/fase2/RESULTS.md",
+    "heading": "4. Descomposición R3 − R1 = (R2 − R1) + (R3sh2 − R2) + (R3 − R3sh2)"
+  },
+  "xover.decomposition.tiny": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "7. Descomposición",
+    "also": [
+      "docs/fase2/RESULTS.md"
+    ]
+  },
+  "xover.definitions.commonRules": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "2.1 Comunes"
+  },
+  "xover.definitions.fees": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "2.1 Comunes"
+  },
+  "xover.definitions.impactR2": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "4.3 Impacto de R2 (solo calibración; ya ejecutado; versión 2 tras la revisión)"
+  },
+  "xover.definitions.perpLeg": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "2.6 Pata perp: emulador común (06 §A.1)"
+  },
+  "xover.deviation.1": {
+    "file": "docs/fase2/RESULTS.md",
+    "heading": "8. Desviaciones y advertencias (señaladas explícitamente)"
+  },
+  "xover.deviation.2": {
+    "file": "docs/fase2/RESULTS.md",
+    "heading": "8. Desviaciones y advertencias (señaladas explícitamente)"
+  },
+  "xover.deviation.3": {
+    "file": "docs/fase2/RESULTS.md",
+    "heading": "8. Desviaciones y advertencias (señaladas explícitamente)"
+  },
+  "xover.deviation.4": {
+    "file": "docs/fase2/RESULTS.md",
+    "heading": "8. Desviaciones y advertencias (señaladas explícitamente)"
+  },
+  "xover.deviation.5": {
+    "file": "docs/fase2/RESULTS.md",
+    "heading": "8. Desviaciones y advertencias (señaladas explícitamente)"
+  },
+  "xover.deviation.6": {
+    "file": "docs/fase2/RESULTS.md",
+    "heading": "8. Desviaciones y advertencias (señaladas explícitamente)"
+  },
+  "xover.deviation.7": {
+    "file": "docs/fase2/RESULTS.md",
+    "heading": "8. Desviaciones y advertencias (señaladas explícitamente)"
+  },
+  "xover.execution.E1.name": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "3.4 Réplicas, anclas, ejecución y exploratorias"
+  },
+  "xover.execution.E2.name": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "3.4 Réplicas, anclas, ejecución y exploratorias"
+  },
+  "xover.execution.E3.name": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "3.4 Réplicas, anclas, ejecución y exploratorias"
+  },
+  "xover.execution.E4.name": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "3.4 Réplicas, anclas, ejecución y exploratorias"
+  },
+  "xover.execution.E5.name": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "3.4 Réplicas, anclas, ejecución y exploratorias"
+  },
+  "xover.execution.definition": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "3.4 Réplicas, anclas, ejecución y exploratorias",
+    "also": [
+      "docs/fase2/RESULTS.md"
+    ]
+  },
+  "xover.execution.reading": {
+    "file": "docs/fase2/RESULTS.md",
+    "heading": "5. Ranking de ejecución (E1–E5, sesiones de 2 700 s, remanente valorado a T_s + 300 s)"
+  },
+  "xover.execution.squareRootFormula": {
+    "file": "docs/fase2/results/FIGURAS.md",
+    "heading": "Figuras y tablas del capítulo de cruce de rankings"
+  },
+  "xover.exploratory.M2fa": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "3.4 Réplicas, anclas, ejecución y exploratorias",
+    "also": [
+      "docs/fase2/RESULTS.md"
+    ]
+  },
+  "xover.exploratory.P0": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "3.3 Dos patas spot/perp (06 §A.4)"
+  },
+  "xover.exploratory.PING": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "7. Descomposición"
+  },
+  "xover.fidelity.notVolume": {
+    "file": "docs/fase2/RESULTS.md",
+    "heading": "3. Rankings (VIP9, media de 83 ventanas, bp)"
+  },
+  "xover.fidelity.reading": {
+    "file": "docs/fase2/results/FIGURAS.md",
+    "heading": "Figuras y tablas del capítulo de cruce de rankings",
+    "also": [
+      "docs/fase2/RESULTS.md"
+    ]
+  },
+  "xover.fidelity.vpinDefinition": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "9. Prueba en seco y piloto (antes de la congelación)",
+    "also": [
+      "docs/fase2/investigacion/02-directional-signals.md"
+    ],
+    "derived": [
+      20
+    ]
+  },
+  "xover.finding.1": {
+    "file": "docs/fase2/README.md",
+    "heading": "Resumen de resultados"
+  },
+  "xover.finding.2": {
+    "file": "docs/fase2/README.md",
+    "heading": "Resumen de resultados"
+  },
+  "xover.finding.3": {
+    "file": "docs/fase2/README.md",
+    "heading": "Resumen de resultados"
+  },
+  "xover.finding.profitability": {
+    "file": "docs/fase2/README.md",
+    "heading": "Resumen de resultados"
+  },
+  "xover.hypothesis.H1.fisher": {
+    "file": "docs/fase2/RESULTS.md",
+    "heading": "1. Veredictos de las hipótesis confirmatorias (Holm sobre H1–H4, α = 0,05)"
+  },
+  "xover.hypothesis.H1.note": {
+    "file": "docs/fase2/RESULTS.md",
+    "heading": "1. Veredictos de las hipótesis confirmatorias (Holm sobre H1–H4, α = 0,05)"
+  },
+  "xover.hypothesis.H1.statement": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "6. Hipótesis confirmatorias y reglas de decisión"
+  },
+  "xover.hypothesis.H2.note": {
+    "file": "docs/fase2/RESULTS.md",
+    "heading": "1. Veredictos de las hipótesis confirmatorias (Holm sobre H1–H4, α = 0,05)"
+  },
+  "xover.hypothesis.H2.statement": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "6. Hipótesis confirmatorias y reglas de decisión",
+    "also": [
+      "docs/fase2/README.md"
+    ]
+  },
+  "xover.hypothesis.H3.note": {
+    "file": "docs/fase2/RESULTS.md",
+    "heading": "1. Veredictos de las hipótesis confirmatorias (Holm sobre H1–H4, α = 0,05)"
+  },
+  "xover.hypothesis.H3.statement": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "6. Hipótesis confirmatorias y reglas de decisión",
+    "also": [
+      "docs/fase2/README.md"
+    ]
+  },
+  "xover.hypothesis.H4.note": {
+    "file": "docs/fase2/RESULTS.md",
+    "heading": "1. Veredictos de las hipótesis confirmatorias (Holm sobre H1–H4, α = 0,05)"
+  },
+  "xover.hypothesis.H4.statement": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "6. Hipótesis confirmatorias y reglas de decisión"
+  },
+  "xover.hypothesis.informative": {
+    "file": "docs/fase2/RESULTS.md",
+    "heading": "1. Veredictos de las hipótesis confirmatorias (Holm sobre H1–H4, α = 0,05)",
+    "also": [
+      "docs/fase2/PREREG.md"
+    ]
+  },
+  "xover.hypothesis.pValue": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "6. Hipótesis confirmatorias y reglas de decisión"
+  },
+  "xover.hypothesis.sensitivity": {
+    "file": "docs/fase2/RESULTS.md",
+    "heading": "1. Veredictos de las hipótesis confirmatorias (Holm sobre H1–H4, α = 0,05)",
+    "also": [
+      "docs/fase2/PREREG.md"
+    ]
+  },
+  "xover.latencyAnnex.cost": {
+    "file": "docs/fase2/RESULTS.md",
+    "heading": "6. Anexo exploratorio por debajo de 100 ms (solo R3; «describe solo el modelo»)"
+  },
+  "xover.latencyAnnex.mixedComparison": {
+    "file": "docs/fase2/RESULTS.md",
+    "heading": "6. Anexo exploratorio por debajo de 100 ms (solo R3; «describe solo el modelo»)"
+  },
+  "xover.latencyAnnex.reading": {
+    "file": "docs/fase2/RESULTS.md",
+    "heading": "6. Anexo exploratorio por debajo de 100 ms (solo R3; «describe solo el modelo»)",
+    "also": [
+      "docs/fase2/results/FIGURAS.md"
+    ]
+  },
+  "xover.latencyAnnex.scope": {
+    "file": "docs/fase2/RESULTS.md",
+    "heading": "6. Anexo exploratorio por debajo de 100 ms (solo R3; «describe solo el modelo»)",
+    "also": [
+      "docs/fase2/results/FIGURAS.md"
+    ]
+  },
+  "xover.m2fa.reading": {
+    "file": "docs/fase2/RESULTS.md",
+    "heading": "7. Otros resultados exploratorios"
+  },
+  "xover.meta.metric": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "5. Métricas",
+    "also": [
+      "docs/fase2/RESULTS.md"
+    ]
+  },
+  "xover.meta.question": {
+    "file": "docs/fase2/README.md",
+    "heading": "Pregunta",
+    "also": [
+      "docs/fase2/PREREG.md"
+    ]
+  },
+  "xover.meta.seal": {
+    "file": "docs/fase2/README.md",
+    "heading": "Sellado"
+  },
+  "xover.meta.summary": {
+    "file": "docs/fase2/RESULTS.md",
+    "heading": "Resultados del estudio de cruce de rankings (evaluación, 16 oct – 7 nov 2026)",
+    "also": [
+      "docs/fase2/README.md"
+    ]
+  },
+  "xover.p0.reading": {
+    "file": "docs/fase2/RESULTS.md",
+    "heading": "7. Otros resultados exploratorios"
+  },
+  "xover.pnl.ciMethod": {
+    "file": "docs/fase2/results/FIGURAS.md",
+    "heading": "Figuras y tablas del capítulo de cruce de rankings",
+    "also": [
+      "docs/fase2/PREREG.md"
+    ]
+  },
+  "xover.pnl.reading": {
+    "file": "docs/fase2/results/FIGURAS.md",
+    "heading": "Figuras y tablas del capítulo de cruce de rankings"
+  },
+  "xover.pnl.rebateArtefact": {
+    "file": "docs/fase2/results/FIGURAS.md",
+    "heading": "Figuras y tablas del capítulo de cruce de rankings"
+  },
+  "xover.prediction.D1.note": {
+    "file": "docs/fase2/RESULTS.md",
+    "heading": "1. Veredictos de las hipótesis confirmatorias (Holm sobre H1–H4, α = 0,05)",
+    "also": [
+      "docs/fase2/PREREG.md"
+    ]
+  },
+  "xover.prediction.D1.statement": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "6.1 Predicciones preregistradas de dos patas (06; familia propia, Holm con α = 0,05)"
+  },
+  "xover.prediction.D2.note": {
+    "file": "docs/fase2/RESULTS.md",
+    "heading": "1. Veredictos de las hipótesis confirmatorias (Holm sobre H1–H4, α = 0,05)"
+  },
+  "xover.prediction.D2.statement": {
+    "file": "docs/fase2/RESULTS.md",
+    "heading": "1. Veredictos de las hipótesis confirmatorias (Holm sobre H1–H4, α = 0,05)",
+    "also": [
+      "docs/fase2/PREREG.md"
+    ]
+  },
+  "xover.prediction.D3.note": {
+    "file": "docs/fase2/RESULTS.md",
+    "heading": "1. Veredictos de las hipótesis confirmatorias (Holm sobre H1–H4, α = 0,05)",
+    "also": [
+      "docs/fase2/PREREG.md"
+    ]
+  },
+  "xover.prediction.D3.statement": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "6.1 Predicciones preregistradas de dos patas (06; familia propia, Holm con α = 0,05)"
+  },
+  "xover.prediction.reading": {
+    "file": "docs/fase2/RESULTS.md",
+    "heading": "1. Veredictos de las hipótesis confirmatorias (Holm sobre H1–H4, α = 0,05)"
+  },
+  "xover.rankings.reading": {
+    "file": "docs/fase2/RESULTS.md",
+    "heading": "3. Rankings (VIP9, media de 83 ventanas, bp)"
+  },
+  "xover.rankings.t2Reading": {
+    "file": "docs/fase2/RESULTS.md",
+    "heading": "3. Rankings (VIP9, media de 83 ventanas, bp)"
+  },
+  "xover.rankings.turnoverReading": {
+    "file": "docs/fase2/RESULTS.md",
+    "heading": "3. Rankings (VIP9, media de 83 ventanas, bp)"
+  },
+  "xover.reliability.definition": {
+    "file": "docs/fase2/results/FIGURAS.md",
+    "heading": "Figuras y tablas del capítulo de cruce de rankings"
+  },
+  "xover.reliability.reading": {
+    "file": "docs/fase2/results/FIGURAS.md",
+    "heading": "Figuras y tablas del capítulo de cruce de rankings"
+  },
+  "xover.strategy.A0.description": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "3.4 Réplicas, anclas, ejecución y exploratorias"
+  },
+  "xover.strategy.A0.name": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "3.4 Réplicas, anclas, ejecución y exploratorias"
+  },
+  "xover.strategy.A1.description": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "3.4 Réplicas, anclas, ejecución y exploratorias"
+  },
+  "xover.strategy.A1.name": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "3.4 Réplicas, anclas, ejecución y exploratorias"
+  },
+  "xover.strategy.A2.description": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "3.4 Réplicas, anclas, ejecución y exploratorias"
+  },
+  "xover.strategy.A2.name": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "3.4 Réplicas, anclas, ejecución y exploratorias"
+  },
+  "xover.strategy.M1.description": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "3.1 Creadores de mercado (spot)"
+  },
+  "xover.strategy.M1.name": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "3.1 Creadores de mercado (spot)"
+  },
+  "xover.strategy.M2.description": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "3.1 Creadores de mercado (spot)"
+  },
+  "xover.strategy.M2.name": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "3.1 Creadores de mercado (spot)"
+  },
+  "xover.strategy.M3a.description": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "3.1 Creadores de mercado (spot)"
+  },
+  "xover.strategy.M3a.name": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "3.1 Creadores de mercado (spot)"
+  },
+  "xover.strategy.M3a_1btc.description": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "3.4 Réplicas, anclas, ejecución y exploratorias"
+  },
+  "xover.strategy.M3a_1btc.name": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "3.4 Réplicas, anclas, ejecución y exploratorias"
+  },
+  "xover.strategy.M3b.description": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "3.1 Creadores de mercado (spot)"
+  },
+  "xover.strategy.M3b.name": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "3.1 Creadores de mercado (spot)"
+  },
+  "xover.strategy.M4.description": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "3.1 Creadores de mercado (spot)"
+  },
+  "xover.strategy.M4.name": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "3.1 Creadores de mercado (spot)"
+  },
+  "xover.strategy.M5.description": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "3.1 Creadores de mercado (spot)"
+  },
+  "xover.strategy.M5.name": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "3.1 Creadores de mercado (spot)"
+  },
+  "xover.strategy.P1a.description": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "3.3 Dos patas spot/perp (06 §A.4)"
+  },
+  "xover.strategy.P1a.name": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "3.3 Dos patas spot/perp (06 §A.4)"
+  },
+  "xover.strategy.P1b.description": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "3.3 Dos patas spot/perp (06 §A.4)"
+  },
+  "xover.strategy.P1b.name": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "3.3 Dos patas spot/perp (06 §A.4)"
+  },
+  "xover.strategy.P2.description": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "3.3 Dos patas spot/perp (06 §A.4)"
+  },
+  "xover.strategy.P2.name": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "3.3 Dos patas spot/perp (06 §A.4)"
+  },
+  "xover.strategy.T1a.description": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "3.2 Tomadoras (spot, órdenes de mercado, una posición)"
+  },
+  "xover.strategy.T1a.name": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "3.2 Tomadoras (spot, órdenes de mercado, una posición)"
+  },
+  "xover.strategy.T1b.description": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "3.2 Tomadoras (spot, órdenes de mercado, una posición)"
+  },
+  "xover.strategy.T1b.name": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "3.2 Tomadoras (spot, órdenes de mercado, una posición)"
+  },
+  "xover.strategy.T2.description": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "3.2 Tomadoras (spot, órdenes de mercado, una posición)"
+  },
+  "xover.strategy.T2.name": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "3.2 Tomadoras (spot, órdenes de mercado, una posición)"
+  },
+  "xover.strategy.T3.description": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "3.2 Tomadoras (spot, órdenes de mercado, una posición)"
+  },
+  "xover.strategy.T3.name": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "3.2 Tomadoras (spot, órdenes de mercado, una posición)"
+  },
+  "xover.strategy.T4.description": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "3.2 Tomadoras (spot, órdenes de mercado, una posición)"
+  },
+  "xover.strategy.T4.name": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "3.2 Tomadoras (spot, órdenes de mercado, una posición)"
+  },
+  "xover.strategy.T4_1btc.description": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "3.4 Réplicas, anclas, ejecución y exploratorias"
+  },
+  "xover.strategy.T4_1btc.name": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "3.4 Réplicas, anclas, ejecución y exploratorias"
+  },
+  "xover.strategy.T5.description": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "3.2 Tomadoras (spot, órdenes de mercado, una posición)"
+  },
+  "xover.strategy.T5.name": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "3.2 Tomadoras (spot, órdenes de mercado, una posición)"
+  },
+  "xover.strategy.T6.description": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "3.2 Tomadoras (spot, órdenes de mercado, una posición)"
+  },
+  "xover.strategy.T6.name": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "3.2 Tomadoras (spot, órdenes de mercado, una posición)"
+  },
+  "xover.strategy.T7.description": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "3.2 Tomadoras (spot, órdenes de mercado, una posición)"
+  },
+  "xover.strategy.T7.name": {
+    "file": "docs/fase2/PREREG.md",
+    "heading": "3.2 Tomadoras (spot, órdenes de mercado, una posición)"
+  },
+  "xover.turnover.definition": {
+    "file": "docs/fase2/results/FIGURAS.md",
+    "heading": "Figuras y tablas del capítulo de cruce de rankings",
+    "also": [
+      "docs/fase2/RESULTS.md"
+    ]
+  },
+  "xover.turnover.postFreezeNote": {
+    "file": "docs/fase2/results/FIGURAS.md",
+    "heading": "Figuras y tablas del capítulo de cruce de rankings",
+    "also": [
+      "docs/fase2/RESULTS.md",
+      "docs/fase2/PREREG.md"
+    ]
+  },
+  "xover.turnover.reading": {
+    "file": "docs/fase2/results/FIGURAS.md",
+    "heading": "Figuras y tablas del capítulo de cruce de rankings"
+  },
+  "xover.turnover.tercile.high": {
+    "file": "docs/fase2/RESULTS.md",
+    "heading": "3. Rankings (VIP9, media de 83 ventanas, bp)"
+  },
+  "xover.turnover.tercile.low": {
+    "file": "docs/fase2/RESULTS.md",
+    "heading": "3. Rankings (VIP9, media de 83 ventanas, bp)"
+  },
+  "xover.turnover.tercile.mid": {
+    "file": "docs/fase2/RESULTS.md",
+    "heading": "3. Rankings (VIP9, media de 83 ventanas, bp)"
+  },
+  "xover.twoLegSensitivity.reading": {
+    "file": "docs/fase2/RESULTS.md",
+    "heading": "7. Otros resultados exploratorios"
+  },
+  "mlfilter.acceptance.passiveFill": {
+    "file": "docs/fase2/mlfilter/README.md",
+    "heading": "Resultados (VIP9, R3, pb por ventana de 6 h)"
+  },
+  "mlfilter.acceptance.reading": {
+    "file": "docs/fase2/mlfilter/track1-deep/RESULTS.md",
+    "heading": "3. Tasa de aceptación, horizontes elegidos y latencia",
+    "also": [
+      "docs/fase2/mlfilter/track2-rl/RESULTS.md",
+      "docs/fase2/mlfilter/track3-discovery/RESULTS.md"
+    ]
+  },
+  "mlfilter.conclusion.1": {
+    "file": "docs/fase2/mlfilter/README.md",
+    "heading": "Resultados (VIP9, R3, pb por ventana de 6 h)"
+  },
+  "mlfilter.conclusion.2": {
+    "file": "docs/fase2/mlfilter/README.md",
+    "heading": "Resultados (VIP9, R3, pb por ventana de 6 h)"
+  },
+  "mlfilter.conclusion.3": {
+    "file": "docs/fase2/mlfilter/README.md",
+    "heading": "Resultados (VIP9, R3, pb por ventana de 6 h)"
+  },
+  "mlfilter.conclusion.4": {
+    "file": "docs/fase2/mlfilter/README.md",
+    "heading": "Resultados (VIP9, R3, pb por ventana de 6 h)"
+  },
+  "mlfilter.conclusion.5": {
+    "file": "docs/fase2/mlfilter/README.md",
+    "heading": "Resultados (VIP9, R3, pb por ventana de 6 h)"
+  },
+  "mlfilter.concordance.reading": {
+    "file": "docs/fase2/mlfilter/track0-metalabel/RESULTS.md",
+    "heading": "5. ρ entre entornos",
+    "also": [
+      "docs/fase2/mlfilter/track1-deep/RESULTS.md"
+    ]
+  },
+  "mlfilter.costs.reading": {
+    "file": "docs/fase2/mlfilter/arnes/HARNESS.md",
+    "heading": "1. Conjunto de desarrollo"
+  },
+  "mlfilter.delta.reading": {
+    "file": "docs/fase2/mlfilter/track3-discovery/RESULTS.md",
+    "heading": "3.3 Diferencias frente a la base sin filtrar y frente a track0 (VIP9, emparejadas)",
+    "also": [
+      "docs/fase2/mlfilter/track1-deep/RESULTS.md",
+      "docs/fase2/mlfilter/track2-rl/RESULTS.md"
+    ]
+  },
+  "mlfilter.dislocation.mechanism": {
+    "file": "docs/fase2/mlfilter/track1-deep/RESULTS.md",
+    "heading": "3. Tasa de aceptación, horizontes elegidos y latencia"
+  },
+  "mlfilter.dislocation.reading": {
+    "file": "docs/fase2/mlfilter/track1-deep/RESULTS.md",
+    "heading": "1. Veredictos"
+  },
+  "mlfilter.dislocation.rule": {
+    "file": "docs/fase2/mlfilter/track1-deep/RESULTS.md",
+    "heading": "3. Tasa de aceptación, horizontes elegidos y latencia",
+    "also": [
+      "docs/fase2/mlfilter/track1-deep/PREREG.md"
+    ]
+  },
+  "mlfilter.dislocation.warning": {
+    "file": "docs/fase2/mlfilter/track1-deep/RESULTS.md",
+    "heading": "7. Conclusiones"
+  },
+  "mlfilter.entry.t0_T3.description": {
+    "file": "docs/fase2/mlfilter/track0-metalabel/RESULTS.md",
+    "heading": "1. Qué se evaluó",
+    "also": [
+      "docs/fase2/mlfilter/track0-metalabel/PREREG.md"
+    ]
+  },
+  "mlfilter.entry.t0_T3.name": {
+    "file": "docs/fase2/mlfilter/track0-metalabel/RESULTS.md",
+    "heading": "1. Qué se evaluó"
+  },
+  "mlfilter.entry.t0_T4.description": {
+    "file": "docs/fase2/mlfilter/track0-metalabel/RESULTS.md",
+    "heading": "1. Qué se evaluó",
+    "also": [
+      "docs/fase2/mlfilter/track0-metalabel/PREREG.md"
+    ]
+  },
+  "mlfilter.entry.t0_T4.name": {
+    "file": "docs/fase2/mlfilter/track0-metalabel/RESULTS.md",
+    "heading": "1. Qué se evaluó"
+  },
+  "mlfilter.entry.t0_T5.description": {
+    "file": "docs/fase2/mlfilter/track0-metalabel/RESULTS.md",
+    "heading": "1. Qué se evaluó",
+    "also": [
+      "docs/fase2/mlfilter/track0-metalabel/PREREG.md"
+    ]
+  },
+  "mlfilter.entry.t0_T5.name": {
+    "file": "docs/fase2/mlfilter/track0-metalabel/RESULTS.md",
+    "heading": "1. Qué se evaluó"
+  },
+  "mlfilter.entry.t1_T3.description": {
+    "file": "docs/fase2/mlfilter/track1-deep/PREREG.md",
+    "heading": "2.1 Entradas profundas t1_T3, t1_T4, t1_T5"
+  },
+  "mlfilter.entry.t1_T3.name": {
+    "file": "docs/fase2/mlfilter/track1-deep/PREREG.md",
+    "heading": "2.1 Entradas profundas t1_T3, t1_T4, t1_T5"
+  },
+  "mlfilter.entry.t1_T4.description": {
+    "file": "docs/fase2/mlfilter/track1-deep/PREREG.md",
+    "heading": "2.1 Entradas profundas t1_T3, t1_T4, t1_T5"
+  },
+  "mlfilter.entry.t1_T4.name": {
+    "file": "docs/fase2/mlfilter/track1-deep/PREREG.md",
+    "heading": "2.1 Entradas profundas t1_T3, t1_T4, t1_T5"
+  },
+  "mlfilter.entry.t1_T4_gap.description": {
+    "file": "docs/fase2/mlfilter/track1-deep/PREREG.md",
+    "heading": "2.2 Ablación mecanicista t1_T4_gap (sin aprendizaje)"
+  },
+  "mlfilter.entry.t1_T4_gap.name": {
+    "file": "docs/fase2/mlfilter/track1-deep/PREREG.md",
+    "heading": "2.2 Ablación mecanicista t1_T4_gap (sin aprendizaje)"
+  },
+  "mlfilter.entry.t1_T5.description": {
+    "file": "docs/fase2/mlfilter/track1-deep/PREREG.md",
+    "heading": "2.1 Entradas profundas t1_T3, t1_T4, t1_T5"
+  },
+  "mlfilter.entry.t1_T5.name": {
+    "file": "docs/fase2/mlfilter/track1-deep/PREREG.md",
+    "heading": "2.1 Entradas profundas t1_T3, t1_T4, t1_T5"
+  },
+  "mlfilter.entry.t2_T3.description": {
+    "file": "docs/fase2/mlfilter/track2-rl/RESULTS.md",
+    "heading": "0. Qué se evaluó",
+    "also": [
+      "docs/fase2/mlfilter/track2-rl/PREREG.md"
+    ]
+  },
+  "mlfilter.entry.t2_T3.name": {
+    "file": "docs/fase2/mlfilter/track2-rl/RESULTS.md",
+    "heading": "0. Qué se evaluó"
+  },
+  "mlfilter.entry.t2_T4.description": {
+    "file": "docs/fase2/mlfilter/track2-rl/RESULTS.md",
+    "heading": "0. Qué se evaluó",
+    "also": [
+      "docs/fase2/mlfilter/track2-rl/PREREG.md"
+    ]
+  },
+  "mlfilter.entry.t2_T4.name": {
+    "file": "docs/fase2/mlfilter/track2-rl/RESULTS.md",
+    "heading": "0. Qué se evaluó"
+  },
+  "mlfilter.entry.t2_T5.description": {
+    "file": "docs/fase2/mlfilter/track2-rl/RESULTS.md",
+    "heading": "0. Qué se evaluó",
+    "also": [
+      "docs/fase2/mlfilter/track2-rl/PREREG.md"
+    ]
+  },
+  "mlfilter.entry.t2_T5.name": {
+    "file": "docs/fase2/mlfilter/track2-rl/RESULTS.md",
+    "heading": "0. Qué se evaluó"
+  },
+  "mlfilter.entry.t2_T5_r1.description": {
+    "file": "docs/fase2/mlfilter/track2-rl/RESULTS.md",
+    "heading": "0. Qué se evaluó",
+    "also": [
+      "docs/fase2/mlfilter/track2-rl/PREREG.md"
+    ]
+  },
+  "mlfilter.entry.t2_T5_r1.name": {
+    "file": "docs/fase2/mlfilter/track2-rl/RESULTS.md",
+    "heading": "0. Qué se evaluó"
+  },
+  "mlfilter.entry.t2_T5_x.description": {
+    "file": "docs/fase2/mlfilter/track2-rl/RESULTS.md",
+    "heading": "0. Qué se evaluó",
+    "also": [
+      "docs/fase2/mlfilter/track2-rl/PREREG.md"
+    ]
+  },
+  "mlfilter.entry.t2_T5_x.name": {
+    "file": "docs/fase2/mlfilter/track2-rl/RESULTS.md",
+    "heading": "0. Qué se evaluó"
+  },
+  "mlfilter.entry.t3_T3.description": {
+    "file": "docs/fase2/mlfilter/track3-discovery/PREREG.md",
+    "heading": "2. Programas finales"
+  },
+  "mlfilter.entry.t3_T3.name": {
+    "file": "docs/fase2/mlfilter/track3-discovery/PREREG.md",
+    "heading": "2. Programas finales"
+  },
+  "mlfilter.entry.t3_T4.description": {
+    "file": "docs/fase2/mlfilter/track3-discovery/PREREG.md",
+    "heading": "2. Programas finales"
+  },
+  "mlfilter.entry.t3_T4.name": {
+    "file": "docs/fase2/mlfilter/track3-discovery/PREREG.md",
+    "heading": "2. Programas finales"
+  },
+  "mlfilter.entry.t3_T5.description": {
+    "file": "docs/fase2/mlfilter/track3-discovery/PREREG.md",
+    "heading": "2. Programas finales"
+  },
+  "mlfilter.entry.t3_T5.name": {
+    "file": "docs/fase2/mlfilter/track3-discovery/PREREG.md",
+    "heading": "2. Programas finales"
+  },
+  "mlfilter.entry.unfiltered.T3.description": {
+    "file": "docs/fase2/mlfilter/README.md",
+    "heading": "Estudio 2: filtrado de señales con aprendizaje automático",
+    "also": [
+      "docs/fase2/mlfilter/track0-metalabel/RESULTS.md"
+    ]
+  },
+  "mlfilter.entry.unfiltered.T3.name": {
+    "file": "docs/fase2/mlfilter/README.md",
+    "heading": "Estudio 2: filtrado de señales con aprendizaje automático"
+  },
+  "mlfilter.entry.unfiltered.T4.description": {
+    "file": "docs/fase2/mlfilter/README.md",
+    "heading": "Estudio 2: filtrado de señales con aprendizaje automático",
+    "also": [
+      "docs/fase2/mlfilter/track0-metalabel/RESULTS.md"
+    ]
+  },
+  "mlfilter.entry.unfiltered.T4.name": {
+    "file": "docs/fase2/mlfilter/README.md",
+    "heading": "Estudio 2: filtrado de señales con aprendizaje automático"
+  },
+  "mlfilter.entry.unfiltered.T5.description": {
+    "file": "docs/fase2/mlfilter/README.md",
+    "heading": "Estudio 2: filtrado de señales con aprendizaje automático",
+    "also": [
+      "docs/fase2/mlfilter/track0-metalabel/RESULTS.md"
+    ]
+  },
+  "mlfilter.entry.unfiltered.T5.name": {
+    "file": "docs/fase2/mlfilter/README.md",
+    "heading": "Estudio 2: filtrado de señales con aprendizaje automático"
+  },
+  "mlfilter.envDiff.reading": {
+    "file": "docs/fase2/mlfilter/track2-rl/RESULTS.md",
+    "heading": "5. Actividad, llenados pasivos y transferencia",
+    "also": [
+      "docs/fase2/mlfilter/track1-deep/RESULTS.md"
+    ]
+  },
+  "mlfilter.grossEdge.definition": {
+    "file": "docs/fase2/mlfilter/track1-deep/RESULTS.md",
+    "heading": "3.1 Bruta por operación (comisión cero; H5)"
+  },
+  "mlfilter.grossEdge.reading": {
+    "file": "docs/fase2/mlfilter/track1-deep/RESULTS.md",
+    "heading": "7. Conclusiones",
+    "also": [
+      "docs/fase2/mlfilter/track3-discovery/RESULTS.md"
+    ]
+  },
+  "mlfilter.hypothesis.success": {
+    "file": "docs/fase2/mlfilter/track0-metalabel/RESULTS.md",
+    "heading": "4. Hipótesis (PREREG §4)",
+    "also": [
+      "docs/fase2/mlfilter/track1-deep/RESULTS.md",
+      "docs/fase2/mlfilter/track1-deep/PREREG.md",
+      "docs/fase2/mlfilter/track2-rl/RESULTS.md",
+      "docs/fase2/mlfilter/track3-discovery/RESULTS.md"
+    ]
+  },
+  "mlfilter.hypothesis.track0.H-a": {
+    "file": "docs/fase2/mlfilter/track0-metalabel/RESULTS.md",
+    "heading": "4. Hipótesis (PREREG §4)"
+  },
+  "mlfilter.hypothesis.track0.H-b": {
+    "file": "docs/fase2/mlfilter/track0-metalabel/RESULTS.md",
+    "heading": "4. Hipótesis (PREREG §4)"
+  },
+  "mlfilter.hypothesis.track1.H1": {
+    "file": "docs/fase2/mlfilter/track1-deep/RESULTS.md",
+    "heading": "1. Veredictos"
+  },
+  "mlfilter.hypothesis.track1.H2a": {
+    "file": "docs/fase2/mlfilter/track1-deep/RESULTS.md",
+    "heading": "1. Veredictos"
+  },
+  "mlfilter.hypothesis.track1.H2b": {
+    "file": "docs/fase2/mlfilter/track1-deep/RESULTS.md",
+    "heading": "1. Veredictos",
+    "also": [
+      "docs/fase2/mlfilter/track1-deep/PREREG.md"
+    ]
+  },
+  "mlfilter.hypothesis.track1.H3": {
+    "file": "docs/fase2/mlfilter/track1-deep/RESULTS.md",
+    "heading": "1. Veredictos"
+  },
+  "mlfilter.hypothesis.track1.H4a": {
+    "file": "docs/fase2/mlfilter/track1-deep/RESULTS.md",
+    "heading": "1. Veredictos"
+  },
+  "mlfilter.hypothesis.track1.H4b": {
+    "file": "docs/fase2/mlfilter/track1-deep/RESULTS.md",
+    "heading": "1. Veredictos"
+  },
+  "mlfilter.hypothesis.track1.H5": {
+    "file": "docs/fase2/mlfilter/track1-deep/RESULTS.md",
+    "heading": "1. Veredictos"
+  },
+  "mlfilter.hypothesis.track1.H6": {
+    "file": "docs/fase2/mlfilter/track1-deep/RESULTS.md",
+    "heading": "1. Veredictos"
+  },
+  "mlfilter.hypothesis.track2.H1": {
+    "file": "docs/fase2/mlfilter/track2-rl/RESULTS.md",
+    "heading": "1. Veredictos de las hipótesis (PREREG §3)"
+  },
+  "mlfilter.hypothesis.track2.H2": {
+    "file": "docs/fase2/mlfilter/track2-rl/RESULTS.md",
+    "heading": "1. Veredictos de las hipótesis (PREREG §3)"
+  },
+  "mlfilter.hypothesis.track2.H3": {
+    "file": "docs/fase2/mlfilter/track2-rl/RESULTS.md",
+    "heading": "1. Veredictos de las hipótesis (PREREG §3)"
+  },
+  "mlfilter.hypothesis.track2.H4-fill": {
+    "file": "docs/fase2/mlfilter/track2-rl/RESULTS.md",
+    "heading": "1. Veredictos de las hipótesis (PREREG §3)"
+  },
+  "mlfilter.hypothesis.track2.H4a": {
+    "file": "docs/fase2/mlfilter/track2-rl/RESULTS.md",
+    "heading": "1. Veredictos de las hipótesis (PREREG §3)"
+  },
+  "mlfilter.hypothesis.track2.H4b": {
+    "file": "docs/fase2/mlfilter/track2-rl/RESULTS.md",
+    "heading": "1. Veredictos de las hipótesis (PREREG §3)"
+  },
+  "mlfilter.hypothesis.track2.H5": {
+    "file": "docs/fase2/mlfilter/track2-rl/RESULTS.md",
+    "heading": "1. Veredictos de las hipótesis (PREREG §3)"
+  },
+  "mlfilter.hypothesis.track2.H6": {
+    "file": "docs/fase2/mlfilter/track2-rl/RESULTS.md",
+    "heading": "1. Veredictos de las hipótesis (PREREG §3)"
+  },
+  "mlfilter.hypothesis.track3.H1-T3": {
+    "file": "docs/fase2/mlfilter/track3-discovery/RESULTS.md",
+    "heading": "3.1 Veredictos de las hipótesis (PREREG §6)"
+  },
+  "mlfilter.hypothesis.track3.H1-T4": {
+    "file": "docs/fase2/mlfilter/track3-discovery/RESULTS.md",
+    "heading": "3.1 Veredictos de las hipótesis (PREREG §6)"
+  },
+  "mlfilter.hypothesis.track3.H1-T5": {
+    "file": "docs/fase2/mlfilter/track3-discovery/RESULTS.md",
+    "heading": "3.1 Veredictos de las hipótesis (PREREG §6)"
+  },
+  "mlfilter.hypothesis.track3.H2-T3": {
+    "file": "docs/fase2/mlfilter/track3-discovery/RESULTS.md",
+    "heading": "3.1 Veredictos de las hipótesis (PREREG §6)"
+  },
+  "mlfilter.hypothesis.track3.H2-T4": {
+    "file": "docs/fase2/mlfilter/track3-discovery/RESULTS.md",
+    "heading": "3.1 Veredictos de las hipótesis (PREREG §6)"
+  },
+  "mlfilter.hypothesis.track3.H2-T5": {
+    "file": "docs/fase2/mlfilter/track3-discovery/RESULTS.md",
+    "heading": "3.1 Veredictos de las hipótesis (PREREG §6)"
+  },
+  "mlfilter.hypothesis.track3.H3": {
+    "file": "docs/fase2/mlfilter/track3-discovery/RESULTS.md",
+    "heading": "3.1 Veredictos de las hipótesis (PREREG §6)"
+  },
+  "mlfilter.hypothesis.track3.H4": {
+    "file": "docs/fase2/mlfilter/track3-discovery/RESULTS.md",
+    "heading": "3.1 Veredictos de las hipótesis (PREREG §6)"
+  },
+  "mlfilter.hypothesis.track3.H5-T3": {
+    "file": "docs/fase2/mlfilter/track3-discovery/RESULTS.md",
+    "heading": "3.1 Veredictos de las hipótesis (PREREG §6)"
+  },
+  "mlfilter.hypothesis.track3.H5-T5": {
+    "file": "docs/fase2/mlfilter/track3-discovery/RESULTS.md",
+    "heading": "3.1 Veredictos de las hipótesis (PREREG §6)"
+  },
+  "mlfilter.hypothesis.track3.H6": {
+    "file": "docs/fase2/mlfilter/track3-discovery/RESULTS.md",
+    "heading": "3.1 Veredictos de las hipótesis (PREREG §6)"
+  },
+  "mlfilter.mechanism.M1.name": {
+    "file": "docs/fase2/mlfilter/track3-discovery/RESULTS.md",
+    "heading": "4. Mecanismos (desarrollo → evaluación)"
+  },
+  "mlfilter.mechanism.M2.name": {
+    "file": "docs/fase2/mlfilter/track3-discovery/RESULTS.md",
+    "heading": "4. Mecanismos (desarrollo → evaluación)"
+  },
+  "mlfilter.mechanism.M3.name": {
+    "file": "docs/fase2/mlfilter/track3-discovery/RESULTS.md",
+    "heading": "4. Mecanismos (desarrollo → evaluación)"
+  },
+  "mlfilter.mechanism.M4_book.name": {
+    "file": "docs/fase2/mlfilter/track3-discovery/RESULTS.md",
+    "heading": "4. Mecanismos (desarrollo → evaluación)"
+  },
+  "mlfilter.mechanism.M4_perp.name": {
+    "file": "docs/fase2/mlfilter/track3-discovery/RESULTS.md",
+    "heading": "4. Mecanismos (desarrollo → evaluación)"
+  },
+  "mlfilter.mechanism.M5.name": {
+    "file": "docs/fase2/mlfilter/track3-discovery/RESULTS.md",
+    "heading": "4. Mecanismos (desarrollo → evaluación)"
+  },
+  "mlfilter.mechanism.M6.name": {
+    "file": "docs/fase2/mlfilter/track3-discovery/RESULTS.md",
+    "heading": "4. Mecanismos (desarrollo → evaluación)"
+  },
+  "mlfilter.mechanism.official": {
+    "file": "docs/fase2/mlfilter/track3-discovery/RESULTS.md",
+    "heading": "4. Mecanismos (desarrollo → evaluación)"
+  },
+  "mlfilter.mechanism.passive": {
+    "file": "docs/fase2/mlfilter/track3-discovery/RESULTS.md",
+    "heading": "4. Mecanismos (desarrollo → evaluación)"
+  },
+  "mlfilter.mechanism.warning": {
+    "file": "docs/fase2/mlfilter/track3-discovery/RESULTS.md",
+    "heading": "4. Mecanismos (desarrollo → evaluación)"
+  },
+  "mlfilter.meta.design": {
+    "file": "docs/fase2/mlfilter/README.md",
+    "heading": "Diseño"
+  },
+  "mlfilter.meta.discipline": {
+    "file": "docs/fase2/mlfilter/README.md",
+    "heading": "Diseño"
+  },
+  "mlfilter.meta.neverTradesShortcut": {
+    "file": "docs/fase2/mlfilter/track0-metalabel/RESULTS.md",
+    "heading": "2. Verificación del atajo «nunca opera» (PREREG §5)"
+  },
+  "mlfilter.meta.question": {
+    "file": "docs/fase2/mlfilter/README.md",
+    "heading": "Estudio 2: filtrado de señales con aprendizaje automático",
+    "also": [
+      "docs/fase2/mlfilter/arnes/HARNESS.md"
+    ]
+  },
+  "mlfilter.pnl.opportunityCost": {
+    "file": "docs/fase2/mlfilter/track0-metalabel/RESULTS.md",
+    "heading": "6. Lectura"
+  },
+  "mlfilter.pnl.reading": {
+    "file": "docs/fase2/mlfilter/track0-metalabel/RESULTS.md",
+    "heading": "6. Lectura"
+  },
+  "mlfilter.program.reading": {
+    "file": "docs/fase2/mlfilter/track3-discovery/RESULTS.md",
+    "heading": "2. Programas finales (PREREG §2)"
+  },
+  "mlfilter.program.t3_T3.rule": {
+    "file": "docs/fase2/mlfilter/track3-discovery/PREREG.md",
+    "heading": "2. Programas finales",
+    "also": [
+      "docs/fase2/mlfilter/track3-discovery/RESULTS.md"
+    ]
+  },
+  "mlfilter.program.t3_T4.rule": {
+    "file": "docs/fase2/mlfilter/track3-discovery/PREREG.md",
+    "heading": "2. Programas finales",
+    "also": [
+      "docs/fase2/mlfilter/track3-discovery/RESULTS.md"
+    ]
+  },
+  "mlfilter.program.t3_T5.rule": {
+    "file": "docs/fase2/mlfilter/track3-discovery/PREREG.md",
+    "heading": "2. Programas finales",
+    "also": [
+      "docs/fase2/mlfilter/track3-discovery/RESULTS.md"
+    ]
+  },
+  "mlfilter.summary.abstain.bestEntry": {
+    "file": "docs/fase2/mlfilter/README.md",
+    "heading": "Resultados (VIP9, R3, pb por ventana de 6 h)"
+  },
+  "mlfilter.summary.abstain.reading": {
+    "file": "docs/fase2/mlfilter/README.md",
+    "heading": "Resultados (VIP9, R3, pb por ventana de 6 h)"
+  },
+  "mlfilter.summary.bandit.bestEntry": {
+    "file": "docs/fase2/mlfilter/README.md",
+    "heading": "Resultados (VIP9, R3, pb por ventana de 6 h)"
+  },
+  "mlfilter.summary.bandit.reading": {
+    "file": "docs/fase2/mlfilter/README.md",
+    "heading": "Resultados (VIP9, R3, pb por ventana de 6 h)",
+    "also": [
+      "docs/fase2/mlfilter/track2-rl/RESULTS.md"
+    ]
+  },
+  "mlfilter.summary.dislocation.bestEntry": {
+    "file": "docs/fase2/mlfilter/README.md",
+    "heading": "Resultados (VIP9, R3, pb por ventana de 6 h)"
+  },
+  "mlfilter.summary.dislocation.reading": {
+    "file": "docs/fase2/mlfilter/README.md",
+    "heading": "Resultados (VIP9, R3, pb por ventana de 6 h)",
+    "also": [
+      "docs/fase2/mlfilter/track1-deep/RESULTS.md"
+    ]
+  },
+  "mlfilter.summary.headline": {
+    "file": "docs/fase2/mlfilter/README.md",
+    "heading": "Resultados (VIP9, R3, pb por ventana de 6 h)"
+  },
+  "mlfilter.summary.rules.bestEntry": {
+    "file": "docs/fase2/mlfilter/README.md",
+    "heading": "Resultados (VIP9, R3, pb por ventana de 6 h)"
+  },
+  "mlfilter.summary.rules.reading": {
+    "file": "docs/fase2/mlfilter/README.md",
+    "heading": "Resultados (VIP9, R3, pb por ventana de 6 h)"
+  },
+  "mlfilter.summary.tcn.bestEntry": {
+    "file": "docs/fase2/mlfilter/README.md",
+    "heading": "Resultados (VIP9, R3, pb por ventana de 6 h)"
+  },
+  "mlfilter.summary.tcn.reading": {
+    "file": "docs/fase2/mlfilter/README.md",
+    "heading": "Resultados (VIP9, R3, pb por ventana de 6 h)"
+  },
+  "mlfilter.topQuantile.definition": {
+    "file": "docs/fase2/mlfilter/track0-metalabel/DISENO.md",
+    "heading": "2. Exploración inicial (calibración, CV purgada por días) y lo que implica"
+  },
+  "mlfilter.topQuantile.passive": {
+    "file": "docs/fase2/mlfilter/track0-metalabel/DISENO.md",
+    "heading": "2. Exploración inicial (calibración, CV purgada por días) y lo que implica"
+  },
+  "mlfilter.topQuantile.reading": {
+    "file": "docs/fase2/mlfilter/track0-metalabel/DISENO.md",
+    "heading": "2. Exploración inicial (calibración, CV purgada por días) y lo que implica"
+  },
+  "mlfilter.track.track0.mechanism": {
+    "file": "docs/fase2/mlfilter/track0-metalabel/DISENO.md",
+    "heading": "2. Exploración inicial (calibración, CV purgada por días) y lo que implica"
+  },
+  "mlfilter.track.track0.method": {
+    "file": "docs/fase2/mlfilter/README.md",
+    "heading": "Diseño",
+    "also": [
+      "docs/fase2/mlfilter/track0-metalabel/DISENO.md"
+    ]
+  },
+  "mlfilter.track.track0.name": {
+    "file": "docs/fase2/mlfilter/README.md",
+    "heading": "Diseño"
+  },
+  "mlfilter.track.track0.result": {
+    "file": "docs/fase2/mlfilter/track0-metalabel/RESULTS.md",
+    "heading": "4. Hipótesis (PREREG §4)"
+  },
+  "mlfilter.track.track1.mechanism": {
+    "file": "docs/fase2/mlfilter/track1-deep/RESULTS.md",
+    "heading": "7. Conclusiones"
+  },
+  "mlfilter.track.track1.method": {
+    "file": "docs/fase2/mlfilter/track1-deep/RESULTS.md",
+    "heading": "7. Conclusiones",
+    "also": [
+      "docs/fase2/mlfilter/README.md",
+      "docs/fase2/mlfilter/track1-deep/PREREG.md"
+    ]
+  },
+  "mlfilter.track.track1.name": {
+    "file": "docs/fase2/mlfilter/README.md",
+    "heading": "Diseño"
+  },
+  "mlfilter.track.track1.result": {
+    "file": "docs/fase2/mlfilter/track1-deep/RESULTS.md",
+    "heading": "1. Veredictos"
+  },
+  "mlfilter.track.track2.mechanism": {
+    "file": "docs/fase2/mlfilter/track2-rl/RESULTS.md",
+    "heading": "6. Lo aprendido (adelanto del desarrollo; se contrasta con lo anterior)"
+  },
+  "mlfilter.track.track2.method": {
+    "file": "docs/fase2/mlfilter/track2-rl/RESULTS.md",
+    "heading": "0. Qué se evaluó",
+    "also": [
+      "docs/fase2/mlfilter/track2-rl/PREREG.md",
+      "docs/fase2/mlfilter/README.md"
+    ]
+  },
+  "mlfilter.track.track2.name": {
+    "file": "docs/fase2/mlfilter/README.md",
+    "heading": "Diseño"
+  },
+  "mlfilter.track.track2.result": {
+    "file": "docs/fase2/mlfilter/track2-rl/RESULTS.md",
+    "heading": "3. Comparación con la base sin filtrar y con track0 (diferencias emparejadas, VIP9, R3)"
+  },
+  "mlfilter.track.track3.mechanism": {
+    "file": "docs/fase2/mlfilter/track3-discovery/RESULTS.md",
+    "heading": "1. Resumen"
+  },
+  "mlfilter.track.track3.method": {
+    "file": "docs/fase2/mlfilter/README.md",
+    "heading": "Diseño",
+    "also": [
+      "docs/fase2/mlfilter/track3-discovery/RESULTS.md"
+    ]
+  },
+  "mlfilter.track.track3.name": {
+    "file": "docs/fase2/mlfilter/README.md",
+    "heading": "Diseño"
+  },
+  "mlfilter.track.track3.result": {
+    "file": "docs/fase2/mlfilter/track3-discovery/RESULTS.md",
+    "heading": "1. Resumen"
+  }
+}

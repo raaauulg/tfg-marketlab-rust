@@ -1,0 +1,1173 @@
+{
+  "schema": "marketlab-glossary/1",
+  "language": "es",
+  "categories": {
+    "model": "Modelo",
+    "validation": "Validación",
+    "phase2": "Segunda parte",
+    "studies": "Estudios",
+    "market": "Mercado"
+  },
+  "terms": [
+    {
+      "id": "c99h1",
+      "term": "C99H1",
+      "definition": "Nombre del modelo de referencia de MarketLab v1.0: una población de 365 agentes en 9 grupos que genera un mercado spot de BTCUSDT cuyo único precio exógeno es un perpetuo real reproducido. Se diseñó a mano sobre 8 ventanas de 6 h de septiembre de 2026 y se publicó sin cambiar ningún parámetro, porque la calibración formal no encontró un candidato mejor.",
+      "category": "model",
+      "see": [
+        "zi",
+        "market-maker",
+        "perpetual",
+        "theta-hat",
+        "domain-of-validity"
+      ]
+    },
+    {
+      "id": "zi",
+      "term": "Agente ZI (zi)",
+      "definition": "Agente de inteligencia cero: cada vez que despierta elige un lado al azar y cancela una orden suya, pone una orden límite cerca del mejor precio de su lado o envía una orden de mercado. Los 150 agentes zi dan el ruido de fondo del libro; no leen el precio del perpetuo, aunque su ritmo de actividad sigue al de este a través del acoplamiento de intensidad.",
+      "category": "model",
+      "see": [
+        "qj",
+        "noise",
+        "intensity-coupling",
+        "sidecar"
+      ]
+    },
+    {
+      "id": "qj",
+      "term": "Agentes de cola (qj)",
+      "definition": "Los 100 agentes qj son de inteligencia cero pero nunca envían órdenes de mercado: ponen órdenes límite en el mejor precio de su lado, es decir, se unen a la cola del toque, y las recolocan en el nuevo toque cuando el precio se mueve. Alimentan la cola del mejor precio, la que mide el criterio F0-1.",
+      "category": "model",
+      "see": [
+        "zi",
+        "queue",
+        "touch",
+        "f0-1"
+      ]
+    },
+    {
+      "id": "noise",
+      "term": "Tomador de ruido (noise)",
+      "definition": "Los 40 agentes noise envían órdenes de mercado de lado y tamaño aleatorios, con una conexión lenta (latencia mediana de 50 ms). Representan el flujo tomador que no reacciona a ninguna señal.",
+      "category": "model",
+      "see": [
+        "zi",
+        "tape-follower",
+        "aggressor-side",
+        "latency"
+      ]
+    },
+    {
+      "id": "market-maker",
+      "term": "Creador de mercado (mm, mmq)",
+      "definition": "Agente que cotiza a la vez un bid y un ask separados por un tick, con órdenes post-only, y recoloca el par cuando su valor justo se ha movido más que su banda muerta. Los 15 mm y los 9 mmq (iguales salvo en que mmq recibe los datos de mercado en orden) ponen la liquidez del toque y en este modelo nunca toman liquidez.",
+      "category": "model",
+      "see": [
+        "midema-anchor",
+        "dead-band",
+        "post-only",
+        "endogeneity-rules",
+        "maker-and-taker"
+      ]
+    },
+    {
+      "id": "fundamentalist",
+      "term": "Fundamentalista (fund)",
+      "definition": "Agente que opera hacia el valor de referencia V cuando el precio del spot se aleja de él más que su umbral (entre 1 y 2 pb). Los 10 fund perciben V con unos 150 ms de retraso; junto con rs y arb son los únicos grupos que pueden leer V.",
+      "category": "model",
+      "see": [
+        "reference-value-v",
+        "mid-v",
+        "endogeneity-rules",
+        "latency"
+      ]
+    },
+    {
+      "id": "reactive-splitter",
+      "term": "Divisor reactivo (rs)",
+      "definition": "Tomador que reacciona a los movimientos recientes del perpetuo: cuando el perp se mueve lo bastante en una ventana corta puede lanzar una orden madre, que trocea en órdenes hijas del mismo lado espaciadas por operaciones de la cinta. Los 10 rs aportan transmisión perp→spot y rachas de operaciones del mismo signo.",
+      "category": "model",
+      "see": [
+        "perpetual",
+        "beta",
+        "sign-clustering",
+        "aggressor-side"
+      ]
+    },
+    {
+      "id": "tape-follower",
+      "term": "Seguidor de cinta (tf)",
+      "definition": "Tomador que reacciona a la cinta pública: tras una operación, con una probabilidad que depende del tamaño de esta, envía poco después una orden de mercado del mismo lado. Esa probabilidad se reparte entre los 30 tf, así que cambiar su número apenas altera el flujo total.",
+      "category": "model",
+      "see": [
+        "tape",
+        "noise",
+        "sign-clustering",
+        "limit-and-market-order"
+      ]
+    },
+    {
+      "id": "arb",
+      "term": "Tomador de eventos (arb)",
+      "definition": "Un único agente que, tras un salto aislado del perpetuo, toma con órdenes inmediatas (IOC) el toque que ese salto deja desfasado. Es uno de los tres grupos que leen V.",
+      "category": "model",
+      "see": [
+        "perpetual",
+        "touch",
+        "reference-value-v",
+        "lead-lag"
+      ]
+    },
+    {
+      "id": "sidecar",
+      "term": "Sidecar de comportamientos",
+      "definition": "Fichero que acompaña a la configuración (con extensión .ext.yaml) y sustituye o envuelve la estrategia de un grupo conservando su alojamiento: identificadores, latencia, saldos y comisiones. En C99H1 define el comportamiento real de mm, mmq, rs y tf y envuelve a zi y qj, por lo que algunos parámetros de la configuración principal no tienen efecto.",
+      "category": "model",
+      "see": [
+        "c99h1",
+        "market-maker",
+        "reactive-splitter",
+        "tape-follower"
+      ]
+    },
+    {
+      "id": "reference-value-v",
+      "term": "V (valor de referencia)",
+      "definition": "Valor de referencia exógeno del modelo: el precio del perpetuo real reproducido, llevado al nivel del spot con la base (la ficha del modelo escribe ese nivel como «V + base»). Nada de lo simulado lo mueve y, por construcción, el spot simulado tiende a volver a él, de modo que el modelo no tiene impacto permanente.",
+      "category": "model",
+      "see": [
+        "perpetual",
+        "basis",
+        "mid-v",
+        "endogeneity-rules",
+        "fundamentalist"
+      ]
+    },
+    {
+      "id": "endogeneity-rules",
+      "term": "Reglas de endogeneidad",
+      "definition": "Restricciones de diseño que obligan a que el precio del spot se forme dentro de la simulación: los creadores de mercado nunca leen el nivel de V, solo ven incrementos del perpetuo con ganancia parcial (menor que 1) y al menos 100 ms de retraso. Toda ruta desde V hasta un agente tarda 100 ms o más, y solo fund, rs y arb pueden leer V.",
+      "category": "model",
+      "see": [
+        "reference-value-v",
+        "midema-anchor",
+        "fundamentalist",
+        "arb",
+        "beta",
+        "latency"
+      ]
+    },
+    {
+      "id": "midema-anchor",
+      "term": "Ancla midema",
+      "definition": "Valor justo de los creadores de mercado: una media exponencial de 300 s del mid público, corregida con los incrementos del perpetuo filtrados con ganancia parcial. Les permite seguir al perp sin leer nunca su nivel, como exigen las reglas de endogeneidad.",
+      "category": "model",
+      "see": [
+        "market-maker",
+        "endogeneity-rules",
+        "mid",
+        "dead-band"
+      ]
+    },
+    {
+      "id": "dead-band",
+      "term": "Banda muerta (D_ticks)",
+      "definition": "Distancia que el precio objetivo de un creador de mercado debe alejarse de su última decisión para que recoloque su par de cotizaciones. Cada creador sortea la suya alrededor de una mediana de 300 ticks (3 USDT); mientras el objetivo se mueve menos que eso, las cotizaciones se quedan donde están.",
+      "category": "model",
+      "see": [
+        "market-maker",
+        "midema-anchor",
+        "f0-2",
+        "tick-and-lot"
+      ]
+    },
+    {
+      "id": "intensity-coupling",
+      "term": "Acoplamiento de intensidad",
+      "definition": "Multiplicador, uno por cada segundo simulado, que escala el ritmo de actividad de zi, noise y qj según la actividad del perpetuo en los 60 s anteriores. Es un fichero precalculado a partir de la serie del perp, así que no reacciona a lo que ocurre dentro de la simulación ni a un choque inyectado.",
+      "category": "model",
+      "see": [
+        "zi",
+        "noise",
+        "perpetual",
+        "event-injection"
+      ]
+    },
+    {
+      "id": "seed-and-determinism",
+      "term": "Semilla y determinismo",
+      "definition": "La simulación es una función pura de la configuración y la semilla: con las mismas entradas el motor reproduce el mismo mercado bit a bit, y otra semilla da otra trayectoria igual de válida. Por eso una sesión se puede repetir y verificar a partir de su especificación y de su registro de acciones.",
+      "category": "model",
+      "see": [
+        "log-hash",
+        "c99h1",
+        "ab-comparison"
+      ]
+    },
+    {
+      "id": "log-hash",
+      "term": "log_hash y economic_hash",
+      "definition": "Dos huellas SHA-256 que identifican una ejecución: log_hash resume el registro completo de eventos (es sensible a cada mensaje y a su instante) y economic_hash solo el contenido económico (quién negoció qué, a qué precio, y los saldos finales). Sirven para comprobar que una sesión reproduce exactamente la de referencia, y solo se comparan al final de sesiones con el mismo horizonte.",
+      "category": "model",
+      "see": [
+        "seed-and-determinism",
+        "own-desk"
+      ]
+    },
+    {
+      "id": "event-injection",
+      "term": "Inyección de evento (análisis de estrés)",
+      "definition": "Perturbación que se aplica a una sesión simulada en marcha: una orden grande propia, un choque en el perpetuo (un escalón o una rampa de varios pb) o una retirada de liquidez (una parte de los creadores cancela sus órdenes y deja de cotizar unos segundos). Enseña cómo reacciona el modelo, pero es análisis de estrés y no realismo validado: el modelo no está validado para caídas ni para retiradas de liquidez.",
+      "category": "model",
+      "see": [
+        "ab-comparison",
+        "own-desk",
+        "intensity-coupling",
+        "domain-of-validity"
+      ]
+    },
+    {
+      "id": "own-desk",
+      "term": "Mesa propia",
+      "definition": "Asiento reservado para tus órdenes dentro de la simulación: un agente inactivo, con cuenta propia y una latencia declarada, alojado después de todos los demás. Sus órdenes entran en el libro como las de cualquier agente, de modo que el mercado reacciona a ellas.",
+      "category": "model",
+      "see": [
+        "event-injection",
+        "inventory",
+        "pnl",
+        "latency"
+      ]
+    },
+    {
+      "id": "ab-comparison",
+      "term": "Comparación A/B (contrafactual)",
+      "definition": "Al inyectar un evento, el mundo simulado se duplica en ese instante: A recibe la inyección y B sigue sin ella. La diferencia A − B (precio, spread, profundidad, coste) aísla el efecto de la inyección, porque los dos mundos comparten todo lo anterior, incluida la semilla.",
+      "category": "model",
+      "see": [
+        "event-injection",
+        "seed-and-determinism",
+        "r3-shadow"
+      ]
+    },
+    {
+      "id": "stylised-facts",
+      "term": "Hechos estilizados",
+      "definition": "Regularidades estadísticas que aparecen en casi cualquier mercado real, como las colas pesadas de los retornos, la volatilidad agrupada o la persistencia del signo de las operaciones. Aquí se resumen en 21 criterios con banda, de los que el modelo cumple 18 en las ventanas de diseño.",
+      "category": "validation",
+      "see": [
+        "criterion-band",
+        "x-dev",
+        "sign-acf",
+        "domain-of-validity"
+      ]
+    },
+    {
+      "id": "six-hour-window",
+      "term": "Ventana de 6 h",
+      "definition": "Unidad de simulación y de validación: un bloque de seis horas que empieza a las 00, 06, 12 o 18 UTC, con su precio inicial, su base y su serie del perpetuo. Entre el 21 de septiembre y el 7 de noviembre de 2026 se simularon 180 ventanas; las 8 de referencia (21–28 de septiembre) son las que sirvieron para diseñar el modelo.",
+      "category": "validation",
+      "see": [
+        "out-of-sample",
+        "warm-up",
+        "basis",
+        "seed-and-determinism"
+      ]
+    },
+    {
+      "id": "criterion-band",
+      "term": "Banda de un criterio",
+      "definition": "Intervalo de valores que se acepta para un criterio de validación. En la evaluación oficial es el mínimo y el máximo del mercado real en el periodo de diseño (34 ventanas de 6 h en 9 días), y un criterio falla si el modelo queda fuera en más de 2 de las 8 ventanas de referencia (más del 25 % de las de un segmento).",
+      "category": "validation",
+      "see": [
+        "x-dev",
+        "stylised-facts",
+        "criteria-v2"
+      ]
+    },
+    {
+      "id": "x-dev",
+      "term": "x_dev",
+      "definition": "Número de criterios de hechos estilizados que caen dentro de su banda en una ventana, sobre 20 medibles. Fuera de muestra el modelo promedia 15,72 y el mercado real, evaluado con el mismo código, 16,90: tampoco el real los cumple todos, porque las bandas se fijaron en otro régimen.",
+      "category": "validation",
+      "see": [
+        "criterion-band",
+        "stylised-facts",
+        "out-of-sample"
+      ]
+    },
+    {
+      "id": "f0-1",
+      "term": "F0-1 (cola en el mejor precio)",
+      "definition": "Mediana de la cantidad que espera en el mejor precio, en BTC. Es el fallo estructural más claro del modelo: la cola simulada pesa demasiado (5,4 BTC frente a 3,1 en el mercado real, fuera de muestra).",
+      "category": "validation",
+      "see": [
+        "queue",
+        "touch",
+        "qj",
+        "x-dev"
+      ]
+    },
+    {
+      "id": "f0-2",
+      "term": "F0-2 (salto del mid)",
+      "definition": "Mediana del tamaño de los saltos del mid, en ticks; mide la cohesión del libro. En el mercado real ronda los 266 ticks y la calibración exige al menos 100: dar más profundidad al modelo lo comprime, y esa tensión es uno de sus límites conocidos.",
+      "category": "validation",
+      "see": [
+        "mid",
+        "dead-band",
+        "depth",
+        "smm"
+      ]
+    },
+    {
+      "id": "sign-acf",
+      "term": "sign_acf (autocorrelación del signo)",
+      "definition": "Autocorrelación del signo de las operaciones (+1 si la compra es la agresora, −1 si lo es la venta): mide cuánto persiste el lado del flujo. El criterio sign_acf_10_100 falla en las 8 ventanas de referencia (0,306–0,513 frente a una banda de 0,521–0,743): la memoria del signo en el modelo es demasiado corta.",
+      "category": "validation",
+      "see": [
+        "sign-clustering",
+        "aggressor-side",
+        "vpin",
+        "stylised-facts"
+      ]
+    },
+    {
+      "id": "beta",
+      "term": "beta(h), transmisión perp→spot",
+      "definition": "Fracción de un movimiento del perpetuo que el spot ha recogido al cabo de h segundos. El modelo transmite más despacio que el mercado real: 0,44 frente a 0,76 a 1 s, 0,84 frente a 0,92 a 10 s y 0,95 frente a 0,98 a 60 s.",
+      "category": "validation",
+      "see": [
+        "lead-lag",
+        "perpetual",
+        "endogeneity-rules",
+        "perp-spot-dislocation"
+      ]
+    },
+    {
+      "id": "mid-v",
+      "term": "|mid − V| (error de seguimiento)",
+      "definition": "Distancia, en pb, entre el mid del spot simulado y el valor de referencia V (el perpetuo llevado al nivel del spot con la base). En ventanas de 6 h su media se queda en torno a 0,6–0,7 pb; cuando la media de una ventana supera 1,2 pb se habla de desacople.",
+      "category": "validation",
+      "see": [
+        "reference-value-v",
+        "mid",
+        "a1-a8",
+        "horizon-l1-l3"
+      ]
+    },
+    {
+      "id": "domain-of-validity",
+      "term": "Dominio de validez",
+      "definition": "Para qué sirve el modelo y para qué no. Sirve para comparar y ordenar estrategias sencillas en horizontes de 1 a 60 s dentro de ventanas de 6 h; no sirve para PnL absoluta, coste de órdenes grandes, lead-lag por debajo de unos 400 ms, escenarios de estrés ni horizontes de varios días.",
+      "category": "validation",
+      "see": [
+        "a1-a8",
+        "horizon-l1-l3",
+        "out-of-sample",
+        "event-injection"
+      ]
+    },
+    {
+      "id": "a1-a8",
+      "term": "A1–A8",
+      "definition": "Las ocho afirmaciones prerregistradas con las que se pone a prueba la ficha del modelo fuera de muestra: criterios oficiales (A1), validez (A2), post-only (A3), seguimiento (A4), transmisión (A5), profundidad (A6), cohesión F0-2 (A7) y estabilidad en 6 h (A8). El dominio de validez exige A1, A2, A4 y A8 a la vez, y no quedó confirmado porque fallan A1 y A4.",
+      "category": "validation",
+      "see": [
+        "domain-of-validity",
+        "out-of-sample",
+        "criteria-v2",
+        "mid-v"
+      ]
+    },
+    {
+      "id": "out-of-sample",
+      "term": "Fuera de muestra",
+      "definition": "Periodo que no se usó para diseñar ni calibrar el modelo: del 16 de octubre al 7 de noviembre de 2026, 83 ventanas de 6 h en 22 días. Es donde se pone a prueba lo que el modelo afirmaba a partir de las ventanas de diseño.",
+      "category": "validation",
+      "see": [
+        "a1-a8",
+        "sealed-holdout",
+        "six-hour-window",
+        "x-dev"
+      ]
+    },
+    {
+      "id": "criteria-v2",
+      "term": "Criterios v2 (post hoc)",
+      "definition": "Versión corregida de los criterios de validación, escrita después de ver los resultados de la v1.0: spread medido en ticks, bandas tomadas de cuantiles del mercado real anterior y el ranking de estrategias como condición. Con ellos las condiciones de mercado se cumplirían, al límite, pero una relectura posterior a los datos no cuenta como validación.",
+      "category": "validation",
+      "see": [
+        "criterion-band",
+        "a1-a8",
+        "sealed-holdout",
+        "pre-registration"
+      ]
+    },
+    {
+      "id": "sealed-holdout",
+      "term": "Holdout sellado",
+      "definition": "Datos del 8 al 30 de noviembre de 2026 que nadie ha leído y que se reservan para el veredicto definitivo, con los criterios v2 aplicados una sola vez. Hasta que esa prueba se ejecute, el modelo no se da por validado.",
+      "category": "validation",
+      "see": [
+        "criteria-v2",
+        "out-of-sample",
+        "pre-registration"
+      ]
+    },
+    {
+      "id": "horizon-l1-l3",
+      "term": "Horizonte L1–L3 y desacople",
+      "definition": "Tres ejecuciones largas que miden cuánto tiempo aguanta el modelo: en L1 (24 h, 3 semillas) el spot sigue a V en los 12 bloques de 6 h; en L2 (96 h, 2 semillas) se desacopla en 10 de 32 bloques y en L3 (14 días, 1 semilla) en 25 de 56, con una deriva final de hasta 294 pb. Un bloque cuenta como desacoplado cuando su |mid − V| medio supera 1,2 pb.",
+      "category": "validation",
+      "see": [
+        "mid-v",
+        "domain-of-validity",
+        "reference-value-v"
+      ]
+    },
+    {
+      "id": "smm",
+      "term": "SMM y función objetivo J",
+      "definition": "Método de momentos simulados: se buscan los parámetros con los que las estadísticas (momentos) del mercado simulado se parecen más a las del real. J es la distancia ponderada entre 17 momentos simulados y reales; aquí la dominan los errores de profundidad.",
+      "category": "validation",
+      "see": [
+        "morris",
+        "theta-hat",
+        "depth",
+        "f0-2"
+      ]
+    },
+    {
+      "id": "morris",
+      "term": "Morris (μ*)",
+      "definition": "Cribado de sensibilidad global por efectos elementales: se mueve un parámetro cada vez a lo largo de unas pocas trayectorias, y μ* mide cuánto cambia el resultado en promedio. Sirvió para reducir 19 parámetros a los 10 que la calibración dejó libres; con solo 4 trayectorias, su orden es orientativo.",
+      "category": "validation",
+      "see": [
+        "smm",
+        "theta-hat"
+      ]
+    },
+    {
+      "id": "theta-hat",
+      "term": "θ̂ (candidato de la calibración)",
+      "definition": "El mejor candidato informativo que encontró la calibración formal. Mejora la función objetivo J (sobre todo por la profundidad a 1 pb), pero cumple 15 de 21 criterios frente a los 18 de C99H1 y empeora la cola del toque, la persistencia del signo y el seguimiento de V; por eso no se publicó como modelo.",
+      "category": "validation",
+      "see": [
+        "smm",
+        "c99h1",
+        "f0-1",
+        "sign-acf"
+      ]
+    },
+    {
+      "id": "pre-registration",
+      "term": "Prerregistro",
+      "definition": "Documento que fija por escrito, antes de ver los datos de evaluación, qué se va a medir y cómo: entornos, estrategias, métricas, hipótesis, ventanas, semillas y reglas de decisión. Se congela con su huella SHA-256, y todo lo que no figura en él se etiqueta como exploratorio.",
+      "category": "phase2",
+      "see": [
+        "holm-romano-wolf",
+        "sealed-holdout",
+        "criteria-v2"
+      ]
+    },
+    {
+      "id": "r1",
+      "term": "R1 (backtest ingenuo)",
+      "definition": "Primer entorno del cruce: se reproduce la cinta real y toda orden de mercado se llena al mejor precio visible, en cualquier cantidad y sin latencia; una orden pasiva se llena entera en cuanto una operación pública toca su precio. No hay cola, ni impacto, ni agotamiento del libro.",
+      "category": "phase2",
+      "see": [
+        "r2",
+        "r3",
+        "tape",
+        "queue",
+        "regret"
+      ]
+    },
+    {
+      "id": "r2",
+      "term": "R2 (backtest con costes)",
+      "definition": "Segundo entorno: sobre la misma cinta real, las órdenes de mercado recorren los niveles del libro, las pasivas esperan en una cola probabilística, hay 2 ms de latencia por sentido y se añade un impacto propio transitorio. Los costes están modelados, pero el mercado sigue sin reaccionar a tus órdenes.",
+      "category": "phase2",
+      "see": [
+        "r1",
+        "r3",
+        "propagator",
+        "square-root-law",
+        "queue"
+      ]
+    },
+    {
+      "id": "r3",
+      "term": "R3 (simulación de agentes)",
+      "definition": "Tercer entorno: la estrategia opera dentro del mercado simulado por MarketLab v1.0, como un agente más con 2 ms de latencia. Sus órdenes pasan por el motor de casamiento y los demás agentes reaccionan a ellas, de modo que el impacto es endógeno.",
+      "category": "phase2",
+      "see": [
+        "r3-shadow",
+        "r2",
+        "c99h1",
+        "decomposition"
+      ]
+    },
+    {
+      "id": "r3-shadow",
+      "term": "R3-sombra (R3sh1, R3sh2)",
+      "definition": "La misma ventana y la misma semilla de R3, simuladas sin la estrategia; la cinta que resulta se reproduce después con las reglas de R1 (R3sh1) o con las de R2 (R3sh2). Es el contrafactual «el mismo mercado simulado sin mis órdenes» y permite separar la fidelidad del mercado simulado de la respuesta a las órdenes propias.",
+      "category": "phase2",
+      "see": [
+        "r3",
+        "decomposition",
+        "ab-comparison"
+      ]
+    },
+    {
+      "id": "strategy-families",
+      "term": "Familias de estrategias y anclas",
+      "definition": "Las 17 estrategias del ranking titular se agrupan en creadoras de mercado (M1–M5, cotizan en los dos lados), tomadoras (T1–T7, entran con órdenes de mercado cuando se activa una señal) y de dos patas (P1a, P1b y P2, combinan el spot con el perpetuo). Las anclas A0 (no operar), A1 (tomadora aleatoria) y A2 (comprar y mantener) sirven de referencia y solo entran en el ranking completo de 22 entradas.",
+      "category": "phase2",
+      "see": [
+        "clip",
+        "turnover",
+        "maker-and-taker",
+        "spearman-kendall"
+      ]
+    },
+    {
+      "id": "clip",
+      "term": "Clip",
+      "definition": "Tamaño base de una orden de estrategia en el estudio: 0,1 BTC (10 000 lotes). La PnL se expresa en pb del nocional de un clip, lo que permite comparar estrategias y entornos.",
+      "category": "phase2",
+      "see": [
+        "strategy-families",
+        "notional",
+        "basis-point",
+        "turnover"
+      ]
+    },
+    {
+      "id": "turnover",
+      "term": "Rotación",
+      "definition": "Nocional total que negocia una estrategia. Con comisiones reales todas las estrategias pierden, y cuanto más rota una estrategia más pierde (correlación de Spearman de −0,97 con la PnL en R3): por eso el ranking mide sobre todo la rotación.",
+      "category": "phase2",
+      "see": [
+        "notional",
+        "round-trip-cost",
+        "vip9",
+        "spearman-kendall"
+      ]
+    },
+    {
+      "id": "vip9",
+      "term": "VIP9 (tabla de comisión principal)",
+      "definition": "Tabla de comisión principal del estudio: 1,1 pb como creador y 2,3 pb como tomador en el spot (0 y 1,7 pb en el perpetuo). Las otras tres, retail (10/10 pb), lp_rebate (−0,8/2,3 pb) y zero, se usan como análisis de sensibilidad; todas se aplican solo en la contabilidad.",
+      "category": "phase2",
+      "see": [
+        "round-trip-cost",
+        "rebate",
+        "maker-and-taker",
+        "basis-point"
+      ]
+    },
+    {
+      "id": "rebate",
+      "term": "Rebate",
+      "definition": "Comisión de creador negativa: el exchange paga a quien aporta liquidez en lugar de cobrarle. En la tabla lp_rebate es de −0,8 pb en el spot; en R1 infla la PnL de los creadores, porque el llenado al toque les asigna un volumen que con cola no tendrían.",
+      "category": "phase2",
+      "see": [
+        "vip9",
+        "maker-and-taker",
+        "r1"
+      ]
+    },
+    {
+      "id": "round-trip-cost",
+      "term": "Coste de ida y vuelta",
+      "definition": "Comisión total de abrir y cerrar una posición. Con VIP9 son 4,6 pb si se entra y se sale como tomador (2 × 2,3), 3,4 pb con un lado pasivo y 2,2 pb con los dos; la ventaja bruta de una señal tiene que superarlo para ganar dinero.",
+      "category": "phase2",
+      "see": [
+        "vip9",
+        "abstention",
+        "maker-and-taker",
+        "seleccion-adversa"
+      ]
+    },
+    {
+      "id": "spearman-kendall",
+      "term": "ρ de Spearman y τ_b de Kendall",
+      "definition": "Dos medidas de concordancia entre rankings: valen 1 si dos entornos ordenan las estrategias igual y −1 si las ordenan al revés. El resultado central del cruce es ρ(R2, R3) = 0,941 con la tabla VIP9.",
+      "category": "phase2",
+      "see": [
+        "strategy-families",
+        "day-bootstrap",
+        "split-half-reliability",
+        "turnover",
+        "regret"
+      ]
+    },
+    {
+      "id": "day-bootstrap",
+      "term": "Bootstrap por días",
+      "definition": "Forma de calcular intervalos de confianza remuestreando días completos y no ventanas sueltas, porque las ventanas de un mismo día no son independientes. Aquí se hacen 10 000 réplicas emparejadas: los mismos días para todos los entornos y todas las estrategias.",
+      "category": "phase2",
+      "see": [
+        "spearman-kendall",
+        "holm-romano-wolf",
+        "six-hour-window"
+      ]
+    },
+    {
+      "id": "holm-romano-wolf",
+      "term": "Holm y Romano–Wolf",
+      "definition": "Correcciones para cuando se contrastan varias hipótesis a la vez, que evitan declarar hallazgos por puro azar. Holm ajusta los p-valores de H1–H4; Romano–Wolf hace lo mismo por pasos con el propio bootstrap y se usa para buscar estrategias que rinden significativamente peor en R3 que en su sombra.",
+      "category": "phase2",
+      "see": [
+        "day-bootstrap",
+        "pre-registration",
+        "decomposition"
+      ]
+    },
+    {
+      "id": "split-half-reliability",
+      "term": "Fiabilidad entre mitades y techo de atenuación",
+      "definition": "La fiabilidad mide cuánto se parece un ranking a sí mismo cuando se calcula con dos mitades de los días (pares e impares). De ella sale el techo de atenuación, √(fiab_A · fiab_B), la máxima correlación que podrían mostrar dos entornos dado su ruido; aquí supera 0,98, así que las diferencias entre entornos son reales y no ruido de muestreo.",
+      "category": "phase2",
+      "see": [
+        "spearman-kendall",
+        "day-bootstrap"
+      ]
+    },
+    {
+      "id": "decomposition",
+      "term": "Descomposición (y R3-tiny)",
+      "definition": "Identidad que reparte la diferencia de PnL entre el backtest ingenuo y la simulación: R3 − R1 = costes modelados (R2 − R1) + fidelidad del mercado simulado (R3sh2 − R2) + respuesta del entorno (R3 − R3sh2). La variante R3-tiny repite las estrategias con un clip de 0,001 BTC para separar, dentro del último término, el cambio de regla de llenado del impacto propio.",
+      "category": "phase2",
+      "see": [
+        "r3-shadow",
+        "r1",
+        "r2",
+        "r3",
+        "clip"
+      ]
+    },
+    {
+      "id": "regret",
+      "term": "Regret",
+      "definition": "Lo que se pierde por elegir estrategia con un entorno barato en vez de con el de referencia: la PnL en R3 de la mejor estrategia de R3 menos la de la que habría elegido R1. Aquí fue de 29 pb sobre un rango de 8670 pb, de modo que la hipótesis H4 (que superase el 25 % del rango) no se confirmó.",
+      "category": "phase2",
+      "see": [
+        "r1",
+        "r3",
+        "spearman-kendall"
+      ]
+    },
+    {
+      "id": "implementation-shortfall",
+      "term": "Implementation shortfall",
+      "definition": "Coste de ejecutar una orden grande: diferencia, en pb, entre el precio medio conseguido y el mid del momento en que se decidió operar, contando lo que quedó sin ejecutar. Se usa para comparar los algoritmos de ejecución E1–E5, cuyo orden no se conserva de un entorno a otro.",
+      "category": "phase2",
+      "see": [
+        "square-root-law",
+        "mid",
+        "propagator"
+      ]
+    },
+    {
+      "id": "square-root-law",
+      "term": "Ley de la raíz cuadrada",
+      "definition": "Regularidad empírica según la cual el impacto de una orden crece con la raíz cuadrada de su tamaño relativo al volumen del mercado: impacto ≈ Y · σ · √(Q / volumen). R2 la usa para el impacto propio, con Y = 0,281 calibrado; es un supuesto de diseño, porque en los datos del estudio la respuesta medida es casi plana.",
+      "category": "phase2",
+      "see": [
+        "propagator",
+        "r2",
+        "implementation-shortfall"
+      ]
+    },
+    {
+      "id": "propagator",
+      "term": "Propagador",
+      "definition": "Modelo de impacto transitorio: cada orden desplaza el precio y ese desplazamiento se desvanece con el tiempo según un núcleo de decaimiento. En R2 el núcleo tiene dos escalas de tiempo (30 s y unos 393 s) y ninguna parte permanente.",
+      "category": "phase2",
+      "see": [
+        "square-root-law",
+        "r2"
+      ]
+    },
+    {
+      "id": "meta-labelling",
+      "term": "Meta-etiquetado",
+      "definition": "Técnica en la que un modelo secundario decide si se ejecuta la señal que propone un modelo primario. En el estudio de filtrado el primario es una señal de microestructura (T3, T4 o T5) y el secundario un modelo de gradient boosting; la mejor política que encontró fue no operar.",
+      "category": "phase2",
+      "see": [
+        "triple-barrier",
+        "purged-cv",
+        "abstention",
+        "round-trip-cost"
+      ]
+    },
+    {
+      "id": "triple-barrier",
+      "term": "Triple barrera",
+      "definition": "Forma de etiquetar una operación para entrenar un clasificador: se fijan un objetivo de beneficio, un límite de pérdida y un tiempo máximo, y la etiqueta es la barrera que se toca primero. A horizontes de 1 a 5 s esas barreras quedan muy por debajo de los 4,6 pb de coste, así que acertar la etiqueta no basta para ganar.",
+      "category": "phase2",
+      "see": [
+        "meta-labelling",
+        "purged-cv",
+        "round-trip-cost"
+      ]
+    },
+    {
+      "id": "purged-cv",
+      "term": "CV purgada con embargo",
+      "definition": "Validación cruzada pensada para series temporales: los pliegues son bloques de días, se eliminan las muestras que se solapan con el bloque de prueba (purga) y se deja un margen después de él (embargo, aquí de 1 día). Evita que el modelo se entrene con información del futuro.",
+      "category": "phase2",
+      "see": [
+        "meta-labelling",
+        "triple-barrier",
+        "pre-registration"
+      ]
+    },
+    {
+      "id": "abstention",
+      "term": "Abstención",
+      "definition": "Decisión del filtro de no operar ante una señal. En el estudio de filtrado resulta ser lo óptimo: la ventaja bruta predecible es de 1 a 1,4 pb por operación frente a 4,6 pb de coste, y abstenerse evita pérdidas de cientos a miles de pb por ventana.",
+      "category": "phase2",
+      "see": [
+        "meta-labelling",
+        "round-trip-cost",
+        "contextual-bandit"
+      ]
+    },
+    {
+      "id": "contextual-bandit",
+      "term": "Bandido contextual",
+      "definition": "Planteamiento de aprendizaje por refuerzo de un solo paso: ante cada señal (el contexto) se elige una acción entre varias (operar a mercado, operar con una orden pasiva o abstenerse) y se aprende de la recompensa neta de comisiones. En el estudio no supera a la abstención: su PnL con VIP9 en R3 es prácticamente cero.",
+      "category": "phase2",
+      "see": [
+        "abstention",
+        "meta-labelling",
+        "vip9"
+      ]
+    },
+    {
+      "id": "perp-spot-dislocation",
+      "term": "Dislocación perp–spot",
+      "definition": "Momento en que el perpetuo se ha movido y el spot todavía no lo ha seguido; en el estudio, cuando el retorno del perp supera al del spot en más de 5 pb en 1 s. Una regla que la explota gana +6,0 pb por ventana en R3 pero pierde en R1 y R2: es un artefacto de fidelidad, porque el spot simulado sigue al perp con retardo y genera unas 13 veces más dislocaciones que el mercado real.",
+      "category": "phase2",
+      "see": [
+        "beta",
+        "lead-lag",
+        "perpetual",
+        "r3"
+      ]
+    },
+    {
+      "id": "vpin",
+      "term": "VPIN",
+      "definition": "Media, sobre los últimos N cubos de igual volumen, del desequilibrio absoluto entre compra y venta agresoras de cada cubo: vale 0 si el flujo está equilibrado y 1 si va todo hacia un lado. Con la definición del estudio (50 cubos de 20 BTC) su mediana es 0,369 en el mercado real y 0,210 en el simulado.",
+      "category": "studies",
+      "see": [
+        "volume-bucket",
+        "aggressor-side",
+        "sign-clustering",
+        "ti",
+        "warm-up"
+      ]
+    },
+    {
+      "id": "volume-bucket",
+      "term": "Cubo de volumen",
+      "definition": "Tramo de la cinta que acumula una cantidad fija de volumen negociado (20 BTC en el estudio), dure lo que dure. Medir por cubos y no por tiempo hace que cada dato pese lo mismo en volumen; si una operación desborda el cubo, el exceso pasa al siguiente.",
+      "category": "studies",
+      "see": [
+        "vpin",
+        "tape",
+        "warm-up"
+      ]
+    },
+    {
+      "id": "ti",
+      "term": "TI_w (desequilibrio de flujo)",
+      "definition": "Desequilibrio del flujo agresor en los últimos w segundos: (B − S) / (B + S), con B el volumen de compra agresora y S el de venta agresora. Va de −1 (solo ventas) a +1 (solo compras); la ventana más usada aquí es la de 5 s.",
+      "category": "studies",
+      "see": [
+        "aggressor-side",
+        "vpin",
+        "ofi",
+        "sign-clustering"
+      ]
+    },
+    {
+      "id": "sign-clustering",
+      "term": "Agrupación del signo",
+      "definition": "Tendencia de las operaciones a llegar en rachas del mismo lado, por ejemplo porque una orden grande se ejecuta troceada. En el modelo es más débil que en el mercado real, y por eso el VPIN simulado es más bajo y no alcanza el umbral publicado.",
+      "category": "studies",
+      "see": [
+        "sign-acf",
+        "vpin",
+        "ti",
+        "reactive-splitter"
+      ]
+    },
+    {
+      "id": "book-imbalance",
+      "term": "Desequilibrio del libro (imb1, imb5)",
+      "definition": "Diferencia relativa entre la cantidad en el bid y en el ask: (bid − ask) / (bid + ask), en el toque (imb1) o sumando los 5 primeros niveles de cada lado (imb5). Va de −1 a +1; un valor positivo indica que hay más cantidad esperando para comprar.",
+      "category": "studies",
+      "see": [
+        "touch",
+        "microprice",
+        "ofi",
+        "queue"
+      ]
+    },
+    {
+      "id": "microprice",
+      "term": "Microprecio",
+      "definition": "Mid ponderado por las cantidades del lado contrario: (ask · cantidad en el bid + bid · cantidad en el ask) / (cantidad total del toque). Se acerca al lado con menos cantidad, que es el que tiene más probabilidad de agotarse antes.",
+      "category": "studies",
+      "see": [
+        "mid",
+        "book-imbalance",
+        "touch"
+      ]
+    },
+    {
+      "id": "ofi",
+      "term": "OFI (desequilibrio del flujo de órdenes)",
+      "definition": "Medida de Cont, Kukanov y Stoikov que suma lo que cambia el toque: sube cuando el bid mejora o gana cantidad y baja cuando lo hace el ask. A diferencia del TI, recoge también órdenes límite y cancelaciones, no solo operaciones; aquí se muestra normalizado, como puntuación z.",
+      "category": "studies",
+      "see": [
+        "touch",
+        "ti",
+        "book-imbalance"
+      ]
+    },
+    {
+      "id": "depth",
+      "term": "Profundidad a x pb",
+      "definition": "Nocional disponible en el libro a menos de x pb del mid. El libro simulado es mucho más fino que el real más allá del toque: unas 8 veces a 5 pb y unas 16 veces a 10 pb.",
+      "category": "studies",
+      "see": [
+        "order-book",
+        "notional",
+        "basis-point",
+        "resilience"
+      ]
+    },
+    {
+      "id": "resilience",
+      "term": "Resiliencia",
+      "definition": "Rapidez con que el libro se recompone tras una operación grande. Como aquí el spread es de un tick casi siempre, se mide con la reposición de la cola del toque y de la profundidad a 1 y 5 pb y con la reversión del mid, resumidas en una puntuación de 0 a 1.",
+      "category": "studies",
+      "see": [
+        "replenishment-time",
+        "depth",
+        "queue",
+        "spread"
+      ]
+    },
+    {
+      "id": "replenishment-time",
+      "term": "Tiempo de reposición",
+      "definition": "Tiempo que tarda una magnitud del libro (la cola del toque o la profundidad) en recuperar un porcentaje dado del nivel que tenía antes de una operación grande. En cintas reales se mide en pasos de 100 ms.",
+      "category": "studies",
+      "see": [
+        "resilience",
+        "valid-step",
+        "queue"
+      ]
+    },
+    {
+      "id": "order-to-trade-ratio",
+      "term": "Ratio órdenes/operaciones",
+      "definition": "Número de mensajes de orden (altas, cancelaciones y modificaciones) por cada operación: cuánta actividad de cotización hay por cada negocio cerrado. El valor exacto solo existe en simulado; en una cinta real se aproxima con las actualizaciones de nivel.",
+      "category": "studies",
+      "see": [
+        "level-update",
+        "tape",
+        "market-maker"
+      ]
+    },
+    {
+      "id": "level-update",
+      "term": "Actualización de nivel",
+      "definition": "Cambio neto de la cantidad agregada en un precio del libro dentro de un paso de 100 ms. Es lo único que una cinta real deja ver de la actividad de órdenes: varias altas y bajas en el mismo paso se funden en una, y las que se compensan no se ven.",
+      "category": "studies",
+      "see": [
+        "order-to-trade-ratio",
+        "valid-step",
+        "order-book"
+      ]
+    },
+    {
+      "id": "volatility-60s",
+      "term": "Volatilidad a 60 s",
+      "definition": "Cuánto se mueve el mid en intervalos de 60 s, en pb. Es uno de los criterios de validación (vol_60s_bps) y la variable con la que crece el riesgo de rechazos post-only de los creadores.",
+      "category": "studies",
+      "see": [
+        "mid",
+        "basis-point",
+        "post-only",
+        "stylised-facts"
+      ]
+    },
+    {
+      "id": "valid-step",
+      "term": "Paso válido",
+      "definition": "Paso de 100 ms de una cinta real en el que el libro reconstruido es utilizable. No lo es durante un hueco en los datos ni, si el libro tuvo que rehacerse desde cero, durante los 600 s siguientes; esos tramos se sombrean y los estudios de libro no se calculan en ellos.",
+      "category": "studies",
+      "see": [
+        "tape",
+        "level-update",
+        "warm-up"
+      ]
+    },
+    {
+      "id": "warm-up",
+      "term": "Calentamiento",
+      "definition": "Tramo inicial en el que una medida todavía no es fiable. Los primeros 600 s de cada sesión son el calentamiento del modelo, y cada estudio tiene el suyo: el VPIN del estudio necesita completar 50 cubos, lo que en simulación lleva unas 1,6 h.",
+      "category": "studies",
+      "see": [
+        "vpin",
+        "volume-bucket",
+        "six-hour-window",
+        "valid-step"
+      ]
+    },
+    {
+      "id": "order-book",
+      "term": "Libro de órdenes",
+      "definition": "Lista de todas las órdenes límite que esperan a ser ejecutadas, agrupadas por precio: las de compra (bid) por debajo y las de venta (ask) por encima. Suele pintarse como una escalera de precios, con la cantidad que espera en cada nivel.",
+      "category": "market",
+      "see": [
+        "touch",
+        "queue",
+        "depth",
+        "limit-and-market-order"
+      ]
+    },
+    {
+      "id": "touch",
+      "term": "Toque (L1)",
+      "definition": "El mejor bid y el mejor ask del libro, con las cantidades que esperan en ellos. Es donde se cruzan casi todas las operaciones y lo primero que mira cualquier estrategia.",
+      "category": "market",
+      "see": [
+        "order-book",
+        "mid",
+        "spread",
+        "queue"
+      ]
+    },
+    {
+      "id": "mid",
+      "term": "Mid (precio medio)",
+      "definition": "Punto medio entre el mejor bid y el mejor ask. Es la referencia de precio más usada: los retornos, la profundidad en pb y los costes de ejecución se miden respecto a él.",
+      "category": "market",
+      "see": [
+        "touch",
+        "spread",
+        "microprice"
+      ]
+    },
+    {
+      "id": "spread",
+      "term": "Spread",
+      "definition": "Diferencia entre el mejor ask y el mejor bid: lo que cuesta comprar y vender de inmediato. En BTCUSDT es de un solo tick (0,01 USDT) casi siempre: el 99,9 % del tiempo en los datos reales del estudio.",
+      "category": "market",
+      "see": [
+        "touch",
+        "mid",
+        "tick-and-lot",
+        "resilience"
+      ]
+    },
+    {
+      "id": "tick-and-lot",
+      "term": "Tick y lote",
+      "definition": "Los mínimos del mercado: el tick es el paso mínimo de precio (0,01 USDT) y el lote el paso mínimo de cantidad (0,00001 BTC). El motor guarda precios y cantidades como números enteros de ticks y lotes, y la interfaz los convierte a USDT y BTC al mostrarlos.",
+      "category": "market",
+      "see": [
+        "basis-point",
+        "spread",
+        "notional"
+      ]
+    },
+    {
+      "id": "basis-point",
+      "term": "pb (punto básico)",
+      "definition": "Una centésima de punto porcentual: 0,01 %. Como referencia, un tick de BTCUSDT (0,01 USDT) equivale a unos 0,0014 pb con el precio en torno a 73 600 USDT.",
+      "category": "market",
+      "see": [
+        "tick-and-lot",
+        "notional",
+        "spread"
+      ]
+    },
+    {
+      "id": "notional",
+      "term": "Nocional",
+      "definition": "Valor de una cantidad expresado en dinero: precio × cantidad, en USDT. La profundidad, la rotación y el tamaño de las cotizaciones se dan en nocional para poder compararlos a precios distintos.",
+      "category": "market",
+      "see": [
+        "tick-and-lot",
+        "depth",
+        "turnover",
+        "clip"
+      ]
+    },
+    {
+      "id": "limit-and-market-order",
+      "term": "Orden límite y orden de mercado",
+      "definition": "Una orden límite fija un precio y espera en el libro hasta que alguien la ejecuta: aporta liquidez. Una orden de mercado se ejecuta de inmediato contra las órdenes que ya esperan, empezando por el mejor precio: toma liquidez y paga el spread.",
+      "category": "market",
+      "see": [
+        "order-book",
+        "maker-and-taker",
+        "post-only",
+        "queue"
+      ]
+    },
+    {
+      "id": "post-only",
+      "term": "Post-only (y ratio post-only)",
+      "definition": "Orden límite que solo puede entrar como pasiva: si al llegar fuese a cruzarse con el lado contrario, el exchange la rechaza en vez de ejecutarla. Los creadores del modelo cotizan así, y el ratio post-only (sus rechazos frente a un recuento de referencia, con un límite de validez de 10) es el principal riesgo del modelo: llega a 9,3–9,7 en la ventana de referencia más activa.",
+      "category": "market",
+      "see": [
+        "market-maker",
+        "maker-and-taker",
+        "limit-and-market-order",
+        "volatility-60s"
+      ]
+    },
+    {
+      "id": "queue",
+      "term": "Cola y prioridad precio-tiempo",
+      "definition": "Las órdenes se ejecutan primero por mejor precio y, a igual precio, por orden de llegada: quien llega antes a un nivel está delante en la cola. La posición en la cola decide si una orden pasiva se llena y cuándo; en el modelo la cola del toque pesa más que en el mercado real (5,4 frente a 3,1 BTC).",
+      "category": "market",
+      "see": [
+        "touch",
+        "f0-1",
+        "qj",
+        "seleccion-adversa"
+      ]
+    },
+    {
+      "id": "maker-and-taker",
+      "term": "Creador y tomador (maker y taker)",
+      "definition": "En cada operación hay un creador, cuya orden esperaba en el libro y aportaba liquidez, y un tomador, cuya orden llegó y la consumió. Las comisiones los distinguen: el creador paga menos, o incluso cobra un rebate.",
+      "category": "market",
+      "see": [
+        "aggressor-side",
+        "rebate",
+        "vip9",
+        "limit-and-market-order"
+      ]
+    },
+    {
+      "id": "aggressor-side",
+      "term": "Lado agresor",
+      "definition": "Lado de la orden que cruza el spread y provoca la operación: compra agresora si el tomador compra contra el ask, venta agresora si vende contra el bid. Aquí se conoce de forma exacta para cada operación, real o simulada, sin necesidad de inferirlo.",
+      "category": "market",
+      "see": [
+        "maker-and-taker",
+        "ti",
+        "vpin",
+        "tape"
+      ]
+    },
+    {
+      "id": "tape",
+      "term": "Cinta",
+      "definition": "Registro cronológico de las operaciones: instante, precio, cantidad y lado agresor de cada una. Una «cinta real» es, además, la grabación de una ventana del mercado real (libro cada 100 ms, operaciones y perpetuo) que se reproduce para compararla con la simulación.",
+      "category": "market",
+      "see": [
+        "aggressor-side",
+        "valid-step",
+        "r1",
+        "order-book"
+      ]
+    },
+    {
+      "id": "inventory",
+      "term": "Inventario",
+      "definition": "Posición neta de un agente en el activo, en BTC: positiva si ha comprado más de lo que ha vendido. Un creador de mercado procura mantenerlo cerca de cero, y por eso sesga sus cotizaciones cuando se le acumula.",
+      "category": "market",
+      "see": [
+        "pnl",
+        "market-maker",
+        "own-desk"
+      ]
+    },
+    {
+      "id": "pnl",
+      "term": "PnL",
+      "definition": "Pérdidas y ganancias: el efectivo más el inventario valorado al mid, menos el saldo inicial. La PnL bruta no descuenta comisiones y la neta sí; en esta aplicación la comisión es contable, es decir, se resta al calcular la PnL y los agentes no deciden con ella.",
+      "category": "market",
+      "see": [
+        "inventory",
+        "vip9",
+        "mid",
+        "round-trip-cost"
+      ]
+    },
+    {
+      "id": "latency",
+      "term": "Latencia (de entrada y de salida)",
+      "definition": "Retardo de las comunicaciones con el exchange: la de entrada es lo que tarda una orden en llegar del agente al exchange, y la de salida lo que tarda un dato o una confirmación en llegar al agente. Cada grupo tiene su perfil: unos 200 µs los creadores, 2 ms el perfil por defecto y 50 ms los tomadores de ruido.",
+      "category": "market",
+      "see": [
+        "endogeneity-rules",
+        "market-maker",
+        "noise",
+        "own-desk"
+      ]
+    },
+    {
+      "id": "perpetual",
+      "term": "Perpetuo (perp)",
+      "definition": "Futuro sin vencimiento, cuyo precio suele adelantarse al del spot. Su serie real de operaciones, reproducida tal cual, es la única entrada exógena de precio del modelo.",
+      "category": "market",
+      "see": [
+        "reference-value-v",
+        "basis",
+        "lead-lag",
+        "beta"
+      ]
+    },
+    {
+      "id": "basis",
+      "term": "Base (base_ticks)",
+      "definition": "Diferencia de precio del perpetuo respecto al spot (perp − spot), en ticks. El modelo la mide para cada ventana y la mantiene fija durante toda ella (−4061 ticks en la ventana de referencia: el perp unos 40,6 USDT por debajo del spot), y con ella lleva el precio del perp al nivel del spot para obtener V.",
+      "category": "market",
+      "see": [
+        "perpetual",
+        "reference-value-v",
+        "six-hour-window"
+      ]
+    },
+    {
+      "id": "lead-lag",
+      "term": "Lead-lag",
+      "definition": "Adelanto de un mercado sobre otro; aquí, del perpetuo sobre el spot. En el mercado real el mid del spot recorre la mitad de un salto del perp en menos de 100 ms y en el modelo tarda unos 390 ms, así que el modelo no sirve para estudiar lead-lag por debajo de unos 400 ms.",
+      "category": "market",
+      "see": [
+        "beta",
+        "perpetual",
+        "perp-spot-dislocation",
+        "domain-of-validity"
+      ]
+    },
+    {
+      "id": "seleccion-adversa",
+      "term": "Selección adversa (y markout)",
+      "definition": "Riesgo de quien cotiza de forma pasiva: sus órdenes tienden a llenarse justo cuando el precio va a moverse en su contra. Se mide con el markout, el movimiento del mid unos segundos después del llenado, y es la razón de que, cuando hay cola (R2 y R3), las pocas entradas pasivas que se llenan pierdan la ventaja de cobrar el spread.",
+      "category": "market",
+      "see": [
+        "queue",
+        "maker-and-taker",
+        "round-trip-cost",
+        "r1"
+      ]
+    }
+  ]
+}
