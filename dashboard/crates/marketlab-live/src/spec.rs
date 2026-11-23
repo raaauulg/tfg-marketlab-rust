@@ -9,7 +9,8 @@ pub struct WorldSpec {
     /// Simulation YAML the world starts from.
     pub base_config: PathBuf,
     /// Behaviour sidecar applied on top of the configuration (`None` = no sidecar; the sidecar next to
-    /// the configuration and `$MARKETLAB_EXT` are never picked up implicitly).
+    /// the configuration and `$MARKETLAB_EXT` are never picked up implicitly, unlike the command line
+    /// of the simulator: see [`WorldSpec::like_cli`]).
     pub base_sidecar: Option<PathBuf>,
     /// Directory the relative paths of the configuration (symbol file, input files) and a relative
     /// `replay_dir` are resolved against. `None` leaves them relative to the working directory, as the
@@ -35,6 +36,11 @@ pub struct WorldSpec {
 
 impl WorldSpec {
     /// A pure world over `base_config`: no sidecar, no seats, no probes, the tape as loaded.
+    ///
+    /// No sidecar means no sidecar, even when `<config>.ext.yaml` exists or `$MARKETLAB_EXT` is set:
+    /// the command line of the simulator (`marketlab sim run --config X`) would apply that sidecar, so
+    /// the two would run different models. [`WorldSpec::like_cli`] resolves the sidecar as the command
+    /// line does.
     pub fn new(base_config: impl Into<PathBuf>, seed: u64, duration_ns: i64) -> Self {
         WorldSpec {
             base_config: base_config.into(),
@@ -48,6 +54,31 @@ impl WorldSpec {
             seats: Vec::new(),
             probe: ProbeMode::Off,
         }
+    }
+
+    /// Like [`WorldSpec::new`], with `base_dir` set and the sidecar the command line of the simulator
+    /// would apply to `base_config`: the file named by `$MARKETLAB_EXT` if it is set and not empty,
+    /// else `<config>.ext.yaml` next to the configuration if it exists, else none (the lookup of
+    /// `marketlab_host::ext::find_ext_path`, which `marketlab sim run` uses). A relative `base_config`
+    /// is looked up relative to `base_dir`. The sidecar found is written into the specification, so the
+    /// world does not depend on the environment once built.
+    ///
+    /// # Errors
+    /// Fails if `$MARKETLAB_EXT` is set but does not name a file.
+    pub fn like_cli(
+        base_config: impl Into<PathBuf>,
+        base_dir: Option<PathBuf>,
+        seed: u64,
+        duration_ns: i64,
+    ) -> anyhow::Result<Self> {
+        let mut spec = WorldSpec::new(base_config, seed, duration_ns);
+        let config = match &base_dir {
+            Some(dir) if spec.base_config.is_relative() => dir.join(&spec.base_config),
+            _ => spec.base_config.clone(),
+        };
+        spec.base_sidecar = marketlab_host::ext::find_ext_path(&config)?;
+        spec.base_dir = base_dir;
+        Ok(spec)
     }
 }
 

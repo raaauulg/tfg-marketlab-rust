@@ -22,8 +22,36 @@
 //! A timer whose id starts with [`CONTROL_PREFIX`] is addressed to the probe: it is consumed and never
 //! forwarded to the agent. The host arms it from outside with `Kernel::schedule_external`, so the control
 //! message lives in the kernel's queue: it is cloned with the world and replayed from the action log,
-//! and no state is shared between worlds. No command is implemented yet (the liquidity withdrawal will
-//! use this channel); the probe records what it received.
+//! and no state is shared between worlds. The probe records every command it receives and implements
+//! three of them (the exact timer id after the prefix; anything else is only recorded):
+//!
+//! * [`CMD_FREEZE`]: the probe cancels every order of the agent resting in the book and holds the
+//!   agent's logic: every callback (market data, execution reports, timers) is queued instead of being
+//!   forwarded. A report that reveals a live order the probe has not withdrawn yet (a submission or a
+//!   cancel-and-replace that was in flight) makes the probe cancel that order too.
+//! * [`CMD_RESUME`]: the probe hands the queue to the agent, in order, within the resume callback, and
+//!   the agent quotes again on its own. Two adjustments keep a market maker coherent (see below).
+//! * [`CMD_RETIRE`]: like a freeze that never ends: the orders are cancelled and every later callback
+//!   is dropped.
+//!
+//! # Why the replay is adjusted
+//! A market maker tracks each quoted side with a request/report state machine
+//! (`marketlab-agents-mm/src/quote_side.rs`). A `Canceled` report that arrives while an amend of the
+//! same order is in flight is ignored there, because a cancel-and-replace of the exchange reports the
+//! cancel of the old order before the new one; an unsolicited cancel would leave that side waiting for
+//! the answer to an amend that the exchange rejects to nobody, and the side would never quote again.
+//! So:
+//!
+//! 1. every `Canceled` report of an order the probe withdrew is delivered as `Expired`, the native
+//!    path of a self-trade expiry, which retires the side whatever request is in flight
+//!    (`quote_side.rs:99-107`); these forced terminals are delivered after the rest of the queue, so
+//!    that the agent re-quotes from the freshest state it was sent;
+//! 2. a cancel or amend the agent emits for an order the probe withdrew is swallowed: the exchange
+//!    would only reject it. Its answer is the forced terminal of point 1.
+//!
+//! Both rules only touch orders the probe withdrew, so a world in which no withdrawal command arrives
+//! is unchanged, bit for bit. [`CMD_FREEZE_RAW`] is a freeze without them, kept to measure what they
+//! fix.
 //!
 //! # Statistics and clones
 //! The statistics of a probe live in a [`ProbeCell`] shared with the host. Cloning a probe (which
@@ -34,12 +62,12 @@
 use marketlab_agents::AgentEnv;
 use marketlab_config::{CustomAgentTypes, ResolvedGroup};
 use marketlab_core::kernel::{Action, AgentLogic, Ctx, DynAgent, Kernel, MarketEvent, ReferenceFeed};
-use marketlab_core::types::ExecutionReport;
+use marketlab_core::types::{ExecutionReport, OrderStatus, Side};
 use marketlab_host::{AgentFactory, BuildEnv};
 use serde_json::{Map, Value};
 use std::any::Any;
-use std::cell::{Ref, RefCell};
-use std::collections::HashMap;
+use std::cell::RefCell;
+use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -47,6 +75,16 @@ use std::sync::Arc;
 /// Prefix of the timer ids addressed to the probe instead of the agent it wraps. It starts with a
 /// control character, which no agent uses in a timer id.
 pub const CONTROL_PREFIX: &str = "\u{1}mlive:";
+
+/// Control command: withdraw the agent's orders and hold its logic (see the module documentation).
+pub const CMD_FREEZE: &str = "freeze";
+/// Control command: hand the held callbacks to the agent and let it quote again.
+pub const CMD_RESUME: &str = "resume";
+/// Control command: withdraw the agent's orders and drop every later callback.
+pub const CMD_RETIRE: &str = "retire";
+/// Diagnostic control command: a [`CMD_FREEZE`] without the two adjustments of the replay (reports are
+/// delivered as they came and nothing the agent emits is swallowed), to measure what they fix.
+pub const CMD_FREEZE_RAW: &str = "freeze-raw";
 
 /// Number of bins of a [`LatencyHist`].
 pub const HIST_BINS: usize = 96;
@@ -190,10 +228,86 @@ pub struct ProbeStats {
     pub last_control: Option<(i64, String)>,
 }
 
+/// Whether a probe forwards the callbacks of its agent.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum HoldState {
+    /// Every callback is forwarded (the normal state).
+    #[default]
+    Active,
+    /// Withdrawn and held: callbacks are queued until [`CMD_RESUME`].
+    Frozen,
+    /// Withdrawn for good: callbacks are dropped.
+    Retired,
+}
+
+/// What a probe did for the liquidity withdrawal (see the module documentation).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct WithdrawalStats {
+    /// Current state.
+    pub state: HoldState,
+    /// Freezes applied.
+    pub freezes: u64,
+    /// Resumes applied.
+    pub resumes: u64,
+    /// Retirements applied.
+    pub retires: u64,
+    /// Withdrawal commands that did not apply in the current state (a freeze while frozen, a resume
+    /// while active, ...).
+    pub ignored_commands: u64,
+    /// Cancels emitted by the probe for orders of the agent.
+    pub cancels_sent: u64,
+    /// Callbacks queued while frozen.
+    pub held: u64,
+    /// Callbacks dropped (while retired, or the queue of a freeze turned into a retirement).
+    pub dropped_callbacks: u64,
+    /// Queued callbacks handed to the agent at a resume, forced terminals included.
+    pub replayed: u64,
+    /// `Canceled` reports of withdrawn orders delivered as `Expired`.
+    pub forced_terminals: u64,
+    /// Cancels and amends of the agent for withdrawn orders, swallowed.
+    pub dropped_actions: u64,
+    /// Actions the agent emitted in the callback of its last resume.
+    pub last_resume_actions: u64,
+    /// Largest number of callbacks held at once.
+    pub max_held: u64,
+    /// Instant of the last freeze or retirement.
+    pub last_freeze_ns: Option<i64>,
+    /// Instant of the last resume.
+    pub last_resume_ns: Option<i64>,
+    /// Withdrawn orders whose terminal report has not reached the probe yet.
+    pub outstanding: u64,
+}
+
+/// A callback held while the agent is frozen.
+#[derive(Clone, Debug)]
+enum Held {
+    Market(MarketEvent),
+    Report(ExecutionReport),
+    Timer(Arc<str>, i64),
+}
+
+/// The withdrawal state of a probe.
+#[derive(Clone, Debug, Default)]
+struct Hold {
+    state: HoldState,
+    /// Callbacks held, in arrival order.
+    queue: Vec<Held>,
+    /// Forced terminals (already turned into `Expired`), in arrival order.
+    forced: Vec<ExecutionReport>,
+    /// Orders the probe cancelled whose terminal report has not arrived.
+    withdrawn: BTreeSet<i64>,
+    /// The last freeze was a [`CMD_FREEZE_RAW`].
+    raw: bool,
+    /// Withdrawn orders whose terminal report arrived while frozen; they leave `withdrawn` once the
+    /// agent has been handed that report, at the resume.
+    terminated: Vec<i64>,
+}
+
 /// The statistics of one probe, shared between the probe (which writes) and the host (which reads).
 #[derive(Default)]
 pub struct ProbeCell {
     stats: RefCell<ProbeStats>,
+    withdrawal: RefCell<WithdrawalStats>,
     /// The cell of the most recent clone of the probe, until the host takes it.
     last_clone: RefCell<Option<ProbeHandle>>,
 }
@@ -202,9 +316,15 @@ pub struct ProbeCell {
 pub type ProbeHandle = Rc<ProbeCell>;
 
 impl ProbeCell {
-    /// The statistics so far.
-    pub fn stats(&self) -> Ref<'_, ProbeStats> {
-        self.stats.borrow()
+    /// A copy of the statistics so far. A copy, not a borrow: a borrow held while the world advances
+    /// would make the probe's next write panic.
+    pub fn stats(&self) -> ProbeStats {
+        self.stats.borrow().clone()
+    }
+
+    /// A copy of what the probe did for the liquidity withdrawal so far.
+    pub fn withdrawal(&self) -> WithdrawalStats {
+        self.withdrawal.borrow().clone()
     }
 
     /// Takes the cell of the most recent clone of the probe (see the module documentation). `None` if
@@ -244,6 +364,8 @@ pub struct Probe {
     buf: Vec<Action>,
     /// Emission instant of the submissions whose first report has not arrived, by client order id.
     pending: HashMap<Arc<str>, i64>,
+    /// Withdrawal state (see the module documentation).
+    hold: Hold,
     cell: ProbeHandle,
 }
 
@@ -254,6 +376,7 @@ impl Probe {
             inner,
             buf: Vec::new(),
             pending: HashMap::new(),
+            hold: Hold::default(),
             cell: ProbeHandle::default(),
         }
     }
@@ -269,17 +392,44 @@ impl Probe {
     fn forward(&mut self, ctx: &mut Ctx, f: impl FnOnce(&mut dyn DynAgent, &mut Ctx)) {
         let mut buf = std::mem::take(&mut self.buf);
         buf.clear();
-        {
-            let mut ictx = Ctx::new(ctx.agent_id, ctx.now_ns, ctx.symbol, ctx.exchange, &mut buf).with_host_view(
-                ctx.latency(),
-                ctx.reference_latency(),
-                ctx.subscriptions(),
-            );
-            f(&mut *self.inner, &mut ictx);
+        Self::run_inner(&mut *self.inner, ctx, &mut buf, f);
+        self.emit(ctx, buf, 1);
+    }
+
+    /// Runs `f` on `inner` with `buf` as its action buffer and the kernel's host view.
+    fn run_inner(
+        inner: &mut dyn DynAgent,
+        ctx: &Ctx,
+        buf: &mut Vec<Action>,
+        f: impl FnOnce(&mut dyn DynAgent, &mut Ctx),
+    ) {
+        let mut ictx = Ctx::new(ctx.agent_id, ctx.now_ns, ctx.symbol, ctx.exchange, buf).with_host_view(
+            ctx.latency(),
+            ctx.reference_latency(),
+            ctx.subscriptions(),
+        );
+        f(inner, &mut ictx);
+    }
+
+    /// Counts what the agent pushed into `buf` during `callbacks` callbacks and re-emits it, in order,
+    /// leaving out the cancels and amends of withdrawn orders. Returns the number of actions emitted.
+    fn emit(&mut self, ctx: &mut Ctx, mut buf: Vec<Action>, callbacks: u64) -> u64 {
+        if !self.hold.withdrawn.is_empty() && !self.hold.raw {
+            let withdrawn = &self.hold.withdrawn;
+            let before = buf.len();
+            buf.retain(|a| match a {
+                Action::Cancel { order_id, .. } | Action::Amend { order_id, .. } => !withdrawn.contains(order_id),
+                _ => true,
+            });
+            let dropped = (before - buf.len()) as u64;
+            if dropped > 0 {
+                self.cell.withdrawal.borrow_mut().dropped_actions += dropped;
+            }
         }
+        let emitted = buf.len() as u64;
         {
             let mut stats = self.cell.stats.borrow_mut();
-            stats.callbacks += 1;
+            stats.callbacks += callbacks;
             for a in &buf {
                 match a {
                     Action::Submit(order) => {
@@ -300,13 +450,138 @@ impl Probe {
             ctx.push(a);
         }
         self.buf = buf;
+        emitted
     }
 
-    /// A control timer: recorded and consumed. Nothing is forwarded and no action is emitted.
-    fn on_control(&mut self, command: &str, t_ns: i64) {
-        let mut stats = self.cell.stats.borrow_mut();
-        stats.controls += 1;
-        stats.last_control = Some((t_ns, command.to_string()));
+    /// A control timer: recorded and consumed. Only the withdrawal commands emit anything (the
+    /// cancels of a withdrawal, or what the agent answers to its held callbacks at a resume).
+    fn on_control(&mut self, command: &str, t_ns: i64, ctx: &mut Ctx) {
+        {
+            let mut stats = self.cell.stats.borrow_mut();
+            stats.controls += 1;
+            stats.last_control = Some((t_ns, command.to_string()));
+        }
+        let state = self.hold.state;
+        match (command, state) {
+            (CMD_FREEZE | CMD_FREEZE_RAW, HoldState::Active) => {
+                self.hold.state = HoldState::Frozen;
+                self.hold.raw = command == CMD_FREEZE_RAW;
+                {
+                    let mut w = self.cell.withdrawal.borrow_mut();
+                    w.freezes += 1;
+                    w.last_freeze_ns = Some(t_ns);
+                }
+                self.withdraw_resting(ctx);
+            }
+            (CMD_RETIRE, HoldState::Active | HoldState::Frozen) => {
+                let dropped = (self.hold.queue.len() + self.hold.forced.len()) as u64;
+                self.hold.queue.clear();
+                self.hold.forced.clear();
+                for id in std::mem::take(&mut self.hold.terminated) {
+                    self.hold.withdrawn.remove(&id);
+                }
+                self.hold.state = HoldState::Retired;
+                {
+                    let mut w = self.cell.withdrawal.borrow_mut();
+                    w.retires += 1;
+                    w.dropped_callbacks += dropped;
+                    if state == HoldState::Active {
+                        w.last_freeze_ns = Some(t_ns);
+                    }
+                }
+                self.withdraw_resting(ctx);
+            }
+            (CMD_RESUME, HoldState::Frozen) => self.resume(t_ns, ctx),
+            (CMD_FREEZE | CMD_FREEZE_RAW | CMD_RETIRE | CMD_RESUME, _) => {
+                self.cell.withdrawal.borrow_mut().ignored_commands += 1
+            }
+            _ => {}
+        }
+        self.sync_withdrawal_state();
+    }
+
+    /// Copies the state and the number of outstanding withdrawn orders into the statistics.
+    fn sync_withdrawal_state(&self) {
+        let mut w = self.cell.withdrawal.borrow_mut();
+        w.state = self.hold.state;
+        w.outstanding = self.hold.withdrawn.len() as u64;
+        w.max_held = w.max_held.max((self.hold.queue.len() + self.hold.forced.len()) as u64);
+    }
+
+    /// Cancels every order of the agent resting in the book that the probe has not withdrawn yet, in
+    /// order id order.
+    fn withdraw_resting(&mut self, ctx: &mut Ctx) {
+        let book = ctx.exchange.book();
+        let mut own: Vec<i64> = Vec::new();
+        for (side, levels) in [(Side::Buy, book.bid_levels()), (Side::Sell, book.ask_levels())] {
+            for level in levels {
+                own.extend(
+                    book.level_orders(side, level.price)
+                        .iter()
+                        .filter(|o| o.agent_id == ctx.agent_id)
+                        .map(|o| o.order_id),
+                );
+            }
+        }
+        own.sort_unstable();
+        for order_id in own {
+            self.withdraw(order_id, ctx);
+        }
+    }
+
+    /// Cancels one order of the agent, unless it was already withdrawn.
+    fn withdraw(&mut self, order_id: i64, ctx: &mut Ctx) {
+        if self.hold.withdrawn.insert(order_id) {
+            ctx.push(Action::Cancel {
+                symbol: ctx.symbol.clone(),
+                order_id,
+            });
+            self.cell.withdrawal.borrow_mut().cancels_sent += 1;
+        }
+    }
+
+    /// Hands the held callbacks to the agent in one callback: the queue in arrival order, then the
+    /// forced terminals.
+    fn resume(&mut self, t_ns: i64, ctx: &mut Ctx) {
+        self.hold.state = HoldState::Active;
+        let queue = std::mem::take(&mut self.hold.queue);
+        let forced = std::mem::take(&mut self.hold.forced);
+        let n = (queue.len() + forced.len()) as u64;
+        let mut buf = std::mem::take(&mut self.buf);
+        buf.clear();
+        let inner = &mut *self.inner;
+        for held in &queue {
+            match held {
+                Held::Market(event) => Self::run_inner(inner, ctx, &mut buf, |a, c| a.on_market_data(event, c)),
+                Held::Report(report) => Self::run_inner(inner, ctx, &mut buf, |a, c| a.on_execution_report(report, c)),
+                Held::Timer(id, t) => Self::run_inner(inner, ctx, &mut buf, |a, c| a.on_timer(id, *t, c)),
+            }
+        }
+        for report in &forced {
+            Self::run_inner(inner, ctx, &mut buf, |a, c| a.on_execution_report(report, c));
+        }
+        let emitted = self.emit(ctx, buf, n);
+        for id in std::mem::take(&mut self.hold.terminated) {
+            self.hold.withdrawn.remove(&id);
+        }
+        let mut w = self.cell.withdrawal.borrow_mut();
+        w.resumes += 1;
+        w.last_resume_ns = Some(t_ns);
+        w.replayed += n;
+        w.last_resume_actions = emitted;
+    }
+
+    /// Holds or drops a callback of a withdrawn agent.
+    fn hold(&mut self, held: Held) {
+        match self.hold.state {
+            HoldState::Frozen => {
+                self.hold.queue.push(held);
+                self.cell.withdrawal.borrow_mut().held += 1;
+            }
+            HoldState::Retired => self.cell.withdrawal.borrow_mut().dropped_callbacks += 1,
+            HoldState::Active => unreachable!("an active probe forwards its callbacks"),
+        }
+        self.sync_withdrawal_state();
     }
 }
 
@@ -316,6 +591,7 @@ impl Clone for Probe {
     fn clone(&self) -> Self {
         let cell: ProbeHandle = Rc::new(ProbeCell {
             stats: RefCell::new(self.cell.stats.borrow().clone()),
+            withdrawal: RefCell::new(self.cell.withdrawal.borrow().clone()),
             last_clone: RefCell::new(None),
         });
         *self.cell.last_clone.borrow_mut() = Some(cell.clone());
@@ -323,6 +599,7 @@ impl Clone for Probe {
             inner: self.inner.clone(),
             buf: Vec::new(),
             pending: self.pending.clone(),
+            hold: self.hold.clone(),
             cell,
         }
     }
@@ -335,7 +612,11 @@ impl AgentLogic for Probe {
 
     fn on_timer(&mut self, timer_id: &str, t_ns: i64, ctx: &mut Ctx) {
         if let Some(command) = timer_id.strip_prefix(CONTROL_PREFIX) {
-            self.on_control(command, t_ns);
+            self.on_control(command, t_ns, ctx);
+            return;
+        }
+        if self.hold.state != HoldState::Active {
+            self.hold(Held::Timer(Arc::from(timer_id), t_ns));
             return;
         }
         self.forward(ctx, |inner, ictx| inner.on_timer(timer_id, t_ns, ictx));
@@ -351,6 +632,10 @@ impl AgentLogic for Probe {
                 MarketEvent::Reference(r) => stats.outbound_reference.record(ctx.now_ns - r.time_ns),
             }
         }
+        if self.hold.state != HoldState::Active {
+            self.hold(Held::Market(event.clone()));
+            return;
+        }
         self.forward(ctx, |inner, ictx| inner.on_market_data(event, ictx));
     }
 
@@ -362,7 +647,64 @@ impl AgentLogic for Probe {
                 stats.inbound.record(report.time_ns - emitted_ns);
             }
         }
-        self.forward(ctx, |inner, ictx| inner.on_execution_report(report, ictx));
+        // Fast path: nothing withdrawn and nothing held, the probe is transparent.
+        if self.hold.state == HoldState::Active && self.hold.withdrawn.is_empty() {
+            self.forward(ctx, |inner, ictx| inner.on_execution_report(report, ictx));
+            return;
+        }
+        let id = report.order_id;
+        let mut forced = None;
+        if self.hold.withdrawn.contains(&id) {
+            let terminal = matches!(
+                report.status,
+                OrderStatus::Canceled | OrderStatus::Filled | OrderStatus::Expired
+            );
+            if report.status == OrderStatus::Canceled && !self.hold.raw {
+                let mut expired = report.clone();
+                expired.status = OrderStatus::Expired;
+                forced = Some(expired);
+            }
+            if terminal {
+                if self.hold.state == HoldState::Frozen {
+                    // the agent learns about it at the resume: until then (and during the replay) its
+                    // cancels and amends of this order must still be swallowed
+                    self.hold.terminated.push(id);
+                } else {
+                    self.hold.withdrawn.remove(&id);
+                }
+            }
+        } else if self.hold.state != HoldState::Active
+            && matches!(
+                report.status,
+                OrderStatus::Accepted | OrderStatus::PartiallyFilled | OrderStatus::Amended
+            )
+            && ctx
+                .exchange
+                .book()
+                .get_order(id)
+                .is_some_and(|o| o.agent_id == ctx.agent_id)
+        {
+            // a submission or a replacement that was in flight when the agent was withdrawn
+            self.withdraw(id, ctx);
+        }
+        match (self.hold.state, forced) {
+            (HoldState::Active, None) => {
+                self.forward(ctx, |inner, ictx| inner.on_execution_report(report, ictx));
+                self.sync_withdrawal_state();
+            }
+            (HoldState::Active, Some(expired)) => {
+                self.cell.withdrawal.borrow_mut().forced_terminals += 1;
+                self.forward(ctx, |inner, ictx| inner.on_execution_report(&expired, ictx));
+                self.sync_withdrawal_state();
+            }
+            (HoldState::Frozen, Some(expired)) => {
+                self.cell.withdrawal.borrow_mut().forced_terminals += 1;
+                self.hold.forced.push(expired);
+                self.cell.withdrawal.borrow_mut().held += 1;
+                self.sync_withdrawal_state();
+            }
+            (_, _) => self.hold(Held::Report(report.clone())),
+        }
     }
 }
 

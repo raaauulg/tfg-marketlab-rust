@@ -2,13 +2,17 @@
 //! 00 UTC, seed 101), with probes on and stepped in quanta of 100 ms.
 //!
 //! It takes tens of seconds and needs inputs that are not part of the repository, so it is ignored by
-//! default. Run it with:
+//! default. Their locations come from three environment variables (see
+//! `marketlab_live::reference::RealWindowPaths::from_env`). Run it with:
 //!
 //! ```text
+//! MARKETLAB_LIVE_REF_CONFIG=<dir>/cfg_20260926T00Z.yaml MARKETLAB_LIVE_REF_BASE_DIR=<dir> \
+//! MARKETLAB_LIVE_REF_REPLAY_DIR=<dir> \
 //! cargo test --release -p marketlab-live --test real_600s -- --ignored --nocapture
 //! ```
 //!
-//! When the inputs are missing the test prints what is missing and passes without checking anything.
+//! When a variable is unset or an input is missing the test prints what is missing and passes without
+//! checking anything.
 
 mod common;
 

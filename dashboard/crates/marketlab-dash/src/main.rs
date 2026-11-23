@@ -10,6 +10,8 @@
 
 mod measure;
 mod verify;
+#[cfg(test)]
+mod withdrawal;
 
 use clap::{Parser, Subcommand};
 use marketlab_dash::cli;

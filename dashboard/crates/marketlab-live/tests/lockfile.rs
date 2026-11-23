@@ -1,10 +1,19 @@
-//! Test 12: the lock file of this workspace resolves the simulator crates to exactly the packages the
-//! simulator's own lock file resolves them to.
+//! Test 12: every package that both this workspace's lock file and the simulator's lock file resolve
+//! is the same package: same version, same source, same checksum.
 //!
-//! The bit-for-bit reproduction of the reference model depends on it (for instance the initial
-//! liquidity draws from `rand` and `rand_distr`). The check walks everything reachable from the
-//! simulator crates in this workspace's lock and requires, for each package, the same version, source
-//! and checksum in the simulator's lock, and the same resolution of each of its dependencies.
+//! The check is on packages, not on the dependency graph. For every name that appears in both lock
+//! files, each version locked here must also be locked by the simulator, with the same source and
+//! checksum. Packages whose name only this workspace locks (the server's `axum`, `tokio-tungstenite`
+//! and the like, and whatever they pull in, such as `futures-sink`) are allowed. The dependency edges
+//! may differ: a feature enabled here can give a shared package one more dependency than it has in
+//! the simulator (`axum`'s `ws` turns on `futures-util/sink` through `tokio-tungstenite`, while the
+//! simulator only locks `futures-util` through `js-sys`, for wasm targets, never compiled on Linux).
+//! The edges that differ along the dependencies of the simulator crates are printed for information.
+//!
+//! The lock file is not what guarantees the bit-for-bit reproduction of the reference model (the
+//! initial liquidity draws from `rand` and `rand_distr`, for instance): the hash tests do. This test
+//! keeps the two lock files from drifting apart on the code they share, so that a hash failure, if it
+//! ever happens, is not explained by a different version of a shared crate.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -110,42 +119,76 @@ fn shared_packages_resolve_as_in_the_simulator_lock() {
         );
         assert!(versions.next().is_none(), "{name}: more than one version");
     }
-    let mut seen: BTreeSet<(String, String)> = BTreeSet::new();
+    // the packages: every version locked here of a name the simulator also locks is locked there too,
+    // identically
     let mut problems: Vec<String> = Vec::new();
+    let mut shared = 0usize;
+    for ((name, version), mine) in &ours {
+        if !theirs.keys().any(|(n, _)| n == name) {
+            continue; // only this workspace locks it
+        }
+        match theirs.get(&(name.clone(), version.clone())) {
+            Some(reference) => {
+                shared += 1;
+                if (&mine.source, &mine.checksum) != (&reference.source, &reference.checksum) {
+                    problems.push(format!("{name} {version}: different source or checksum"));
+                }
+            }
+            None => {
+                let versions: Vec<&str> = theirs
+                    .keys()
+                    .filter(|(n, _)| n == name)
+                    .map(|(_, v)| v.as_str())
+                    .collect();
+                problems.push(format!(
+                    "{name} {version}: the simulator locks {name} {}",
+                    versions.join(", ")
+                ));
+            }
+        }
+    }
+
+    // the edges, for information: walk the dependencies of the simulator crates here and report where
+    // they differ from the simulator's
+    let mut seen: BTreeSet<(String, String)> = BTreeSet::new();
+    let mut edges: Vec<String> = Vec::new();
     while let Some(key) = pending.pop() {
         if !seen.insert(key.clone()) {
             continue;
         }
         let (name, version) = &key;
         let mine = &ours[&key];
-        let Some(reference) = theirs.get(&key) else {
-            problems.push(format!("{name} {version}: not in the simulator's lock file"));
-            continue;
-        };
-        if (&mine.source, &mine.checksum) != (&reference.source, &reference.checksum) {
-            problems.push(format!("{name} {version}: different source or checksum"));
+        for entry in &mine.dependencies {
+            pending.push(resolve(&ours, entry));
         }
-        // every dependency of the package here resolves to the same version as in the simulator's lock
-        // (the simulator's lock may list more: the dev-dependencies of its own workspace members)
+        let Some(reference) = theirs.get(&key) else {
+            continue; // only here: allowed, and checked above if its name is shared
+        };
+        // the simulator's lock may list more dependencies (the dev-dependencies of its own members):
+        // only the ones this workspace adds or resolves differently are reported
         let reference_deps: BTreeMap<String, String> =
             reference.dependencies.iter().map(|d| resolve(&theirs, d)).collect();
         for entry in &mine.dependencies {
             let (dep, dep_version) = resolve(&ours, entry);
             match reference_deps.get(&dep) {
                 Some(v) if *v == dep_version => {}
-                Some(v) => problems.push(format!(
+                Some(v) => edges.push(format!(
                     "{name} {version}: depends on {dep} {dep_version}, simulator on {v}"
                 )),
-                None => problems.push(format!(
-                    "{name} {version}: depends on {dep}, which the simulator's does not"
-                )),
+                None => edges.push(format!("{name} {version}: depends on {dep}, the simulator's does not")),
             }
-            pending.push((dep, dep_version));
         }
+    }
+    if !edges.is_empty() {
+        println!(
+            "dependency edges that differ from the simulator's (allowed):\n{}",
+            edges.join("\n")
+        );
     }
     assert!(
         seen.len() > 50,
         "the simulator crates reach their third-party dependencies"
     );
+    assert!(shared > 50, "the two lock files share their third-party packages");
     assert!(problems.is_empty(), "lock files diverge:\n{}", problems.join("\n"));
 }

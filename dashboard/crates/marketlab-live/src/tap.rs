@@ -222,19 +222,24 @@ pub fn merge_deltas(deltas: &[LevelDelta]) -> Vec<LevelDelta> {
 }
 
 /// Running totals of the observer since `t = 0`.
+///
+/// What is counted depends on the [`TapMode`]: `trades` and `fees_by_agent` are counted with
+/// [`TapMode::Hashes`] and [`TapMode::Full`] (they come from the trade tape the hashes need); `deltas`,
+/// `prints`, `flow` and `rejections` only with [`TapMode::Full`], and stay zero or empty with
+/// [`TapMode::Hashes`].
 #[derive(Clone, Debug, Default)]
 pub struct TapTotals {
-    /// Number of trades.
+    /// Number of trades (`Hashes` and `Full`).
     pub trades: u64,
-    /// Number of level changes.
+    /// Number of level changes (`Full` only).
     pub deltas: u64,
-    /// Number of reference prints dispatched.
+    /// Number of reference prints dispatched (`Full` only).
     pub prints: u64,
-    /// Exchange calls by requester and kind.
+    /// Exchange calls by requester and kind (`Full` only).
     pub flow: FlowCounts,
-    /// Rejections per `(agent, reason)`, attributed as in [`RejectEv::agent`].
+    /// Rejections per `(agent, reason)`, attributed as in [`RejectEv::agent`] (`Full` only).
     pub rejections: BTreeMap<(i64, RejectReason), u64>,
-    /// Signed fees per `(agent, asset)`.
+    /// Signed fees per `(agent, asset)` (`Hashes` and `Full`).
     pub fees_by_agent: BTreeMap<(i64, String), i64>,
 }
 

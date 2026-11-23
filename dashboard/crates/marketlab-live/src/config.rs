@@ -158,10 +158,49 @@ pub fn rename_schema_alias(text: &str) -> Option<String> {
     changed.then_some(out)
 }
 
+/// A directory of this process under the temporary directory, created with a fresh name and mode 0700
+/// (creation fails rather than reuse anything that exists, a symbolic link included), removed with its
+/// contents when dropped.
+struct PrivateTempDir {
+    path: PathBuf,
+}
+
+impl PrivateTempDir {
+    fn create() -> Result<Self> {
+        use std::os::unix::fs::DirBuilderExt;
+        static COUNTER: AtomicU64 = AtomicU64::new(0);
+        let base = std::env::temp_dir();
+        let mut last_err = None;
+        for _ in 0..16 {
+            let nanos = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.subsec_nanos());
+            let path = base.join(format!(
+                "marketlab-live-{}-{}-{nanos:09}",
+                std::process::id(),
+                COUNTER.fetch_add(1, Ordering::Relaxed)
+            ));
+            match std::fs::DirBuilder::new().mode(0o700).create(&path) {
+                Ok(()) => return Ok(PrivateTempDir { path }),
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => last_err = Some(e),
+                Err(e) => return Err(e).with_context(|| format!("create {}", path.display())),
+            }
+        }
+        Err(last_err.expect("16 attempts")).context("create a private temporary directory")
+    }
+}
+
+impl Drop for PrivateTempDir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.path);
+    }
+}
+
 /// Loads a behaviour sidecar with the loader of the simulator ([`load_ext`]). A sidecar that declares
 /// the research schema [`SIDECAR_SCHEMA_ALIAS`] is loaded through a temporary copy whose schema line
-/// is renamed (the copy is deleted before returning; [`Ext::path`] keeps naming the original file and
-/// [`Ext::sha256`] is the digest of the copy that was parsed).
+/// is renamed, written into a private directory of the process created for it (see
+/// `PrivateTempDir`); the copy and its directory are deleted before returning. [`Ext::path`] keeps
+/// naming the original file and [`Ext::sha256`] is the digest of the copy that was parsed.
 ///
 /// # Errors
 /// Fails if the file cannot be read, the copy cannot be written or the sidecar does not follow the
@@ -171,15 +210,20 @@ pub fn load_sidecar(path: &Path) -> Result<Ext> {
     let Some(renamed) = rename_schema_alias(&text) else {
         return load_ext(path);
     };
-    static COUNTER: AtomicU64 = AtomicU64::new(0);
-    let copy = std::env::temp_dir().join(format!(
-        "marketlab-live-{}-{}.ext.yaml",
-        std::process::id(),
-        COUNTER.fetch_add(1, Ordering::Relaxed)
-    ));
-    std::fs::write(&copy, renamed).with_context(|| format!("write {}", copy.display()))?;
+    let dir = PrivateTempDir::create()?;
+    let copy = dir.path.join("sidecar.ext.yaml");
+    {
+        use std::io::Write;
+        let mut f = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&copy)
+            .with_context(|| format!("create {}", copy.display()))?;
+        f.write_all(renamed.as_bytes())
+            .with_context(|| format!("write {}", copy.display()))?;
+    }
     let loaded = load_ext(&copy);
-    let _ = std::fs::remove_file(&copy);
+    drop(dir);
     let mut ext = loaded.with_context(|| format!("sidecar {} (schema line renamed)", path.display()))?;
     ext.path = path.to_path_buf();
     Ok(ext)
@@ -213,6 +257,19 @@ mod tests {
         assert_eq!(p["metaorders"]["aggressor_sizes"]["path"], "/base/inputs/c.json");
         assert_eq!(p["other"]["path"], "not/a/file/ref");
         assert_eq!(v["fundamental"]["replay"]["files"][0]["name"], "a.zip");
+    }
+
+    #[test]
+    fn private_temporary_directories_are_fresh_and_removed() {
+        use std::os::unix::fs::PermissionsExt;
+        let (a, b) = (PrivateTempDir::create().unwrap(), PrivateTempDir::create().unwrap());
+        assert_ne!(a.path, b.path);
+        let mode = std::fs::metadata(&a.path).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o700);
+        std::fs::write(a.path.join("x"), "y").unwrap();
+        let path = a.path.clone();
+        drop(a);
+        assert!(!path.exists(), "removed with its contents");
     }
 
     #[test]

@@ -11,6 +11,7 @@
 //! a deterministic function of its specification and of that log.
 
 use crate::spec::SeatSpec;
+use crate::withdrawal::Withdrawal;
 use anyhow::{bail, Result};
 use marketlab_core::kernel::{
     Action, Agent, HostConfig, Kernel, LatencyDist, LatencyProfile, Sampler, ScriptedAgent, SubmitOrder,
@@ -141,6 +142,9 @@ pub enum WorldAction {
         /// The command: the timer id without the reserved prefix.
         command: String,
     },
+    /// A liquidity withdrawal by a fraction of some groups, starting at the instant of the action
+    /// (see [`crate::withdrawal`]). It needs probes.
+    Withdrawal(Withdrawal),
 }
 
 /// One entry of the action log of a world.

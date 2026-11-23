@@ -12,7 +12,8 @@
 //! * read its identity while it runs: event-log hash, event count, economic hash and a digest of the
 //!   trade tape;
 //! * measure and control the agents through transparent probes ([`probe`]);
-//! * inject orders on behalf of a seat ([`seat`]) and fork the world for a counterfactual.
+//! * inject orders on behalf of a seat ([`seat`]) and fork the world for a counterfactual;
+//! * withdraw the liquidity of a fraction of the market makers for a while ([`withdrawal`]).
 //!
 //! Nothing in the simulator crates is modified. A pure world (no seats, no injected action) reproduces
 //! the simulator's run of the same configuration, seed and duration bit for bit: same `log_hash`, same
@@ -48,12 +49,17 @@ pub mod seat;
 pub mod spec;
 pub mod tap;
 pub mod tape;
+pub mod withdrawal;
 pub mod world;
 
 pub use build::{BuildDeps, GroupInfo, LogMode, WorldMeta};
-pub use probe::{LatencyHist, Probe, ProbeFactory, ProbeStats, CONTROL_PREFIX};
+pub use probe::{
+    HoldState, LatencyHist, Probe, ProbeFactory, ProbeStats, WithdrawalStats, CMD_FREEZE, CMD_RESUME, CMD_RETIRE,
+    CONTROL_PREFIX,
+};
 pub use seat::{ActionRecord, InjectAck, SeatOrder, SeatOrderKind, WorldAction};
 pub use spec::{Overrides, ProbeMode, SeatSpec, TapeTransform, WorldSpec};
 pub use tap::{merge_deltas, FlowCounts, LevelDelta, RefPrint, RejectEv, TapBatch, TapMode, TapTotals, Touch, TradeEv};
 pub use tape::TapeCache;
+pub use withdrawal::Withdrawal;
 pub use world::{AgentBalances, World};

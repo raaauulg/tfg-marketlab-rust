@@ -76,29 +76,30 @@ pub struct RealWindowPaths {
     pub replay_dir: PathBuf,
 }
 
-/// Environment variable overriding [`RealWindowPaths::config`].
+/// Environment variable naming [`RealWindowPaths::config`].
 pub const REAL_CONFIG_ENV: &str = "MARKETLAB_LIVE_REF_CONFIG";
-/// Environment variable overriding [`RealWindowPaths::base_dir`].
+/// Environment variable naming [`RealWindowPaths::base_dir`].
 pub const REAL_BASE_DIR_ENV: &str = "MARKETLAB_LIVE_REF_BASE_DIR";
-/// Environment variable overriding [`RealWindowPaths::replay_dir`].
+/// Environment variable naming [`RealWindowPaths::replay_dir`].
 pub const REAL_REPLAY_DIR_ENV: &str = "MARKETLAB_LIVE_REF_REPLAY_DIR";
 
 impl RealWindowPaths {
-    /// The locations on the machine the references were produced on, each overridable through its
-    /// environment variable.
+    /// The locations named by the three environment variables [`REAL_CONFIG_ENV`],
+    /// [`REAL_BASE_DIR_ENV`] and [`REAL_REPLAY_DIR_ENV`]. There are no defaults: a variable that is
+    /// unset or empty leaves its path empty, and [`RealWindowPaths::missing`] then names the variable,
+    /// so whoever needs the window (a test, `verify`) skips it with that message. A server builds the
+    /// paths from its own configuration instead.
     pub fn from_env() -> Self {
-        let pick = |var: &str, default: &str| {
+        let pick = |var: &str| {
             std::env::var_os(var)
                 .filter(|v| !v.is_empty())
-                .map_or_else(|| PathBuf::from(default), PathBuf::from)
+                .map(PathBuf::from)
+                .unwrap_or_default()
         };
         RealWindowPaths {
-            config: pick(
-                REAL_CONFIG_ENV,
-                "/data/scratch-operator/rustport/marketlab/rust/release/v1.0/configs/cfg_20260926T00Z.yaml",
-            ),
-            base_dir: pick(REAL_BASE_DIR_ENV, "/data/scratch-operator/rustport/c99h1-work/a-src"),
-            replay_dir: pick(REAL_REPLAY_DIR_ENV, "/data/scratch-operator/rustport/c99h1/replay"),
+            config: pick(REAL_CONFIG_ENV),
+            base_dir: pick(REAL_BASE_DIR_ENV),
+            replay_dir: pick(REAL_REPLAY_DIR_ENV),
         }
     }
 
@@ -112,6 +113,22 @@ impl RealWindowPaths {
     /// What is missing, if anything: the configuration, its sidecar, the base directory or the replay
     /// directory. `None` means the reference can be run.
     pub fn missing(&self) -> Option<String> {
+        let unset = [
+            (REAL_CONFIG_ENV, &self.config),
+            (REAL_BASE_DIR_ENV, &self.base_dir),
+            (REAL_REPLAY_DIR_ENV, &self.replay_dir),
+        ];
+        let unset: Vec<&str> = unset
+            .iter()
+            .filter(|(_, p)| p.as_os_str().is_empty())
+            .map(|(var, _)| *var)
+            .collect();
+        if !unset.is_empty() {
+            return Some(format!(
+                "the location of the real window is not configured (set {})",
+                unset.join(", ")
+            ));
+        }
         let sidecar = self.sidecar();
         let files = [("configuration", &self.config), ("sidecar", &sidecar)];
         let dirs = [
