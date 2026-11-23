@@ -1,0 +1,327 @@
+/* Cruce R1/R2/R3: unit card of the header, slope chart, hypotheses, forest plot, P&L, decomposition, turnover,
+   execution, latency and conclusions. Measures from the approved design, written with the tokens. */
+
+.ml-x-unit {
+  display: flex;
+  flex: none;
+  gap: var(--space-3);
+  align-items: center;
+  padding: 0 var(--space-6);
+  color: var(--ink-2);
+  white-space: nowrap;
+  background: var(--surface-1);
+}
+.ml-x-stack {
+  display: flex;
+  flex-direction: column;
+  grid-column: 8 / 13;
+  gap: var(--hairline);
+  background: var(--grid);
+}
+.ml-x-stack > .ml-res-block:last-child {
+  flex: 1 1 auto;
+}
+.ml-x-fixed {
+  padding: 0 var(--space-3);
+  color: var(--status-warning);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+  border: var(--hairline) solid var(--status-warning-ring);
+  border-radius: var(--radius-sm);
+}
+
+/* ---------- slope chart ---------- */
+.ml-x-slope {
+  position: relative;
+  padding: var(--space-4) 0 var(--space-2);
+}
+.ml-x-slope__line path {
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 1.5;
+  opacity: 0.85;
+}
+.ml-x-slope__line circle {
+  fill: var(--c);
+}
+.ml-x-slope__line .ml-x-slope__hit {
+  stroke: transparent;
+  stroke-width: 10;
+  opacity: 1;
+}
+.ml-x-slope__line.is-on path:not(.ml-x-slope__hit) {
+  stroke-width: 3;
+  opacity: 1;
+}
+.ml-x-slope__line.is-off {
+  opacity: 0.5;
+}
+.ml-x-slope__row {
+  fill: transparent;
+}
+.ml-x-slope__label {
+  cursor: default;
+  outline: none;
+}
+.ml-x-slope__label:focus-visible .ml-x-slope__row {
+  stroke: var(--accent);
+}
+.ml-x-slope__label.is-on text {
+  fill: var(--ink-1);
+  font-weight: var(--weight-bold);
+}
+.ml-x-slope__swatch {
+  fill: var(--c);
+}
+.ml-res-chart .ml-x-slope__id {
+  fill: var(--ink-1);
+  font-family: var(--font-mono);
+  font-weight: var(--weight-bold);
+}
+.ml-x-tip {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 240px;
+  padding: var(--space-4) var(--space-5);
+  color: var(--ink-1);
+  pointer-events: none;
+  background: var(--surface-3);
+  border: var(--hairline) solid var(--border-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-raised);
+}
+.ml-x-tip__title {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+/* ---------- hypotheses ---------- */
+.ml-x-hyp {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ml-x-hyp__row {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  gap: var(--space-5);
+  align-items: start;
+  padding: var(--space-4) var(--space-5);
+  border-bottom: var(--hairline) solid var(--grid);
+}
+.ml-x-hyp__row:last-child {
+  border-bottom: 0;
+}
+.ml-x-hyp__id {
+  font-size: var(--text-md);
+  font-weight: var(--weight-bold);
+}
+.ml-x-hyp__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.ml-x-hyp__statement {
+  color: var(--ink-1);
+  line-height: 1.35;
+  text-wrap: pretty;
+}
+.ml-x-hyp__estimate {
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  line-height: 1.35;
+}
+.ml-x-hyp__verdict {
+  font-weight: var(--weight-bold);
+  white-space: nowrap;
+}
+
+/* ---------- forest plot ---------- */
+.ml-x-forest__pair {
+  width: 104px;
+}
+.ml-x-forest__rho {
+  width: 148px;
+}
+.ml-x-forest__tau {
+  width: 52px;
+}
+.ml-x-forest__main td {
+  background: color-mix(in srgb, var(--cat-1) 8%, transparent);
+}
+.ml-x-forest__axis,
+.ml-x-forest__plot {
+  position: relative;
+  height: var(--row-h);
+  margin: 0 var(--space-6);
+}
+.ml-x-forest__axis > span {
+  position: absolute;
+  top: 0;
+  font-weight: var(--weight-regular);
+  transform: translateX(-50%);
+}
+.ml-x-forest__threshold {
+  position: absolute;
+  top: calc(-1 * var(--space-3));
+  bottom: calc(-1 * var(--space-3));
+  width: var(--hairline);
+  background: var(--ink-3);
+}
+.ml-x-forest__ci {
+  position: absolute;
+  top: 50%;
+  height: 2px;
+  background: var(--ink-3);
+  transform: translateY(-50%);
+}
+.ml-x-forest__dot {
+  position: absolute;
+  top: 50%;
+  width: var(--dot-size);
+  height: var(--dot-size);
+  background: var(--ink-1);
+  border-radius: var(--radius-round);
+  transform: translate(-50%, -50%);
+}
+.ml-x-forest__main .ml-x-forest__dot {
+  background: var(--cat-1);
+}
+
+/* ---------- P&L ---------- */
+.ml-x-pnl__id {
+  width: 72px;
+}
+.ml-x-pnl__name {
+  width: 240px;
+}
+.ml-x-pnl__rank {
+  width: 128px;
+}
+.ml-x-pnl .ml-res-ci {
+  margin-right: var(--space-4);
+}
+.ml-x-pnl__cell--none {
+  background: var(--surface-0);
+}
+
+/* ---------- decomposition ---------- */
+.ml-x-dec__id {
+  width: 88px;
+}
+.ml-x-dec__head th {
+  height: auto;
+  padding-top: var(--space-2);
+  padding-bottom: var(--space-2);
+}
+.ml-x-dec__name,
+.ml-x-dec__formula {
+  display: block;
+}
+.ml-x-dec__name {
+  color: var(--ink-1);
+  font-weight: var(--weight-bold);
+}
+.ml-x-dec__formula {
+  font-weight: var(--weight-regular);
+}
+
+/* ---------- turnover ---------- */
+.ml-x-turn__id {
+  width: 72px;
+}
+.ml-x-turn__bar {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+}
+.ml-x-turn__fill {
+  flex: none;
+  min-width: var(--hairline);
+  height: var(--space-4);
+  background: color-mix(in srgb, var(--ink-2) 55%, transparent);
+  border-radius: var(--radius-sm);
+}
+.ml-x-turn__fill--turn {
+  background: var(--ink-1);
+}
+
+/* ---------- execution and latency ---------- */
+.ml-x-exec__name {
+  width: 36%;
+}
+.ml-x-exec__rank {
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+.ml-x-lat__id {
+  width: 30%;
+}
+.ml-x-badge {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+  padding: 0 var(--space-3);
+  color: var(--status-warning);
+  white-space: nowrap;
+  border: var(--hairline) solid var(--status-warning-ring);
+  border-radius: var(--radius-sm);
+}
+
+/* ---------- conclusions ---------- */
+.ml-x-concl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--hairline);
+  background: var(--grid);
+}
+.ml-x-concl__card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5) var(--space-6);
+  background: var(--surface-1);
+}
+.ml-x-concl__kicker {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+.ml-x-concl__n {
+  display: grid;
+  place-items: center;
+  width: var(--space-7);
+  height: var(--space-7);
+  color: var(--ink-1);
+  font-weight: var(--weight-bold);
+  letter-spacing: 0;
+  border: var(--hairline) solid var(--border-strong);
+  border-radius: var(--radius-round);
+}
+.ml-x-concl__title {
+  color: var(--ink-1);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+  line-height: 1.3;
+  text-wrap: pretty;
+}
+.ml-x-concl__points {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding-left: var(--space-6);
+  color: var(--ink-2);
+}
+.ml-x-concl__point {
+  line-height: var(--leading-prose);
+}

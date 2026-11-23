@@ -351,7 +351,7 @@
       "what": "Dos versiones del mismo mercado, una junto a otra: A, con tus cambios o con la inyección, y B, la base o el contrafactual sin ella. Compara el mid, el spread, la profundidad a 1 y 5 pb y el mapa de calor de cada una.",
       "how": "Antes de la inyección A y B son idénticos; todo lo que difiere después se debe a ella. Fíjate en cuánto se separan, por dónde (precio, spread o profundidad) y cuánto tardan en volver a parecerse.",
       "units": "Mid en USDT; spread en ticks; profundidad en BTC; diferencias A − B en las mismas unidades; tiempo de sesión desde el inicio de la ventana.",
-      "note": "A − B no es impacto puro durante mucho tiempo: en cuanto una orden se ejecuta, las dos trayectorias se separan por sí solas (en el estudio de cruce, unos 0,1–0,25 pb de mid al cabo de 1 s y unos 0,35 pb al cabo de una hora). Cuando lo que cambia es un parámetro, A se ha reconstruido desde t = 0 y B es la sesión base, así que difieren desde el principio.",
+      "note": "A − B no es impacto puro durante mucho tiempo: en cuanto una orden se ejecuta, las dos trayectorias se separan por sí solas (en el estudio de cruce, unos 0,1–0,25 pb de mid al cabo de 1 s y unos 0,35 pb al cabo de una hora). Cuando lo que cambia es un parámetro, A se ha reconstruido desde t = 0 y B es la sesión base, así que difieren desde el principio. Tras aplicar cambios, A se rehace desde t = 0, pero de su mundo solo llega lo posterior al intercambio: su panel empieza ahí (la etiqueta dice «desde …») y B, que es el mundo sustituido, conserva lo anterior. Una mesa o un choque no cambian el mercado hasta su instante y no cortan la historia.",
       "terms": [
         "ab-comparison",
         "event-injection",
@@ -501,6 +501,320 @@
         "resilience",
         "warm-up",
         "ab-comparison"
+      ]
+    },
+    "res-validation-criteria": {
+      "title": "Criterios de hechos estilizados",
+      "what": "La nota del modelo en la evaluación de diseño: cuántos de los 21 criterios de hechos estilizados quedan dentro de su banda en las 8 ventanas de 6 h de diseño, y una ficha por cada criterio que la ficha del modelo nombra (los que fallan y el que queda al límite).",
+      "how": "Cada celda de la tira es un criterio: verde dentro de banda, ámbar al límite y rojo fuera. Un criterio falla si más de 2 de las 8 ventanas quedan fuera de su banda. En las fichas, la barra azul es el rango simulado y la blanca el real; la banda o el techo solo se dibujan cuando la ficha del modelo los publica.",
+      "units": "Las de cada criterio: BTC para la cola en el mejor precio, adimensional para las autocorrelaciones y fracciones para el spread de 1 tick.",
+      "note": "Es una evaluación en muestra y sin intervalos de confianza. La tabla de los 21 criterios con sus bandas no está publicada, así que no se muestra: solo llevan cifras los criterios que nombra la ficha.",
+      "terms": [
+        "stylised-facts",
+        "criterion-band",
+        "six-hour-window",
+        "f0-1",
+        "sign-acf",
+        "c99h1"
+      ]
+    },
+    "res-validation-pass-through": {
+      "title": "Transmisión del perp al spot",
+      "what": "La beta de la transmisión del perpetuo al spot a 1, 10 y 60 s: cuánto del movimiento del perpetuo recoge el mid del spot en ese horizonte, para el modelo (motor Rust) y para el mercado real agrupado sobre los días de las ventanas.",
+      "how": "Una beta de 1 significa que el spot sigue al perpetuo por completo en ese horizonte. Compara las dos líneas por horizonte: el modelo transmite más despacio a 1 s y se acerca al real a 60 s. El botón «Ver tabla» da las mismas cifras en filas.",
+      "units": "Beta adimensional. El intervalo del modelo es un IC 95 %; el del real a 1 s es el rango entre días.",
+      "terms": [
+        "beta",
+        "perpetual",
+        "lead-lag",
+        "mid",
+        "c99h1"
+      ]
+    },
+    "res-validation-real-vs-model": {
+      "title": "Real frente a modelo",
+      "what": "Las medidas de la ficha del modelo que comparan el mercado simulado con el real: transmisión, tiempos de cobertura de un salto del perpetuo, costes de una orden de mercado, libro más allá del mejor precio y baterías de impacto y de alta frecuencia.",
+      "how": "Cada fila es una medida; la columna del modelo da la cifra del motor Rust cuando la ficha la publica, y la del prototipo en otro caso. Al pasar el ratón por una celda se ven todas las cifras que da la ficha y su fuente.",
+      "units": "Las de cada fila: beta adimensional, milisegundos, pb, M$ de nocional o recuentos de elementos en banda.",
+      "note": "Donde la ficha no publica una cifra real, la celda lo dice; no se completa con otra fuente.",
+      "terms": [
+        "beta",
+        "basis-point",
+        "depth",
+        "notional",
+        "seleccion-adversa"
+      ]
+    },
+    "res-validation-claims": {
+      "title": "Fuera de muestra: afirmaciones A1–A8",
+      "what": "Las afirmaciones prerregistradas de la ficha del modelo, juzgadas sobre 83 ventanas de 6 h fuera de muestra con los criterios originales (v1), y la regla de dominio, que exige A1, A2, A4 y A8 a la vez.",
+      "how": "Cada fila da la afirmación y su juicio; al lado aparece la cifra que decide los juicios al margen. La pestaña v2 es una relectura posterior con los criterios revisados: no es una validación y no cambia el veredicto.",
+      "units": "Juicios cualitativos; los márgenes en veces el valor de diseño o en ventanas.",
+      "note": "El dominio de validez no queda confirmado fuera de muestra porque fallan A1 y A4. El holdout sellado dará el veredicto definitivo.",
+      "terms": [
+        "a1-a8",
+        "domain-of-validity",
+        "out-of-sample",
+        "criteria-v2",
+        "sealed-holdout",
+        "pre-registration"
+      ]
+    },
+    "res-validation-moments": {
+      "title": "Error estandarizado de los momentos",
+      "what": "El error estandarizado medio de cada uno de los 17 momentos de la calibración en los bloques de validación, para el modelo publicado (C99H1) y para la calibración formal (θ̂), que no se publicó.",
+      "how": "Cada fila es un momento: el punto azul es C99H1 y el círculo naranja θ̂. La franja sombreada marca |z| ≤ 2; lejos de ella, el modelo no reproduce ese momento. La línea que une los dos puntos dice cuánto cambia de un modelo a otro.",
+      "units": "z: diferencia entre el momento simulado y el real dividida por su desviación típica entre bloques.",
+      "terms": [
+        "smm",
+        "theta-hat",
+        "c99h1",
+        "depth"
+      ]
+    },
+    "res-validation-horizon": {
+      "title": "Horizonte: ejecuciones largas",
+      "what": "Ejecuciones de C99H1 de 24, 96 y 336 horas (L1, L2 y L3) con el perpetuo real: cuántos bloques de 6 h se desacoplan del valor de referencia y la mayor distancia media entre el mid y V.",
+      "how": "Un bloque se desacopla cuando su distancia media entre el mid y V supera el umbral de la ficha. L1 es estable; L2 y L3 se desacoplan, así que lo comprobado son las ventanas de 6 h.",
+      "units": "Horas, semillas, bloques y pb.",
+      "terms": [
+        "horizon-l1-l3",
+        "reference-value-v",
+        "mid-v",
+        "six-hour-window"
+      ]
+    },
+    "res-validation-segments": {
+      "title": "Segmentos: x_dev",
+      "what": "Cuántos criterios medibles quedan dentro de banda por ventana (x_dev) en cada periodo: diseño, calibración, validación usada y fuera de muestra, en la simulación y en el mercado real.",
+      "how": "Compara la columna simulada con la real del mismo periodo: si las dos bajan a la vez, el cambio es del régimen o de las bandas y no del modelo. La última columna dice cuántos criterios fallan en el segmento.",
+      "units": "Recuento de criterios dentro de banda por ventana; ventanas y días.",
+      "terms": [
+        "x-dev",
+        "criterion-band",
+        "out-of-sample",
+        "six-hour-window"
+      ]
+    },
+    "res-validation-use-for": {
+      "title": "Para qué sirve el modelo",
+      "what": "Los usos que la ficha del modelo respalda con su validación.",
+      "how": "Cada punto es un uso con su alcance: horizontes, régimen y tipo de estrategia. Fuera de ese alcance, consulta el bloque de al lado.",
+      "units": "Sin unidades.",
+      "terms": [
+        "domain-of-validity",
+        "c99h1",
+        "six-hour-window"
+      ]
+    },
+    "res-validation-not-for": {
+      "title": "Y para qué no",
+      "what": "Los usos que la ficha del modelo descarta de forma expresa, con la razón de cada uno.",
+      "how": "Cada punto nombra un uso y la limitación conocida que lo impide. Si un resultado depende de uno de ellos, no tomes la simulación como evidencia.",
+      "units": "Sin unidades.",
+      "terms": [
+        "domain-of-validity",
+        "pnl",
+        "lead-lag",
+        "latency"
+      ]
+    },
+    "res-crossover-rankings": {
+      "title": "Rankings R1 → R2 → R3sh2 → R3",
+      "what": "El puesto de cada estrategia por su PnL media en los cuatro entornos del estudio: el backtest ingenuo (R1), el backtest con costes (R2), la sombra con reglas de R2 (R3sh2) y la simulación de agentes (R3).",
+      "how": "Cada línea es una estrategia, con el color de su familia. A la izquierda, el orden de R1; a la derecha, el de R3. Pasa el ratón por una estrategia para resaltar su recorrido y ver sus puestos. El selector de comisión y el de conjunto cambian el gráfico.",
+      "units": "Puestos; la media de cada entorno, en pb del nocional del clip por ventana de 6 h.",
+      "terms": [
+        "r1",
+        "r2",
+        "r3",
+        "r3-shadow",
+        "strategy-families",
+        "clip"
+      ]
+    },
+    "res-crossover-hypotheses": {
+      "title": "Hipótesis prerregistradas",
+      "what": "Las cuatro hipótesis confirmatorias del estudio de cruce con su estadístico, su IC 95 % bootstrap por días, el p-valor corregido por Holm y el veredicto.",
+      "how": "Una hipótesis se confirma si su p (Holm) queda por debajo de α. Los veredictos son con la comisión principal (VIP9): al cambiar la comisión, el bloque lo indica y no cambia.",
+      "units": "ρ adimensional; H4 en pb del nocional del clip por ventana.",
+      "terms": [
+        "pre-registration",
+        "spearman-kendall",
+        "day-bootstrap",
+        "holm-romano-wolf",
+        "regret",
+        "vip9"
+      ]
+    },
+    "res-crossover-concordance": {
+      "title": "Concordancia",
+      "what": "La correlación de Spearman entre los rankings de dos entornos, con su IC 95 % bootstrap por días, y la τ_b de Kendall, para cada par de entornos y la comisión elegida.",
+      "how": "Cada fila es un par, del más al menos concordante. La línea vertical marca el umbral de H3. Un ρ cercano a 1 significa que los dos entornos ordenan casi igual las estrategias.",
+      "units": "Adimensional, de −1 a 1.",
+      "note": "Son estadísticos descriptivos: el contraste formal está en las hipótesis. Los pares con R2lo y R2hi se resumen en la nota de robustez del impacto.",
+      "terms": [
+        "spearman-kendall",
+        "day-bootstrap",
+        "r3-shadow"
+      ]
+    },
+    "res-crossover-pnl": {
+      "title": "PnL por estrategia y entorno",
+      "what": "La PnL neta media de cada estrategia en cada entorno, con su IC 95 % bootstrap por días emparejado, para la comisión y el conjunto elegidos, y su puesto en R1 y en R3.",
+      "how": "El sombreado crece con |PnL| en escala logarítmica. «No opera» marca una estrategia sin operaciones en ese entorno. El botón «Exportar CSV» descarga la tabla que se ve.",
+      "units": "pb del nocional del clip por ventana de 6 h.",
+      "terms": [
+        "pnl",
+        "clip",
+        "notional",
+        "day-bootstrap",
+        "round-trip-cost"
+      ]
+    },
+    "res-crossover-decomposition": {
+      "title": "Descomposición R3 − R1",
+      "what": "La diferencia de PnL entre la simulación de agentes y el backtest ingenuo, partida en tres términos exactos: costes (R2 − R1), fidelidad del mercado (R3sh2 − R2) y respuesta del entorno (R3 − R3sh2).",
+      "how": "Los tres términos suman el total de su fila. En negrita, el término mayor en tamaño. Un término positivo acerca la estrategia a R3 desde R1.",
+      "units": "pb del nocional del clip por ventana de 6 h.",
+      "terms": [
+        "decomposition",
+        "r3-shadow",
+        "r2",
+        "r3"
+      ]
+    },
+    "res-crossover-turnover": {
+      "title": "Rotación frente a PnL",
+      "what": "Las estrategias por terciles de rotación (nocional negociado medio por ventana), con su pérdida en R3 y la concordancia entre R2 y R3 dentro de cada tercil.",
+      "how": "Cuanto más larga la barra de rotación, más negocia la estrategia; la barra de pérdida usa escala logarítmica. Si la concordancia cae dentro de los terciles, el orden común se explica sobre todo por la rotación.",
+      "units": "log₁₀ del nocional en USDT por ventana; pérdida en pb del nocional del clip por ventana.",
+      "note": "Análisis descriptivo, especificado después de la congelación; solo con VIP9.",
+      "terms": [
+        "turnover",
+        "notional",
+        "spearman-kendall",
+        "vip9"
+      ]
+    },
+    "res-crossover-execution": {
+      "title": "Ejecución E1–E5",
+      "what": "El implementation shortfall de cinco algoritmos de ejecución con órdenes padre de 10 o 50 BTC en 30 minutos, por entorno y con la comisión elegida.",
+      "how": "Menos es mejor. El número pequeño es el puesto del algoritmo entre los cinco en ese entorno; compáralo entre columnas para ver si el orden se transfiere. El conmutador cambia el tamaño de la orden padre.",
+      "units": "pb sobre el precio de llegada.",
+      "terms": [
+        "implementation-shortfall",
+        "square-root-law",
+        "r1",
+        "r3"
+      ]
+    },
+    "res-crossover-latency": {
+      "title": "Anexo de latencia",
+      "what": "La PnL neta con VIP9 en R3 de cinco estrategias con rejillas de decisión de 1, 10 y 50 ms frente a la corrida principal de 100 ms.",
+      "how": "Lee cada fila de izquierda a derecha: si la PnL empeora con rejillas más finas, la estrategia opera más y pierde más. Al pasar el ratón por una celda se ven los llenados y la latencia.",
+      "units": "pb del nocional del clip por ventana de 6 h.",
+      "note": "Es exploratorio y describe solo el modelo: no hay datos propios del libro real por debajo de 100 ms.",
+      "terms": [
+        "latency",
+        "vip9",
+        "r3"
+      ]
+    },
+    "res-crossover-conclusions": {
+      "title": "Conclusiones del cruce",
+      "what": "Las tres conclusiones del estudio de cruce con los puntos que las sostienen.",
+      "how": "Cada tarjeta es una conclusión; sus puntos remiten a los bloques de esta pantalla.",
+      "units": "Las de cada punto.",
+      "terms": [
+        "r1",
+        "r2",
+        "r3",
+        "turnover"
+      ]
+    },
+    "res-filter-gross-edge": {
+      "title": "Ventaja bruta frente al coste",
+      "what": "La ventaja bruta por operación, sin comisión, de los filtros que operan, en el entorno elegido, frente al coste de ida y vuelta de la comisión elegida.",
+      "how": "Las líneas discontinuas son los tres costes de ida y vuelta: dos patas tomadoras, una creadora y una tomadora, y dos creadoras. Una barra que no cruza la línea de su forma de ejecutar no paga la comisión. La barra gris es el rango de la ventaja media de las señales en desarrollo.",
+      "units": "pb por operación de ida y vuelta.",
+      "terms": [
+        "round-trip-cost",
+        "maker-and-taker",
+        "vip9",
+        "basis-point"
+      ]
+    },
+    "res-filter-top-quantile": {
+      "title": "Bruto por cuantil predicho",
+      "what": "En desarrollo, la ventaja bruta media de las operaciones que un modelo de predicción sitúa en su 10 %, 1 % y 0,1 % superior, para cada señal base, y la correlación entre la predicción y el bruto.",
+      "how": "Si ni el 0,1 % superior alcanza la línea del coste, ningún filtro de esa señal puede ser rentable con esa comisión: es el techo estructural del estudio.",
+      "units": "pb por operación; ρ adimensional.",
+      "terms": [
+        "meta-labelling",
+        "purged-cv",
+        "round-trip-cost"
+      ]
+    },
+    "res-filter-net-pnl": {
+      "title": "PnL neta por entrada y entorno",
+      "what": "La PnL neta media por ventana de cada señal sin filtrar y de la entrada principal de cada pista, por entorno, con su IC 95 % por días y la comisión elegida.",
+      "how": "Compara cada filtro con su señal sin filtrar, que encabeza el grupo. «No acepta nada» marca un filtro que no aceptó ningún evento en ese entorno.",
+      "units": "pb por ventana de 6 h.",
+      "terms": [
+        "pnl",
+        "abstention",
+        "contextual-bandit",
+        "day-bootstrap"
+      ]
+    },
+    "res-filter-improvement": {
+      "title": "Mejora frente a no filtrar",
+      "what": "La diferencia pareada por ventana entre cada filtro y su señal sin filtrar, en el entorno y con la comisión elegidos.",
+      "how": "Una barra larga es una mejora grande. Con comisiones reales la mejora sale casi entera de dejar de operar: la abstención ya elimina la pérdida de la señal.",
+      "units": "pb por ventana de 6 h.",
+      "terms": [
+        "abstention",
+        "day-bootstrap",
+        "pnl"
+      ]
+    },
+    "res-filter-passive-fill": {
+      "title": "Llenado pasivo y selección adversa",
+      "what": "La fracción de entradas pasivas que se llenan, por entrada y entorno, tal como la publican los informes de las pistas, y el llenado en 5 s de una entrada pasiva en el toque en desarrollo.",
+      "how": "Con la regla de toque de R1 casi toda orden pasiva se llena; con la cola de R2 y dentro de la simulación se llenan muchas menos, y las que se llenan suelen ser las que el precio atraviesa.",
+      "units": "Porcentaje de entradas pasivas llenadas.",
+      "note": "El llenado se da por entrada y entorno: no hay un rango común para todas las pistas.",
+      "terms": [
+        "queue",
+        "touch",
+        "seleccion-adversa",
+        "limit-and-market-order"
+      ]
+    },
+    "res-filter-dislocation": {
+      "title": "El caso de la dislocación",
+      "what": "La regla fija que acepta una señal de T4 solo si la dislocación entre el perpetuo y el spot supera un umbral: su PnL neta en la cinta real y en el mercado simulado, los eventos aceptados por ventana y la bruta por operación.",
+      "how": "Compara los dos grupos: en la cinta real la regla no gana, en el mercado simulado sí. La ganancia sale de dislocaciones que solo existen dentro del simulador.",
+      "units": "pb por ventana de 6 h; eventos por ventana; pb por operación.",
+      "note": "La propia pista lo prerregistró como artefacto de fidelidad: no es rentabilidad.",
+      "terms": [
+        "perp-spot-dislocation",
+        "r3",
+        "r3-shadow",
+        "perpetual"
+      ]
+    },
+    "res-filter-summary": {
+      "title": "Resumen por pista",
+      "what": "Las cuatro pistas del estudio de filtrado con su mejor entrada, su PnL neta con VIP9 en R3 y la lectura de su informe, y las conclusiones del estudio.",
+      "how": "Ninguna pista vuelve rentable una señal con comisiones reales; la única cifra positiva es la de la regla de dislocación, un artefacto del simulador.",
+      "units": "pb por ventana de 6 h.",
+      "terms": [
+        "meta-labelling",
+        "abstention",
+        "contextual-bandit",
+        "vip9"
       ]
     }
   }

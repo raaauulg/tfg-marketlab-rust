@@ -351,7 +351,7 @@
       "what": "Two versions of the same market side by side: A, with your changes or with the injection, and B, the baseline or the counterfactual without it. It compares the mid, the spread, depth within 1 and 5 bp and the heat map of each.",
       "how": "Before the injection A and B are identical; everything that differs afterwards is due to it. Look at how far apart they move, where (price, spread or depth) and how long they take to look alike again.",
       "units": "Mid in USDT; spread in ticks; depth in BTC; A − B differences in the same units; session time since the start of the window.",
-      "note": "A − B is not pure impact for long: once an order executes, the two paths drift apart on their own (in the ranking study, by about 0.1–0.25 bp of mid after 1 s and about 0.35 bp after an hour). When what changes is a parameter, A has been rebuilt from t = 0 and B is the baseline session, so they differ from the start.",
+      "note": "A − B is not pure impact for long: once an order executes, the two paths drift apart on their own (in the ranking study, by about 0.1–0.25 bp of mid after 1 s and about 0.35 bp after an hour). When what changes is a parameter, A has been rebuilt from t = 0 and B is the baseline session, so they differ from the start. After changes are applied, A is rebuilt from t = 0, but only what follows the swap arrives from its world: its pane starts there (the label says “from …”) and B, the world replaced, keeps what came before. A desk or a shock does not change the market before its instant and does not cut the history.",
       "terms": [
         "ab-comparison",
         "event-injection",
@@ -501,6 +501,320 @@
         "resilience",
         "warm-up",
         "ab-comparison"
+      ]
+    },
+    "res-validation-criteria": {
+      "title": "Stylised-fact criteria",
+      "what": "The score of the model in the design evaluation: how many of the 21 stylised-fact criteria stay within their band over the 8 six-hour design windows, and a card for each criterion the model card names (those that fail and the one at the limit).",
+      "how": "Each cell of the strip is a criterion: green within band, amber at the limit and red out. A criterion fails if more than 2 of the 8 windows are out of its band. In the cards, the blue bar is the simulated range and the white one the real range; the band or the ceiling are only drawn when the model card publishes them.",
+      "units": "Those of each criterion: BTC for the queue at the best price, dimensionless for the autocorrelations and fractions for the one-tick spread.",
+      "note": "It is an in-sample evaluation without confidence intervals. The table of the 21 criteria with their bands is not published, so it is not shown: only the criteria the card names carry figures.",
+      "terms": [
+        "stylised-facts",
+        "criterion-band",
+        "six-hour-window",
+        "f0-1",
+        "sign-acf",
+        "c99h1"
+      ]
+    },
+    "res-validation-pass-through": {
+      "title": "Perp-to-spot pass-through",
+      "what": "The beta of the pass-through from the perpetual to the spot at 1, 10 and 60 s: how much of the move of the perpetual the spot mid takes up at that horizon, for the model (Rust engine) and for the real market pooled over the days of the windows.",
+      "how": "A beta of 1 means the spot fully follows the perpetual at that horizon. Compare the two lines horizon by horizon: the model passes moves on more slowly at 1 s and gets close to the real market at 60 s. The «See table» button gives the same figures in rows.",
+      "units": "Dimensionless beta. The interval of the model is a 95 % CI; that of the real market at 1 s is the range between days.",
+      "terms": [
+        "beta",
+        "perpetual",
+        "lead-lag",
+        "mid",
+        "c99h1"
+      ]
+    },
+    "res-validation-real-vs-model": {
+      "title": "Real versus model",
+      "what": "The measures of the model card that compare the simulated market with the real one: pass-through, times to cover a jump of the perpetual, costs of a market order, book beyond the best price and the impact and high-frequency batteries.",
+      "how": "Each row is a measure; the model column gives the figure of the Rust engine when the card publishes it, and that of the prototype otherwise. Hovering over a cell shows every figure the card gives and its source.",
+      "units": "Those of each row: dimensionless beta, milliseconds, bp, M$ of notional or counts of elements within band.",
+      "note": "Where the card publishes no real figure, the cell says so; it is not filled in from another source.",
+      "terms": [
+        "beta",
+        "basis-point",
+        "depth",
+        "notional",
+        "seleccion-adversa"
+      ]
+    },
+    "res-validation-claims": {
+      "title": "Out of sample: claims A1–A8",
+      "what": "The pre-registered claims of the model card, judged on 83 six-hour windows out of sample with the original criteria (v1), and the domain rule, which requires A1, A2, A4 and A8 at once.",
+      "how": "Each row gives the claim and its judgement; next to it comes the figure that decides the judgements at the margin. The v2 tab is a later reading with the revised criteria: it is not a validation and does not change the verdict.",
+      "units": "Qualitative judgements; margins in times the design value or in windows.",
+      "note": "The domain of validity is not confirmed out of sample because A1 and A4 fail. The sealed holdout will give the final verdict.",
+      "terms": [
+        "a1-a8",
+        "domain-of-validity",
+        "out-of-sample",
+        "criteria-v2",
+        "sealed-holdout",
+        "pre-registration"
+      ]
+    },
+    "res-validation-moments": {
+      "title": "Standardised error of the moments",
+      "what": "The mean standardised error of each of the 17 calibration moments over the validation blocks, for the released model (C99H1) and for the formal calibration (θ̂), which was not released.",
+      "how": "Each row is a moment: the blue dot is C99H1 and the orange ring θ̂. The shaded band marks |z| ≤ 2; far from it, the model does not reproduce that moment. The line joining the two dots says how much it changes from one model to the other.",
+      "units": "z: difference between the simulated and the real moment divided by its standard deviation between blocks.",
+      "terms": [
+        "smm",
+        "theta-hat",
+        "c99h1",
+        "depth"
+      ]
+    },
+    "res-validation-horizon": {
+      "title": "Horizon: long runs",
+      "what": "Runs of C99H1 of 24, 96 and 336 hours (L1, L2 and L3) with the real perpetual: how many six-hour blocks decouple from the reference value and the largest mean distance between the mid and V.",
+      "how": "A block decouples when its mean distance between the mid and V exceeds the threshold of the card. L1 is stable; L2 and L3 decouple, so what is checked are the six-hour windows.",
+      "units": "Hours, seeds, blocks and bp.",
+      "terms": [
+        "horizon-l1-l3",
+        "reference-value-v",
+        "mid-v",
+        "six-hour-window"
+      ]
+    },
+    "res-validation-segments": {
+      "title": "Segments: x_dev",
+      "what": "How many measurable criteria stay within band per window (x_dev) in each period: design, calibration, validation used and out of sample, in the simulation and in the real market.",
+      "how": "Compare the simulated column with the real one of the same period: if both drop together, the change comes from the regime or from the bands, not from the model. The last column says how many criteria fail in the segment.",
+      "units": "Count of criteria within band per window; windows and days.",
+      "terms": [
+        "x-dev",
+        "criterion-band",
+        "out-of-sample",
+        "six-hour-window"
+      ]
+    },
+    "res-validation-use-for": {
+      "title": "What the model is for",
+      "what": "The uses the model card supports with its validation.",
+      "how": "Each point is a use with its scope: horizons, regime and kind of strategy. Outside that scope, see the block next to it.",
+      "units": "No units.",
+      "terms": [
+        "domain-of-validity",
+        "c99h1",
+        "six-hour-window"
+      ]
+    },
+    "res-validation-not-for": {
+      "title": "And what it is not for",
+      "what": "The uses the model card rules out explicitly, with the reason for each.",
+      "how": "Each point names a use and the known limitation that prevents it. If a result depends on one of them, do not take the simulation as evidence.",
+      "units": "No units.",
+      "terms": [
+        "domain-of-validity",
+        "pnl",
+        "lead-lag",
+        "latency"
+      ]
+    },
+    "res-crossover-rankings": {
+      "title": "Rankings R1 → R2 → R3sh2 → R3",
+      "what": "The place of each strategy by its mean P&L in the four environments of the study: the naive backtest (R1), the backtest with costs (R2), the shadow with the rules of R2 (R3sh2) and the agent simulation (R3).",
+      "how": "Each line is a strategy, in the colour of its family. On the left, the order of R1; on the right, that of R3. Hover over a strategy to highlight its path and see its places. The fee and set selectors change the chart.",
+      "units": "Places; the mean of each environment, in bp of the clip notional per six-hour window.",
+      "terms": [
+        "r1",
+        "r2",
+        "r3",
+        "r3-shadow",
+        "strategy-families",
+        "clip"
+      ]
+    },
+    "res-crossover-hypotheses": {
+      "title": "Pre-registered hypotheses",
+      "what": "The four confirmatory hypotheses of the crossover study with their statistic, their 95 % day-bootstrap CI, the Holm-adjusted p-value and the verdict.",
+      "how": "A hypothesis is confirmed if its p (Holm) is below α. The verdicts use the primary fee table (VIP9): when the fee changes, the block says so and does not change.",
+      "units": "Dimensionless ρ; H4 in bp of the clip notional per window.",
+      "terms": [
+        "pre-registration",
+        "spearman-kendall",
+        "day-bootstrap",
+        "holm-romano-wolf",
+        "regret",
+        "vip9"
+      ]
+    },
+    "res-crossover-concordance": {
+      "title": "Concordance",
+      "what": "Spearman's correlation between the rankings of two environments, with its 95 % day-bootstrap CI, and Kendall's τ_b, for each pair of environments and the chosen fee.",
+      "how": "Each row is a pair, from the most to the least concordant. The vertical line marks the threshold of H3. A ρ close to 1 means both environments rank the strategies almost the same way.",
+      "units": "Dimensionless, from −1 to 1.",
+      "note": "These are descriptive statistics: the formal test is in the hypotheses. The pairs with R2lo and R2hi are summed up in the note on the robustness of the impact.",
+      "terms": [
+        "spearman-kendall",
+        "day-bootstrap",
+        "r3-shadow"
+      ]
+    },
+    "res-crossover-pnl": {
+      "title": "P&L by strategy and environment",
+      "what": "The mean net P&L of each strategy in each environment, with its paired 95 % day-bootstrap CI, for the chosen fee and set, and its place in R1 and in R3.",
+      "how": "The shading grows with |PnL| on a log scale. «Does not trade» marks a strategy with no trades in that environment. The «Export CSV» button downloads the table on screen.",
+      "units": "bp of the clip notional per six-hour window.",
+      "terms": [
+        "pnl",
+        "clip",
+        "notional",
+        "day-bootstrap",
+        "round-trip-cost"
+      ]
+    },
+    "res-crossover-decomposition": {
+      "title": "Decomposition R3 − R1",
+      "what": "The difference in P&L between the agent simulation and the naive backtest, split into three exact terms: costs (R2 − R1), market fidelity (R3sh2 − R2) and response of the environment (R3 − R3sh2).",
+      "how": "The three terms add up to the total of their row. In bold, the largest term in size. A positive term brings the strategy towards R3 from R1.",
+      "units": "bp of the clip notional per six-hour window.",
+      "terms": [
+        "decomposition",
+        "r3-shadow",
+        "r2",
+        "r3"
+      ]
+    },
+    "res-crossover-turnover": {
+      "title": "Turnover versus P&L",
+      "what": "The strategies by tercile of turnover (mean notional traded per window), with their loss in R3 and the concordance between R2 and R3 within each tercile.",
+      "how": "The longer the turnover bar, the more the strategy trades; the loss bar uses a log scale. If the concordance drops within the terciles, the common order comes mostly from the turnover.",
+      "units": "log₁₀ of the notional in USDT per window; loss in bp of the clip notional per window.",
+      "note": "Descriptive analysis, specified after the freeze; with VIP9 only.",
+      "terms": [
+        "turnover",
+        "notional",
+        "spearman-kendall",
+        "vip9"
+      ]
+    },
+    "res-crossover-execution": {
+      "title": "Execution E1–E5",
+      "what": "The implementation shortfall of five execution algorithms with parent orders of 10 or 50 BTC in 30 minutes, by environment and with the chosen fee.",
+      "how": "Lower is better. The small number is the place of the algorithm among the five in that environment; compare it across columns to see whether the order transfers. The switch changes the size of the parent order.",
+      "units": "bp over the arrival price.",
+      "terms": [
+        "implementation-shortfall",
+        "square-root-law",
+        "r1",
+        "r3"
+      ]
+    },
+    "res-crossover-latency": {
+      "title": "Latency annex",
+      "what": "The net P&L with VIP9 in R3 of five strategies with decision grids of 1, 10 and 50 ms against the main run at 100 ms.",
+      "how": "Read each row from left to right: if the P&L worsens with finer grids, the strategy trades more and loses more. Hovering over a cell shows the fills and the latency.",
+      "units": "bp of the clip notional per six-hour window.",
+      "note": "It is exploratory and describes only the model: there is no data of the real book below 100 ms.",
+      "terms": [
+        "latency",
+        "vip9",
+        "r3"
+      ]
+    },
+    "res-crossover-conclusions": {
+      "title": "Conclusions of the crossover",
+      "what": "The three conclusions of the crossover study with the points that support them.",
+      "how": "Each card is a conclusion; its points refer to the blocks of this screen.",
+      "units": "Those of each point.",
+      "terms": [
+        "r1",
+        "r2",
+        "r3",
+        "turnover"
+      ]
+    },
+    "res-filter-gross-edge": {
+      "title": "Gross edge versus cost",
+      "what": "The gross edge per trade, without fees, of the filters that trade, in the chosen environment, against the round-trip cost of the chosen fee.",
+      "how": "The dashed lines are the three round-trip costs: two taker legs, one maker and one taker, and two maker legs. A bar that does not cross the line of its way of executing does not pay for the fee. The grey bar is the range of the mean edge of the signals in development.",
+      "units": "bp per round-trip trade.",
+      "terms": [
+        "round-trip-cost",
+        "maker-and-taker",
+        "vip9",
+        "basis-point"
+      ]
+    },
+    "res-filter-top-quantile": {
+      "title": "Gross by predicted quantile",
+      "what": "In development, the mean gross edge of the trades that a prediction model puts in its top 10 %, 1 % and 0.1 %, for each base signal, and the correlation between prediction and gross.",
+      "how": "If not even the top 0.1 % reaches the cost line, no filter of that signal can be profitable with that fee: it is the structural ceiling of the study.",
+      "units": "bp per trade; dimensionless ρ.",
+      "terms": [
+        "meta-labelling",
+        "purged-cv",
+        "round-trip-cost"
+      ]
+    },
+    "res-filter-net-pnl": {
+      "title": "Net P&L by entry and environment",
+      "what": "The mean net P&L per window of each unfiltered signal and of the main entry of each track, by environment, with its 95 % CI by days and the chosen fee.",
+      "how": "Compare each filter with its unfiltered signal, which heads the group. «Accepts nothing» marks a filter that accepted no event in that environment.",
+      "units": "bp per six-hour window.",
+      "terms": [
+        "pnl",
+        "abstention",
+        "contextual-bandit",
+        "day-bootstrap"
+      ]
+    },
+    "res-filter-improvement": {
+      "title": "Improvement over not filtering",
+      "what": "The paired difference per window between each filter and its unfiltered signal, in the chosen environment and with the chosen fee.",
+      "how": "A long bar is a large improvement. With real fees the improvement comes almost entirely from not trading: abstaining already removes the loss of the signal.",
+      "units": "bp per six-hour window.",
+      "terms": [
+        "abstention",
+        "day-bootstrap",
+        "pnl"
+      ]
+    },
+    "res-filter-passive-fill": {
+      "title": "Passive fill and adverse selection",
+      "what": "The fraction of passive entries that fill, by entry and environment, as the track reports publish it, and the fill within 5 s of a passive entry at the touch in development.",
+      "how": "With the touch rule of R1 almost every passive order fills; with the queue of R2 and inside the simulation far fewer fill, and those that fill tend to be the ones the price runs through.",
+      "units": "Percentage of passive entries filled.",
+      "note": "The fill is given by entry and environment: there is no common range for all the tracks.",
+      "terms": [
+        "queue",
+        "touch",
+        "seleccion-adversa",
+        "limit-and-market-order"
+      ]
+    },
+    "res-filter-dislocation": {
+      "title": "The case of the dislocation",
+      "what": "The fixed rule that accepts a T4 signal only if the dislocation between the perpetual and the spot exceeds a threshold: its net P&L on the real tape and in the simulated market, the events accepted per window and the gross per trade.",
+      "how": "Compare the two groups: on the real tape the rule does not win, in the simulated market it does. The gain comes from dislocations that only exist inside the simulator.",
+      "units": "bp per six-hour window; events per window; bp per trade.",
+      "note": "The track itself pre-registered it as a fidelity artefact: it is not profitability.",
+      "terms": [
+        "perp-spot-dislocation",
+        "r3",
+        "r3-shadow",
+        "perpetual"
+      ]
+    },
+    "res-filter-summary": {
+      "title": "Summary by track",
+      "what": "The four tracks of the filtering study with their best entry, their net P&L with VIP9 in R3 and the reading of their report, and the conclusions of the study.",
+      "how": "No track makes a signal profitable with real fees; the only positive figure is that of the dislocation rule, an artefact of the simulator.",
+      "units": "bp per six-hour window.",
+      "terms": [
+        "meta-labelling",
+        "abstention",
+        "contextual-bandit",
+        "vip9"
       ]
     }
   }

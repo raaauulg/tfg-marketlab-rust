@@ -12,6 +12,9 @@ import { installShortcuts, type ShortcutAction } from "./shortcuts";
 import { TopBar } from "./TopBar";
 import { SCREEN_INFO, useUi, type ScreenId } from "./uiState";
 import { LabScreen } from "../screens/lab/LabScreen";
+import { ValidationScreen } from "../screens/validation/ValidationScreen";
+import { CrossoverScreen } from "../screens/crossover/CrossoverScreen";
+import { FilteringScreen } from "../screens/mlfilter/FilteringScreen";
 import "./app.css";
 
 function runShortcut(action: ShortcutAction): void {
@@ -78,6 +81,12 @@ export function App(): ReactElement {
       <TopBar />
       {screen === "laboratorio" ? (
         <LabScreen />
+      ) : screen === "validacion" ? (
+        <ValidationScreen />
+      ) : screen === "cruce" ? (
+        <CrossoverScreen />
+      ) : screen === "filtrado" ? (
+        <FilteringScreen />
       ) : screen !== "mercado" ? (
         <MilestonePage screen={screen} />
       ) : store ? (

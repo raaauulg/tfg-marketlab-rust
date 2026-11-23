@@ -32,6 +32,14 @@ const PANELS = [
   'study-vpin', 'study-book-imbalance', 'study-resilience', 'study-order-trade-ratio', 'study-ti', 'study-ofi', 'study-volatility', 'study-depth', 'study-mid-v',
   'alerts', 'desk', 'parameters', 'injections', 'ab-compare', 'real-vs-sim', 'studies-strip', 'timeline', 'impact', 'sessions',
   'book-focus', 'rewinder', 'market-drawer', 'lab-timeline', 'lab-studies',
+  // The blocks of the results screens (Validación, Cruce R1/R2/R3, Filtrado).
+  'res-validation-criteria', 'res-validation-pass-through', 'res-validation-real-vs-model', 'res-validation-claims',
+  'res-validation-moments', 'res-validation-horizon', 'res-validation-segments', 'res-validation-use-for',
+  'res-validation-not-for', 'res-crossover-rankings', 'res-crossover-hypotheses', 'res-crossover-concordance',
+  'res-crossover-pnl', 'res-crossover-decomposition', 'res-crossover-turnover', 'res-crossover-execution',
+  'res-crossover-latency', 'res-crossover-conclusions', 'res-filter-gross-edge', 'res-filter-top-quantile',
+  'res-filter-net-pnl', 'res-filter-improvement', 'res-filter-passive-fill', 'res-filter-dislocation',
+  'res-filter-summary',
 ];
 const CATEGORIES = ['model', 'validation', 'phase2', 'studies', 'market'];
 

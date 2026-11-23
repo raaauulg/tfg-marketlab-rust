@@ -1,0 +1,417 @@
+/* Filtrado: KPI cards of the header, gross edge against cost, quantiles, net P&L, improvement, passive fill,
+   dislocation and summary. Measures from the approved design, written with the tokens. */
+
+/* Track colours: abstention blue, deep learning orange, bandit green, rules amber, unfiltered muted. */
+.ml-f-c-track0 {
+  --c: var(--cat-1);
+}
+.ml-f-c-track1,
+.ml-f-c-gap {
+  --c: var(--cat-2);
+}
+.ml-f-c-track2 {
+  --c: var(--cat-3);
+}
+.ml-f-c-track3 {
+  --c: var(--cat-4);
+}
+.ml-f-c-unfiltered {
+  --c: var(--ink-3);
+}
+
+/* ---------- header ---------- */
+.ml-f-kpis {
+  display: flex;
+  flex: none;
+  gap: var(--hairline);
+  align-items: center;
+  padding: var(--space-4) var(--space-6);
+  background: var(--surface-1);
+}
+.ml-f-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-6);
+  white-space: nowrap;
+  background: var(--surface-0);
+  border: var(--hairline) solid var(--border);
+}
+.ml-f-kpi__label {
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+.ml-f-kpi__line {
+  display: flex;
+  gap: var(--space-3);
+  align-items: baseline;
+}
+.ml-f-kpi__value {
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-bold);
+  line-height: 1;
+}
+.ml-f-kpi__unit {
+  color: var(--ink-2);
+}
+
+/* ---------- 1 gross edge ---------- */
+.ml-f-edge {
+  --edge-head: calc(var(--space-7) * 2 + var(--space-2));
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-5);
+  padding: var(--space-5) var(--space-5) var(--space-3);
+}
+.ml-f-edge__labels,
+.ml-f-edge__values {
+  display: flex;
+  flex-direction: column;
+  white-space: nowrap;
+}
+.ml-f-edge__values {
+  align-items: flex-end;
+}
+.ml-f-edge__head {
+  display: block;
+  height: var(--edge-head);
+}
+.ml-f-edge__values > .ml-f-edge__head {
+  display: flex;
+  align-items: flex-end;
+  padding-bottom: var(--space-2);
+}
+.ml-f-edge__label,
+.ml-f-edge__value,
+.ml-f-edge__row {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: calc(var(--row-h) * 2);
+}
+.ml-f-edge__label .ml-res-muted,
+.ml-f-edge__value .ml-res-ci {
+  font-size: var(--text-xs);
+}
+.ml-f-edge__value {
+  align-items: flex-end;
+}
+.ml-f-edge__plot {
+  position: relative;
+  min-width: 0;
+  margin: 0 var(--space-4);
+  padding-bottom: var(--space-7);
+}
+.ml-f-edge__costs {
+  position: relative;
+}
+.ml-f-edge__costs-title {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  font-weight: var(--weight-bold);
+  text-align: center;
+}
+.ml-f-edge__cost {
+  position: absolute;
+  top: var(--edge-head);
+  bottom: var(--space-7);
+  border-left: var(--hairline) dashed var(--ink-2);
+}
+.ml-f-edge__cost-label {
+  position: absolute;
+  top: calc(-1 * var(--space-2));
+  font-weight: var(--weight-bold);
+  white-space: nowrap;
+  transform: translate(-50%, -100%);
+}
+.ml-f-edge__zero {
+  position: absolute;
+  top: var(--edge-head);
+  bottom: var(--space-7);
+  border-left: var(--hairline) solid var(--axis);
+}
+.ml-f-edge__row {
+  position: relative;
+}
+.ml-f-edge__bar {
+  position: absolute;
+  top: 50%;
+  height: var(--space-5);
+  background: var(--c);
+  transform: translateY(-50%);
+}
+.ml-f-edge__bar--dev {
+  background: color-mix(in srgb, var(--ink-1) 22%, transparent);
+}
+.ml-f-edge__ci {
+  position: absolute;
+  top: 50%;
+  height: 2px;
+  background: var(--ink-1);
+  transform: translateY(-50%);
+}
+.ml-f-edge__axis {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: var(--space-6);
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+.ml-f-edge__axis > span {
+  position: absolute;
+  bottom: 0;
+  transform: translateX(-50%);
+}
+
+/* ---------- 2 quantiles ---------- */
+.ml-f-top__legend {
+  padding: var(--space-4) var(--space-5) 0;
+}
+.ml-f-top__base {
+  width: 48px;
+}
+.ml-f-top__rho {
+  width: 148px;
+}
+.ml-f-top tbody td {
+  height: calc(var(--row-h) * 2 + var(--space-2));
+}
+.ml-f-top__plot {
+  position: relative;
+  display: block;
+  height: var(--row-h);
+  margin: 0 var(--space-6);
+}
+.ml-f-top__plot--head {
+  height: var(--table-header-h);
+}
+.ml-f-top__cost-label {
+  position: absolute;
+  top: 0;
+  color: var(--ink-1);
+  font-weight: var(--weight-bold);
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.ml-f-top__cost {
+  position: absolute;
+  top: calc(-1 * var(--space-6));
+  bottom: calc(-1 * var(--space-6));
+  border-left: var(--hairline) dashed var(--ink-2);
+}
+.ml-f-top__link {
+  position: absolute;
+  top: 50%;
+  height: var(--hairline);
+  background: var(--ink-3);
+}
+.ml-f-qdot {
+  display: inline-block;
+  width: var(--dot-size);
+  height: var(--dot-size);
+  border-radius: var(--radius-round);
+}
+.ml-f-top__plot .ml-f-qdot {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+.ml-f-qdot--meanGross {
+  background: var(--ink-3);
+}
+.ml-f-qdot--top10Percent {
+  background: color-mix(in srgb, var(--ink-1) 55%, transparent);
+}
+.ml-f-qdot--top1Percent {
+  background: color-mix(in srgb, var(--ink-1) 80%, transparent);
+}
+.ml-f-qdot--top0_1Percent {
+  width: calc(var(--dot-size) + 2px);
+  height: calc(var(--dot-size) + 2px);
+  background: var(--ink-1);
+}
+.ml-f-top__max {
+  position: absolute;
+  bottom: 100%;
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.ml-f-top__axis-row td {
+  height: var(--row-h);
+  border-bottom: 0;
+}
+.ml-f-top__axis > span {
+  position: absolute;
+  top: 0;
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  transform: translateX(-50%);
+}
+
+/* ---------- 3 net P&L ---------- */
+.ml-f-pnl__entry {
+  width: 168px;
+}
+.ml-f-pnl .ml-res-ci {
+  margin-right: var(--space-4);
+}
+.ml-f-pnl__base td {
+  border-top: var(--hairline) solid var(--border-strong);
+}
+.ml-f-pnl__none {
+  background: var(--surface-0);
+}
+
+/* ---------- 4 improvement ---------- */
+.ml-f-delta__entry {
+  width: 120px;
+}
+.ml-f-delta__value {
+  width: 72px;
+}
+.ml-f-delta__track {
+  display: block;
+}
+.ml-f-delta__fill--neg {
+  background: var(--status-serious);
+}
+
+/* ---------- 5 passive fill ---------- */
+.ml-f-fill__entry {
+  width: 34%;
+}
+.ml-f-fill tbody td {
+  height: calc(var(--row-h) * 2 + var(--space-2));
+}
+.ml-f-fill__label {
+  line-height: 1.2;
+}
+.ml-f-fill__label > span {
+  display: block;
+}
+.ml-f-fill__label .ml-res-muted {
+  font-size: var(--text-xs);
+}
+.ml-f-fill__cell {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+}
+.ml-f-fill__track {
+  flex: 1 1 auto;
+}
+.ml-f-fill__fill--dev {
+  background: var(--ink-3);
+}
+
+/* ---------- 6 dislocation ---------- */
+.ml-f-disl__env {
+  width: 72px;
+}
+.ml-f-disl__pnl {
+  width: 168px;
+}
+.ml-f-disl__n {
+  width: 76px;
+}
+.ml-f-disl__plot {
+  position: relative;
+  display: block;
+  height: var(--row-h);
+  margin: 0 var(--space-5);
+}
+.ml-f-disl__tick {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+}
+.ml-f-disl__zero {
+  position: absolute;
+  top: calc(-1 * var(--space-4));
+  bottom: calc(-1 * var(--space-4));
+  width: var(--hairline);
+  background: var(--axis);
+}
+.ml-f-disl__ci {
+  position: absolute;
+  top: 50%;
+  height: 2px;
+  background: var(--ink-3);
+  transform: translateY(-50%);
+}
+.ml-f-disl__dot {
+  position: absolute;
+  top: 50%;
+  width: var(--dot-size);
+  height: var(--dot-size);
+  border-radius: var(--radius-round);
+  transform: translate(-50%, -50%);
+}
+.ml-f-disl__dot--real {
+  background: var(--ink-1);
+}
+.ml-f-disl__dot--simulated {
+  background: var(--cat-2);
+}
+.ml-f-disl__axis-row td {
+  border-bottom: 0;
+}
+.ml-f-disl__axis > span {
+  position: absolute;
+  top: 0;
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  transform: translateX(-50%);
+}
+.ml-f-warning {
+  display: flex;
+  gap: var(--space-4);
+  align-items: flex-start;
+  margin: var(--space-4) var(--space-5);
+  padding: var(--space-4) var(--space-5);
+  background: var(--status-warning-wash);
+  border: var(--hairline) solid var(--status-warning-ring);
+  border-radius: var(--radius-md);
+}
+.ml-f-warning > p {
+  line-height: var(--leading-prose);
+  text-wrap: pretty;
+}
+
+/* ---------- summary ---------- */
+.ml-f-sum__track {
+  width: 18%;
+}
+.ml-f-sum__best {
+  width: 16%;
+}
+.ml-f-sum__pnl {
+  width: 20%;
+}
+.ml-f-sum tbody td {
+  padding-top: var(--space-3);
+  padding-bottom: var(--space-3);
+}
+.ml-f-sum__reading {
+  line-height: 1.35;
+}
+.ml-f-conclusions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-5) var(--space-5) var(--space-5) calc(var(--space-5) + var(--space-6));
+  color: var(--ink-2);
+}
+.ml-f-conclusions__text {
+  line-height: var(--leading-prose);
+  text-wrap: pretty;
+}
