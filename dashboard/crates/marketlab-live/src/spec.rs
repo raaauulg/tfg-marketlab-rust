@@ -1,0 +1,128 @@
+//! The specification of a world: everything that, together with the action log, determines its state.
+
+use std::path::PathBuf;
+
+/// What identifies a world. The state of a world at an instant is a deterministic function of its
+/// specification and of the actions injected into it, so any world can be rebuilt and verified.
+#[derive(Clone, Debug, PartialEq)]
+pub struct WorldSpec {
+    /// Simulation YAML the world starts from.
+    pub base_config: PathBuf,
+    /// Behaviour sidecar applied on top of the configuration (`None` = no sidecar; the sidecar next to
+    /// the configuration and `$MARKETLAB_EXT` are never picked up implicitly).
+    pub base_sidecar: Option<PathBuf>,
+    /// Directory the relative paths of the configuration (symbol file, input files) and a relative
+    /// `replay_dir` are resolved against. `None` leaves them relative to the working directory, as the
+    /// command line of the simulator does.
+    pub base_dir: Option<PathBuf>,
+    /// Patches applied to the configuration and to the sidecar before they are parsed.
+    pub overrides: Overrides,
+    /// Global seed (authoritative over the one in the configuration).
+    pub seed: u64,
+    /// Simulated horizon in nanoseconds. It is part of the identity of the world: the event-log hash of
+    /// the first `t` nanoseconds of a longer world is not the hash of a world of horizon `t`.
+    pub duration_ns: i64,
+    /// Directory with the perpetual zips of a `replay` fundamental (`None` = `$MARKETLAB_REPLAY_DIR` or
+    /// the default of the simulator).
+    pub replay_dir: Option<PathBuf>,
+    /// Transformation of the perpetual tape.
+    pub tape: TapeTransform,
+    /// Seats hosted after the population (empty = a pure world, bit-for-bit the simulator's run).
+    pub seats: Vec<SeatSpec>,
+    /// Whether every agent is wrapped in a transparent probe.
+    pub probe: ProbeMode,
+}
+
+impl WorldSpec {
+    /// A pure world over `base_config`: no sidecar, no seats, no probes, the tape as loaded.
+    pub fn new(base_config: impl Into<PathBuf>, seed: u64, duration_ns: i64) -> Self {
+        WorldSpec {
+            base_config: base_config.into(),
+            base_sidecar: None,
+            base_dir: None,
+            overrides: Overrides::identity(),
+            seed,
+            duration_ns,
+            replay_dir: None,
+            tape: TapeTransform::Identity,
+            seats: Vec::new(),
+            probe: ProbeMode::Off,
+        }
+    }
+}
+
+/// Patches on the configuration and the sidecar. Only the identity exists so far; the patches of the
+/// parameter panel will be added here and applied to the YAML value before it is parsed, so that the
+/// validation of the reader still runs on the effective configuration.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Overrides {}
+
+impl Overrides {
+    /// No patch at all.
+    pub fn identity() -> Self {
+        Overrides {}
+    }
+
+    /// Whether the overrides change nothing.
+    pub fn is_identity(&self) -> bool {
+        true
+    }
+}
+
+/// Transformation applied to the perpetual tape after it is loaded. Both routes by which the perpetual
+/// reaches the agents (the reference feeds of the kernel and the replayed fundamental) are built from
+/// the transformed tape.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum TapeTransform {
+    /// The tape as loaded.
+    Identity,
+    /// A level shift of the perpetual price from an instant on.
+    Shock {
+        /// Start of the shock, in nanoseconds since the start of the window. Prints strictly before
+        /// it are untouched, so the world is identical to the unshocked one up to this instant.
+        at_ns: i64,
+        /// Size of the shift in basis points of each print (negative = down).
+        bp: f64,
+        /// Length of the shock; `None` = until the end of the tape.
+        duration_ns: Option<i64>,
+    },
+}
+
+/// A seat: an idle agent hosted after the whole population, on whose behalf orders are injected from
+/// outside at step boundaries.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SeatSpec {
+    /// Constant latency from the seat to the exchange, in nanoseconds.
+    pub inbound_ns: i64,
+    /// Constant latency from the exchange to the seat, in nanoseconds.
+    pub outbound_ns: i64,
+    /// Initial quote-asset balance, in balance units.
+    pub quote_units: i64,
+    /// Initial base-asset balance, in balance units.
+    pub base_units: i64,
+}
+
+impl SeatSpec {
+    /// Balance given to each asset of a seat by [`SeatSpec::wide`], in balance units.
+    pub const WIDE_BALANCE_UNITS: i64 = 1_000_000_000_000_000;
+
+    /// A seat with the given constant latencies and balances that never bind.
+    pub fn wide(inbound_ns: i64, outbound_ns: i64) -> Self {
+        SeatSpec {
+            inbound_ns,
+            outbound_ns,
+            quote_units: Self::WIDE_BALANCE_UNITS,
+            base_units: Self::WIDE_BALANCE_UNITS,
+        }
+    }
+}
+
+/// Whether the agents are wrapped in probes.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ProbeMode {
+    /// Agents are hosted exactly as the factory builds them.
+    #[default]
+    Off,
+    /// Every agent is wrapped in a [`crate::probe::Probe`].
+    On,
+}

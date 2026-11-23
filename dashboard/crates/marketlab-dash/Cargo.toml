@@ -1,0 +1,20 @@
+[package]
+name = "marketlab-dash"
+description = "Server of the MarketLab interactive terminal: live sessions, recordings and the web front end"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[[bin]]
+name = "marketlab-dash"
+path = "src/main.rs"
+
+[dependencies]
+marketlab-live.workspace = true
+marketlab-core.workspace = true
+anyhow.workspace = true
+clap.workspace = true
+serde_json.workspace = true
