@@ -1,0 +1,50 @@
+# Settings of `marketlab-dash serve` (and of `record` and `pace`): copy to `dashboard.toml`, adjust, and pass it
+# with `--data dashboard.toml`. Every key is optional; without the file the server uses the values below, which
+# are the locations of this machine. Unknown keys are an error.
+#
+# Every input of a session must lie under one of the data directories below (or `extra_roots`): the seal
+# guard refuses anything else, follows symbolic links before deciding, and never reads the sealed capture.
+
+# Root of the simulator repository (configurations, the synthetic perpetual). Default: the repository the
+# binary was built from.
+# repo_root = "/data/scratch-operator/dashboard/repo"
+
+# Base directory of the research inputs the window configurations name (intensity profiles, gap grids).
+research_base_dir = "/data/scratch-operator/rustport/c99h1-work/a-src"
+
+# Configurations (`cfg_<window>.yaml` and `.ext.yaml` sidecars) and replayed perpetuals of the official
+# windows of version 1.0, among them the 600 s reference window of 26 September.
+reference_configs_dir = "/data/scratch-operator/rustport/marketlab/rust/release/v1.0/configs"
+reference_replay_dir = "/data/scratch-operator/rustport/c99h1/replay"
+
+# The same for the out-of-sample windows of the validation.
+window_configs_dir = "/data/scratch-operator/val-v1-full/cfg"
+window_replay_dir = "/data/scratch-operator/val-v1-full/replay"
+window_intensity_dir = "/data/scratch-operator/val-v1-full/intensity"
+
+# Real spot tapes (for the comparison with a real window).
+real_tapes_dir = "/data/scratch-operator/xover/cache/tapes/real"
+
+# Daily archive of the perpetual's aggregated trades, read by the out-of-sample windows (BTCUSDT only; the
+# guard refuses every day from 8 November 2026 on).
+perp_archive_dir = "/data/scratch-operator/perp-full/archive/BTCUSDT"
+
+# More directories a session may read from.
+extra_roots = []
+
+# Recordings of the live sessions (removed when a session is closed or the server starts) and the library
+# of saved recordings. Default: `sessions/live` and `sessions/library` next to the repository.
+# state_dir = "/data/scratch-operator/dashboard/sessions/live"
+# library_dir = "/data/scratch-operator/dashboard/sessions/library"
+
+# Largest recording of one session, in MiB; past it the session goes on without recording.
+max_session_mib = 1024
+
+# Messages a client may fall behind before it loses frames (it is then resumed at a key frame).
+client_queue = 1024
+
+# Send buffer of the client sockets in bytes (0: the system's).
+socket_send_buffer = 0
+
+# Simulated seconds of history a client gets when it connects (it may ask for more with `from_q`).
+history_s = 300

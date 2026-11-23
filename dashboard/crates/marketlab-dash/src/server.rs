@@ -1,0 +1,803 @@
+//! The HTTP API, the WebSocket of the sessions and the static front end (axum, loopback only).
+//!
+//! | Route | |
+//! |---|---|
+//! | `GET /api/meta` | version, limits, presets |
+//! | `GET /api/sessions`, `POST /api/sessions`, `DELETE /api/sessions/{id}` | live sessions |
+//! | `POST /api/sessions/{id}/save` | the recording of a session into the library |
+//! | `GET /api/recordings`, `GET /api/recordings/{name}` | the library, downloads with ranges |
+//! | `GET /ws/sessions/{id}` | binary frames to the client, JSON control messages from it |
+//!
+//! Anything else is a file of the front end (`--web`), with `index.html` for the routes of the
+//! single-page application.
+
+use crate::engine::{EngineConfig, SECOND_NS, SERVER};
+use crate::hub::{HistPart, HubOptions, Msg};
+use crate::recording;
+use crate::session::{self, Op, Options, Session, State as SessionState, MAX_SPEED};
+use crate::settings::{Presets, SessionRequest, Settings};
+use crate::wire::{self, Envelope};
+use anyhow::{bail, Context, Result};
+use axum::body::Body;
+use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
+use axum::extract::{Path as UrlPath, Query, State};
+use axum::http::{header, HeaderMap, HeaderValue, StatusCode, Uri};
+use axum::response::{IntoResponse, Response};
+use axum::routing::{get, post};
+use axum::{Json, Router};
+use bytes::Bytes;
+use futures_util::{SinkExt, StreamExt};
+use marketlab_live::{BuildDeps, TapeCache};
+use serde_derive::Deserialize;
+use serde_json::{json, Value};
+use std::collections::{BTreeMap, VecDeque};
+use std::net::SocketAddr;
+use std::path::{Component, Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+use tokio::sync::broadcast::error::RecvError;
+use tokio::sync::mpsc;
+
+/// Options of the server.
+#[derive(Clone, Debug)]
+pub struct ServeOptions {
+    /// Address to listen on (loopback only unless `allow_remote`).
+    pub addr: SocketAddr,
+    /// Directory of the compiled front end, if any.
+    pub web_dir: Option<PathBuf>,
+    /// Only recordings: no session can be created.
+    pub offline: bool,
+    /// Most live sessions at a time.
+    pub max_live: usize,
+    /// Accept a non-loopback address.
+    pub allow_remote: bool,
+}
+
+/// The state shared by every handler.
+pub struct App {
+    presets: Presets,
+    settings: Settings,
+    opts: ServeOptions,
+    sessions: Mutex<BTreeMap<String, Arc<Session>>>,
+    creating: tokio::sync::Mutex<()>,
+    tape_cache: Arc<TapeCache>,
+    counter: AtomicU64,
+}
+
+impl App {
+    /// The state of a server.
+    pub fn new(settings: Settings, opts: ServeOptions) -> App {
+        App {
+            presets: Presets::detect(&settings),
+            settings,
+            opts,
+            sessions: Mutex::new(BTreeMap::new()),
+            creating: tokio::sync::Mutex::new(()),
+            tape_cache: Arc::new(TapeCache::new()),
+            counter: AtomicU64::new(0),
+        }
+    }
+
+    fn sessions(&self) -> std::sync::MutexGuard<'_, BTreeMap<String, Arc<Session>>> {
+        self.sessions.lock().unwrap_or_else(|p| p.into_inner())
+    }
+
+    fn session(&self, id: &str) -> Option<Arc<Session>> {
+        self.sessions().get(id).cloned()
+    }
+
+    fn new_id(&self) -> String {
+        let secs = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs());
+        let n = self.counter.fetch_add(1, Ordering::Relaxed);
+        format!("s-{secs:x}-{n}")
+    }
+
+    /// Closes every session (at shutdown).
+    pub fn close_all(&self) {
+        let all: Vec<Arc<Session>> = std::mem::take(&mut *self.sessions()).into_values().collect();
+        for s in all {
+            s.close();
+        }
+    }
+}
+
+fn err(status: StatusCode, message: impl std::fmt::Display) -> Response {
+    (status, Json(json!({"error": message.to_string()}))).into_response()
+}
+
+fn session_json(s: &Session) -> Value {
+    let info = s.info();
+    let stats = s.hub().stats();
+    let d = s.desc();
+    json!({
+        "id": s.id, "name": d.name, "preset": d.preset, "window": d.window, "seed": d.spec.seed,
+        "seats": d.spec.seats.len(), "horizon_ns": d.spec.duration_ns, "warmup_ns": d.warmup_ns,
+        "state": info.state, "now_ns": info.now_ns, "speed": info.speed, "achieved_speed": info.achieved_speed,
+        "error": info.error, "verify": info.verify, "clients": s.hub().receivers(),
+        "recording": {"state": s.hub().rec_state().name(), "bytes": stats.recorded_bytes, "chunks": stats.chunks},
+        "published": {"messages": stats.messages, "bytes": stats.bytes, "frames": stats.frames, "end_q": stats.end_q},
+        "ws": format!("/ws/sessions/{}", s.id),
+    })
+}
+
+async fn meta(State(app): State<Arc<App>>) -> Response {
+    Json(json!({
+        "server": SERVER,
+        "proto": wire::PROTO,
+        "offline": app.opts.offline,
+        "quantum_ns": EngineConfig::default().quantum_ns,
+        "limits": {
+            "max_live": app.opts.max_live, "max_speed": MAX_SPEED, "speeds": [1, 2, 5, 10, 20, 0],
+            "max_step": session::MAX_STEP, "max_seats": crate::settings::MAX_SEATS,
+            "max_session_mib": app.settings.max_session_mib, "history_s": app.settings.history_s,
+        },
+        "presets": app.presets.to_json(),
+        "web": app.opts.web_dir.is_some(),
+    }))
+    .into_response()
+}
+
+async fn list_sessions(State(app): State<Arc<App>>) -> Response {
+    let all: Vec<Arc<Session>> = app.sessions().values().cloned().collect();
+    Json(Value::Array(all.iter().map(|s| session_json(s)).collect())).into_response()
+}
+
+async fn create_session(State(app): State<Arc<App>>, body: Option<Json<SessionRequest>>) -> Response {
+    if app.opts.offline {
+        return err(
+            StatusCode::FORBIDDEN,
+            "the server runs offline: only recordings are available",
+        );
+    }
+    let req = body.map(|Json(r)| r).unwrap_or_default();
+    let _creating = app.creating.lock().await;
+    let live = app
+        .sessions()
+        .values()
+        .filter(|s| !matches!(s.info().state, SessionState::Finished | SessionState::Failed))
+        .count();
+    if live >= app.opts.max_live {
+        return err(
+            StatusCode::CONFLICT,
+            format!(
+                "{live} live session(s) already: the limit is {} (close one first)",
+                app.opts.max_live
+            ),
+        );
+    }
+    let id = app.new_id();
+    let desc = match app.presets.resolve(&req, &id) {
+        Ok(d) => d,
+        Err(e) => return err(StatusCode::BAD_REQUEST, format!("{e:#}")),
+    };
+    let speed = req.speed.unwrap_or(1.0);
+    if !(speed.is_finite() && (speed == 0.0 || (speed > 0.0 && speed <= MAX_SPEED))) {
+        return err(
+            StatusCode::BAD_REQUEST,
+            format!("speed must be 0 or in (0, {MAX_SPEED}]"),
+        );
+    }
+    let opts = Options {
+        engine: EngineConfig::default(),
+        hub: HubOptions {
+            capacity: app.settings.client_queue.max(16),
+            chunk_quanta: 100,
+            max_bytes: app.settings.max_session_mib.saturating_mul(1 << 20),
+        },
+        speed,
+        start_paused: req.paused.unwrap_or(false),
+        dir: app.settings.state_dir.join(&id),
+        fault_at_q: None,
+        keep_pace_stats: false,
+    };
+    let deps = BuildDeps {
+        tape_cache: Some(app.tape_cache.clone()),
+        ..BuildDeps::default()
+    };
+    let started = tokio::task::spawn_blocking(move || Session::start(desc, deps, opts)).await;
+    match started {
+        Ok(Ok(s)) => {
+            app.sessions().insert(s.id.clone(), s.clone());
+            (StatusCode::CREATED, Json(session_json(&s))).into_response()
+        }
+        Ok(Err(e)) => err(StatusCode::UNPROCESSABLE_ENTITY, format!("{e:#}")),
+        Err(e) => err(StatusCode::INTERNAL_SERVER_ERROR, e),
+    }
+}
+
+async fn delete_session(State(app): State<Arc<App>>, UrlPath(id): UrlPath<String>) -> Response {
+    let Some(s) = app.sessions().remove(&id) else {
+        return err(StatusCode::NOT_FOUND, format!("no session {id}"));
+    };
+    let _ = tokio::task::spawn_blocking(move || s.close()).await;
+    StatusCode::NO_CONTENT.into_response()
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default, deny_unknown_fields)]
+struct SaveRequest {
+    name: Option<String>,
+    overwrite: bool,
+}
+
+async fn save_session(
+    State(app): State<Arc<App>>,
+    UrlPath(id): UrlPath<String>,
+    body: Option<Json<SaveRequest>>,
+) -> Response {
+    let Some(s) = app.session(&id) else {
+        return err(StatusCode::NOT_FOUND, format!("no session {id}"));
+    };
+    let req = body.map(|Json(r)| r).unwrap_or_default();
+    let d = s.desc();
+    let raw = req
+        .name
+        .unwrap_or_else(|| format!("{}-seed{}-{}", d.preset, d.spec.seed, s.id));
+    let name = match recording::library_name(&raw) {
+        Ok(n) => n,
+        Err(e) => return err(StatusCode::BAD_REQUEST, format!("{e:#}")),
+    };
+    let dir = app.settings.library_dir.clone();
+    if let Err(e) = std::fs::create_dir_all(&dir) {
+        return err(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("creating {}: {e}", dir.display()),
+        );
+    }
+    let path = dir.join(&name);
+    if path.exists() && !req.overwrite {
+        return err(
+            StatusCode::CONFLICT,
+            format!("{name} exists (pass \"overwrite\": true)"),
+        );
+    }
+    let out = tokio::task::spawn_blocking(move || s.save_blocking(&path)).await;
+    match out {
+        Ok(Ok(v)) => {
+            Json(json!({"name": name, "bytes": v["bytes"], "url": format!("/api/recordings/{name}")})).into_response()
+        }
+        Ok(Err(e)) => err(StatusCode::INTERNAL_SERVER_ERROR, format!("{e:#}")),
+        Err(e) => err(StatusCode::INTERNAL_SERVER_ERROR, e),
+    }
+}
+
+async fn list_recordings(State(app): State<Arc<App>>) -> Response {
+    let dir = app.settings.library_dir.clone();
+    let rows = tokio::task::spawn_blocking(move || {
+        recording::list_library(&dir)
+            .into_iter()
+            .map(|(name, path)| {
+                let meta = std::fs::metadata(&path).ok();
+                let bytes = meta.as_ref().map_or(0, std::fs::Metadata::len);
+                let modified = meta
+                    .and_then(|m| m.modified().ok())
+                    .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                    .map_or(0, |d| d.as_secs());
+                match recording::read_header(&path) {
+                    Ok(h) => {
+                        let s = &h["hello"]["session"];
+                        json!({
+                            "name": name, "bytes": bytes, "modified_s": modified,
+                            "session": {"name": s["name"], "preset": s["spec"]["preset"], "window": s["spec"]["window"],
+                                        "seed": s["spec"]["seed"], "horizon_ns": s["horizon_ns"],
+                                        "quantum_ns": s["quantum_ns"]},
+                            "end_q": h["end_q"], "chunks": h["index"].as_array().map_or(0, Vec::len),
+                            "url": format!("/api/recordings/{name}"),
+                        })
+                    }
+                    Err(e) => json!({"name": name, "bytes": bytes, "error": format!("{e:#}")}),
+                }
+            })
+            .collect::<Vec<_>>()
+    })
+    .await
+    .unwrap_or_default();
+    Json(Value::Array(rows)).into_response()
+}
+
+/// `(start, end_inclusive)` of a single `bytes=` range over a file of `len` bytes; `Err(())` when
+/// unsatisfiable; `Ok(None)` when there is no usable range header.
+fn parse_range(h: Option<&HeaderValue>, len: u64) -> std::result::Result<Option<(u64, u64)>, ()> {
+    let Some(text) = h.and_then(|v| v.to_str().ok()) else {
+        return Ok(None);
+    };
+    let Some(spec) = text.trim().strip_prefix("bytes=") else {
+        return Ok(None);
+    };
+    if spec.contains(',') {
+        return Ok(None);
+    }
+    let Some((a, b)) = spec.split_once('-') else {
+        return Ok(None);
+    };
+    let (a, b) = (a.trim(), b.trim());
+    let range = if a.is_empty() {
+        let n: u64 = b.parse().map_err(|_| ())?;
+        if n == 0 || len == 0 {
+            return Err(());
+        }
+        (len.saturating_sub(n), len - 1)
+    } else {
+        let start: u64 = a.parse().map_err(|_| ())?;
+        let end = if b.is_empty() {
+            len.saturating_sub(1)
+        } else {
+            b.parse::<u64>().map_err(|_| ())?.min(len.saturating_sub(1))
+        };
+        if start >= len || end < start {
+            return Err(());
+        }
+        (start, end)
+    };
+    Ok(Some(range))
+}
+
+fn file_body(path: PathBuf, start: u64, len: u64) -> Body {
+    use std::io::{Read, Seek, SeekFrom};
+    let stream = futures_util::stream::unfold((None::<std::fs::File>, start, len), move |(f, at, left)| {
+        let path = path.clone();
+        async move {
+            if left == 0 {
+                return None;
+            }
+            let res = tokio::task::spawn_blocking(move || -> std::io::Result<(std::fs::File, Vec<u8>)> {
+                let mut f = match f {
+                    Some(f) => f,
+                    None => {
+                        let mut f = std::fs::File::open(&path)?;
+                        f.seek(SeekFrom::Start(at))?;
+                        f
+                    }
+                };
+                let mut buf = vec![0u8; left.min(256 * 1024) as usize];
+                f.read_exact(&mut buf)?;
+                Ok((f, buf))
+            })
+            .await;
+            match res {
+                Ok(Ok((f, buf))) => {
+                    let n = buf.len() as u64;
+                    Some((
+                        Ok::<Bytes, std::io::Error>(Bytes::from(buf)),
+                        (Some(f), at + n, left - n),
+                    ))
+                }
+                Ok(Err(e)) => Some((Err(e), (None, at, 0))),
+                Err(e) => Some((Err(std::io::Error::other(e)), (None, at, 0))),
+            }
+        }
+    });
+    Body::from_stream(stream)
+}
+
+async fn get_recording(State(app): State<Arc<App>>, UrlPath(name): UrlPath<String>, headers: HeaderMap) -> Response {
+    let name = match recording::library_name(&name) {
+        Ok(n) if n == name => n,
+        _ => return err(StatusCode::BAD_REQUEST, "not a recording name"),
+    };
+    let path = app.settings.library_dir.join(&name);
+    let Ok(meta) = std::fs::metadata(&path) else {
+        return err(StatusCode::NOT_FOUND, format!("no recording {name}"));
+    };
+    if !meta.is_file() {
+        return err(StatusCode::NOT_FOUND, format!("no recording {name}"));
+    }
+    let len = meta.len();
+    let base = |status: StatusCode| {
+        Response::builder()
+            .status(status)
+            .header(header::ACCEPT_RANGES, "bytes")
+            .header(header::CONTENT_TYPE, "application/octet-stream")
+    };
+    match parse_range(headers.get(header::RANGE), len) {
+        Err(()) => base(StatusCode::RANGE_NOT_SATISFIABLE)
+            .header(header::CONTENT_RANGE, format!("bytes */{len}"))
+            .body(Body::empty())
+            .unwrap_or_else(|e| err(StatusCode::INTERNAL_SERVER_ERROR, e)),
+        Ok(None) => base(StatusCode::OK)
+            .header(header::CONTENT_LENGTH, len)
+            .header(header::CONTENT_DISPOSITION, format!("attachment; filename=\"{name}\""))
+            .body(file_body(path, 0, len))
+            .unwrap_or_else(|e| err(StatusCode::INTERNAL_SERVER_ERROR, e)),
+        Ok(Some((a, b))) => base(StatusCode::PARTIAL_CONTENT)
+            .header(header::CONTENT_LENGTH, b - a + 1)
+            .header(header::CONTENT_RANGE, format!("bytes {a}-{b}/{len}"))
+            .body(file_body(path, a, b - a + 1))
+            .unwrap_or_else(|e| err(StatusCode::INTERNAL_SERVER_ERROR, e)),
+    }
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct WsQuery {
+    from_q: Option<u64>,
+    history_s: Option<u64>,
+}
+
+async fn ws_session(
+    State(app): State<Arc<App>>,
+    UrlPath(id): UrlPath<String>,
+    Query(q): Query<WsQuery>,
+    ws: WebSocketUpgrade,
+) -> Response {
+    let Some(s) = app.session(&id) else {
+        return err(StatusCode::NOT_FOUND, format!("no session {id}"));
+    };
+    let quantum = s.desc().spec.duration_ns.min(EngineConfig::default().quantum_ns).max(1);
+    let history_q = q.history_s.unwrap_or(app.settings.history_s) as i64 * SECOND_NS / quantum;
+    let from_q = q
+        .from_q
+        .unwrap_or_else(|| s.hub().stats().end_q.saturating_sub(history_q.max(0) as u64));
+    ws.on_upgrade(move |socket| client(socket, s, from_q))
+}
+
+/// What the reader of a client hands to its writer.
+enum Outgoing {
+    Bytes(Bytes),
+    Resubscribe(u64),
+}
+
+/// Continuity of the frames sent to one client, per feed: a frame goes out if it is a key frame or
+/// continues the last one sent; after a gap nothing goes out until the next key frame.
+#[derive(Default)]
+struct Continuity {
+    /// Per feed: one past the last quantum sent, and whether the client can take an ordinary frame.
+    feeds: BTreeMap<u8, (u64, bool)>,
+}
+
+impl Continuity {
+    /// Whether to send `m`; `Some(true)` asks for a key frame.
+    fn admit(&mut self, m: &Msg) -> (bool, bool) {
+        let Envelope::Frame { feed, q0, n, key } = m.env else {
+            return (true, false);
+        };
+        let end = q0 + u64::from(n);
+        // a client that starts without a key frame (nothing recorded to send) asks for one at once
+        let fresh = !self.feeds.contains_key(&feed);
+        let st = self.feeds.entry(feed).or_insert((0, false));
+        if key {
+            *st = (end, true);
+            return (true, false);
+        }
+        if st.1 && q0 == st.0 {
+            st.0 = end;
+            return (true, false);
+        }
+        if st.1 && end <= st.0 {
+            // already sent (history and live overlap after a resubscription)
+            return (false, false);
+        }
+        let first_miss = st.1 || fresh;
+        st.1 = false;
+        (false, first_miss)
+    }
+
+    fn lost(&mut self) {
+        for st in self.feeds.values_mut() {
+            st.1 = false;
+        }
+    }
+}
+
+async fn control(text: &str, s: &Session, out: &mpsc::Sender<Outgoing>) {
+    let parsed: Option<Value> = serde_json::from_str(text).ok();
+    let id = parsed
+        .as_ref()
+        .and_then(|v| v.get("id"))
+        .cloned()
+        .unwrap_or(Value::Null);
+    let reply: std::result::Result<Value, String> = match parsed.as_ref().and_then(|v| v.get("op")?.as_str()) {
+        None => Err("malformed control message: expected {id, op, ...}".into()),
+        Some(op) => {
+            let v = parsed.as_ref().expect("parsed");
+            let num = |k: &str| v.get(k).and_then(Value::as_f64);
+            let op = match op {
+                "play" => Ok(Op::Play),
+                "pause" => Ok(Op::Pause),
+                "speed" => num("x").map(Op::Speed).ok_or_else(|| "speed needs `x`".to_string()),
+                "step" => match num("quanta") {
+                    Some(n) if n >= 1.0 && n.fract() == 0.0 && n <= f64::from(u32::MAX) => Ok(Op::Step(n as u32)),
+                    _ => Err("step needs a positive integer `quanta`".to_string()),
+                },
+                "inject" => match v.get("action") {
+                    Some(a) if a.is_object() => Ok(Op::Inject(a.clone())),
+                    _ => Err("inject needs an `action` object".to_string()),
+                },
+                "fork" => Ok(Op::Fork(v.get("on").and_then(Value::as_bool).unwrap_or(true))),
+                "subscribe" => {
+                    let from_q = v.get("from_q").and_then(Value::as_u64).unwrap_or(0);
+                    if let Some(feeds) = v.get("feeds").and_then(Value::as_array) {
+                        if feeds.iter().any(|f| f.as_u64() != Some(0)) {
+                            let _ = send_ack(out, &id, Err("this session has one feed (0)".into())).await;
+                            return;
+                        }
+                    }
+                    let _ = out.send(Outgoing::Resubscribe(from_q)).await;
+                    Err(String::new())
+                }
+                other => Err(format!("unknown op {other:?}")),
+            };
+            match op {
+                Ok(op) => s.send(op).await.unwrap_or_else(|_| Err("the session ended".into())),
+                Err(e) if e.is_empty() => Ok(Value::Null),
+                Err(e) => Err(e),
+            }
+        }
+    };
+    let _ = send_ack(out, &id, reply).await;
+}
+
+async fn send_ack(out: &mpsc::Sender<Outgoing>, id: &Value, reply: std::result::Result<Value, String>) -> Result<()> {
+    let ack = match &reply {
+        Ok(_) => wire::ack(id, true, None),
+        Err(r) => wire::ack(id, false, Some(r)),
+    };
+    let bytes = wire::encode_value(&ack)?;
+    out.send(Outgoing::Bytes(Bytes::from(bytes)))
+        .await
+        .map_err(|_| anyhow::anyhow!("client gone"))
+}
+
+async fn client(socket: WebSocket, s: Arc<Session>, from_q: u64) {
+    let (mut sink, mut stream) = socket.split();
+    let (tx, mut ctl) = mpsc::channel::<Outgoing>(64);
+    let reader_session = s.clone();
+    let reader = tokio::spawn(async move {
+        while let Some(Ok(msg)) = stream.next().await {
+            match msg {
+                Message::Text(t) => control(t.as_str(), &reader_session, &tx).await,
+                Message::Close(_) => break,
+                _ => {}
+            }
+        }
+    });
+    let hub = s.hub().clone();
+    if sink.send(Message::Binary(hub.hello())).await.is_err() {
+        reader.abort();
+        return;
+    }
+    let (hist, mut rx) = hub.subscribe(from_q);
+    let mut parts: VecDeque<HistPart> = hist.into();
+    let mut queue: VecDeque<Msg> = VecDeque::new();
+    let mut cont = Continuity::default();
+    loop {
+        if queue.is_empty() {
+            if let Some(part) = parts.pop_front() {
+                match part {
+                    HistPart::Mem(m) => queue.extend(m),
+                    HistPart::Chunk(row) => {
+                        let h = hub.clone();
+                        if let Ok(Ok(m)) = tokio::task::spawn_blocking(move || h.read_chunk(&row)).await {
+                            queue.extend(m);
+                        }
+                    }
+                }
+                continue;
+            }
+        }
+        let send: Option<Msg> = tokio::select! {
+            biased;
+            out = ctl.recv() => match out {
+                None => break,
+                Some(Outgoing::Bytes(b)) => {
+                    if sink.send(Message::Binary(b)).await.is_err() {
+                        break;
+                    }
+                    None
+                }
+                Some(Outgoing::Resubscribe(q)) => {
+                    let (h, r) = hub.subscribe(q);
+                    parts = h.into();
+                    queue.clear();
+                    rx = r;
+                    cont = Continuity::default();
+                    None
+                }
+            },
+            m = async { queue.pop_front() }, if !queue.is_empty() => m,
+            r = rx.recv(), if queue.is_empty() && parts.is_empty() => match r {
+                Ok(m) => Some(m),
+                Err(RecvError::Lagged(_)) => {
+                    cont.lost();
+                    hub.request_key();
+                    None
+                }
+                Err(RecvError::Closed) => break,
+            },
+        };
+        if let Some(m) = send {
+            let (ok, want_key) = cont.admit(&m);
+            if want_key {
+                hub.request_key();
+            }
+            if ok && sink.send(Message::Binary(m.bytes)).await.is_err() {
+                break;
+            }
+        }
+    }
+    reader.abort();
+    let _ = sink.close().await;
+}
+
+fn content_type(path: &Path) -> &'static str {
+    match path.extension().and_then(|e| e.to_str()).unwrap_or("") {
+        "html" => "text/html; charset=utf-8",
+        "js" | "mjs" => "text/javascript; charset=utf-8",
+        "css" => "text/css; charset=utf-8",
+        "json" | "map" => "application/json",
+        "svg" => "image/svg+xml",
+        "png" => "image/png",
+        "ico" => "image/x-icon",
+        "woff2" => "font/woff2",
+        "woff" => "font/woff",
+        "wasm" => "application/wasm",
+        "txt" => "text/plain; charset=utf-8",
+        _ => "application/octet-stream",
+    }
+}
+
+async fn static_file(State(app): State<Arc<App>>, uri: Uri) -> Response {
+    let path = uri.path();
+    if path.starts_with("/api/") || path.starts_with("/ws/") {
+        return err(StatusCode::NOT_FOUND, format!("no route {path}"));
+    }
+    let Some(web) = app.opts.web_dir.clone() else {
+        return err(StatusCode::NOT_FOUND, "no front end is served (start with --web <dir>)");
+    };
+    let rel = Path::new(path.trim_start_matches('/'));
+    if rel.components().any(|c| !matches!(c, Component::Normal(_))) {
+        return err(StatusCode::BAD_REQUEST, "bad path");
+    }
+    let mut file = web.join(rel);
+    if !file.is_file() {
+        // the routes of the single-page application all load index.html
+        if rel.as_os_str().is_empty() || rel.extension().is_none() {
+            file = web.join("index.html");
+        } else {
+            return err(StatusCode::NOT_FOUND, format!("no file {path}"));
+        }
+    }
+    match tokio::fs::read(&file).await {
+        Ok(body) => ([(header::CONTENT_TYPE, content_type(&file))], body).into_response(),
+        Err(_) => err(StatusCode::NOT_FOUND, format!("no file {path}")),
+    }
+}
+
+/// The router of a server.
+pub fn router(app: Arc<App>) -> Router {
+    Router::new()
+        .route("/api/meta", get(meta))
+        .route("/api/sessions", get(list_sessions).post(create_session))
+        .route("/api/sessions/{id}", axum::routing::delete(delete_session))
+        .route("/api/sessions/{id}/save", post(save_session))
+        .route("/api/recordings", get(list_recordings))
+        .route("/api/recordings/{name}", get(get_recording))
+        .route("/ws/sessions/{id}", get(ws_session))
+        .fallback(static_file)
+        .with_state(app)
+}
+
+/// Removes the recordings of sessions that were never saved (left by a previous run).
+pub fn clean_state_dir(dir: &Path) -> usize {
+    let mut n = 0;
+    for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let name = e.file_name().to_string_lossy().into_owned();
+        if name.starts_with("s-") && e.path().is_dir() && std::fs::remove_dir_all(e.path()).is_ok() {
+            n += 1;
+        }
+    }
+    n
+}
+
+/// Runs the server until Ctrl-C (or SIGTERM).
+///
+/// # Errors
+/// Fails if the address is not a loopback one (without `allow_remote`) or cannot be bound.
+pub fn serve(settings: Settings, opts: ServeOptions) -> Result<()> {
+    if !opts.addr.ip().is_loopback() && !opts.allow_remote {
+        bail!(
+            "{} is not a loopback address: the server only listens on 127.0.0.1 (reach it through an SSH tunnel)",
+            opts.addr
+        );
+    }
+    std::fs::create_dir_all(&settings.state_dir)
+        .with_context(|| format!("creating {}", settings.state_dir.display()))?;
+    let cleaned = clean_state_dir(&settings.state_dir);
+    if cleaned > 0 {
+        eprintln!("removed {cleaned} unsaved session recording(s) of a previous run");
+    }
+    let rt = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(2)
+        .enable_all()
+        .thread_name("dash-io")
+        .build()?;
+    let send_buffer = settings.socket_send_buffer;
+    let app = Arc::new(App::new(settings, opts.clone()));
+    for p in &app.presets.list {
+        match &p.missing {
+            None => eprintln!("preset {:<24} available", p.id),
+            Some(why) => eprintln!("preset {:<24} unavailable: {why}", p.id),
+        }
+    }
+    let app2 = app.clone();
+    rt.block_on(async move {
+        let socket = if opts.addr.is_ipv4() {
+            tokio::net::TcpSocket::new_v4()?
+        } else {
+            tokio::net::TcpSocket::new_v6()?
+        };
+        socket.set_reuseaddr(true)?;
+        if send_buffer > 0 {
+            socket.set_send_buffer_size(send_buffer)?;
+        }
+        socket.bind(opts.addr).with_context(|| format!("binding {}", opts.addr))?;
+        let listener = socket.listen(256)?;
+        let local = listener.local_addr()?;
+        println!("listening on http://{local}");
+        use std::io::Write;
+        let _ = std::io::stdout().flush();
+        axum::serve(listener, router(app2))
+            .with_graceful_shutdown(async {
+                let ctrl_c = tokio::signal::ctrl_c();
+                let mut term = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()).ok();
+                tokio::select! {
+                    _ = ctrl_c => {},
+                    _ = async { match term.as_mut() { Some(t) => { t.recv().await; } None => std::future::pending::<()>().await } } => {},
+                }
+            })
+            .await?;
+        anyhow::Ok(())
+    })?;
+    app.close_all();
+    rt.shutdown_timeout(std::time::Duration::from_secs(2));
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ranges_follow_rfc_9110() {
+        let h = |s: &str| HeaderValue::from_str(s).unwrap();
+        assert_eq!(parse_range(Some(&h("bytes=0-9")), 100), Ok(Some((0, 9))));
+        assert_eq!(parse_range(Some(&h("bytes=90-")), 100), Ok(Some((90, 99))));
+        assert_eq!(parse_range(Some(&h("bytes=-10")), 100), Ok(Some((90, 99))));
+        assert_eq!(parse_range(Some(&h("bytes=95-200")), 100), Ok(Some((95, 99))));
+        assert_eq!(parse_range(Some(&h("bytes=100-")), 100), Err(()));
+        assert_eq!(parse_range(Some(&h("bytes=0-1,5-6")), 100), Ok(None));
+        assert_eq!(parse_range(None, 100), Ok(None));
+    }
+
+    fn frame(q0: u64, key: bool) -> Msg {
+        Msg {
+            bytes: Bytes::new(),
+            env: Envelope::Frame { feed: 0, q0, n: 1, key },
+        }
+    }
+
+    #[test]
+    fn a_client_resumes_only_at_a_key_frame() {
+        let mut c = Continuity::default();
+        assert_eq!(c.admit(&frame(3, false)), (false, true));
+        assert_eq!(c.admit(&frame(4, false)), (false, false));
+        assert_eq!(c.admit(&frame(4, true)), (true, false));
+        assert_eq!(c.admit(&frame(5, false)), (true, false));
+        assert_eq!(c.admit(&frame(5, false)), (false, false));
+        // a gap: refused, and a key frame is asked for once
+        assert_eq!(c.admit(&frame(8, false)), (false, true));
+        assert_eq!(c.admit(&frame(9, false)), (false, false));
+        assert_eq!(c.admit(&frame(10, true)), (true, false));
+        c.lost();
+        assert_eq!(c.admit(&frame(11, false)), (false, false));
+        assert_eq!(
+            c.admit(&Msg {
+                bytes: Bytes::new(),
+                env: Envelope::Event
+            }),
+            (true, false)
+        );
+    }
+}

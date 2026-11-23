@@ -1,0 +1,190 @@
+//! The sample messages of `protocol/fixtures/`, written from the synthetic 2 s session of seed 1 (the
+//! reference run) and read by the tests of the front end.
+//!
+//! The test regenerates every file and compares it with the one on disk; with `MLF_UPDATE_FIXTURES=1`
+//! (or when a file is missing) it writes it instead. The files are deterministic: the same build of the
+//! simulator gives the same bytes.
+
+mod common;
+
+use bytes::Bytes;
+use common::{synthetic, Framing};
+use marketlab_dash::cli::record_engine;
+use marketlab_dash::engine::{Engine, EngineConfig};
+use marketlab_dash::hub::{Hub, HubOptions, Msg};
+use marketlab_dash::wire::{self, Envelope, Frame};
+use serde_json::{json, Map, Value};
+use std::collections::VecDeque;
+use std::path::PathBuf;
+
+fn dir() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../protocol/fixtures")
+}
+
+/// A decoded message as JSON, with every binary column turned into its values (little-endian, element
+/// type from the suffix of the key), as the front end reads them.
+fn readable(v: &Value) -> Value {
+    match v {
+        Value::Object(m) => {
+            let mut out = Map::new();
+            for (k, x) in m {
+                let bytes: Option<Vec<u8>> = x.as_array().and_then(|a| {
+                    a.iter()
+                        .map(|b| b.as_u64().and_then(|b| u8::try_from(b).ok()))
+                        .collect()
+                });
+                let typed = match (k.rsplit_once('_').map(|(_, s)| s), bytes) {
+                    (Some(suffix), Some(b)) => decode_column(suffix, &b),
+                    _ => None,
+                };
+                out.insert(k.clone(), typed.unwrap_or_else(|| readable(x)));
+            }
+            Value::Object(out)
+        }
+        Value::Array(a) => Value::Array(a.iter().map(readable).collect()),
+        other => other.clone(),
+    }
+}
+
+fn decode_column(suffix: &str, b: &[u8]) -> Option<Value> {
+    let size = match suffix {
+        "i8" | "u8" => 1,
+        "u16" => 2,
+        "i32" | "u32" | "f32" => 4,
+        "f64" => 8,
+        _ => return None,
+    };
+    if !b.len().is_multiple_of(size) {
+        return None;
+    }
+    let vals = b
+        .chunks(size)
+        .map(|c| match suffix {
+            "i8" => json!(c[0] as i8),
+            "u8" => json!(c[0]),
+            "u16" => json!(u16::from_le_bytes([c[0], c[1]])),
+            "i32" => json!(i32::from_le_bytes(c.try_into().unwrap())),
+            "u32" => json!(u32::from_le_bytes(c.try_into().unwrap())),
+            "f32" => json!(f32::from_le_bytes(c.try_into().unwrap())),
+            _ => json!(f64::from_le_bytes(c.try_into().unwrap())),
+        })
+        .collect();
+    Some(Value::Array(vals))
+}
+
+fn frame_bytes(f: &Frame) -> Vec<u8> {
+    wire::encode_frame(f).unwrap()
+}
+
+#[test]
+fn the_fixtures_are_up_to_date() {
+    let desc = synthetic(2.0, 1, 0);
+    assert!(desc.reference.is_some(), "the fixtures come from the reference run");
+    // one quantum per frame, as at 1x
+    let (engine, frames) = common::run(&desc, EngineConfig::default(), Framing::EveryQuantum);
+    let verify = engine.verify_fields().unwrap();
+    assert_eq!(verify["match"], true);
+    let hello = wire::encode_value(engine.hello()).unwrap();
+    let key = &frames[0];
+    assert!(key.is_key() && key.q0 == 0);
+    // two consecutive ordinary frames, the first with trades
+    let i = (1..frames.len() - 1)
+        .find(|&i| frames[i].tr.is_some() && frames[i].slow.is_none() && frames[i + 1].slow.is_none())
+        .expect("a frame with trades");
+    let (f1, f2) = (&frames[i], &frames[i + 1]);
+    assert!(!f1.is_key() && !f2.is_key() && f2.q0 == f1.q0 + 1);
+    let slow = frames.iter().find(|f| f.slow.is_some()).unwrap();
+    assert_eq!(slow.q0, 9);
+    let ev = wire::encode_value(&wire::event(engine.now_ns(), "verify", verify)).unwrap();
+    let ack = wire::encode_value(&wire::ack(&json!(7), false, Some("step needs a paused session"))).unwrap();
+
+    // a recording of the same session (at full speed: one frame per simulated second)
+    let tmp = common::tmp("fixtures");
+    let rec_path = tmp.join("synthetic-2s-seed1.mlrec");
+    record_engine(&desc, &mut VecDeque::new(), &rec_path, &common::deps()).unwrap();
+    let rec = std::fs::read(&rec_path).unwrap();
+    // and one with several chunks, one frame per quantum
+    let long = synthetic(25.0, 1, 0);
+    let (e25, f25) = common::run(&long, EngineConfig::default(), Framing::EveryQuantum);
+    let h25 = e25.hello().clone();
+    let hub = Hub::new(
+        &tmp.join("hub"),
+        h25.clone(),
+        Bytes::from(wire::encode_value(&h25).unwrap()),
+        HubOptions::default(),
+    )
+    .unwrap();
+    for f in &f25 {
+        hub.publish(Msg {
+            bytes: Bytes::from(frame_bytes(f)),
+            env: Envelope::Frame {
+                feed: f.feed,
+                q0: f.q0,
+                n: f.n,
+                key: f.is_key(),
+            },
+        });
+    }
+    hub.finish();
+    let long_path = tmp.join("synthetic-25s-seed1-per-quantum.mlrec");
+    hub.save(&long_path, &h25, Map::new()).unwrap();
+    let long_rec = std::fs::read(&long_path).unwrap();
+    let _ = std::fs::remove_dir_all(&tmp);
+
+    let messages: Vec<(&str, Vec<u8>)> = vec![
+        ("hello.msgpack", hello),
+        ("frame-key.msgpack", frame_bytes(key)),
+        ("frame-1.msgpack", frame_bytes(f1)),
+        ("frame-2.msgpack", frame_bytes(f2)),
+        ("frame-slow.msgpack", frame_bytes(slow)),
+        ("ev-verify.msgpack", ev),
+        ("ack.msgpack", ack),
+    ];
+    let mut expected = Map::new();
+    expected.insert(
+        "source".into(),
+        json!({"preset": "sintetico", "seed": 1, "duration_s": 2, "framing": "one quantum per frame",
+               "generated_by": "cargo test --release -p marketlab-dash --test fixtures"}),
+    );
+    for (name, bytes) in &messages {
+        expected.insert((*name).into(), readable(&wire::decode_value(bytes).unwrap()));
+    }
+    let mut files: Vec<(String, Vec<u8>)> = messages.into_iter().map(|(n, b)| (n.to_string(), b)).collect();
+    files.push(("synthetic-2s-seed1.mlrec".into(), rec));
+    files.push(("synthetic-25s-seed1-per-quantum.mlrec".into(), long_rec));
+    let mut text = serde_json::to_string_pretty(&Value::Object(expected)).unwrap();
+    text.push('\n');
+    files.push(("expected.json".into(), text.into_bytes()));
+
+    let update = std::env::var("MLF_UPDATE_FIXTURES").is_ok_and(|v| v == "1");
+    let d = dir();
+    std::fs::create_dir_all(&d).unwrap();
+    let mut stale = Vec::new();
+    for (name, bytes) in &files {
+        let path = d.join(name);
+        match std::fs::read(&path) {
+            Ok(old) if old == *bytes => {}
+            Ok(_) if !update => stale.push(name.clone()),
+            _ => std::fs::write(&path, bytes).unwrap(),
+        }
+    }
+    assert!(
+        stale.is_empty(),
+        "fixtures out of date (rerun with MLF_UPDATE_FIXTURES=1): {stale:?}"
+    );
+}
+
+#[test]
+fn a_frame_decodes_to_what_was_encoded() {
+    let desc = synthetic(2.0, 1, 0);
+    let mut e = Engine::build(&desc, &common::deps(), EngineConfig::default()).unwrap();
+    let mut frames = Vec::new();
+    while !e.finished() {
+        frames.extend(e.step().unwrap());
+    }
+    for f in &frames {
+        let b = frame_bytes(f);
+        let back = wire::decode_frame(&b).unwrap();
+        assert_eq!(frame_bytes(&back), b);
+    }
+}

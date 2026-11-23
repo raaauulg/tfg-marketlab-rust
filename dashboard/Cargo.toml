@@ -34,6 +34,17 @@ serde_yaml = "0.9"
 sha2 = "0.10"
 zip = { version = "2", default-features = false, features = ["deflate"] }
 
+# Server of the terminal (exact versions; none of them is a dependency of the simulator).
+axum = { version = "=0.8.9", default-features = false, features = ["http1", "json", "query", "tokio", "ws"] }
+bytes = "=1.12.1"
+futures-util = { version = "=0.3.34", default-features = false, features = ["sink", "std"] }
+rmp-serde = "=1.3.1"
+# The derive macros without the `derive` feature of `serde`, which would change the simulator's resolution of `serde`.
+serde_derive = "=1.0.229"
+tokio = { version = "=1.54.1", features = ["fs", "io-util", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+tokio-tungstenite = { version = "=0.29.0", default-features = false, features = ["connect"] }
+toml = { version = "=1.2.2", default-features = false, features = ["parse", "serde", "std"] }
+
 # Simulator crates (unchanged, by path).
 marketlab-core = { path = "../crates/marketlab-core" }
 marketlab-config = { path = "../crates/marketlab-config" }

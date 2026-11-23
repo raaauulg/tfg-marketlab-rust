@@ -3,12 +3,16 @@
 //! ```text
 //! marketlab-dash verify     # run the reference worlds and compare their hashes with the pinned ones
 //! marketlab-dash measure    # speed, book and flow sizes, fork cost, build time, feed volume
+//! marketlab-dash serve      # the terminal: HTTP API, WebSocket and front end on 127.0.0.1:8501
+//! marketlab-dash record     # the recording of a whole session, at full speed
+//! marketlab-dash pace       # pacing of a live session: lag, CPU, bytes per minute
 //! ```
 
 mod measure;
 mod verify;
 
 use clap::{Parser, Subcommand};
+use marketlab_dash::cli;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -33,6 +37,12 @@ enum Cmd {
     /// the observer and the probes, sizes of the book and of the flow, cost of forking a world, build
     /// time and volume of the feed.
     Measure(measure::MeasureArgs),
+    /// Serve the terminal: live sessions, recordings and the front end, on a loopback address.
+    Serve(cli::ServeArgs),
+    /// Run a session to its horizon at full speed and write its recording (`.mlrec`).
+    Record(cli::RecordArgs),
+    /// Run a live session in this process and measure its pacing (lag, CPU, bytes per minute).
+    Pace(cli::PaceArgs),
 }
 
 /// Root of the simulator repository this binary was built from (`<root>/dashboard/crates/marketlab-dash`).
@@ -47,6 +57,15 @@ fn main() -> ExitCode {
     let outcome = match cli.cmd {
         Cmd::Verify(args) => verify::run(&repo_root, &args),
         Cmd::Measure(args) => measure::run(&repo_root, &args).map(|()| true),
+        Cmd::Serve(args) => cli::serve(&args).map(|()| true),
+        Cmd::Record(args) => cli::record(&args).map(|v| {
+            println!("{}", serde_json::to_string_pretty(&v).unwrap_or_default());
+            v["verify"]["match"].as_bool() != Some(false)
+        }),
+        Cmd::Pace(args) => cli::pace(&args).map(|v| {
+            println!("{}", serde_json::to_string_pretty(&v).unwrap_or_default());
+            true
+        }),
     };
     match outcome {
         Ok(true) => ExitCode::SUCCESS,
