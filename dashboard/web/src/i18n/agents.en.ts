@@ -72,7 +72,7 @@ export const agentsEn: Record<keyof typeof agentsEs, string> = {
   "agents.latency.p99": "p99",
   "agents.latency.samples": "{n} samples",
   "agents.latency.waiting": "Latencies arrive with the slow block, once per second.",
-  "agents.latency.footer": "Median and p99 · fund, rs and arb: the delay with which they see the perp",
+  "agents.latency.footer": "Median and p99 · fund: about 150 ms to reach the exchange · rs and arb: 100–200 ms before data and the perp reach them",
 
   "agents.perp.title": "Perp − spot",
   "agents.perp.view": "View",

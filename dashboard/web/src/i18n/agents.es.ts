@@ -71,7 +71,7 @@ export const agentsEs = {
   "agents.latency.p99": "p99",
   "agents.latency.samples": "{n} muestras",
   "agents.latency.waiting": "Las latencias llegan con el bloque lento, una vez por segundo.",
-  "agents.latency.footer": "Mediana y p99 · fund, rs y arb: retardo con que ven el perp",
+  "agents.latency.footer": "Mediana y p99 · fund: unos 150 ms hasta el exchange · rs y arb: 100–200 ms hasta que les llegan los datos y el perp",
 
   "agents.perp.title": "Perp − spot",
   "agents.perp.view": "Vista",
