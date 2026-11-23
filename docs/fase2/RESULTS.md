@@ -58,6 +58,10 @@ Notas sobre cada hipótesis:
 | **D2** P2 sube en el ranking de R3 respecto al de R2 | −2 puestos | [−3; −2] | 1,0 | **No confirmada.** P2 *baja* del 5.º al 7.º. |
 | **D3** (P1b − P1a) mayor en R3 que en R2 | −104 bp | [−355; 128] | 1,0 | **No confirmada** |
 
+Nota sobre D2: el PREREG (§6.1) la escribe como rango(P2, R3) − rango(P2, R2) > 0. Con el puesto 1 como el mejor, esa
+diferencia positiva significaría que P2 baja, lo contrario del enunciado «P2 sube». Se evalúa el enunciado: la columna
+da los puestos ganados (negativo = baja). El PREREG no se modifica.
+
 **Sensibilidad exploratoria sin T2 ni T6** (declarada en §9 antes de la congelación; S = 15):
 
 - ρ(R2, R3) = 0,946 [0,932; 0,975].
@@ -125,7 +129,7 @@ Con comisión cero, ρ(R1, R3) = 0,951 y ρ(R2, R3) = 0,949. **La ventaja de R2 
 
 Ranking completo de R3 con las 22 entradas (descriptivo): T2, A0, A2, T6, T1b, T1a, M3a_1btc, M3a, M3b, P2, A1, T3, M1, M4, T4, T4_1btc, M2, M5, P1b, P1a, T7, T5.
 
-**Todas las estrategias titulares pierden con VIP9 en todos los entornos.** El orden lo marcan sobre todo cuánto pierden y cuánto rotan:
+**Ninguna estrategia titular gana con VIP9 en ningún entorno:** todas pierden, salvo T2, que no opera en R3 ni en sus sombras (0 bp). El orden lo marcan sobre todo cuánto pierden y cuánto rotan:
 
 - La correlación de Spearman entre el log de la rotación (nocional negociado) y la PnL de R3 es −0,970.
 - El ρ(R2, R3) parcial respecto al log de la rotación es 0,328.
@@ -191,7 +195,7 @@ Media por estrategia en bp con VIP9. La identidad es exacta en PnL, no en rangos
 - **Respuesta del entorno (R3 − R3sh2):**
   - Es positiva en los creadores de mercado y en P1a/P1b, de cientos a miles de bp.
   - **Solo P2 es significativamente peor en R3** (−123 bp).
-  - R3-tiny explica una parte importante de este término para los creadores (por ejemplo, M2: 1 136 de 1 886 bp). Esa parte viene del cambio de regla de llenado (cola de R2 frente al motor de casado), no del impacto propio.
+  - R3-tiny explica una parte importante de este término para los creadores (por ejemplo, M2: 1 136 de 1 886 bp, ambos sobre las 20 ventanas de la columna «tiny»; sobre las 83 ventanas el término es 2 233 bp). Esa parte viene del cambio de regla de llenado (cola de R2 frente al motor de casado), no del impacto propio.
   - La parte que depende del tamaño se concentra en T5 (+1 079 bp), P1a (+1 121), P1b (+837), M2 (+751) y M5 (+651).
 
 **Robustez del impacto:** R2lo y R2hi dan medias prácticamente iguales a R2 (por ejemplo, T5: −23 259 / −23 260 / −23 262 bp) y los mismos rangos.
@@ -259,7 +263,7 @@ Media de PnL neta en bp con VIP9:
 
 **Lectura:**
 
-- A rejillas más finas, los tomadores (T5, T4) y P1b operan más y pierden más. T5 duplica sus llenados a 1 ms.
+- A rejillas más finas, T5 y P1b operan más y pierden más. T5 duplica sus llenados a 1 ms. T4 también pierde más, aunque llena algo menos (32 060 frente a 35 788).
 - M1 apenas cambia.
 - M3a pierde menos con rejillas finas, pero con 4 ventanas y unos 50–200 llenados no se distingue del ruido.
 - **Coste:** unos 50–58 min de pared por ventana de 6 h a 1 ms; unos 21–23 min a 10 ms; unos 17 min a 50 ms; unos 16 min a 100 ms.

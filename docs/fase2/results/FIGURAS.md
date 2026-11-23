@@ -75,7 +75,8 @@ Todas las figuras se generan con `tools/figures.py`, solo a partir de análisis:
 
 - Media por ventana de 6 h de las 22 entradas del ranking completo en R1, R2, R3sh2 y R3. Hay un panel por tabla de comisión: retail, VIP9, LP con rebate y sin comisión.
 - Las barras son el IC 95 % bootstrap por días. El eje es symlog y la línea vertical marca el cero.
-- Con comisiones, todas las estrategias titulares pierden en todos los entornos.
+- Con retail y VIP9, ninguna estrategia titular gana en ningún entorno: todas pierden, salvo T2, que no opera en R3 ni en R3sh2 (0 bp).
+- Con LP con rebate hay dos medias positivas: M1 en R1 (véase abajo) y M3a en R3 (+3,5 bp, IC [−22,3; 29,0], indistinguible de cero).
 - Sin comisión, varias tomadoras (T3, T4, T5, T7) ganan en la mayoría de los entornos, y P2 gana en R1.
 - El caso de LP con rebate en R1 (M1 en +10⁴ bp) es un artefacto del llenado al toque: R1 llena todas las órdenes pasivas que toca el precio, y el rebate se cobra sobre ese volumen.
 - Tablas: `tab_fig4_pnl_por_estrategia.csv` y `tab_pnl_completa.csv`.

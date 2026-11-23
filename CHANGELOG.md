@@ -14,6 +14,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   and for each of four approaches its literature, design, frozen pre-registration, results and official tables).
 - README (English and Spanish): a section on the strategy studies.
 
+### Fixed
+- Documentation errata, with no change to any result, verdict, pre-registration or released file of 1.0.0 / 1.0.1:
+  passive fill rates per entry in the ML filtering summary; which incumbents lose under each fee table (T2 does not
+  trade in R3; M1 in R1 and M3a in R3 are positive with LP rebate); the window basis of the R3-tiny example; T4 in the
+  latency-grid reading; a note on the sign convention of prediction D2; the number of calibration parameters on a
+  range boundary (5); the sign label of `base_ticks`; the model card section cited by `passthrough.csv` (3.4).
+
 ## [1.0.1] - 2026-11-11
 
 Adds the **experimental** model 1.1 (candidate V2c) next to the reference model. **1.0 (C99H1) remains the reference
