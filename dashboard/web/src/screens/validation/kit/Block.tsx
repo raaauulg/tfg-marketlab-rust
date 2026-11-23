@@ -1,7 +1,9 @@
 // A block of a results screen: a header (title in small capitals, muted subtitle, its controls and the «?» help),
 // the body, and a foot that says where every figure of the block comes from. The foot is a button: it opens the full
 // provenance (file and line, section, header row of the table, key of the JSON file, note). Every figure of the block
-// also carries that provenance in its tooltip (`useFigureSource`).
+// also carries that provenance in its tooltip (`useFigureSource`). The paragraphs of the block add the places their
+// figures come from to the foot: each text says where it is written (its section, and further places when it uses
+// figures from more than one), and the foot lists them with the sources of the data.
 
 import { Popover } from "radix-ui";
 import { createContext, useContext, type CSSProperties, type ReactElement, type ReactNode } from "react";
@@ -9,9 +11,35 @@ import type { SourceRef } from "../../../data/results";
 import { useI18n } from "../../../i18n";
 import { usePanelHelpContent } from "../../../panels/shared/PanelFrame";
 import { CloseIcon, HelpButton, readTheme } from "../../../ui";
-import { sourceLabel, sourceLineKey, textSourceLabel, useResults } from "./data";
+import { typeset } from "./typeset";
+import { sourceLabel, sourceLineKey, textSourceLabel, useResults, type ResultsData } from "./data";
 
 const BlockSources = createContext<readonly SourceRef[]>([]);
+/** The texts a block paints, collected while its body renders (the foot renders after the body). */
+const CitedTexts = createContext<Set<string> | null>(null);
+
+/** Registers a text of the results content as painted in the current block, so that the foot cites its places. */
+export function useCiteText(): (key: string) => void {
+  const cited = useContext(CitedTexts);
+  return (key) => {
+    cited?.add(key);
+  };
+}
+
+/** The places a text cites, as sources of the foot: its section, and each further place of `also`. */
+function textPlaces(data: Pick<ResultsData, "textRefs">, key: string): SourceRef[] {
+  const ref = data.textRefs[key];
+  if (!ref?.file) return [];
+  const also = (ref.also ?? []).map((item) => (typeof item === "string" ? { file: item, heading: null } : item));
+  return [{ file: ref.file, heading: ref.heading }, ...also].map((place) => ({
+    file: place.file,
+    kind: place.file.endsWith(".md") ? "markdown-text" : place.file.endsWith(".csv") ? "csv" : "json",
+    heading: place.heading,
+    table: null,
+    jsonPath: null,
+    note: null,
+  }));
+}
 
 /** The provenance of a figure of the current block, for its tooltip: «file:line · §section». */
 export function useFigureSource(): string {
@@ -33,9 +61,19 @@ function shortLabel(lines: Record<string, number>, ref: SourceRef): string {
 }
 
 /** The foot of a block: its sources in short, and a popover with each one in full. */
-export function SourceFoot({ sources, testId }: { sources: readonly SourceRef[]; testId?: string }): ReactElement {
+export function SourceFoot({ sources: given, texts, testId }: { sources: readonly SourceRef[]; texts?: ReadonlySet<string>; testId?: string }): ReactElement {
   const { t } = useI18n();
   const data = useResults();
+  const sources = [...given];
+  const seen = new Set(sources.map((ref) => shortLabel(data.lines, ref)));
+  for (const key of texts ?? []) {
+    for (const place of textPlaces(data, key)) {
+      const label = shortLabel(data.lines, place);
+      if (seen.has(label)) continue;
+      seen.add(label);
+      sources.push(place);
+    }
+  }
   const short = [...new Set(sources.map((ref) => shortLabel(data.lines, ref)))];
   const theme = readTheme();
   return (
@@ -98,6 +136,7 @@ export interface BlockProps {
 export function Block({ id, title, subtitle, toolbar, sources, span, step, children, style }: BlockProps): ReactElement {
   const { t } = useI18n();
   const help = usePanelHelpContent(`res-${id}`, title);
+  const cited = new Set<string>();
   return (
     <section className="ml-res-block" aria-label={title} data-testid={`res-${id}`} style={{ gridColumn: span, ...style }}>
       <header className="ml-res-block__header">
@@ -113,9 +152,11 @@ export function Block({ id, title, subtitle, toolbar, sources, span, step, child
         <HelpButton label={t("panel.helpOf", { panel: title })} content={help} />
       </header>
       <BlockSources.Provider value={sources}>
-        <div className="ml-res-block__body">{children}</div>
+        <CitedTexts.Provider value={cited}>
+          <div className="ml-res-block__body">{children}</div>
+        </CitedTexts.Provider>
       </BlockSources.Provider>
-      <SourceFoot sources={sources} />
+      <SourceFoot sources={sources} texts={cited} />
     </section>
   );
 }
@@ -123,9 +164,10 @@ export function Block({ id, title, subtitle, toolbar, sources, span, step, child
 /** A paragraph of the results content, with its source in the tooltip. */
 export function Prose({ textKey, className, children }: { textKey: string; className?: string; children?: ReactNode }): ReactElement {
   const data = useResults();
+  useCiteText()(textKey);
   return (
     <p className={className ?? "ml-res-prose"} title={textSourceLabel(data, textKey)} data-text-key={textKey}>
-      {children ?? data.texts[textKey] ?? textKey}
+      {children ?? typeset(data.texts[textKey] ?? textKey)}
     </p>
   );
 }

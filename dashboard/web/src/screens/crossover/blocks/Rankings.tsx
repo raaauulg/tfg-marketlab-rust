@@ -163,6 +163,12 @@ export function RankingsBlock({ x, choice }: { x: XoverBlock; choice: CrossoverC
         )}
       </div>
       <p className="ml-res-note ml-res-note--muted">{MAIN_ENVS.map((env) => text(`common.env.${env}.name`)).join(" · ")}</p>
+      {fee !== x.verdicts.fee && (
+        // The readings below are those of the main fee table, whatever table the chart shows.
+        <p className="ml-res-note" data-testid="xover-rank-fixed">
+          <span className="ml-x-fixed">{t("res.x.fixedFee", { fee: t(`res.x.fee.${x.verdicts.fee}` as "res.x.fee.vip9") })}</span>
+        </p>
+      )}
       <Prose textKey={x.rankings.readingKey} className="ml-res-note" />
       <Prose textKey={x.rankings.turnoverReadingKey} className="ml-res-note" />
       <Prose textKey={x.rankings.t2ReadingKey} className="ml-res-note ml-res-note--muted" />

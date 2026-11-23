@@ -45,6 +45,8 @@ describe("Validación: sentinels in the painted text", () => {
   it("Spanish", async () => {
     const data = await resultsIn("es");
     const html = renderScreen(ValidationStatic, { data });
+    // The foot of the moments cites the section of each figure of its texts (±13 % is in §4, 618,0 in §8).
+    expect(html).toMatch(/data-testid="res-validation-moments"[\s\S]*?docs\/CALIBRATION\.md:91[\s\S]*?<\/footer>/);
     const text = paintedText(html);
     expect(text).toContain("18 / 21");
     expect(text).toContain("18 de 21 criterios · 8 ventanas de diseño");
@@ -63,6 +65,17 @@ describe("Validación: sentinels in the painted text", () => {
     expect(text).toContain("0 de 12");
     expect(text).toContain("Para qué sirve el modelo");
     expect(text).toContain("Y para qué no");
+    // Segments: pass-through, depth and |mid − V| by segment, with tracking and stability.
+    expect(text).toContain("Segmentos · transmisión, profundidad y |mid − V|");
+    expect(text).toContain("Fuera de muestra 0,447 / 0,728 0,835 / 0,916 0,956 / 0,979 1,52 / 7,7 / 15,1 0,63 / 1,63 pb 79 de 83");
+    expect(text).toContain("Diseño 0,447 / 0,700 0,835 / 0,898 0,953 / 0,973 1,19 / 6,5 / 13,5 0,62 / 2,06 pb 29 de 30");
+    expect(text).toContain("pasa de 0,121 a 0,203");
+    expect(text).toContain("2,06 pb con la semilla de la campaña");
+    // A group of values keeps the precision of its table: 1,110 (not 1,11).
+    expect(text).toContain("0,699 / 0,983 / 1,110 / 0,036 pb");
+    // The circumflex of θ̂ is drawn on its letter; the text keeps the whole sequence for assistive technology.
+    expect(html).toContain('class="ml-res-hat" role="img" aria-label="θ̂"');
+    expect(text).not.toContain("θ̂");
     expect(placeholderProblems(html)).toEqual([]);
     // The table of the 21 criteria with their bands is not published and is not brought in.
     expect(html).not.toMatch(/data-testid="val-criterion-(?!F0-1|sign_acf_10_100|spread_1tick_fraction|acf1_r10s)/);
@@ -77,6 +90,7 @@ describe("Validación: sentinels in the painted text", () => {
     expect(text).toContain("A1 and A4 fail · 83 windows");
     expect(text).toContain("0.443 [0.428; 0.455]");
     expect(text).toContain("band ceiling, cited in the card: 5.146");
+    expect(text).toContain("Out of sample 0.447 / 0.728 0.835 / 0.916 0.956 / 0.979 1.52 / 7.7 / 15.1 0.63 / 1.63 bp 79 of 83");
     expect(text).not.toMatch(/\d,\d{1,2}\b(?!\d)/);
     expect(placeholderProblems(html)).toEqual([]);
   });

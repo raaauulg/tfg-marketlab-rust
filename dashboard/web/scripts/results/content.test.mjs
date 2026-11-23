@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 import { UNITS } from './blocks/common.mjs';
 import { buildAll, DEFAULT_REPO } from './extract.mjs';
-import { bannedWords, checkDictionaries, checkFiguresAgainstSources, checkGlossarySources, numbersIn, sameSignificantFigures } from './lib/content-check.mjs';
+import { bannedWords, checkDictionaries, checkFiguresAgainstSources, citedPlaces, checkGlossarySources, numbersIn, sameSignificantFigures } from './lib/content-check.mjs';
 import { MarkdownDoc } from './lib/markdown.mjs';
 
 const CONTENT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../src/content');
@@ -34,7 +34,8 @@ const PANELS = [
   'book-focus', 'rewinder', 'market-drawer', 'lab-timeline', 'lab-studies',
   // The blocks of the results screens (Validación, Cruce R1/R2/R3, Filtrado).
   'res-validation-criteria', 'res-validation-pass-through', 'res-validation-real-vs-model', 'res-validation-claims',
-  'res-validation-moments', 'res-validation-horizon', 'res-validation-segments', 'res-validation-use-for',
+  'res-validation-moments', 'res-validation-horizon', 'res-validation-segments', 'res-validation-segment-detail',
+  'res-validation-use-for',
   'res-validation-not-for', 'res-crossover-rankings', 'res-crossover-hypotheses', 'res-crossover-concordance',
   'res-crossover-pnl', 'res-crossover-decomposition', 'res-crossover-turnover', 'res-crossover-execution',
   'res-crossover-latency', 'res-crossover-conclusions', 'res-filter-gross-edge', 'res-filter-top-quantile',
@@ -111,14 +112,19 @@ test('result texts: every text cites a published document and a section that exi
       if (ref.heading !== null || ref.also || ref.derived) problems.push(`${key}: a reference without file cannot carry heading, also or derived`);
       continue;
     }
-    for (const file of [ref.file, ...(ref.also ?? [])]) {
+    for (const item of ref.also ?? []) {
+      if (typeof item !== 'string' && (typeof item?.file !== 'string' || typeof item?.heading !== 'string' || Object.keys(item).length !== 2)) {
+        problems.push(`${key}: an item of also is a file or { file, heading }`);
+      }
+    }
+    for (const { file, heading } of citedPlaces(ref)) {
       if (!/^(docs|scripts\/figures\/data)\//.test(file)) problems.push(`${key}: ${file} is not a published result`);
       else if (!(file in built.lock.files)) problems.push(`${key}: ${file} is not in SOURCES.lock.json`);
+      if (heading !== null && file.endsWith('.md') && file in built.lock.files && !headingsOf(file).has(clean(heading))) {
+        problems.push(`${key}: ${file} has no heading "${heading}"`);
+      }
+      if (heading !== null && !file.endsWith('.md')) problems.push(`${key}: only Markdown documents have headings`);
     }
-    if (ref.heading !== null && ref.file.endsWith('.md') && ref.file in built.lock.files && !headingsOf(ref.file).has(clean(ref.heading))) {
-      problems.push(`${key}: ${ref.file} has no heading "${ref.heading}"`);
-    }
-    if (ref.heading !== null && !ref.file.endsWith('.md')) problems.push(`${key}: only Markdown documents have headings`);
     // A figure declared as arithmetic on published ones must still be in the text.
     const inText = new Set(numbersIn(es[key] ?? '', 'es').map((n) => Math.abs(n)));
     for (const n of ref.derived ?? []) if (!inText.has(Math.abs(n))) problems.push(`${key}: derived figure ${n} is not in the text`);
@@ -126,8 +132,37 @@ test('result texts: every text cites a published document and a section that exi
   assert.deepEqual(problems, []);
 });
 
-test('result texts: every figure is written in the document the text cites', () => {
-  assert.deepEqual(checkFiguresAgainstSources(load('results.es.json'), load('results.refs.json'), readSource), []);
+test('result texts: every figure is written in the section of the document the text cites', () => {
+  const sectionOf = (text, file, heading) => {
+    const doc = new MarkdownDoc(text, file);
+    const section = doc.section(heading);
+    return doc.lines.slice(section.start - 1, section.end).join('\n');
+  };
+  assert.deepEqual(checkFiguresAgainstSources(load('results.es.json'), load('results.refs.json'), readSource, sectionOf), []);
+});
+
+test('result texts: a figure of a cited CSV table counts only at the precision the text writes it', () => {
+  const csv = 'entry,fill\nx,0.002308637782197976\ny,0.446763158708962\nz,0.00997152474537672\n';
+  const refs = { a: { file: 't.csv', heading: null } };
+  const check = (text) => checkFiguresAgainstSources({ a: text }, refs, () => csv);
+  assert.deepEqual(check('pasa del 44,7 % al 1,00 % y al 0,23 %'), []);
+  assert.deepEqual(check('pasa del 44,68 % al 0,231 %'), []);
+  assert.equal(check('pasa del 44,8 % al 0,24 %').length, 1);
+  assert.equal(check('pasa al 1,0 %').length, 0, 'one decimal of 0.997 % is 1.0 %');
+  assert.equal(check('pasa al 0,996 %').length, 1);
+});
+
+test('result texts: a figure outside the cited section is reported', () => {
+  const doc = '# A\n\nvale 0,941\n\n# B\n\nvale 0,328\n';
+  const sectionOf = (text, file, heading) => {
+    const d = new MarkdownDoc(text, file);
+    const section = d.section(heading);
+    return d.lines.slice(section.start - 1, section.end).join('\n');
+  };
+  const check = (ref) => checkFiguresAgainstSources({ a: 'ρ = 0,941 y 0,328' }, { a: ref }, () => doc, sectionOf);
+  assert.equal(check({ file: 'docs/fase2/x.md', heading: 'A' }).length, 1);
+  assert.deepEqual(check({ file: 'docs/fase2/x.md', heading: 'A', also: [{ file: 'docs/fase2/x.md', heading: 'B' }] }), []);
+  assert.deepEqual(check({ file: 'docs/fase2/x.md', heading: null }), []);
 });
 
 test('result texts: the labels of an enumeration cover its values', () => {
@@ -242,7 +277,9 @@ test('Spanish numbers: narrow no-break space between thousands, four-digit numbe
 test('the passive fill of the texts is the one of tab_accept.csv, by entry and environment', () => {
   const { rows, passiveFill } = built.blocks.mlfilter.acceptance;
   const percent = (entry, env, lang) => {
-    const value = (100 * rows.find((r) => r.entry === entry && r.env === env).passiveEntryFill).toFixed(1);
+    // As the screen writes it: two decimals below 2 %, one above (44.7 %, 1.00 %, 0.23 %).
+    const fill = 100 * rows.find((r) => r.entry === entry && r.env === env).passiveEntryFill;
+    const value = fill.toFixed(fill < 2 ? 2 : 1);
     return `${lang === 'es' ? value.replace('.', ',') : value} %`.replace(/[.]/g, '\\.');
   };
   assert.deepEqual(passiveFill.byEntry.map((e) => e.entry), ['t2_T5_x', 't2_T5_r1', 't3_T4']);

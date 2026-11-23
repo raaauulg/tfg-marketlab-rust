@@ -1,8 +1,8 @@
-// The Cruce R1/R2/R3 screen (plan §4.5): do a naive backtest (R1), a backtest with costs (R2) and the agent simulation
+// The Cruce R1/R2/R3 screen: do a naive backtest (R1), a backtest with costs (R2) and the agent simulation
 // (R3) rank the same strategies in the same order? A bar chooses the fee table and the set of strategies; the
 // verdicts of the pre-registered hypotheses, the turnover and the latency annex are published for VIP9 only and say so.
 
-import { useState, type ReactElement } from "react";
+import { useMemo, useState, type ReactElement } from "react";
 import type { FeeId, XoverBlock } from "../../data/results";
 import { useI18n, type Translate } from "../../i18n";
 import { Segmented } from "../../ui";
@@ -19,7 +19,7 @@ import { LatencyBlock } from "./blocks/Latency";
 import { PnlBlock } from "./blocks/Pnl";
 import { RankingsBlock } from "./blocks/Rankings";
 import { TurnoverBlock } from "./blocks/Turnover";
-import { hypothesis, type StrategySet } from "./model";
+import { hypothesis, withPreciseBases, type StrategySet } from "./model";
 import "./crossover.css";
 
 export const CROSSOVER_DOCUMENTS = ["docs/fase2/PREREG.md", "docs/fase2/RESULTS.md", "docs/fase2/datos/analysis.json", "docs/fase2/datos/extra.json", "docs/fase2/results/*.csv"];
@@ -90,7 +90,7 @@ export function CrossoverBar({ x, choice, onChange }: { x: XoverBlock; choice: C
 
 export function CrossoverPage({ data, choice }: { data: ResultsData; choice: CrossoverChoice }): ReactElement {
   const { t, fmt, lang } = useI18n();
-  const x = data.xover;
+  const x = useMemo(() => withPreciseBases(data.xover, data.mlfilter), [data.xover, data.mlfilter]);
   const m = x.meta;
   return (
     <>

@@ -1,4 +1,4 @@
-// The Filtrado screen (plan §4.6): can machine learning filter the microstructure signals T3, T4 and T5 into something
+// The Filtrado screen: can machine learning filter the microstructure signals T3, T4 and T5 into something
 // profitable with real fees? Four pre-registered tracks say no; the screen shows why abstaining is optimal, in six
 // numbered blocks and a summary by track. A bar chooses the fee table and the environment of the summaries.
 
@@ -92,7 +92,7 @@ function Header({ m, x, choice }: { m: MlfilterBlock; x: XoverBlock; choice: Fil
       <div className="ml-f-kpis">
         {rt && (
           <Kpi
-            label={t("res.f.kpi.roundTrip", { fee: t(`res.x.fee.${choice.fee}` as "res.x.fee.vip9") })}
+            label={t("res.f.kpi.roundTrip", { fee: t(`res.x.feeIn.${choice.fee}` as "res.x.feeIn.vip9") })}
             value={num(fmt, rt.takerTaker, 1)}
             unit={t("res.f.kpi.roundTripUnit", { unit: bp })}
             testId="filter-kpi-cost"

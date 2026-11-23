@@ -59,32 +59,49 @@ export function unitSuffix(text: (key: string) => string, unit: UnitId): string 
 }
 
 /** The core of a datum without its unit: a value, a range or a count, with its qualifier and interval. */
-export function datumCore(t: Translate, fmt: Formatters, datum: Datum): string {
+export function datumCore(t: Translate, fmt: Formatters, datum: Datum, decimals?: number): string {
   const q = datum.qualifier ? QUALIFIER[datum.qualifier] : "";
   if (datum.count) return q + t("res.count", { count: fmt.integer(datum.count.count), total: fmt.integer(datum.count.total) });
   if (datum.range) return q + range(fmt, datum.range);
   if (datum.value === null) return "";
-  const value = fmt.fixed(datum.value, decimalsOf(datum.value));
+  const value = fmt.fixed(datum.value, Math.max(decimals ?? 0, decimalsOf(datum.value)));
   return q + (datum.ci95 ? `${value} ${interval(fmt, datum.ci95)}` : value);
 }
 
-/** Several data in one cell: those with the same unit share it (`0,699 / 0,983 / 1,11 pb`), groups go apart with «·». */
+/**
+ * The decimals of a group of plain values written together (`0,699 / 0,983 / 1,110 / 0,036`): the published tables
+ * give such a group one precision, and the data keep numbers, which drop trailing zeros (1.110 → 1.11). When most of
+ * the group carries the same, largest number of decimals, the others are written with it too; a group of mixed
+ * precision in its source (`0,53 / 3,4 / 22`) is left as it is.
+ */
+function sharedDecimals(data: readonly Datum[]): number | undefined {
+  const plain = data.filter((d) => d.value !== null && !d.range && !d.count && !d.ci95).map((d) => decimalsOf(d.value as number));
+  if (plain.length < 2) return undefined;
+  const most = Math.max(...plain);
+  return plain.filter((n) => n === most).length * 2 > plain.length ? most : undefined;
+}
+
+/** Several data in one cell: those with the same unit share it (`0,699 / 0,983 / 1,110 pb`), groups go apart with «·». */
 export function dataText(
   t: Translate,
   text: (key: string) => string,
   fmt: Formatters,
   data: readonly Datum[],
 ): string {
-  const groups: { unit: UnitId; parts: string[]; counts: boolean }[] = [];
+  const groups: { unit: UnitId; data: Datum[]; counts: boolean }[] = [];
   for (const datum of data) {
-    const core = datumCore(t, fmt, datum);
-    if (core === "") continue;
+    if (datumCore(t, fmt, datum) === "") continue;
     const counts = datum.count !== null;
     const last = groups[groups.length - 1];
-    if (last && last.unit === datum.unit && !counts && !last.counts && datum.unit !== "count") last.parts.push(core);
-    else groups.push({ unit: datum.unit, parts: [core], counts });
+    if (last && last.unit === datum.unit && !counts && !last.counts && datum.unit !== "count") last.data.push(datum);
+    else groups.push({ unit: datum.unit, data: [datum], counts });
   }
-  return groups.map((g) => g.parts.join(" / ") + (g.counts ? "" : unitSuffix(text, g.unit))).join(" · ");
+  return groups
+    .map((g) => {
+      const decimals = sharedDecimals(g.data);
+      return g.data.map((d) => datumCore(t, fmt, d, decimals)).join(" / ") + (g.counts ? "" : unitSuffix(text, g.unit));
+    })
+    .join(" · ");
 }
 
 /** «16 oct – 7 nov 2026» from two ISO dates, in the interface language. */

@@ -53,7 +53,8 @@ export type ResultTexts = Record<string, string>;
 export interface ResultTextRef {
   file: string | null;
   heading: string | null;
-  also?: string[];
+  /** Further places that hold some of the figures: a whole file, or one section of a Markdown document. */
+  also?: Array<string | { file: string; heading: string }>;
   derived?: number[];
 }
 

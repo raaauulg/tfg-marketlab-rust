@@ -2,7 +2,7 @@
 // with a fee table, the P&L cells, the concordance pairs, the terms of the decomposition and the execution cells.
 // Pure functions over `XoverBlock`, so that the tests can check the figures without drawing anything.
 
-import type { EnvId, Estimate, FeeId, StrategyFamily, XoverBlock, XoverConcordanceRow, XoverDecompositionRow, XoverRankingRow } from "../../data/results";
+import type { EnvId, Estimate, FeeId, MlfilterBlock, StrategyFamily, XoverBlock, XoverConcordanceRow, XoverDecompositionRow, XoverRankingRow } from "../../data/results";
 
 export type StrategySet = "headline" | "full";
 
@@ -41,6 +41,23 @@ export function rankOf(row: XoverRankingRow, set: StrategySet, id: string): numb
 
 export function pnlOf(x: XoverBlock, fee: FeeId, env: EnvId, strategy: string): Estimate | null {
   return x.pnl.rows.find((r) => r.fee === fee && r.env === env && r.strategy === strategy)?.pnl ?? null;
+}
+
+/**
+ * The study's P&L with the unfiltered bases T3, T4 and T5 at full precision. The study's table of means
+ * (tab_pnl_completa.csv) is written to six significant figures, the filtering tracks publish the same means unrounded
+ * (the extractor checks that they agree), and rounding a rounded value can land on the other integer (−20 852,49 is
+ * written −20 852,5 and would show −20 853). Both screens show the bases from the unrounded figures, so they agree.
+ */
+export function withPreciseBases(x: XoverBlock, m: MlfilterBlock): XoverBlock {
+  const precise = new Map(m.pnl.rows.filter((r) => /^T\d$/.test(r.entry)).map((r) => [`${r.entry}#${r.env}#${r.fee}`, r.pnl]));
+  const rows = x.pnl.rows.map((r) => {
+    const pnl = precise.get(`${r.strategy}#${r.env}#${r.fee}`);
+    return pnl ? { ...r, pnl } : r;
+  });
+  // The table of the first track carries the unfiltered bases (the four tracks repeat them).
+  const basesTable = m.pnl.source.find((ref) => ref.file.endsWith("tab_pnl.csv") && ref.file.includes("/mlfilter/"));
+  return { ...x, pnl: { ...x.pnl, rows, source: basesTable ? [...x.pnl.source, basesTable] : x.pnl.source } };
 }
 
 /** An entry that does not trade in an environment: mean zero with a degenerate interval. */

@@ -331,7 +331,14 @@
 }
 /* The claim gets most of the width; a long verdict wraps under its mark instead of squeezing the claim. */
 .ml-val-claims__text {
-  width: 58%;
+  width: 52%;
+}
+.ml-val-claims__verdict {
+  width: 36%;
+}
+/* A figure next to a verdict («79 de 83», «1,67×») is never split. */
+.ml-val-claims .ml-res-verdict .ml-res-fig {
+  white-space: nowrap;
 }
 .ml-val-claims td.wrap .ml-res-verdict {
   flex-wrap: wrap;
@@ -447,4 +454,23 @@
 .ml-val-use--split > li {
   margin-bottom: var(--space-4);
   break-inside: avoid;
+}
+
+/* ---------- segments: pass-through, depth and |mid − V| ---------- */
+.ml-val-segd {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: var(--space-6);
+  align-items: start;
+}
+.ml-val-segd__table {
+  table-layout: auto;
+}
+.ml-val-segd__oos td {
+  font-weight: var(--weight-bold);
+}
+.ml-val-segd__texts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
 }

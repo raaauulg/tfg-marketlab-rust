@@ -1,5 +1,5 @@
 // Block 5: passive fill and adverse selection: the fraction of passive entries that fill, per entry and environment,
-// as the track reports publish it (the range «45–78 % / 0.2–27 %» of the plan mixed tracks and is not shown); and the
+// as the track reports publish it (the range «45–78 % / 0.2–27 %» of an earlier summary mixed tracks and is not shown); and the
 // fill within 5 s of a passive entry at the touch in development (T3 and T5), measured only in R1 and R2.
 
 import type { ReactElement } from "react";

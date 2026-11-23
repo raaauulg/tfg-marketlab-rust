@@ -17,6 +17,7 @@ import { commonDefs } from './blocks/common.mjs';
 import { buildMlfilter, mlfilterDefs } from './blocks/mlfilter.mjs';
 import { buildValidation, validationDefs } from './blocks/validation.mjs';
 import { buildXover, xoverDefs } from './blocks/xover.mjs';
+import { citedPlaces } from './lib/content-check.mjs';
 import { stringify } from './lib/json.mjs';
 import { emitTypeScript, validate } from './lib/schema.mjs';
 import { Sources } from './lib/sources.mjs';
@@ -97,8 +98,7 @@ export function buildAll(repoRoot = DEFAULT_REPO, { textRefs = DEFAULT_TEXT_REFS
   // A change in a document that a text cites must send that text back to review, so those documents are locked too.
   if (existsSync(textRefs)) {
     for (const [key, ref] of Object.entries(JSON.parse(readFileSync(textRefs, 'utf8')))) {
-      for (const file of [ref.file, ...(ref.also ?? [])]) {
-        if (file === null) continue;
+      for (const { file } of citedPlaces(ref)) {
         try {
           sources.read(file);
         } catch (err) {

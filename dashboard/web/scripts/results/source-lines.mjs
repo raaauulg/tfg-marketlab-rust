@@ -14,6 +14,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { DEFAULT_OUT, DEFAULT_REPO, DEFAULT_TEXT_REFS } from './extract.mjs';
+import { citedPlaces } from './lib/content-check.mjs';
 import { cleanCell, MarkdownDoc } from './lib/markdown.mjs';
 import { isCitable } from './lib/sources.mjs';
 
@@ -73,7 +74,7 @@ export function buildSourceLines({ repo = DEFAULT_REPO, out = DEFAULT_OUT, textR
   const refs = [];
   for (const name of BLOCK_FILES) collectRefs(JSON.parse(readFileSync(path.join(out, name), 'utf8')), refs);
   for (const ref of Object.values(JSON.parse(readFileSync(textRefs, 'utf8')))) {
-    if (ref.file) refs.push({ file: ref.file, kind: 'markdown-text', heading: ref.heading ?? null, table: null, jsonPath: null });
+    for (const place of citedPlaces(ref)) refs.push({ file: place.file, kind: 'markdown-text', heading: place.heading, table: null, jsonPath: null });
   }
   const texts = new Map();
   const lines = {};

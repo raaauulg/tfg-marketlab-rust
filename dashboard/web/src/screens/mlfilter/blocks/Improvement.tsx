@@ -48,7 +48,7 @@ export function ImprovementBlock({ m, choice }: { m: MlfilterBlock; choice: Filt
               <td colSpan={3}>
                 <span className="ml-res-strong">{g.base}</span>{" "}
                 {g.unfiltered && (
-                  <Fig className="ml-res-muted">{t("res.f.delta.base", { v: fmt.fixed(Math.round(g.unfiltered.value), 0), unit: bp })}</Fig>
+                  <Fig className="ml-res-muted">{t("res.f.delta.base", { v: signed(fmt, Math.round(g.unfiltered.value), 0), unit: bp })}</Fig>
                 )}
               </td>
             </tr>,

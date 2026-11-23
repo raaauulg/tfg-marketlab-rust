@@ -596,6 +596,21 @@
         "six-hour-window"
       ]
     },
+    "res-validation-segment-detail": {
+      "title": "Segments: pass-through, depth and |mid − V|",
+      "what": "By segment (design, validation used and out of sample): the perpetual-to-spot pass-through beta at 1, 10 and 60 s in the simulation and in the real market, how many times thinner the simulated book is at 1, 5 and 10 bp from the mid, the simulated |mid − V| (median and maximum per window) and how many windows stay at 1.2 bp or less.",
+      "how": "If the out-of-sample figures look like the design ones, the weakness is stable and does not get worse over time: beta at 1 s stays around 0.44 against about 0.7 real in all three segments. The notes on the right summarise tracking (T, the median over windows of |sim − real|) and stability within 6 h.",
+      "units": "beta dimensionless; depth as a real / simulated ratio; |mid − V| in bp; six-hour windows.",
+      "note": "This is the table of the v1.0 validation on six-hour windows, without confidence intervals. Stability within 6 h depends on the seed, also in sample.",
+      "terms": [
+        "beta",
+        "depth",
+        "mid-v",
+        "reference-value-v",
+        "six-hour-window",
+        "out-of-sample"
+      ]
+    },
     "res-validation-use-for": {
       "title": "What the model is for",
       "what": "The uses the model card supports with its validation.",

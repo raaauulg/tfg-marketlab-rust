@@ -7,6 +7,7 @@ import type { ValidationBlock } from "../../../data/results";
 import { useI18n } from "../../../i18n";
 import { Block, Fig, Prose, useFigureSource } from "../kit/Block";
 import { num, period } from "../kit/format";
+import { typeset } from "../kit/typeset";
 import { useWidth } from "../kit/useSize";
 
 const ROW = 16;
@@ -64,7 +65,7 @@ function Table({ v }: { v: ValidationBlock }): ReactElement {
         <tr>
           <th>{t("res.val.mom.moment")}</th>
           <th className="num">{t("res.val.mom.c99h1")}</th>
-          <th className="num">{t("res.val.mom.thetaHat")}</th>
+          <th className="num">{typeset(t("res.val.mom.thetaHat"))}</th>
         </tr>
       </thead>
       <tbody>
@@ -108,7 +109,7 @@ export function MomentsBlock({ v }: { v: ValidationBlock }): ReactElement {
         </span>
         <span className="ml-res-legend__item">
           <span className="ml-val-ring" />
-          {t("res.val.mom.thetaKey")}
+          <span>{typeset(t("res.val.mom.thetaKey"))}</span>
         </span>
         <span className="ml-res-legend__item">
           <span className="ml-val-key ml-val-key--zband" />

@@ -3,17 +3,20 @@
 import type { ReactElement } from "react";
 import type { ValidationBlock } from "../../../data/results";
 import { useI18n } from "../../../i18n";
-import { Block } from "../kit/Block";
+import { Block, useCiteText } from "../kit/Block";
+import { typeset } from "../kit/typeset";
 import { textSourceLabel, useResults } from "../kit/data";
 import { FailsMark, HoldsMark } from "../kit/icons";
 
 function Items({ items, split }: { items: ValidationBlock["use"]["useFor"]; split?: boolean }): ReactElement {
   const data = useResults();
+  const cite = useCiteText();
+  for (const item of items) cite(item.textKey);
   return (
     <ul className={`ml-val-use${split ? " ml-val-use--split" : ""}`}>
       {items.map((item) => (
         <li key={item.id} title={textSourceLabel(data, item.textKey)} data-text-key={item.textKey}>
-          {data.texts[item.textKey] ?? item.textKey}
+          {typeset(data.texts[item.textKey] ?? item.textKey)}
         </li>
       ))}
     </ul>

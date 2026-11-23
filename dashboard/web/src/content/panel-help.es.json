@@ -596,6 +596,21 @@
         "six-hour-window"
       ]
     },
+    "res-validation-segment-detail": {
+      "title": "Segmentos: transmisión, profundidad y |mid − V|",
+      "what": "Por segmento (diseño, validación usada y fuera de muestra): la beta de transmisión del perp al spot a 1, 10 y 60 s en la simulación y en el mercado real, cuántas veces más fino es el libro simulado a 1, 5 y 10 pb del mid, el |mid − V| simulado (mediana y máximo por ventana) y cuántas ventanas quedan en 1,2 pb o menos.",
+      "how": "Si las cifras de fuera de muestra se parecen a las de diseño, la debilidad es estable y no empeora con el tiempo: la beta a 1 s se queda en torno a 0,44 frente a unos 0,7 reales en los tres segmentos. Las notas de la derecha resumen el seguimiento (T, la mediana entre ventanas de |sim − real|) y la estabilidad dentro de 6 h.",
+      "units": "beta adimensional; profundidad como cociente real / simulado; |mid − V| en pb; ventanas de 6 h.",
+      "note": "Es la tabla de la validación v1.0 en ventanas de 6 h, sin intervalos de confianza. La estabilidad dentro de 6 h depende de la semilla, también en muestra.",
+      "terms": [
+        "beta",
+        "depth",
+        "mid-v",
+        "reference-value-v",
+        "six-hour-window",
+        "out-of-sample"
+      ]
+    },
     "res-validation-use-for": {
       "title": "Para qué sirve el modelo",
       "what": "Los usos que la ficha del modelo respalda con su validación.",

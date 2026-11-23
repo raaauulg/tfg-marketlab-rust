@@ -105,22 +105,79 @@ export function checkDictionaries(es, en, expectedKeys = null) {
 }
 
 /**
- * Figures of the Spanish texts that are not written in the documents each text cites.
+ * The places a text reference cites: its file (in the section of its heading, when it names one) and each further
+ * place of `also`, written as a file (the whole file) or as { file, heading } (one section of a Markdown document).
  *
- * `refs[key]` is { file, heading, also?, derived? }: the cited file, further files that hold some of the figures
- * and figures that are arithmetic on published ones (listed so that they are visible and reviewed).
+ * @param {{file: string|null, heading: string|null, also?: (string|{file: string, heading: string})[]}} ref
+ * @returns {{file: string, heading: string|null}[]}
+ */
+export function citedPlaces(ref) {
+  if (ref.file === null) return [];
+  const also = (ref.also ?? []).map((item) => (typeof item === 'string' ? { file: item, heading: null } : { file: item.file, heading: item.heading }));
+  return [{ file: ref.file, heading: ref.heading }, ...also];
+}
+
+/** Decimals a text writes a figure with (`1,00` → 2, trailing zeros included), in the convention of its language. */
+function decimalsOf(text, value, locale) {
+  const sep = locale === 'es' ? ',' : '.';
+  const [whole] = String(Math.abs(value)).split('.');
+  let best = 0;
+  for (const m of text.matchAll(new RegExp(`(?<![\\d${sep}])${whole}(?:[${sep}](\\d+))?(?!\\d)`, 'gu'))) {
+    const decimals = m[1] ?? '';
+    if (Math.abs(Number(`${whole}.${decimals || '0'}`) - Math.abs(value)) < 1e-12) best = Math.max(best, decimals.length);
+  }
+  return best;
+}
+
+/**
+ * True when a figure of a text is a value of a CSV table written to the precision of the text: the value rounded to
+ * the decimals of the figure, or the value as a percentage (a fraction × 100) rounded the same way. CSV tables keep
+ * full precision, so the texts that cite them round, and the rounding has to be exact.
+ */
+function inCsv(values, figure, decimals) {
+  const target = Math.abs(figure);
+  const factor = 10 ** decimals;
+  const same = (v) => Math.abs(Math.round(Math.abs(v) * factor) / factor - target) < 1e-9;
+  return values.some((v) => same(v) || same(v * 100));
+}
+
+/** Every number of a CSV table, unrounded. */
+function csvValues(text) {
+  const out = [];
+  for (const line of text.split(/\r?\n/).slice(1)) {
+    for (const cell of line.split(',')) {
+      if (/^-?\d+(?:\.\d+)?(?:e-?\d+)?$/i.test(cell.trim())) out.push(Number(cell));
+    }
+  }
+  return out;
+}
+
+/**
+ * Figures of the Spanish texts that are not written where each text says they are.
+ *
+ * `refs[key]` is { file, heading, also?, derived? }: the cited file and the section of it that holds the figures
+ * (`heading`; null for the whole file), further places that hold some of them (`also`: a whole file, or
+ * { file, heading } for a section) and figures that are arithmetic on published ones (`derived`, listed so that they
+ * are visible and reviewed). A figure must be written in one of the cited places, or be a value of a cited CSV table
+ * rounded to the precision the text gives it.
  *
  * @param {Record<string, string>} es
- * @param {Record<string, {file: string, heading: string|null, also?: string[], derived?: number[]}>} refs
+ * @param {Record<string, {file: string|null, heading: string|null, also?: (string|{file: string, heading: string})[], derived?: number[]}>} refs
  * @param {(file: string) => string} readSource  Returns the text of a repository file.
+ * @param {(text: string, file: string, heading: string) => string} [sectionOf]  The text of a section of a document.
  * @returns {string[]}
  */
-export function checkFiguresAgainstSources(es, refs, readSource) {
+export function checkFiguresAgainstSources(es, refs, readSource, sectionOf = (text) => text) {
   const problems = [];
   const cache = new Map();
-  const numbersOf = (file) => {
-    if (!cache.has(file)) cache.set(file, sourceNumbers(readSource(file), localeOfSource(file)));
-    return cache.get(file);
+  const numbersOf = ({ file, heading }) => {
+    const key = `${file}#${heading ?? ''}`;
+    if (!cache.has(key)) {
+      const text = readSource(file);
+      const part = heading !== null && file.endsWith('.md') ? sectionOf(text, file, heading) : text;
+      cache.set(key, { written: sourceNumbers(part, localeOfSource(file)), csv: file.endsWith('.csv') ? csvValues(text) : null });
+    }
+    return cache.get(key);
   };
   for (const [key, text] of Object.entries(es)) {
     const ref = refs[key];
@@ -128,12 +185,18 @@ export function checkFiguresAgainstSources(es, refs, readSource) {
       problems.push(`${key}: no source reference`);
       continue;
     }
-    const files = ref.file === null ? [] : [ref.file, ...(ref.also ?? [])]; // null: interface label, no figures of its own
+    const places = citedPlaces(ref); // none: an interface label, no figures of its own
     const derived = new Set((ref.derived ?? []).map((n) => String(Math.abs(n))));
-    const missing = [...new Set(numbersIn(text, 'es').map((n) => String(Math.abs(n))))].filter(
-      (n) => !derived.has(n) && !files.some((file) => numbersOf(file).has(n)),
-    );
-    if (missing.length > 0) problems.push(`${key}: figures not found in ${files.join(', ') || 'any source (the reference names none)'}: ${missing.join(', ')}`);
+    const figures = [...new Set(numbersIn(text, 'es').map((n) => Math.abs(n)))];
+    const missing = figures.filter((n) => {
+      if (derived.has(String(n))) return false;
+      return !places.some((place) => {
+        const { written, csv } = numbersOf(place);
+        return written.has(String(n)) || (csv !== null && inCsv(csv, n, decimalsOf(text, n, 'es')));
+      });
+    });
+    const where = places.map((p) => (p.heading ? `${p.file} §${p.heading}` : p.file)).join(', ');
+    if (missing.length > 0) problems.push(`${key}: figures not found in ${where || 'any source (the reference names none)'}: ${missing.join(', ')}`);
   }
   for (const key of Object.keys(refs)) if (!(key in es)) problems.push(`${key}: source reference without text`);
   return problems;

@@ -2,17 +2,19 @@
 // End-to-end check of the results screens (Validación, Cruce R1/R2/R3, Filtrado) and the screenshots of their states.
 //
 //   node e2e/results/results.mjs --base http://127.0.0.1:8560/ [--shots <dir>] [--langs es,en]
+//                                (the captures go by default to the shots/h5-resultados folder of the workspace)
 //                                [--sizes 1440x900,1920x1080] [--full 1440] [--screens validacion,cruce,filtrado]
 //
 // For every screen, language and size it opens the screen, checks that the painted text carries the sentinels of
 // the published results (ρ(R2, R3) = 0.941, 18 of 21 criteria, the passive fill by entry and environment…), takes
 // the screenshots of its states (the screen as it opens, a fee table changed, a strategy highlighted on hover,
-// the post hoc reading of the claims) and audits each one for text that does not fit (overflow.mjs). With --full
+// the post hoc reading of the claims, the segments scrolled into view) and audits each one for text that does not fit (overflow.mjs). With --full
 // it also captures each screen whole, at that width, with the viewport as tall as its content.
 // The page must be served from a build (`vite build` then `vite preview`).
 import { mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { launchBrowser, parseArgs } from "../browser.mjs";
+import { DASH_HOME } from "../live/lib.mjs";
 import { ALLOW, auditOverflow, formatOverflow } from "../overflow.mjs";
 
 const args = parseArgs(process.argv.slice(2));
@@ -28,8 +30,8 @@ function check(ok, what) {
 /** Sentinels of the painted text, per screen and language: figures as each language writes them. */
 const SENTINELS = {
   validacion: {
-    es: ["18 / 21", "18 de 21 criterios · 8 ventanas de diseño", "A1 y A4 fallan · 83 ventanas", "0,443 [0,428; 0,455]", "techo de la banda, citado en la ficha: 5,146"],
-    en: ["18 / 21", "18 of 21 criteria · 8 design windows", "A1 and A4 fail · 83 windows", "0.443 [0.428; 0.455]", "band ceiling, cited in the card: 5.146"],
+    es: ["18 / 21", "18 de 21 criterios · 8 ventanas de diseño", "A1 y A4 fallan · 83 ventanas", "0,443 [0,428; 0,455]", "techo de la banda, citado en la ficha: 5,146", "0,447 / 0,728", "79 de 83"],
+    en: ["18 / 21", "18 of 21 criteria · 8 design windows", "A1 and A4 fail · 83 windows", "0.443 [0.428; 0.455]", "band ceiling, cited in the card: 5.146", "0.447 / 0.728", "79 of 83"],
   },
   cruce: {
     es: ["ρ(R2, R3) = 0,941 [0,931; 0,963]", "regret de 29 pb sobre un rango de 8670 pb", "4,6 · 3,4 · 2,2"],
@@ -46,6 +48,11 @@ const STATES = {
   validacion: [
     { name: "inicio", act: async () => {} },
     { name: "afirmaciones-v2", act: async (page) => page.click('[data-testid="val-claims-view"] button:nth-child(2)') },
+    {
+      name: "segmentos",
+      act: async (page) =>
+        page.evaluate(() => document.querySelector('[data-testid="res-validation-segment-detail"]')?.scrollIntoView({ block: "start" })),
+    },
   ],
   cruce: [
     { name: "inicio", act: async () => {} },
@@ -104,7 +111,7 @@ async function shots(dir, langs, sizes, fullWidth) {
               const text = await page.locator(`[data-testid="screen-${screen}"]`).innerText();
               const flat = text.replace(/\s+/g, " ");
               for (const sentinel of SENTINELS[screen][lang]) check(flat.includes(sentinel), `${screen} ${lang} ${width}×${height}: painted «${sentinel}»`);
-              check(!/45–78|0[,.]2–27/.test(flat), `${screen} ${lang}: no passive-fill range of the plan`);
+              check(!/45–78|0[,.]2–27/.test(flat), `${screen} ${lang}: no passive-fill range of an earlier summary`);
             }
             await state.act(page);
             await page.waitForTimeout(300);
@@ -139,7 +146,7 @@ async function shots(dir, langs, sizes, fullWidth) {
   }
 }
 
-const dir = resolve(String(typeof args.shots === "string" ? args.shots : "shots/h5-resultados"));
+const dir = resolve(String(typeof args.shots === "string" ? args.shots : join(DASH_HOME, "shots", "h5-resultados")));
 const langs = String(args.langs ?? "es,en").split(",");
 const sizes = String(args.sizes ?? "1440x900,1920x1080")
   .split(",")

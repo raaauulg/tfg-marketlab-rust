@@ -797,11 +797,23 @@
   },
   "validation.moments.definition": {
     "file": "docs/CALIBRATION.md",
-    "heading": "4. Moments, transformations and weighting"
+    "heading": "4. Moments, transformations and weighting",
+    "also": [
+      {
+        "file": "docs/CALIBRATION.md",
+        "heading": "2. Data and partition"
+      }
+    ]
   },
   "validation.moments.reading": {
     "file": "docs/CALIBRATION.md",
-    "heading": "8. Validation"
+    "heading": "4. Moments, transformations and weighting",
+    "also": [
+      {
+        "file": "docs/CALIBRATION.md",
+        "heading": "8. Validation"
+      }
+    ]
   },
   "validation.passThrough.modelSeries": {
     "file": "docs/MODEL-CARD.md",
@@ -892,7 +904,13 @@
   },
   "validation.status.oneSentence": {
     "file": "docs/MODEL-CARD.md",
-    "heading": "In one sentence"
+    "heading": "In one sentence",
+    "also": [
+      {
+        "file": "docs/MODEL-CARD.md",
+        "heading": "3.5 Strategy control (3 simple strategies, 4 windows)"
+      }
+    ]
   },
   "validation.strategyControl.caveat": {
     "file": "docs/MODEL-CARD.md",
@@ -1529,7 +1547,13 @@
   },
   "xover.strategy.M3a_1btc.description": {
     "file": "docs/fase2/PREREG.md",
-    "heading": "3.4 Réplicas, anclas, ejecución y exploratorias"
+    "heading": "3.4 Réplicas, anclas, ejecución y exploratorias",
+    "also": [
+      {
+        "file": "docs/fase2/PREREG.md",
+        "heading": "3. Estrategias"
+      }
+    ]
   },
   "xover.strategy.M3a_1btc.name": {
     "file": "docs/fase2/PREREG.md",
@@ -1601,7 +1625,10 @@
   },
   "xover.strategy.T2.description": {
     "file": "docs/fase2/PREREG.md",
-    "heading": "3.2 Tomadoras (spot, órdenes de mercado, una posición)"
+    "heading": "3.2 Tomadoras (spot, órdenes de mercado, una posición)",
+    "derived": [
+      80
+    ]
   },
   "xover.strategy.T2.name": {
     "file": "docs/fase2/PREREG.md",
@@ -1625,7 +1652,13 @@
   },
   "xover.strategy.T4_1btc.description": {
     "file": "docs/fase2/PREREG.md",
-    "heading": "3.4 Réplicas, anclas, ejecución y exploratorias"
+    "heading": "3.4 Réplicas, anclas, ejecución y exploratorias",
+    "also": [
+      {
+        "file": "docs/fase2/PREREG.md",
+        "heading": "3. Estrategias"
+      }
+    ]
   },
   "xover.strategy.T4_1btc.name": {
     "file": "docs/fase2/PREREG.md",
@@ -1691,8 +1724,11 @@
     "heading": "7. Otros resultados exploratorios"
   },
   "mlfilter.acceptance.passiveFill": {
-    "file": "docs/fase2/mlfilter/README.md",
-    "heading": "Resultados (VIP9, R3, pb por ventana de 6 h)"
+    "file": "docs/fase2/mlfilter/track2-rl/tablas/tab_accept.csv",
+    "heading": null,
+    "also": [
+      "docs/fase2/mlfilter/track3-discovery/tablas/tab_accept.csv"
+    ]
   },
   "mlfilter.acceptance.reading": {
     "file": "docs/fase2/mlfilter/track1-deep/RESULTS.md",
@@ -1712,7 +1748,11 @@
   },
   "mlfilter.conclusion.3": {
     "file": "docs/fase2/mlfilter/README.md",
-    "heading": "Resultados (VIP9, R3, pb por ventana de 6 h)"
+    "heading": "Resultados (VIP9, R3, pb por ventana de 6 h)",
+    "also": [
+      "docs/fase2/mlfilter/track2-rl/tablas/tab_accept.csv",
+      "docs/fase2/mlfilter/track3-discovery/tablas/tab_accept.csv"
+    ]
   },
   "mlfilter.conclusion.4": {
     "file": "docs/fase2/mlfilter/README.md",
@@ -1731,19 +1771,35 @@
   },
   "mlfilter.costs.reading": {
     "file": "docs/fase2/mlfilter/arnes/HARNESS.md",
-    "heading": "1. Conjunto de desarrollo"
+    "heading": "1. Conjunto de desarrollo",
+    "also": [
+      {
+        "file": "docs/fase2/mlfilter/arnes/HARNESS.md",
+        "heading": "Arnés común de mlfilter"
+      }
+    ]
   },
   "mlfilter.delta.reading": {
     "file": "docs/fase2/mlfilter/track3-discovery/RESULTS.md",
     "heading": "3.3 Diferencias frente a la base sin filtrar y frente a track0 (VIP9, emparejadas)",
     "also": [
       "docs/fase2/mlfilter/track1-deep/RESULTS.md",
-      "docs/fase2/mlfilter/track2-rl/RESULTS.md"
+      "docs/fase2/mlfilter/track2-rl/RESULTS.md",
+      {
+        "file": "docs/fase2/mlfilter/track3-discovery/RESULTS.md",
+        "heading": "3.1 Veredictos de las hipótesis (PREREG §6)"
+      }
     ]
   },
   "mlfilter.dislocation.mechanism": {
     "file": "docs/fase2/mlfilter/track1-deep/RESULTS.md",
-    "heading": "3. Tasa de aceptación, horizontes elegidos y latencia"
+    "heading": "3. Tasa de aceptación, horizontes elegidos y latencia",
+    "also": [
+      {
+        "file": "docs/fase2/mlfilter/track1-deep/RESULTS.md",
+        "heading": "7. Conclusiones"
+      }
+    ]
   },
   "mlfilter.dislocation.reading": {
     "file": "docs/fase2/mlfilter/track1-deep/RESULTS.md",
@@ -2066,7 +2122,13 @@
   },
   "mlfilter.hypothesis.track3.H3": {
     "file": "docs/fase2/mlfilter/track3-discovery/RESULTS.md",
-    "heading": "3.1 Veredictos de las hipótesis (PREREG §6)"
+    "heading": "3.1 Veredictos de las hipótesis (PREREG §6)",
+    "also": [
+      {
+        "file": "docs/fase2/mlfilter/track3-discovery/RESULTS.md",
+        "heading": "3.2 PnL neta por entorno y comisión (media por ventana, IC 95 % por días)"
+      }
+    ]
   },
   "mlfilter.hypothesis.track3.H4": {
     "file": "docs/fase2/mlfilter/track3-discovery/RESULTS.md",
@@ -2145,11 +2207,23 @@
   },
   "mlfilter.pnl.opportunityCost": {
     "file": "docs/fase2/mlfilter/track0-metalabel/RESULTS.md",
-    "heading": "6. Lectura"
+    "heading": "6. Lectura",
+    "also": [
+      {
+        "file": "docs/fase2/mlfilter/track1-deep/RESULTS.md",
+        "heading": "2. PnL neta media por ventana (pb del nocional del clip base)"
+      }
+    ]
   },
   "mlfilter.pnl.reading": {
     "file": "docs/fase2/mlfilter/track0-metalabel/RESULTS.md",
-    "heading": "6. Lectura"
+    "heading": "6. Lectura",
+    "also": [
+      {
+        "file": "docs/fase2/mlfilter/track0-metalabel/RESULTS.md",
+        "heading": "3. PnL neta media por ventana con VIP9 (bp)"
+      }
+    ]
   },
   "mlfilter.program.reading": {
     "file": "docs/fase2/mlfilter/track3-discovery/RESULTS.md",
@@ -2255,7 +2329,13 @@
   },
   "mlfilter.track.track0.result": {
     "file": "docs/fase2/mlfilter/track0-metalabel/RESULTS.md",
-    "heading": "4. Hipótesis (PREREG §4)"
+    "heading": "4. Hipótesis (PREREG §4)",
+    "also": [
+      {
+        "file": "docs/fase2/mlfilter/track0-metalabel/RESULTS.md",
+        "heading": "1. Qué se evaluó"
+      }
+    ]
   },
   "mlfilter.track.track1.mechanism": {
     "file": "docs/fase2/mlfilter/track1-deep/RESULTS.md",

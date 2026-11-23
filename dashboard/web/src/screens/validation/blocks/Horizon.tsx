@@ -1,5 +1,6 @@
-// Horizon (long runs L1–L3 of C99H1: decoupled six-hour blocks) and segments (x_dev, criteria within band per window,
-// simulated and real, by period).
+// Horizon (long runs L1–L3 of C99H1: decoupled six-hour blocks) and segments: x_dev (criteria within band per window,
+// simulated and real, by period), and pass-through, depth and |mid − V| by segment with the tracking and the stability
+// of the six-hour windows.
 
 import type { ReactElement } from "react";
 import type { ValidationBlock } from "../../../data/results";
@@ -94,7 +95,7 @@ export function SegmentsBlock({ v }: { v: ValidationBlock }): ReactElement {
   const { t, fmt, lang } = useI18n();
   const s = v.segments;
   return (
-    <Block id="validation-segments" title={t("res.val.seg.title")} subtitle={t("res.val.seg.subtitle")} sources={s.source}>
+    <Block id="validation-segments" title={t("res.val.seg.title")} subtitle={t("res.val.seg.subtitle")} sources={xDevSources(s.source)}>
       <table className="ml-res-table ml-val-segments" data-testid="val-segments">
         <colgroup>
           <col />
@@ -139,6 +140,85 @@ export function SegmentsBlock({ v }: { v: ValidationBlock }): ReactElement {
         <Fig>{t("res.val.seg.note", { n: fmt.integer(s.measurableCriteria) })}</Fig>
       </p>
       <Prose textKey={s.readingKey} className="ml-res-note" />
+    </Block>
+  );
+}
+
+type SegmentSources = ValidationBlock["segments"]["source"];
+
+/** The x_dev table and the text of the section (the other table of the section goes to the detail block). */
+const xDevSources = (sources: SegmentSources): SegmentSources => sources.filter((ref) => ref.table === null || ref.table.includes("x_dev"));
+const detailSources = (sources: SegmentSources): SegmentSources => sources.filter((ref) => ref.table === null || ref.table.includes("beta"));
+
+const HORIZONS = [
+  ["beta1s", 1],
+  ["beta10s", 10],
+  ["beta60s", 60],
+] as const;
+
+/** Pass-through, depth and |mid − V| by segment (design, validation used, out of sample), with tracking and stability. */
+export function SegmentDetailBlock({ v }: { v: ValidationBlock }): ReactElement {
+  const { t, fmt } = useI18n();
+  const text = useText();
+  const s = v.segments;
+  const bp = unitSuffix(text, "bp");
+  const pair = (sim: number, real: number) => `${num(fmt, sim, 3)} / ${num(fmt, real, 3)}`;
+  return (
+    <Block
+      id="validation-segment-detail"
+      title={t("res.val.segd.title")}
+      subtitle={t("res.val.segd.subtitle")}
+      sources={detailSources(s.source)}
+      span="1 / 13"
+    >
+      <div className="ml-val-segd">
+        <table className="ml-res-table ml-val-segd__table" data-testid="val-segment-detail">
+          <thead>
+            <tr>
+              <th>{t("res.val.seg.segment")}</th>
+              {HORIZONS.map(([id, seconds]) => (
+                <th key={id} className="num">
+                  {t("res.val.segd.beta", { horizon: fmt.integer(seconds) })}
+                </th>
+              ))}
+              <th className="num">{t("res.val.segd.depth")}</th>
+              <th className="num">{t("res.val.segd.midV")}</th>
+              <th className="num">{t("res.val.segd.within", { threshold: num(fmt, s.thresholdBp, 1) })}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {s.detail.map((r) => {
+              const oos = r.segment === "oos";
+              return (
+                <tr key={r.segment} className={oos ? "ml-val-segd__oos" : undefined} data-segment={r.segment}>
+                  <td className="ml-res-strong">{t(`res.val.seg.${r.segment}` as "res.val.seg.design")}</td>
+                  {HORIZONS.map(([id]) => (
+                    <td key={id} className="num">
+                      <Fig>{pair(r[id].sim, r[id].real)}</Fig>
+                    </td>
+                  ))}
+                  <td className="num">
+                    <Fig>{`${num(fmt, r.depthRealOverSim.at1bp, 2)} / ${num(fmt, r.depthRealOverSim.at5bp, 1)} / ${num(fmt, r.depthRealOverSim.at10bp, 1)}`}</Fig>
+                  </td>
+                  <td className="num">
+                    <Fig>{`${num(fmt, r.midVSimBp.median, 2)} / ${num(fmt, r.midVSimBp.max, 2)}${bp}`}</Fig>
+                  </td>
+                  <td className="num">
+                    <Fig>{t("res.count", { count: fmt.integer(r.windowsWithinThreshold.count), total: fmt.integer(r.windowsWithinThreshold.total) })}</Fig>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        <div className="ml-val-segd__texts">
+          <Prose textKey={s.trackingKey} className="ml-res-note" />
+          <Prose textKey={s.stabilityKey} className="ml-res-note ml-res-note--muted" />
+        </div>
+      </div>
+      <p className="ml-res-note ml-res-note--muted">
+        <Fig>{t("res.val.segd.note")}</Fig>
+      </p>
     </Block>
   );
 }

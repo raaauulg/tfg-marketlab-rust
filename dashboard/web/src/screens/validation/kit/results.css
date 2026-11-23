@@ -464,6 +464,13 @@
   color: var(--ink-3);
   font-size: var(--text-xs);
 }
+/*
+ * On a shaded cell the interval takes the second ink: --ink-3 drops to 3.1:1 on the darkest shade (--ink-1 at 22 %
+ * over --surface-1), --ink-2 keeps 5.0:1 there (and 5.6:1 over --surface-0), above the 4.5:1 that small text needs.
+ */
+.ml-res-shade .ml-res-ci {
+  color: var(--ink-2);
+}
 .ml-res-rowtag {
   display: inline-flex;
   gap: var(--space-3);
@@ -544,4 +551,20 @@
   width: var(--space-5);
   height: 2px;
   background: var(--c);
+}
+
+/* A letter with a circumflex drawn above it (see typeset.tsx). */
+.ml-res-hat {
+  position: relative;
+  display: inline-block;
+  line-height: 1;
+}
+.ml-res-hat::after {
+  position: absolute;
+  top: -0.42em;
+  right: 0;
+  left: 0;
+  line-height: 1;
+  text-align: center;
+  content: "\02C6";
 }

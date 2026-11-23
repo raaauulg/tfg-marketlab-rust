@@ -1,4 +1,4 @@
-// The Validación screen (plan §4.4): the state of the model, the stylised-fact criteria (18 of 21) with the cards of
+// The Validación screen: the state of the model, the stylised-fact criteria (18 of 21) with the cards of
 // those that fail, real against model, the perp-to-spot pass-through, the out-of-sample claims A1–A8, the
 // standardised error of the 17 moments, the long runs, the segments and what the model is for. Only what the
 // repository publishes: the table of the 21 criteria with their bands is not published, and is not shown.
@@ -12,7 +12,7 @@ import { Prose } from "./kit/Block";
 import { VerdictMark, type Verdict } from "./kit/icons";
 import { ClaimsBlock } from "./blocks/Claims";
 import { CriteriaBlock } from "./blocks/Criteria";
-import { HorizonBlock, SegmentsBlock } from "./blocks/Horizon";
+import { HorizonBlock, SegmentDetailBlock, SegmentsBlock } from "./blocks/Horizon";
 import { MomentsBlock } from "./blocks/Moments";
 import { PassThroughBlock } from "./blocks/PassThrough";
 import { RealVsModelBlock } from "./blocks/RealVsModel";
@@ -93,6 +93,7 @@ export function ValidationPage({ data }: { data: ResultsData }): ReactElement {
           <HorizonBlock v={v} />
           <SegmentsBlock v={v} />
         </div>
+        <SegmentDetailBlock v={v} />
         <UseBlocks v={v} />
       </BlockGrid>
     </>

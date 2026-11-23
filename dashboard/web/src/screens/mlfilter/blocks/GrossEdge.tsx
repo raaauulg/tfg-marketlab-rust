@@ -29,7 +29,6 @@ export function GrossEdgeBlock({ m, x, choice }: { m: MlfilterBlock; x: XoverBlo
   const span = (a: number, b: number) => ({ left: pos(Math.min(a, b)), width: `calc(${pos(Math.max(a, b))} - ${pos(Math.min(a, b))})` });
   const ticks: number[] = [];
   for (let v = lo; v <= hi; v += 1) ticks.push(v);
-  const feeName = t(`res.x.fee.${choice.fee}` as "res.x.fee.vip9");
   const uniqueCosts = [...new Set(costs)];
   return (
     <Block
@@ -56,7 +55,7 @@ export function GrossEdgeBlock({ m, x, choice }: { m: MlfilterBlock; x: XoverBlo
         </div>
         <div className="ml-f-edge__plot">
           <span className="ml-f-edge__head ml-f-edge__costs">
-            {rt && <span className="ml-f-edge__costs-title">{t("res.f.edge.costs", { fee: feeName })}</span>}
+            {rt && <span className="ml-f-edge__costs-title">{t("res.f.edge.costs", { fee: t(`res.x.feeIn.${choice.fee}` as "res.x.feeIn.vip9") })}</span>}
           </span>
           {uniqueCosts.map((c) => (
             <span key={c} className="ml-f-edge__cost" style={{ left: pos(c) }}>

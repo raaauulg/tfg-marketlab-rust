@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { paintedText, placeholderProblems, renderScreen, resultsIn } from "../validation/kit/staticRender";
 import { placesText } from "./blocks/Rankings";
 import { CrossoverStatic } from "./CrossoverScreen";
-import { concordanceOf, concordancePairs, decompositionRows, executionCell, hypothesis, inactive, pnlCsv, pnlOf, rankingRow, rankOf } from "./model";
+import { pnlOf as filterPnlOf } from "../mlfilter/model";
+import { concordanceOf, concordancePairs, decompositionRows, executionCell, hypothesis, inactive, pnlCsv, pnlOf, rankingRow, rankOf, withPreciseBases } from "./model";
 
 describe("Cruce: sentinels in the published data", () => {
   it("ρ(R2, R3) = 0,941 with VIP9 and the four verdicts", async () => {
@@ -64,6 +65,8 @@ describe("Cruce: sentinels in the painted text", () => {
     expect(text).toContain("17.º · 9.º");
     expect(text).toContain("Exploratorio · describe solo el modelo");
     expect(text).not.toContain("Siempre con");
+    // The foot of the turnover block cites where −0,968 is written.
+    expect(html).toMatch(/data-testid="res-crossover-turnover"[\s\S]*?docs\/fase2\/results\/FIGURAS\.md[\s\S]*?<\/footer>/);
     expect(placeholderProblems(html)).toEqual([]);
   });
 
@@ -73,6 +76,7 @@ describe("Cruce: sentinels in the painted text", () => {
     const text = paintedText(html);
     expect(text).toContain("ida y vuelta en spot 0 · 0 · 0 pb");
     expect(text).toContain("Siempre con VIP9 · principal");
+    expect(html).toContain('data-testid="xover-rank-fixed"');
     // The verdicts do not change with the fee: they are those of VIP9.
     expect(text).toContain("ρ(R2, R3) = 0,941 [0,931; 0,963]");
     expect(html).toContain('data-strategy="A0"');
@@ -88,5 +92,29 @@ describe("Cruce: sentinels in the painted text", () => {
     expect(text).toContain("−34,683");
     expect(text).toContain("17th · 9th");
     expect(placeholderProblems(html)).toEqual([]);
+  });
+});
+
+describe("Cruce and Filtrado: the unfiltered bases agree", () => {
+  it("T3, T4 and T5 show the same mean and interval in both screens, from the unrounded figures", async () => {
+    const data = await resultsIn("es");
+    const x = withPreciseBases(data.xover, data.mlfilter);
+    let compared = 0;
+    for (const fee of ["retail", "vip9", "lp_rebate", "zero"] as const) {
+      for (const env of ["R1", "R2", "R3sh2", "R3"] as const) {
+        for (const base of ["T3", "T4", "T5"]) {
+          const cross = pnlOf(x, fee, env, base)!;
+          const filter = filterPnlOf(data.mlfilter, base, env, fee)!;
+          expect(cross, `${base} ${env} ${fee}`).toEqual(filter);
+          compared += 1;
+        }
+      }
+    }
+    expect(compared).toBe(48);
+    // The case the rounded table got wrong: −20 852,49 is −20 852, not −20 853.
+    const t5 = pnlOf(x, "vip9", "R1", "T5")!;
+    expect(Math.round(t5.ci95![1])).toBe(-20852);
+    const html = renderScreen(CrossoverStatic, { data });
+    expect(paintedText(html)).toContain("[−24 837; −20 852]");
   });
 });
