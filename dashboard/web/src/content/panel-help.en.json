@@ -186,9 +186,9 @@
     },
     "study-resilience": {
       "title": "Resilience",
-      "what": "How the book rebuilds after a large trade: how long the queue at the touch takes to refill, how long depth within 1 and 5 bp takes, and whether the mid reverts. It condenses this into a score and replenishment times.",
-      "how": "A score close to 1 means liquidity comes straight back; close to 0, that the trade left a hole that is slow to close. The times tell you how long each quantity took to regain its previous level.",
-      "units": "Dimensionless score between 0 and 1; replenishment times in ms and s.",
+      "what": "How the book rebuilds after a large trade. A large trade: the trades of one quantum with the same aggressor side and the same millisecond (a sweep prints one row per level) whose notional adds up to at least 100,000 USDT (25,000 with the other preset); one event is followed at a time. From the quantum of the trade and for 10 s the consumed side is observed: the queue at the best price, depth within 1 and 5 bp on that side, and the mid.",
+      "how": "Each quantity has a previous level, its mean over the second of valid book before the trade; its replenishment time is how long it takes to get back to 80 % of that level (0 if it never fell below, 10 s if it did not return within the horizon). The mid reversion is 1 minus what is left of the impact at the end of the horizon, relative to the impact in the quantum of the trade, bounded between 0 and 1. The score of an event is the mean of the three (1 − time / horizon) and the reversion: 1 if everything came back at once, 0 if nothing did. The tile shows the mean of the last 10 events and counts as warming up until there are 3.",
+      "units": "Score and reversion dimensionless, between 0 and 1; replenishment times in s, in multiples of the 100 ms quantum.",
       "note": "The spread is 1 tick 99.9 % of the time, so its recovery is uninformative and the measure relies on the queue at the touch and on depth. The thresholds of this study are heuristic (there is no published figure) and on real tapes times are quantised to 100 ms steps; besides, the model is not validated for stress: its depth does not react to volatility.",
       "terms": [
         "resilience",
@@ -231,7 +231,7 @@
       "what": "Order-flow imbalance at the touch (Cont–Kukanov–Stoikov): it adds up the price and quantity changes of the best bid and the best ask, accumulated over 1 or 5 s and normalised by its recent standard deviation.",
       "how": "A positive value means buying pressure (the bid improves or gains size, or the ask loses it); a negative one, selling pressure. Being normalised, it reads as a z-score: absolute values above 4 are uncommon.",
       "units": "z-score (standard deviations), dimensionless; accumulation window in seconds.",
-      "note": "The normalisation uses a long-memory deviation (half-life of 1800 s), so early in a session the value is still settling. On real tapes the touch is observed every 100 ms: changes within a step are seen only through their net effect.",
+      "note": "Presets: live (1 s and a half-life of 300 s, defined after 5 min) and the study ones (1 or 5 s with a half-life of 1800 s; |z| > 4 over 1 s is the threshold of strategy T3), which take half an hour to settle. As in the study, the value of each quantum uses the touch up to the previous quantum. On real tapes the touch is observed every 100 ms: changes within a step are seen only through their net effect.",
       "terms": [
         "ofi",
         "touch",
@@ -242,10 +242,10 @@
     },
     "study-volatility": {
       "title": "60 s volatility",
-      "what": "How much the mid is moving, measured over 60 s intervals.",
+      "what": "How much the mid is moving, from log returns of the mid in bp, in three measures: realised over the window (60 s by default), the square root of 60 times the mean of the squared 1 s returns of the window, that is, the typical size of a 60 s move; the session one, the standard deviation of the non-overlapping 60 s returns since the start (the validation criterion vol_60s_bps); and the EWMA of the squared 1 s return with a half-life of 300 s (the vol feature of the cross-environment study).",
       "how": "It rises in busy stretches and falls in quiet ones; because the model inherits the moves of the real perpetual, its busy stretches coincide with the perp's. It puts the other studies in context: with higher volatility the market makers suffer more post-only rejections.",
-      "units": "bp.",
-      "note": "The volatility of the simulated spot is largely inherited from the replayed real perpetual, so matching it says little about how realistic the book is.",
+      "units": "bp for the realised and session measures; bp/√s for the EWMA.",
+      "note": "The volatility of the simulated spot is largely inherited from the replayed real perpetual, so matching it says little about how realistic the book is. The session measure needs 5 returns (about 6 min) and the EWMA one half-life before they count as defined.",
       "terms": [
         "volatility-60s",
         "mid",
@@ -273,7 +273,7 @@
       "what": "The distance between the simulated spot mid and the reference value V (the perpetual shifted to the spot's level by the basis): the model's tracking error.",
       "how": "It jumps when the perpetual moves and closes as the market makers and the agents that read V bring the spot back into line. What matters is its average level: if it stays high for minutes, the spot is decoupling.",
       "units": "bp.",
-      "note": "It exists only in simulation, because V is a quantity of the model. The default threshold of 1.2 bp comes from criterion A8, which applies to the mean over a six-hour window (out of sample it holds in 79 of 83 windows); the instantaneous value is noisier and can exceed it briefly after a perp jump.",
+      "note": "It exists only in simulation, because V is a quantity of the model. The default threshold of 1.2 bp comes from criterion A8, which applies to the mean over a six-hour window (out of sample it holds in 79 of 83 windows); the session mean is the comparable figure, and the instantaneous value is noisier and can exceed it briefly after a perp jump. The protocol does not carry the basis of the perpetual yet: until it declares it, the basis is estimated as the session mean of perp − mid and the panel says so, so a constant offset between spot and V cannot be seen.",
       "terms": [
         "mid-v",
         "reference-value-v",

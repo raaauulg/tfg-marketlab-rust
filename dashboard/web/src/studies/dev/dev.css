@@ -1,0 +1,29 @@
+/* Test page of the studies: the strip on top, two study charts and the alerts panel below. */
+.ml-studies-dev {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: auto 3fr 2fr;
+  gap: var(--space-3);
+  height: 100vh;
+  padding: var(--space-3);
+  box-sizing: border-box;
+  background: var(--plane);
+}
+.ml-studies-dev__cell {
+  min-width: 0;
+  min-height: 0;
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.ml-studies-dev__strip {
+  grid-column: 1 / 3;
+  height: calc(14 * var(--space-5));
+}
+.ml-studies-dev__alerts {
+  grid-column: 1 / 3;
+}
+.ml-studies-dev__waiting {
+  color: var(--ink-3);
+  padding: var(--space-6);
+}

@@ -186,9 +186,9 @@
     },
     "study-resilience": {
       "title": "Resiliencia",
-      "what": "Cómo se recompone el libro después de una operación grande: cuánto tarda en reponerse la cola del toque, cuánto la profundidad a 1 y 5 pb, y si el mid revierte. Lo resume en una puntuación y en los tiempos de reposición.",
-      "how": "Una puntuación cercana a 1 significa que la liquidez vuelve enseguida; cercana a 0, que la operación dejó un hueco que tarda en cerrarse. Los tiempos dicen cuánto tardó cada magnitud en recuperar su nivel previo.",
-      "units": "Puntuación adimensional entre 0 y 1; tiempos de reposición en ms y s.",
+      "what": "Cómo se recompone el libro tras una operación grande. Operación grande: las operaciones de un mismo cuanto con el mismo lado agresor y el mismo milisegundo (un barrido imprime una fila por nivel) cuyo nocional suma al menos 100 000 USDT (25 000 con el otro preajuste); se sigue un evento a la vez. Desde el cuanto de la operación y durante 10 s se observa el lado consumido: la cola del mejor precio, la profundidad a 1 y 5 pb de ese lado y el mid.",
+      "how": "Cada magnitud tiene un nivel previo, su media en el segundo de libro válido anterior a la operación; su tiempo de reposición es lo que tarda en volver al 80 % de ese nivel (0 si no llegó a bajar, 10 s si no volvió dentro del horizonte). La reversión del mid es 1 menos lo que queda del impacto al final del horizonte, en proporción al impacto del cuanto de la operación, acotada entre 0 y 1. La puntuación de un evento es la media de los tres (1 − tiempo / horizonte) y de la reversión: 1 si todo volvió al instante, 0 si nada volvió. La ficha da la media de los últimos 10 eventos y se considera en calentamiento hasta tener 3.",
+      "units": "Puntuación y reversión adimensionales, entre 0 y 1; tiempos de reposición en s, en múltiplos del cuanto de 100 ms.",
       "note": "El spread es de 1 tick el 99,9 % del tiempo, así que su recuperación no informa y la medida se apoya en la cola del toque y en la profundidad. Los umbrales de este estudio son heurísticos (no hay cifra publicada) y en cintas reales los tiempos se cuantizan en pasos de 100 ms; además, el modelo no está validado para estrés: su profundidad no reacciona a la volatilidad.",
       "terms": [
         "resilience",
@@ -231,7 +231,7 @@
       "what": "El desequilibrio del flujo de órdenes en el toque (Cont–Kukanov–Stoikov): suma los cambios de precio y de cantidad del mejor bid y del mejor ask, acumulados en 1 o 5 s y normalizados por su desviación reciente.",
       "how": "Un valor positivo indica presión compradora (el bid mejora o gana cantidad, o el ask la pierde) y uno negativo, presión vendedora. Al estar normalizado se lee como una puntuación z: los valores por encima de 4 en valor absoluto son poco frecuentes.",
       "units": "Puntuación z (desviaciones típicas), adimensional; ventana de acumulación en segundos.",
-      "note": "La normalización usa una desviación con memoria larga (semivida de 1800 s), así que al principio de la sesión el valor todavía se está asentando. En cintas reales el toque se observa cada 100 ms: los cambios dentro de un paso solo se ven por su efecto neto.",
+      "note": "Preajustes: «en vivo» (1 s y semivida de 300 s, definido a los 5 min) y los del estudio (1 o 5 s con semivida de 1800 s; |z| > 4 a 1 s es el umbral de la estrategia T3), que tardan media hora en asentarse. Como en el estudio, el valor de cada cuanto usa el toque hasta el cuanto anterior. En cintas reales el toque se observa cada 100 ms: los cambios dentro de un paso solo se ven por su efecto neto.",
       "terms": [
         "ofi",
         "touch",
@@ -242,10 +242,10 @@
     },
     "study-volatility": {
       "title": "Volatilidad a 60 s",
-      "what": "Cuánto se está moviendo el mid, medido sobre intervalos de 60 s.",
+      "what": "Cuánto se mueve el mid, con retornos logarítmicos del mid en pb y tres medidas: la realizada en la ventana (60 s por defecto), raíz de 60 veces la media de los cuadrados de los retornos de 1 s de la ventana, o sea, el tamaño típico de un movimiento de 60 s; la de la sesión, desviación típica de los retornos de 60 s no solapados desde el inicio (el criterio vol_60s_bps de la validación); y la EWMA del cuadrado del retorno de 1 s con semivida de 300 s (el rasgo vol del estudio cruzado).",
       "how": "Sube en los tramos agitados y baja en los tranquilos; como el modelo hereda los movimientos del perpetuo real, sus tramos agitados coinciden con los del perp. Sirve para poner en contexto los demás estudios: con más volatilidad los creadores sufren más rechazos post-only.",
-      "units": "pb.",
-      "note": "La volatilidad del spot simulado es en gran parte heredada del perpetuo real que se reproduce, de modo que acertarla dice poco sobre el realismo del libro.",
+      "units": "pb la realizada y la de la sesión; pb/√s la EWMA.",
+      "note": "La volatilidad del spot simulado es en gran parte heredada del perpetuo real que se reproduce, de modo que acertarla dice poco sobre el realismo del libro. La medida de la sesión necesita 5 retornos (unos 6 min) y la EWMA una semivida antes de darse por definidas.",
       "terms": [
         "volatility-60s",
         "mid",
@@ -273,7 +273,7 @@
       "what": "La distancia entre el mid del spot simulado y el valor de referencia V (el perpetuo llevado al nivel del spot con la base): el error de seguimiento del modelo.",
       "how": "Salta cuando el perpetuo se mueve y se va cerrando a medida que los creadores y los agentes que leen V llevan el spot a su sitio. Importa su nivel medio: si se queda alto durante minutos, el spot se está desacoplando.",
       "units": "pb.",
-      "note": "Solo existe en simulado, porque V es una magnitud del modelo. El umbral por defecto de 1,2 pb viene del criterio A8, que se aplica a la media de una ventana de 6 h (fuera de muestra se cumple en 79 de 83 ventanas); el valor instantáneo es más ruidoso y puede superarlo unos instantes tras un salto del perp.",
+      "note": "Solo existe en simulado, porque V es una magnitud del modelo. El umbral por defecto de 1,2 pb viene del criterio A8, que se aplica a la media de una ventana de 6 h (fuera de muestra se cumple en 79 de 83 ventanas); la media de la sesión es la cifra comparable, y el valor instantáneo es más ruidoso y puede superarlo unos instantes tras un salto del perp. El protocolo aún no trae la base del perpetuo: mientras no la declare, se estima con la media de la sesión de perp − mid y el panel lo indica, así que un desvío constante entre spot y V no se ve.",
       "terms": [
         "mid-v",
         "reference-value-v",

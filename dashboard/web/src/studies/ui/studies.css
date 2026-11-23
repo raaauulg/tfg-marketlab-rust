@@ -1,0 +1,168 @@
+/* Study panels, the strip of tiles and the alerts panel. Provisional look: every value comes from a token. */
+
+.ml-study-chart {
+  position: absolute;
+  inset: 0;
+}
+.ml-study-state {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Strip of tiles. */
+.ml-strip {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  overflow: auto;
+}
+.ml-strip__chooser {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.ml-strip__choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-height: var(--control-h);
+}
+.ml-spark {
+  display: block;
+  width: 100%;
+  height: calc(3 * var(--space-4));
+  overflow: visible;
+}
+.ml-spark path {
+  fill: none;
+  stroke-width: var(--mark-line);
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.ml-spark__body {
+  stroke: var(--ink-3);
+}
+.ml-spark__tail {
+  stroke: var(--accent);
+}
+
+/* Status icons: the shape says the severity, the status token colours it. */
+.ml-status-icon {
+  flex: none;
+  width: var(--icon-size);
+  height: var(--icon-size);
+}
+.ml-status-icon--good {
+  fill: var(--status-good);
+}
+.ml-status-icon--warning {
+  fill: var(--status-warning);
+}
+.ml-status-icon--serious {
+  fill: var(--status-serious);
+}
+.ml-status-icon--critical {
+  fill: var(--status-critical);
+}
+.ml-status-icon--pending {
+  fill: var(--ink-2);
+}
+
+/* A checkbox with its label. */
+.ml-check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+.ml-check input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+/* Alerts panel. */
+.ml-alerts {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  padding: var(--space-3);
+}
+.ml-alerts__empty {
+  margin: var(--space-6);
+  color: var(--ink-3);
+  text-align: center;
+}
+.ml-alerts__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+.ml-alerts__table th {
+  position: sticky;
+  top: 0;
+  background: var(--surface-1);
+  color: var(--ink-3);
+  font-weight: var(--weight-medium);
+  text-align: left;
+  height: var(--table-header-h);
+  padding: 0 var(--space-3);
+  border-bottom: var(--hairline) solid var(--border);
+}
+.ml-alerts__table td {
+  height: var(--row-h);
+  padding: var(--space-1) var(--space-3);
+  border-bottom: var(--hairline) solid var(--grid);
+  white-space: nowrap;
+}
+.ml-alerts__table .ml-num {
+  font-variant-numeric: tabular-nums;
+}
+.ml-alerts__severity {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.ml-alerts__tag {
+  margin-left: var(--space-3);
+  padding: 0 var(--space-2);
+  border: var(--hairline) solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--ink-3);
+}
+.ml-alerts__actions {
+  display: flex;
+  gap: var(--space-2);
+  justify-content: flex-end;
+}
+
+/* Rule editor. */
+.ml-rule-editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.ml-rule-editor__row,
+.ml-rule-editor__condition {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+.ml-rule-editor__condition {
+  padding: var(--space-3);
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius);
+}
+.ml-rule-editor__error {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
