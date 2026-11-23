@@ -7,6 +7,7 @@
 
 import { create } from "zustand";
 import { useApp } from "../../app/appState";
+import { alignWorlds, seriesOf } from "./series";
 import { api as defaultApi, injectLimitsOf, paramsOf, type ApiClient, type InjectLimits, type ParamSpec, type ServerMeta } from "../../core/api";
 import type { AckMessage, EventMessage, HelloMessage } from "../../core/protocol";
 import type { FeedSource } from "../../core/sources";
@@ -239,17 +240,35 @@ export const useLab = create<LabState>((set, get) => ({
     if (!source?.inject) return null;
     set({ inject: { state: "sending" } });
     const nowNs = useApp.getState().session?.store(0)?.timeNs ?? 0;
-    const ack = await source.inject(action);
-    set({ inject: ack.ok ? { state: "sent", text: what } : { state: "refused", refusal: refusalOf(ack) } });
-    const at = typeof action.at_ns === "number" ? action.at_ns : null;
+    // A shock is answered when the world rebuilt with it is swapped in: until then it is listed as being built
+    // (its instant unknown when the server picks it), with the progress of the rebuild.
     const kind = String(action.kind ?? "");
-    if (ack.ok && at !== null && at > nowNs && HELD_KINDS.has(kind)) set({ held: [...get().held, { kind, atNs: at, action }] });
+    const building: HeldAction | null = kind === "perp_shock" ? { kind, atNs: typeof action.at_ns === "number" ? action.at_ns : Number.NaN, action } : null;
+    if (building) set({ held: [...get().held, building] });
+    const ack = await source.inject(action);
+    if (building) set({ held: get().held.filter((item) => item !== building) });
+    set({ inject: ack.ok ? { state: "sent", text: what } : { state: "refused", refusal: refusalOf(ack) } });
+    // A held action is answered at once with `data: { scheduled: true, at_ns }`; its `action` event comes when it
+    // is applied. A server that does not say so is taken at its word when the instant is still ahead. A shock is
+    // answered with the instant it takes (`data.at_ns`); if its `action` event has not come yet, the page keeps it
+    // until it does.
+    const data = ack.data ?? {};
+    const sentAt = typeof action.at_ns === "number" ? action.at_ns : null;
+    const at = typeof data.at_ns === "number" ? data.at_ns : sentAt;
+    const shockPending = kind === "perp_shock" && at !== null && !sessionActions().some((record) => record.kind === kind && record.atNs === at);
+    const scheduled = shockPending || (kind !== "perp_shock" && (data.scheduled === true || (data.scheduled === undefined && at !== null && at > nowNs && HELD_KINDS.has(kind))));
+    if (ack.ok && scheduled && at !== null && !get().held.some((item) => item.kind === kind && item.atNs === at)) set({ held: [...get().held, { kind, atNs: at, action }] });
     return ack;
   },
 
   async unschedule(item, what) {
     const control = controlOf(useApp.getState().session?.source);
     if (!control) return null;
+    if (!Number.isFinite(item.atNs)) {
+      // A shock still being built: it is part of the world that is being made, and cannot be withdrawn.
+      set({ inject: { state: "refused", refusal: { reason: "", context: "unschedule_perp_shock" } } });
+      return null;
+    }
     set({ inject: { state: "sending" } });
     const ack = await control("unschedule", { at_ns: item.atNs, kind: item.kind });
     if (ack.ok) {
@@ -284,9 +303,11 @@ export function scheduledItems(nowNs: number): ScheduledItem[] {
     .map((record) => ({ kind: record.kind, atNs: record.atNs, action: record.action, held: false }));
   const held: ScheduledItem[] = useLab
     .getState()
-    .held.filter((item) => item.atNs > nowNs - 1e9)
+    .held.filter((item) => !Number.isFinite(item.atNs) || item.atNs > nowNs - 1e9)
     .map((item) => ({ ...item, held: true }));
-  return [...logged, ...held].sort((a, b) => a.atNs - b.atNs);
+  // Those whose instant is not known yet (a shock being built) go last.
+  const order = (item: ScheduledItem) => (Number.isFinite(item.atNs) ? item.atNs : Number.POSITIVE_INFINITY);
+  return [...logged, ...held].sort((a, b) => order(a) - order(b));
 }
 
 /** The accepted injections of the session, in time order. */
@@ -357,6 +378,20 @@ function scheduleValidation(): void {
   }, VALIDATE_DELAY_MS);
 }
 
+/**
+ * The recorders of A and B, started as soon as a live session describes its worlds (so they hold the history a
+ * swap would otherwise take away) and aligned with the `since_q` of each feed.
+ */
+function followWorlds(): void {
+  const { session, hello } = useApp.getState();
+  const feeds = hello?.session.feeds ?? [];
+  if (!session || !feeds.some((feed) => typeof feed.since_q === "number")) return;
+  const a = session.store(0);
+  if (!a) return;
+  const b = session.store(1);
+  alignWorlds(seriesOf(a), b ? seriesOf(b) : null, feeds.find((feed) => feed.feed === 0)?.since_q, feeds.find((feed) => feed.feed === 1)?.since_q);
+}
+
 // Follow the session: its description (overrides, feeds) and its `action` events.
 let followedSession: unknown = null;
 useApp.subscribe((state, previous) => {
@@ -364,7 +399,10 @@ useApp.subscribe((state, previous) => {
     followedSession = state.session;
     useLab.setState({ actionEvents: [], held: [], apply: { state: "idle" }, fork: { state: "idle" }, inject: { state: "idle" } });
   }
-  if (state.hello !== previous.hello) syncDraft();
+  if (state.hello !== previous.hello) {
+    syncDraft();
+    followWorlds();
+  }
   if (state.events !== previous.events) {
     const known = new Set(previous.events);
     const fresh = state.events.filter((event) => !known.has(event) && event.kind === "action");
@@ -372,7 +410,16 @@ useApp.subscribe((state, previous) => {
       const { actionEvents, held } = useLab.getState();
       // A held action that is applied enters the log: it is no longer the page's to keep.
       const applied = actionLog([], fresh as unknown as Array<Record<string, unknown>>, state.hello?.session.quantum_ns ?? 1e8);
-      const left = held.filter((item) => !applied.some((record) => record.kind === item.kind && (record.action.at_ns === item.atNs || record.boundaryNs >= item.atNs)));
+      // ... and one refused when its instant came is not waiting any more either.
+      const refused = fresh
+        .filter((event) => event.ok === false)
+        .map((event) => (event.action as { action?: Record<string, unknown> } | undefined)?.action ?? (event.action as Record<string, unknown> | undefined))
+        .filter((action): action is Record<string, unknown> => typeof action === "object" && action !== null);
+      const left = held.filter(
+        (item) =>
+          !applied.some((record) => record.kind === item.kind && (record.action.at_ns === item.atNs || record.boundaryNs >= item.atNs)) &&
+          !refused.some((action) => action.kind === item.kind && action.at_ns === item.atNs),
+      );
       useLab.setState({ actionEvents: [...actionEvents, ...fresh], ...(left.length !== held.length ? { held: left } : {}) });
     }
   }

@@ -85,12 +85,15 @@ function StudiesPanel(): ReactElement {
   const runsB = useRuns(useEngine(twin ? storeB : null, true));
   const help = usePanelHelpContent(plugin.id, t(plugin.title));
   const [helpOpen, setHelpOpen] = useHelpToggle(plugin.id);
-  const warmups: string[] = [];
+  const warmups: Array<{ short: string; full: string }> = [];
   const cells = LAB_STUDIES.map((id) => {
     const def = STUDIES.get(id);
     const a = readout(runsA.find((run) => run.def.id === id), fmt, t);
     const b = readout(runsB.find((run) => run.def.id === id), fmt, t);
-    if (a.warming !== null && def) warmups.push(t("lab.studies.warming", { study: t(def.short), pct: fmt.integer(Math.floor(a.warming * 100)) }));
+    if (a.warming !== null && def) {
+      const params = { study: t(def.short), pct: fmt.integer(Math.floor(a.warming * 100)) };
+      warmups.push({ short: t("lab.studies.warmingShort", params), full: t("lab.studies.warming", params) });
+    }
     const delta = twin && Number.isFinite(a.value) && Number.isFinite(b.value) ? `Δ ${fmt.signed(a.value - b.value, 2)}` : null;
     return { id, name: t(NAMES[id]), a: a.text, b: twin ? b.text : "–", delta };
   });
@@ -114,7 +117,11 @@ function StudiesPanel(): ReactElement {
           </span>
         ))}
         <span className="ml-lab-grow" />
-        {warmups.length > 0 ? <span className="ml-lab-studies__note">{warmups[0]}</span> : !twin ? <span className="ml-lab-studies__note">{t("lab.studies.noTwin")}</span> : null}
+        {warmups.length > 0 ? (
+          <span className="ml-lab-studies__note" title={warmups[0].full}>
+            {warmups[0].short}
+          </span>
+        ) : !twin ? <span className="ml-lab-studies__note">{t("lab.studies.noTwin")}</span> : null}
         <HelpButton label={t("panel.helpOf", { panel: t(plugin.title) })} content={help} open={helpOpen} onOpenChange={setHelpOpen} />
       </div>
     </PanelFrame>

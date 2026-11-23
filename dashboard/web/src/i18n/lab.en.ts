@@ -5,9 +5,9 @@ import type { labEs } from "./lab.es";
 export const labEn: Record<keyof typeof labEs, string> = {
   "lab.notice.title": "Manual scenarios and injections are stress analysis, not validated realism.",
   "lab.notice.text": "They are for comparing A with B, not for prediction.",
-  "lab.caveat.intensity_fixed": "The agents' activity does not react to the shock: its intensity is a file computed in advance.",
+  "lab.caveat.intensity_fixed": "The agents do not react to the shock (their intensity is set in advance).",
   "lab.caveat.outside_domain": "Some parameters are outside the validated domain.",
-  "lab.caveat.stress": "The session carries stress scenarios.",
+  "lab.caveat.stress": "A stress test, not the calibrated model.",
   "lab.caveat.other": "Session warning: {id}",
   "lab.readOnly": "Read only: the {source} source takes no changes or injections. The Laboratory needs a live session of the server.",
   "lab.needsLive": "A live session of the server is needed.",
@@ -230,6 +230,7 @@ export const labEn: Record<keyof typeof labEs, string> = {
   "lab.ab.diff": "A − B",
   "lab.ab.a.base": "v1.0 unchanged",
   "lab.ab.a.changed": "with changes · {summary}",
+  "lab.ab.a.since": "from {t}",
   "lab.ab.b.base": "base · v1.0 with no changes or injections",
   "lab.ab.b.changed": "base · no injections",
   "lab.ab.bNoEvents": "No events: counterfactual of A",
@@ -284,6 +285,7 @@ export const labEn: Record<keyof typeof labEs, string> = {
   "lab.studies.imbalance": "Imbalance",
   "lab.studies.resilience": "Resilience",
   "lab.studies.warming": "{study} of the study: warm-up {pct} %",
+  "lab.studies.warmingShort": "{study}: warming up {pct} %",
   "lab.studies.delta": "Difference A − B",
   "lab.studies.noTwin": "B no twin",
 

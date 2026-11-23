@@ -7,7 +7,7 @@ import { useApp } from "../../app/appState";
 import { useI18n, type Formatters, type Translate } from "../../i18n";
 import { describeAction, type ActionRecord } from "../../screens/lab/actions";
 import { durationText, useLabSession } from "../../screens/lab/hooks";
-import { bars, deltaMidBp, difference, indexAt, meanAndMax, minimum, niceLimit, orderCost, recoveryTime, type Fill } from "../../screens/lab/impact";
+import { bars, deltaMidBp, difference, indexAt, meanAndMax, minimum, niceLimit, orderCost, recoveryTime, type Fill, type OrderCost } from "../../screens/lab/impact";
 import { sessionActions, useLab } from "../../screens/lab/labState";
 import { seriesOf, type FeedSeries } from "../../screens/lab/series";
 import "../../screens/lab/lab.css";
@@ -62,6 +62,18 @@ function paired(a: FeedSeries, b: FeedSeries, fromQ: number, toQ: number, quantu
 }
 
 /** The fills of the own desk that belong to an order: same side, from its boundary on, within 5 s. */
+const costs = new WeakMap<FeedStore, Map<string, OrderCost>>();
+
+/** The costs of the orders of A already worked out, by order. */
+function costsOf(store: FeedStore): Map<string, OrderCost> {
+  let known = costs.get(store);
+  if (!known) {
+    known = new Map();
+    costs.set(store, known);
+  }
+  return known;
+}
+
 function fillsOf(store: FeedStore, record: ActionRecord): Fill[] {
   const tracker = trackerOf(store);
   const side = Number(record.action.side) > 0 ? 1 : -1;
@@ -111,7 +123,11 @@ function computeCells(t: Translate, fmt: Formatters, storeA: FeedStore, a: FeedS
     const sb = b.slot(q) >= 0 ? b.slot(q) : b.slot(q + 1);
     const arrival = sa >= 0 && a.mid[sa] > 0 ? a.mid[sa] : sb >= 0 ? b.mid[sb] : Number.NaN;
     const side = Number(order.action.side) > 0 ? 1 : -1;
-    const result = orderCost(fillsOf(storeA, order), side, arrival);
+    // Once known, the cost of an order is kept: a later swap (a shock) starts the store again, and its fills with it.
+    const known = costsOf(storeA);
+    const key = `${order.boundaryNs}|${String(order.action.side)}|${String(order.action.qty)}|${String(order.action.limit_price ?? "")}`;
+    const result = orderCost(fillsOf(storeA, order), side, arrival) ?? known.get(key) ?? null;
+    if (result) known.set(key, result);
     const top = result ? Math.max(...result.levels.map((level) => level.lots)) : 1;
     cost = {
       ...cost,

@@ -125,8 +125,10 @@ async function flow(context) {
   await page.locator('[data-testid="inject-unschedule"]').first().click();
   await until(page, () => document.querySelector('[data-testid="inject-outcome"]')?.getAttribute("role") === "alert");
   check((await textOf(page, "inject-outcome")).includes("no se retira"), `a shock being built is not withdrawn: «${await textOf(page, "inject-outcome")}»`);
-  await page.waitForSelector('[data-testid="lab-caveats"]', { timeout: 60_000 });
-  check((await textOf(page, "lab-caveats")).includes("no reacciona"), "the caveat of the session is shown translated");
+  // The caveats of the session, translated: the shock in the log, and (since the respec) a stress test.
+  await until(page, () => (document.querySelector('[data-testid="lab-caveats"]')?.textContent ?? "").includes("no reaccionan"), undefined, 60_000).catch(() => undefined);
+  const caveats = await textOf(page, "lab-caveats");
+  check(caveats.includes("no reaccionan") && caveats.includes("prueba de estrés"), `the caveats of the session are shown translated: «${caveats}»`);
   await until(page, () => document.querySelectorAll('[data-testid="timeline-event"]').length >= 1, undefined, 60_000);
   check(true, "the shock is on the timeline");
 

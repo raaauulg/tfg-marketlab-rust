@@ -1,22 +1,38 @@
 #!/usr/bin/env node
-// End-to-end test of the Laboratorio against the real server (`marketlab-dash serve`): a parameter applied
-// with the twin, the three injections, A and B on screen, and the session saved with its action log.
+// End-to-end test of the Laboratorio against the real server (`marketlab-dash serve`), and the screenshots of
+// its states with real sessions.
 //
-//   node e2e/lab/real.mjs [--bin <marketlab-dash>] [--dist <built front end>] [--port 8541] [--duration-s 1800]
-//                         [--preset <id>] [--shots <dir>] [--log]
+//   node e2e/lab/real.mjs [--flow] [--shots [<dir>]] [--bin <marketlab-dash>] [--dist <built front end>]
+//                         [--port 8541] [--duration-s 1200] [--preset referencia-26sep]
+//                         [--langs es,en] [--sizes 1440x900,1920x1080] [--log]
+//
+// --flow   a session with a desk seat and probes: a parameter applied with the twin (A rebuilt, B the world it
+//          replaced, `since_q` of both at the swap), an own order now, another scheduled and withdrawn with its
+//          ✕, a shock of the perpetual «as soon as possible» with the countdown of its rebuild, a withdrawal of
+//          liquidity, A and B on screen with the impact; then the session runs to its horizon, is saved, and
+//          `marketlab-dash verify --recording` replays the recording from its specification and action log:
+//          a session with injections gives the same hashes (A and B) when it is run again.
+// --shots  per language and size, a real session captured rebuilding, after the shock with its twin, and with
+//          the ticket of the desk and a live order with the bound of its queue (`real-*`), each audited for
+//          text that does not fit (overflow.mjs). Without either flag it does both.
 //
 // The front end must be built first (`npx vite build --outDir <dist>`, `tmp/dist-lab` by default). The server
 // runs with its sessions and library in a scratch directory that is removed at the end.
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { launchBrowser, parseArgs } from "../browser.mjs";
 import { api, DASH_HOME, DEFAULTS, openPage, scratch, startServer } from "../live/lib.mjs";
+import { ALLOW, auditOverflow, formatOverflow } from "../overflow.mjs";
 
 const args = parseArgs(process.argv.slice(2));
 const port = Number(args.port ?? 8541);
+const bin = String(args.bin ?? DEFAULTS.bin);
 const dist = resolve(String(args.dist ?? join(DASH_HOME, "tmp", "dist-lab")));
-const durationS = Number(args["duration-s"] ?? 1800);
-const shots = typeof args.shots === "string" ? resolve(args.shots) : null;
+const durationS = Number(args["duration-s"] ?? 1200);
+const presetArg = typeof args.preset === "string" ? args.preset : "referencia-26sep";
+const both = !args.flow && !args.shots;
+const LOCALES = { es: "es-ES", en: "en-US" };
 const REBUILD_MS = 240_000;
 
 let failures = 0;
@@ -33,12 +49,35 @@ async function setValue(page, testId, text) {
   await input.press("Enter");
 }
 
-async function textOf(page, testId) {
-  return (await page.locator(`[data-testid="${testId}"]`).first().textContent({ timeout: 10_000 })) ?? "";
+async function textOf(page, testId, scope = "") {
+  return (await page.locator(`${scope} [data-testid="${testId}"]`.trim()).first().textContent({ timeout: 10_000 })) ?? "";
 }
 
 async function until(page, predicate, arg, timeout = 30_000) {
   await page.waitForFunction(predicate, arg, { timeout, polling: 200 });
+}
+
+async function closeToasts(page) {
+  for (let i = 0; i < 5 && (await page.locator('[data-testid="toast-close"]').count()) > 0; i++) {
+    await page.locator('[data-testid="toast-close"]').first().click().catch(() => undefined);
+    await page.waitForTimeout(100);
+  }
+}
+
+/** Seconds of session time shown by the timeline. */
+async function nowSeconds(page) {
+  const [h, m, s] = (await textOf(page, "timeline-now")).split(":").map(Number);
+  return h * 3600 + m * 60 + s;
+}
+
+function clock(seconds) {
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${pad(Math.floor(seconds / 3600))}:${pad(Math.floor(seconds / 60) % 60)}:${pad(Math.floor(seconds % 60))}`;
+}
+
+/** `since_q` of the feeds of the session as the page holds it. */
+function sinceQ(page) {
+  return page.evaluate(() => window.__mlLive?.sink?.hello?.session.feeds.map((feed) => feed.since_q ?? null) ?? []);
 }
 
 /** The header of a saved recording (§4): magic, u32 length, JSON. */
@@ -50,94 +89,261 @@ function recordingHeader(file) {
   return JSON.parse(bytes.subarray(magic.length + 4, magic.length + 4 + length).toString("utf8"));
 }
 
-const work = scratch("lab-real");
-const server = await startServer({ bin: String(args.bin ?? DEFAULTS.bin), dist, port, dir: work.dir, log: Boolean(args.log) });
-const { context, close } = await launchBrowser({ viewport: { width: 1440, height: 900 }, locale: "es-ES" });
-let sessionId = null;
-try {
-  const meta = await api(server.origin, "GET", "/api/meta");
-  // The first preset with a catalog of parameters (the synthetic one has none).
-  const catalogs = Array.isArray(meta.body.params) ? { [meta.body.presets?.[0]?.id]: meta.body.params } : (meta.body.params ?? {});
-  const preset = String(args.preset ?? Object.keys(catalogs).find((id) => catalogs[id]?.length > 0) ?? meta.body.presets?.[0]?.id);
-  const params = catalogs[preset] ?? [];
-  check(params.length > 0, `the catalog of parameters of ${preset}: ${params.length}`);
-  check(Boolean(meta.body.limits?.inject), "the ranges of the injections");
+const OUTCOME = '[data-testid="lab-injections"] [data-testid="inject-outcome"]';
 
-  const created = await api(server.origin, "POST", "/api/sessions", { preset, duration_s: durationS, probes: true });
-  check(created.status === 200 || created.status === 201, `a session with probes (${created.status})`);
-  sessionId = created.body.id;
+/** Waits for the outcome of the injection just sent and says whether it was accepted. */
+async function outcome(page, timeout = 30_000) {
+  await until(page, (selector) => !document.querySelector(selector)?.className.includes("sending") && (document.querySelector(selector)?.textContent ?? "").length > 0, OUTCOME, timeout);
+  const element = page.locator(OUTCOME).first();
+  return { ok: (await element.getAttribute("role")) !== "alert", text: (await element.textContent()) ?? "" };
+}
 
-  const { page, errors } = await openPage(context, `${server.origin}/?session=${encodeURIComponent(sessionId)}&lang=es#laboratorio`);
-  await page.waitForSelector('[data-testid="lab-section-population"]', { timeout: 60_000 });
-  await until(page, () => document.querySelector('[data-testid="lab-read-only"]') === null, undefined, 120_000);
-  check(true, "the live session takes controls");
+async function newSession(server, name, extra = {}) {
+  const created = await api(server.origin, "POST", "/api/sessions", { preset: presetArg, duration_s: durationS, probes: true, seats: 1, name, ...extra });
+  if (created.status !== 200 && created.status !== 201) throw new Error(`the session was not created (${created.status}): ${JSON.stringify(created.body)}`);
+  return created.body.id;
+}
 
-  // A parameter, applied with the twin.
+async function openLab(context, server, id, lang) {
+  const opened = await openPage(context, `${server.origin}/?session=${encodeURIComponent(id)}&lang=${lang}&labels=1&e2e=1#laboratorio`);
+  const warnings = [];
+  opened.page.on("console", (message) => {
+    if (message.type() === "warning") warnings.push(message.text());
+  });
+  await opened.page.evaluate(() => document.fonts.ready.then(() => undefined));
+  await opened.page.waitForSelector('[data-testid="lab-section-population"]', { timeout: 60_000 });
+  await until(opened.page, () => document.querySelector('[data-testid="lab-read-only"]') === null, undefined, 120_000);
+  return { ...opened, warnings };
+}
+
+/** Applies one changed parameter with the twin and waits for the end of the rebuild. */
+async function applyWithTwin(page, params, onRebuild) {
   const zi = params.find((spec) => spec.id === "population.zi");
   await setValue(page, "param-value-population.zi", String(zi.default + 10));
-  await until(page, () => !document.querySelector('[data-testid="lab-params-status"]')?.textContent?.includes("Validando"));
-  check((await textOf(page, "lab-changes")).startsWith("1"), `one change: «${await textOf(page, "lab-changes")}»`);
+  await until(page, () => (document.querySelector('[data-testid="lab-changes"]')?.textContent ?? "").startsWith("1"));
   await page.locator('[data-testid="lab-apply"]').click();
   await page.waitForSelector('[data-testid="lab-rebuild"]', { timeout: 30_000 });
-  check(true, `rebuild: «${await textOf(page, "lab-rebuild")}»`);
-  if (shots) {
-    mkdirSync(shots, { recursive: true });
-    await page.screenshot({ path: join(shots, "real-reconstruyendo.png") });
-  }
+  if (onRebuild) await onRebuild();
   await page.waitForSelector('[data-testid="lab-rebuild"]', { state: "detached", timeout: REBUILD_MS });
   await until(page, () => document.querySelector('[data-testid="ab-notwin"]') === null, undefined, 60_000);
-  check(true, "A rebuilt with the change and B kept as the base");
+}
 
-  // A shock of the perpetual, as soon as possible.
+/**
+ * A shock of the perpetual «as soon as possible». The server answers it when the world rebuilt with it is swapped
+ * in; meanwhile the list shows it with the countdown of the rebuild, which `whileBuilding` may look at.
+ */
+async function shockSoon(page, whileBuilding) {
   await page.locator('[data-testid="kind-perp_shock"]').click();
+  await page.locator('[data-testid="inject-when"] button').nth(0).click();
   await setValue(page, "shock-bp", "-5");
   await setValue(page, "shock-duration", "30");
   await page.locator('[data-testid="inject-now"]').click();
-  await until(page, () => document.querySelector('[data-testid="inject-outcome"]')?.textContent?.length > 0, undefined, 30_000);
-  check((await page.locator('[data-testid="inject-outcome"]').getAttribute("role")) !== "alert", `the shock is accepted: «${await textOf(page, "inject-outcome")}»`);
-  await until(page, () => document.querySelectorAll('[data-testid="timeline-event"]').length >= 1, undefined, REBUILD_MS);
+  if (whileBuilding) await whileBuilding();
+  return outcome(page, REBUILD_MS);
+}
 
-  // A withdrawal of liquidity, now.
-  await page.locator('[data-testid="kind-liquidity_withdrawal"]').click();
-  await page.locator('[data-testid="inject-when"] button', { hasText: "Ahora" }).click();
-  await page.locator('[data-testid="inject-now"]').click();
-  await until(page, () => document.querySelectorAll('[data-testid="timeline-event"]').length >= 2, undefined, 60_000);
-  check(true, "the withdrawal is on the timeline");
-
-  // An own order: the session without seats is rebuilt with one first.
-  await page.locator('[data-testid="kind-large_order"]').click();
-  await setValue(page, "order-qty", "0,5");
-  await page.locator('[data-testid="inject-now"]').click();
-  await page.waitForSelector('[data-testid="desk-seat"]', { timeout: REBUILD_MS });
-  await until(page, () => document.querySelectorAll('[data-testid="timeline-event"]').length >= 3, undefined, 60_000);
-  check(true, "three injections on the timeline");
-  await page.waitForTimeout(3000);
-  check(!/B\s*–/.test(await textOf(page, "ab-kpi-0")), `mid of A and of B: «${await textOf(page, "ab-kpi-0")}»`);
-  check(!(await textOf(page, "impact-dmid")).includes("–"), `Δmid A − B: «${await textOf(page, "impact-dmid")}»`);
-  if (shots) await page.screenshot({ path: join(shots, "real-tres-inyecciones.png") });
-
-  // The session saved, with its action log.
-  const name = `lab-e2e-${Date.now()}`;
-  const saved = await api(server.origin, "POST", `/api/sessions/${encodeURIComponent(sessionId)}/save`, { name });
-  check(saved.status === 200 || saved.status === 201, `the session is saved (${saved.status})`);
-  const file = join(work.dir, `${name}.mlrec`);
+async function flow(server, catalogs) {
+  const { context, close } = await launchBrowser({ viewport: { width: 1440, height: 900 }, locale: "es-ES" });
+  let id = null;
   try {
-    const download = await fetch(`${server.origin}${saved.body.url}`);
-    writeFileSync(file, new Uint8Array(await download.arrayBuffer()));
+    const params = catalogs[presetArg] ?? [];
+    id = await newSession(server, "lab-e2e");
+    check(true, `a session of ${presetArg} with a desk seat and probes`);
+    const { page, errors, warnings } = await openLab(context, server, id, "es");
+    check((await page.locator('[data-testid="desk-seat"]').count()) > 0, "the desk has its seat");
+    await page.waitForTimeout(8000);
+
+    // A parameter, applied with the twin: A is rebuilt, B is the world it replaced.
+    await applyWithTwin(page, params, async () => check(true, `rebuild: «${await textOf(page, "lab-rebuild")}»`));
+    const since = await sinceQ(page);
+    check(since.length === 2 && since[0] > 0 && since[0] === since[1], `A and B start at the swap: since_q ${JSON.stringify(since)}`);
+    check((await textOf(page, "lab-ab")).includes("zi"), "A is labelled with its change");
+
+    // An own order, now.
+    await page.locator('[data-testid="kind-large_order"]').click();
+    await page.locator('[data-testid="inject-when"] button').nth(0).click();
+    await setValue(page, "order-qty", "0,5");
+    await page.locator('[data-testid="inject-now"]').click();
+    const order = await outcome(page);
+    check(order.ok, `the own order is accepted: «${order.text}»`);
+    await until(page, () => document.querySelectorAll('[data-testid="timeline-event"]').length >= 1, undefined, 30_000);
+    check(true, "the own order is on the timeline");
+    await until(page, () => /\d,\d\d\s*pb/.test(document.querySelector('[data-testid="impact-cost"]')?.textContent ?? ""), undefined, 30_000).catch(() => undefined);
+    check(/\d,\d\d\s*pb/.test(await textOf(page, "impact-cost")), `the cost of the order against B, once filled: «${await textOf(page, "impact-cost")}»`);
+
+    // An own order scheduled a minute ahead (accepted at once: the server holds it), withdrawn with its ✕.
+    await page.locator('[data-testid="inject-when"] button').nth(1).click();
+    await setValue(page, "inject-at", clock((await nowSeconds(page)) + 60));
+    await page.locator('[data-testid="inject-schedule"]').click();
+    const held = await outcome(page, 10_000);
+    check(held.ok, `the scheduled order is accepted at once: «${held.text}»`);
+    await until(page, () => [...document.querySelectorAll('[data-testid="inject-scheduled"]')].some((row) => row.textContent?.includes("BTC")));
+    check(true, `it waits in the list: «${await textOf(page, "inject-scheduled")}»`);
+    await page.locator('[data-testid="inject-scheduled"]', { hasText: "BTC" }).locator('[data-testid="inject-unschedule"]').click();
+    await until(page, () => ![...document.querySelectorAll('[data-testid="inject-scheduled"]')].some((row) => row.textContent?.includes("BTC")), undefined, 10_000);
+    const withdrawn = await textOf(page, "inject-outcome", '[data-testid="lab-injections"]');
+    check(withdrawn.startsWith("Quitada"), `withdrawn with its ✕: «${withdrawn}»`);
+
+    // A shock «as soon as possible»: its rebuild and the countdown to its instant, then the swap.
+    let countdown = null;
+    const shock = await shockSoon(page, async () => {
+      countdown = await page
+        .waitForFunction(() => [...document.querySelectorAll('[data-testid="inject-countdown"]')].map((node) => node.textContent ?? "").find((text) => /% · faltan/.test(text)) ?? null, undefined, { timeout: 60_000, polling: 100 })
+        .then((handle) => handle.jsonValue())
+        .catch(() => null);
+    });
+    check(countdown !== null, `the shock waits for its swap, with its countdown: «${countdown}»`);
+    check(shock.ok, `the shock is accepted when its world is swapped in: «${shock.text}»`);
+    await until(page, () => document.querySelectorAll('[data-testid="timeline-event"]').length >= 2 && document.querySelector('[data-testid="lab-rebuild"]') === null, undefined, REBUILD_MS);
+    check(true, "the shock is on the timeline after its swap");
+    const afterShock = await sinceQ(page);
+    check(afterShock[0] === since[0] && afterShock[1] === since[1], `a shock keeps the history of both worlds: since_q ${JSON.stringify(afterShock)}`);
+
+    // A withdrawal of liquidity, now.
+    await page.locator('[data-testid="kind-liquidity_withdrawal"]').click();
+    await page.locator('[data-testid="inject-when"] button').nth(0).click();
+    await page.locator('[data-testid="inject-now"]').click();
+    const withdrawal = await outcome(page);
+    check(withdrawal.ok, `the withdrawal is accepted: «${withdrawal.text}»`);
+    await until(page, () => document.querySelectorAll('[data-testid="timeline-event"]').length >= 3, undefined, 60_000);
+    check(true, "three injections on the timeline");
+
+    // A and B, and the impact.
+    await page.waitForTimeout(5000);
+    check(!/B\s*–/.test(await textOf(page, "ab-kpi-0")), `mid of A and of B: «${await textOf(page, "ab-kpi-0")}»`);
+    check(!(await textOf(page, "impact-dmid")).includes("–"), `Δmid A − B: «${await textOf(page, "impact-dmid")}»`);
+    check(/\d,\d\d\s*pb/.test(await textOf(page, "impact-cost")), `the cost of the order against B: «${await textOf(page, "impact-cost")}»`);
+
+    // To the horizon as fast as it goes, then saved.
+    await page.evaluate(() => window.__mlLive.source.setSpeed(0));
+    await page.evaluate(() => window.__mlLive.source.play());
+    await until(page, () => window.__mlLive?.source?.verify !== null, undefined, 600_000);
+    const finalEvent = await page.evaluate(() => window.__mlLive.source.verify);
+    check(typeof finalEvent?.twin?.log_hash === "string", `the session reached its horizon with the hashes of A and B (${String(finalEvent?.log_hash).slice(0, 12)}…, ${String(finalEvent?.twin?.log_hash).slice(0, 12)}…)`);
+    const name = `lab-e2e-${Date.now()}`;
+    const saved = await api(server.origin, "POST", `/api/sessions/${encodeURIComponent(id)}/save`, { name });
+    check(saved.status === 200 || saved.status === 201, `the session is saved (${saved.status})`);
+    const file = join(server.dir, "library", String(saved.body?.name ?? `${name}.mlrec`));
+    check(existsSync(file), `the recording is in the library: ${saved.body?.name}`);
     const header = recordingHeader(file);
     const log = header.hello?.session?.spec?.actions ?? [];
-    check(log.length >= 3, `the recording keeps the action log: ${log.length} actions`);
-    check(header.hello?.session?.feeds?.length === 2, "the recording keeps both feeds");
+    const kinds = log.map((record) => record.action?.kind);
+    check(["large_order", "perp_shock", "liquidity_withdrawal"].every((kind) => kinds.includes(kind)) && kinds.filter((kind) => kind === "large_order").length === 1, `the recording keeps the action log, without the order withdrawn: ${kinds.join(", ")}`);
+    check(header.hello?.session?.feeds?.length === 2 && typeof header.hello.session.feeds[1].spec === "object", "the recording keeps both feeds and the specification of B");
+
+    // A session with injections gives the same hashes when it is run again.
+    const verify = spawnSync(bin, ["verify", "--recording", file, "--data", join(server.dir, "dashboard.toml")], { encoding: "utf8", timeout: 900_000 });
+    const out = `${verify.stdout ?? ""}${verify.stderr ?? ""}`.trim();
+    console.log(out.split("\n").map((line) => `     ${line}`).join("\n"));
+    const oks = (verify.stdout ?? "").match(/ OK/g)?.length ?? 0;
+    check(verify.status === 0 && oks > 0, `a session with injections gives the same hash when it is run again: verify --recording exit ${verify.status}, ${oks} OK`);
+    for (const hash of [finalEvent?.log_hash, finalEvent?.twin?.log_hash]) if (typeof hash === "string") check((verify.stdout ?? "").includes(hash.slice(0, 8)), `the replay reaches the hash ${hash.slice(0, 16)}…`);
+
+    check(errors.length === 0, `no page errors${errors.length ? `: ${errors.join(" | ")}` : ""}`);
+    check(warnings.length === 0, `no console warnings${warnings.length ? `: ${warnings.join(" | ")}` : ""}`);
+    await page.close();
   } catch (error) {
-    check(false, `the saved recording: ${error.message}`);
+    check(false, `flow: ${error.message}`);
+  } finally {
+    if (id) await api(server.origin, "DELETE", `/api/sessions/${encodeURIComponent(id)}`).catch(() => undefined);
+    await close();
   }
-  check(errors.length === 0, `no page errors${errors.length ? `: ${errors.join(" | ")}` : ""}`);
+}
+
+async function capture(page, dir, name, lang, [width, height], errors, warnings) {
+  const file = join(dir, `real-${name}-${lang}-${width}x${height}.png`);
+  let report = null;
+  // A live session raises alerts of its own (the shock slows the replenishment): a notice that comes up while the
+  // capture is taken is closed and the capture taken again.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await closeToasts(page);
+    await page.mouse.move(700, 450);
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(undefined)))));
+    await page.screenshot({ path: file, timeout: 120_000 });
+    report = await auditOverflow(page, { allow: ALLOW });
+    if ((await page.locator('[data-testid="toast-close"]').count()) === 0) break;
+  }
+  const label = `real-${name} ${lang} ${width}×${height}`;
+  check(report.warnings.length === 0, `${label}: ${report.warnings.length} overflow warning(s)`);
+  if (report.warnings.length > 0) console.error(formatOverflow(report, label));
+  check(errors.length === 0 && warnings.length === 0, `${label}: no page errors or console warnings${errors.length + warnings.length ? `: ${[...errors, ...warnings].join(" | ")}` : ""}`);
+  console.log(file);
+}
+
+async function shots(server, catalogs, dir, langs, sizes) {
+  mkdirSync(dir, { recursive: true });
+  const params = catalogs[presetArg] ?? [];
+  for (const size of sizes) {
+    for (const lang of langs) {
+      const { context, close } = await launchBrowser({ viewport: { width: size[0], height: size[1] }, locale: LOCALES[lang] });
+      let id = null;
+      try {
+        // Two simulated minutes first, so the rebuild lasts long enough to be seen.
+        id = await newSession(server, `lab-${lang}`, { speed: 10 });
+        const { page, errors, warnings } = await openLab(context, server, id, lang);
+        await until(page, () => (window.__mlLive?.sink?.store?.(0)?.timeNs ?? 0) >= 120e9, undefined, 60_000);
+        await page.evaluate(() => window.__mlLive.source.setSpeed(1));
+        await page.waitForTimeout(1500);
+        await applyWithTwin(page, params, async () => {
+          await page.waitForTimeout(1200);
+          await capture(page, dir, "reconstruyendo", lang, size, errors, warnings);
+        });
+        // After the shock with its twin, as the design shows it: a withdrawal scheduled ahead and the own order
+        // ready to be sent.
+        await shockSoon(page);
+        await until(page, () => document.querySelectorAll('[data-testid="timeline-event"]').length >= 1 && document.querySelector('[data-testid="lab-rebuild"]') === null, undefined, REBUILD_MS);
+        await page.waitForTimeout(8000);
+        await page.locator('[data-testid="kind-liquidity_withdrawal"]').click();
+        await page.locator('[data-testid="inject-when"] button').nth(1).click();
+        await setValue(page, "inject-at", clock((await nowSeconds(page)) + 120));
+        await page.locator('[data-testid="inject-schedule"]').click();
+        await page.waitForSelector('[data-testid="inject-scheduled"]', { timeout: 10_000 });
+        await page.locator('[data-testid="kind-large_order"]').click();
+        await page.waitForTimeout(1500);
+        await capture(page, dir, "gemelo-tras-choque", lang, size, errors, warnings);
+        // The ticket of the desk with a passive limit resting in the book, and the bound of its queue.
+        await page.locator('[data-testid="desk-ticket-toggle"]').click();
+        await page.waitForSelector('[data-testid="order-ticket"]', { timeout: 5_000 });
+        await page.locator('[data-testid="order-ticket"] [data-testid="order-type"] button').nth(1).click();
+        await page.locator('[data-testid="ticket-send"]').click();
+        await page.waitForSelector('[data-testid="desk-orders"] [role="row"]', { timeout: 30_000 });
+        await page.waitForTimeout(1500);
+        const row = (await page.locator('[data-testid="desk-orders"] [role="row"]').first().textContent()) ?? "";
+        check(/\d/.test(row) && !row.includes("–"), `${lang} ${size.join("×")}: a live order with the bound of its queue: «${row}»`);
+        await capture(page, dir, "boleta", lang, size, errors, warnings);
+        await page.close();
+      } catch (error) {
+        check(false, `shots ${lang} ${size.join("×")}: ${error.message}`);
+      } finally {
+        if (id) await api(server.origin, "DELETE", `/api/sessions/${encodeURIComponent(id)}`).catch(() => undefined);
+        await close();
+      }
+    }
+  }
+}
+
+const work = scratch("lab-real");
+let server = null;
+try {
+  server = await startServer({ bin, dist, port, dir: work.dir, log: Boolean(args.log) });
+  server.dir = work.dir;
+  const meta = await api(server.origin, "GET", "/api/meta");
+  const catalogs = meta.body.params ?? {};
+  check((catalogs[presetArg] ?? []).length > 0, `the catalog of parameters of ${presetArg}: ${(catalogs[presetArg] ?? []).length}`);
+  check(Array.isArray(meta.body.limits?.inject?.large_order?.qty_base), `the ranges of the injections (own order in units of the base: ${JSON.stringify(meta.body.limits?.inject?.large_order?.qty_base)})`);
+  if (args.flow || both) await flow(server, catalogs);
+  if (args.shots || both) {
+    const dir = resolve(String(typeof args.shots === "string" ? args.shots : join(DASH_HOME, "shots", "h3-laboratorio")));
+    const langs = String(args.langs ?? "es,en").split(",");
+    const sizes = String(args.sizes ?? "1440x900,1920x1080")
+      .split(",")
+      .map((size) => size.split("x").map(Number));
+    await shots(server, catalogs, dir, langs, sizes);
+  }
 } catch (error) {
   check(false, error.message);
 } finally {
-  if (sessionId) await api(server.origin, "DELETE", `/api/sessions/${encodeURIComponent(sessionId)}`).catch(() => undefined);
-  await close();
-  await server.stop();
+  if (server) await server.stop();
   work.cleanup();
 }
 console.log(failures === 0 ? "all checks passed" : `${failures} check(s) failed`);

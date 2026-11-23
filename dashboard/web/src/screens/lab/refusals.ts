@@ -55,7 +55,8 @@ function bound(field: string, value: number, fmt: Formatters, units: RefusalUnit
 export function refusalText(refusal: Refusal, t: Translate, fmt: Formatters, units: RefusalUnits): string {
   const data = refusal.data ?? {};
   const num = (key: string): number => (typeof data[key] === "number" ? (data[key] as number) : Number.NaN);
-  if (refusal.context === "unschedule_perp_shock" && refusal.code !== "busy") return t("lab.refusal.shockBuilt");
+  // A shock already built into the world: the server says so with `data.built` (and the page knows what it asked).
+  if ((refusal.code === "not_scheduled" && data.built === true) || (refusal.context === "unschedule_perp_shock" && refusal.code !== "busy")) return t("lab.refusal.shockBuilt");
   switch (refusal.code) {
     case "out_of_range": {
       const field = typeof data.field === "string" ? data.field : "";

@@ -14,7 +14,8 @@
 // history, with B), `rebuild` (how many times faster than real time rebuilds run, 25 by default).
 
 import { useApp } from "../../app/appState";
-import { ApiClient, type ParamSpec, type ServerMeta, type ValidateResult } from "../../core/api";
+import REAL_META from "../../../../protocol/fixtures/meta.json";
+import { ApiClient, injectLimitsOf, paramsOf, type ParamSpec, type ServerMeta, type ValidateResult } from "../../core/api";
 import { encodeMessage, GROUP_OWN_DESK, type AckMessage, type FrameMessage, type HelloMessage, type SeatBlock } from "../../core/protocol";
 import type { FeedSink, FeedSource, SourceCapabilities, SourceStatus } from "../../core/sources";
 import { SyntheticMarket } from "../../core/sources/syntheticMarket";
@@ -22,94 +23,39 @@ import { useLab } from "./labState";
 
 const QUANTUM_NS = 100_000_000;
 const PRICE_BASE = 8_500_000;
+/** Seed of the double's own synthetic world (not the model's). */
 const SEED = 7;
-const PRESET = "c99h1-v10";
+/** The preset the double says it runs, one of the server's: its catalog is the one the page shows. */
+const PRESET = "referencia-26sep";
 /** Ticks from the touch the thinning of the book reaches. */
 const THIN_TICKS = 60;
 
-/** The catalog of §6 as the server describes it (ids, groups, units, ranges and v1.0 values). */
-type Row = [id: string, group: string, kind: "int" | "float", unit: string, value: number, ui: [number, number], step: number, calibrated: [number, number] | null, fixed?: string];
-const ROWS: Row[] = [
-  ["seed", "general", "int", "", SEED, [0, 4_294_967_295], 1, null],
-  ["population.zi", "population", "int", "agents", 150, [50, 300], 1, [150, 150]],
-  ["population.qj", "population", "int", "agents", 80, [30, 200], 1, [80, 80]],
-  ["population.noise", "population", "int", "agents", 40, [10, 120], 1, [40, 40]],
-  ["population.mm", "population", "int", "agents", 15, [5, 30], 1, [15, 15]],
-  ["population.mmq", "population", "int", "agents", 9, [3, 18], 1, [9, 9]],
-  ["population.fund", "population", "int", "agents", 10, [2, 30], 1, [10, 10]],
-  ["population.rs", "population", "int", "agents", 8, [2, 30], 1, [8, 8]],
-  ["population.tf", "population", "int", "agents", 30, [10, 60], 1, [30, 30]],
-  ["population.arb", "population", "int", "agents", 1, [1, 1], 1, [1, 1], "the event taker is exactly one agent: the code requires count 1"],
-  ["zi.wakeup", "intensities", "float", "1/s", 0.2, [0.1, 0.4], 0.01, [0.1, 0.4]],
-  ["qj.wakeup_scale", "intensities", "float", "x", 1, [0.5, 2], 0.05, [0.5, 2]],
-  ["noise.wakeup_scale", "intensities", "float", "x", 1, [0.5, 2], 0.05, [1, 1]],
-  ["zi.p_cancel", "intensities", "float", "p", 0.25, [0.12, 0.38], 0.01, [0.12, 0.38]],
-  ["rs.p_start", "intensities", "float", "p", 0.05, [0.015, 0.1], 0.005, [0.015, 0.1]],
-  ["tf.m_small_scale", "intensities", "float", "x", 1, [0.6, 1.4], 0.05, [0.6, 1.4]],
-  ["fund.threshold_scale", "intensities", "float", "x", 1, [0.5, 1.5], 0.05, [0.5, 1.5]],
-  ["latency.default", "latencies", "float", "ms", 2, [0.2, 20], 0.1, [2, 2]],
-  ["latency.fast", "latencies", "float", "ms", 0.2, [0.05, 5], 0.01, [0.2, 0.2]],
-  ["latency.slow", "latencies", "float", "ms", 50, [5, 200], 1, [50, 50]],
-  ["latency.tf_lat", "latencies", "float", "ms", 0.5, [0.05, 10], 0.01, [0.5, 0.5]],
-  ["latency.perp_high", "latencies", "float", "ms", 200, [110, 400], 5, [110, 250]],
-  ["mm.d_ticks", "market_makers", "int", "ticks", 300, [120, 600], 10, [120, 600]],
-  ["mm.quote_notional", "market_makers", "int", "USDT", 15_000, [8_000, 30_000], 500, [8_000, 30_000]],
-  ["mm.gain_fast", "market_makers", "float", "", 0.8, [0.55, 0.95], 0.01, [0.55, 0.95]],
-  ["mm.herd_phi", "market_makers", "float", "", 0.3, [0.15, 0.6], 0.01, [0.15, 0.6]],
-  ["mm.msg_budget", "market_makers", "int", "msg/s", 20, [5, 40], 1, [20, 20]],
-  ["fees.engine.maker", "fees", "int", "bp", 10, [0, 20], 1, [10, 10]],
-  ["fees.engine.taker", "fees", "int", "bp", 10, [0, 20], 1, [10, 10]],
-  ["fees.engine.mm.maker", "fees", "float", "bp", 0, [0, 20], 0.1, [0, 0]],
-  ["fees.engine.mm.taker", "fees", "float", "bp", 10, [10, 10], 1, [10, 10], "the market makers never take liquidity: their taker fee changes nothing"],
-  ["desk.latency", "desk", "float", "ms", 2, [0.1, 500], 0.1, null],
-];
+/**
+ * `/api/meta` as the server answers it (`protocol/fixtures/meta.json`, written by the server's tests): the
+ * catalog of every preset, with its ranges, calibrated domains and fixed parameters, and the ranges of the
+ * injections.
+ */
+export const DOUBLE_META: ServerMeta = { ...(REAL_META as unknown as ServerMeta), server: "marketlab-dash (double)" };
 
-export const DOUBLE_PARAMS: ParamSpec[] = ROWS.map(([id, group, kind, unit, value, ui, step, calibrated, fixed]) => ({
-  id,
-  group,
-  kind,
-  unit,
-  default: value,
-  ui,
-  step,
-  ...(calibrated ? { calibrated } : {}),
-  ...(fixed ? { fixed: true, note: fixed } : {}),
-}));
+export const DOUBLE_PARAMS: ParamSpec[] = paramsOf(DOUBLE_META, PRESET);
 
-export const DOUBLE_META: ServerMeta = {
-  server: "marketlab-dash (double)",
-  proto: 1,
-  quantum_ns: QUANTUM_NS,
-  presets: [{ id: PRESET, name: "C99H1 v1.0" } as ServerMeta["presets"][number]],
-  params: { [PRESET]: DOUBLE_PARAMS },
-  limits: {
-    inject: {
-      large_order: { qty: [1_000, 5_000_000] },
-      perp_shock: { bp: [-200, 200], duration_ns: [1e9, 1_800e9], ramp_ns: [0, 1_800e9] },
-      liquidity_withdrawal: { fraction: [0.1, 1], duration_ns: [1e9, 300e9], groups: ["mm", "mmq"] },
-    },
-  },
-};
-
-/** What `POST /api/validate` answers for a set of overrides. */
+/** What `POST /api/validate` answers for a set of overrides, with the server's rules (`check_overrides`). */
 export function validateOverrides(overrides: Record<string, unknown>): ValidateResult {
   const errors: ValidateResult["errors"] = [];
   const outside: string[] = [];
   for (const [id, value] of Object.entries(overrides)) {
     const spec = DOUBLE_PARAMS.find((candidate) => candidate.id === id);
     if (!spec) {
-      errors.push({ param: id, message: `unknown parameter ${id}` });
+      errors.push({ param: id, message: `unknown parameter "${id}"` });
       continue;
     }
-    if (typeof value !== "number" || !Number.isFinite(value)) errors.push({ param: id, message: "not a number" });
-    else if (spec.fixed) errors.push({ param: id, message: String(spec.note) });
-    else if (value < spec.ui[0] || value > spec.ui[1]) errors.push({ param: id, message: `outside [${spec.ui[0]}, ${spec.ui[1]}]` });
-    else if (spec.kind === "int" && !Number.isInteger(value)) errors.push({ param: id, message: "takes whole numbers" });
-    else if (spec.calibrated && (value < spec.calibrated[0] || value > spec.calibrated[1])) outside.push(id);
-  }
-  // A combination the model refuses, as the server does: the fast gain with the slowest perpetual.
-  if (typeof overrides["mm.gain_fast"] === "number" && overrides["mm.gain_fast"] > 0.9 && typeof overrides["latency.perp_high"] === "number" && overrides["latency.perp_high"] > 350) {
-    errors.push({ param: "mm.gain_fast", message: "gain_fast above 0.90 needs the perpetual within 350 ms" });
+    const unit = spec.unit ? ` ${spec.unit}` : "";
+    if (typeof value !== "number") errors.push({ param: id, message: `${id} must be a number, got ${String(value)}` });
+    else if (spec.fixed) errors.push({ param: id, message: `${id} cannot be changed: ${String(spec.note)}` });
+    else if (!Number.isFinite(value)) errors.push({ param: id, message: `${id} must be a finite number` });
+    else if (spec.kind === "int" && !Number.isInteger(value)) errors.push({ param: id, message: `${id} must be a whole number` });
+    else if (value < spec.ui[0] || value > spec.ui[1]) errors.push({ param: id, message: `${id} must be between ${spec.ui[0]} and ${spec.ui[1]}${unit}, got ${value}` });
+    else if (spec.calibrated && (value < spec.calibrated[0] - 1e-12 || value > spec.calibrated[1] + 1e-12)) outside.push(id);
   }
   return { ok: errors.length === 0, errors, outside };
 }
@@ -386,6 +332,8 @@ export class LabDoubleSource implements FeedSource {
   private sink: FeedSink | null = null;
   private a: World;
   private b: World | null = null;
+  /** Per feed, the first quantum whose frames are of the world of that feed (`since_q`, protocol §3.1). */
+  private sinceQ: [number, number] = [0, 0];
   private overrides: Record<string, number> = {};
   private seats: number;
   private readonly actions: Array<Record<string, unknown>> = [];
@@ -419,10 +367,18 @@ export class LabDoubleSource implements FeedSource {
 
   hello(): HelloMessage {
     const hello = this.a.market.hello();
-    const feed0 = { ...hello.session.feeds[0], label: "A", caps: { ...hello.session.feeds[0].caps, interactive: true }, window: { label: "2026-10-02" } };
+    const feed0 = { ...hello.session.feeds[0], label: "A", caps: { ...hello.session.feeds[0].caps, interactive: true }, window: { label: "2026-10-02" }, since_q: this.sinceQ[0] };
     const feeds = [feed0];
-    if (this.b) feeds.push({ ...feed0, feed: 1, label: "B" });
-    const caveats = this.actions.some((record) => (record.action as { kind?: string }).kind === "perp_shock") ? ["intensity_fixed"] : [];
+    if (this.b) feeds.push({ ...feed0, feed: 1, label: "B", since_q: this.sinceQ[1], caps: { ...feed0.caps, interactive: false } });
+    // As the server (§2.1): the shock in the log, values outside the validated domain, and a stress test (a
+    // parameter of the world changed, or a shock or a withdrawal in the log).
+    const kinds = this.actions.map((record) => (record.action as { kind?: string }).kind);
+    const changed = Object.keys(this.overrides).filter((id) => id !== "seed" && id !== "desk.latency");
+    const caveats = [
+      ...(kinds.includes("perp_shock") ? ["intensity_fixed"] : []),
+      ...(validateOverrides(this.overrides).outside.length > 0 ? ["outside_domain"] : []),
+      ...(changed.length > 0 || kinds.includes("perp_shock") || kinds.includes("liquidity_withdrawal") ? ["stress"] : []),
+    ];
     hello.server = "marketlab-dash (double)";
     hello.session = {
       ...hello.session,
@@ -431,8 +387,8 @@ export class LabDoubleSource implements FeedSource {
       spec: {
         ...hello.session.spec,
         preset: PRESET,
-        window: "2026-10-02",
-        seed: SEED,
+        window: DOUBLE_META.presets.find((preset) => preset.id === PRESET)?.window ?? PRESET,
+        seed: DOUBLE_PARAMS.find((spec) => spec.id === "seed")?.default ?? SEED,
         seats: this.seats > 0 ? [{ inbound_ns: 2e6, outbound_ns: 2e6 }] : [],
         overrides: { ...this.overrides },
         actions: this.actions.map((record) => ({ ...record })),
@@ -517,6 +473,11 @@ export class LabDoubleSource implements FeedSource {
     return { t: "ack", id: 0, ok, ...(reason ? { reason } : {}), ...(code ? { code } : {}), ...(data ? { data } : {}) };
   }
 
+  /** The answer to an action held for later: accepted at once, with its instant; its event comes when applied. */
+  private heldAck(action: Record<string, unknown>): AckMessage {
+    return this.ack(true, undefined, undefined, { scheduled: true, at_ns: action.at_ns });
+  }
+
   private unschedule(atNs: number, kind: string): AckMessage {
     const index = this.held.findIndex((item) => item.kind === kind && item.atNs === atNs);
     if (index >= 0) {
@@ -524,7 +485,7 @@ export class LabDoubleSource implements FeedSource {
       return this.ack(true);
     }
     if (kind === "perp_shock" && this.actions.some((record) => (record.action as { kind?: string }).kind === "perp_shock" && record.at_ns === atNs)) {
-      return this.ack(false, "a perp_shock already built into the world cannot be withdrawn", "not_scheduled", { kind });
+      return this.ack(false, "a perp_shock already built into the world cannot be withdrawn", "not_scheduled", { built: true });
     }
     return this.ack(false, `no ${kind} held for ${clock(atNs)}`, "not_scheduled");
   }
@@ -559,13 +520,17 @@ export class LabDoubleSource implements FeedSource {
       const next = new World(SEED, thinningOf(this.overrides), this.seats);
       next.fastForward(old.q);
       next.forceKey = true;
+      // As the server: with the twin, B becomes the world replaced; without it, a twin there was stays.
+      const q = old.q;
       if (twin) {
-        if (!this.b) {
-          old.feed = 1;
-          old.forceKey = true;
-          this.b = old;
-        }
-      } else this.b = null;
+        old.feed = 1;
+        old.forceKey = true;
+        this.b = old;
+        this.sinceQ = [q, q];
+      } else {
+        if (this.b) this.b.forceKey = true;
+        this.sinceQ = [q, this.sinceQ[1]];
+      }
       this.a = next;
       this.swap("respec");
     });
@@ -573,21 +538,27 @@ export class LabDoubleSource implements FeedSource {
   }
 
   private setFork(on: boolean): AckMessage {
-    if (on && !this.b) this.b = this.twinOf(this.a);
+    if (on && !this.b) {
+      this.b = this.twinOf(this.a);
+      this.sinceQ = [this.sinceQ[0], this.a.q];
+    }
     if (!on) this.b = null;
     this.send(this.hello());
     return this.ack(true);
   }
 
   private takeAction(action: Record<string, unknown>): Promise<AckMessage> | AckMessage {
-    const limits = DOUBLE_META.limits!.inject as Record<string, Record<string, [number, number]>>;
+    const limits = injectLimitsOf(DOUBLE_META);
+    const lotSize = this.a.market.hello().session.feeds[0].lot_size;
     const kind = action.kind;
     const inRange = (value: unknown, range: [number, number]) => typeof value === "number" && value >= range[0] && value <= range[1];
     const outOfRange = (field: string, range: [number, number], unit: string) =>
       this.refuse(action, `${field} must be within [${range.join(", ")}]${unit}`, "out_of_range", { field, min: range[0], max: range[1] });
     if (kind !== "perp_shock" && typeof action.at_ns === "number" && action.at_ns < this.nowNs) return this.refuse(action, `at_ns ${clock(action.at_ns)} is in the past`, "too_late", { earliest_ns: this.nowNs + QUANTUM_NS });
     if (kind === "large_order") {
-      if (!inRange(action.qty, limits.large_order.qty)) return outOfRange("qty", limits.large_order.qty, " lots");
+      const [lo, hi] = limits.large_order.qty_base;
+      const lots: [number, number] = [Math.round(lo / lotSize), Math.round(hi / lotSize)];
+      if (!Number.isInteger(action.qty) || !inRange(action.qty, lots)) return outOfRange("qty", lots, " lots");
       if (action.side !== 1 && action.side !== -1) return this.refuse(action, "side must be +1 or -1", "bad_request");
       const cid = `desk-0-${this.cidSeq++}`;
       const place = (): Promise<AckMessage> =>
@@ -604,7 +575,7 @@ export class LabDoubleSource implements FeedSource {
           });
         });
       if (this.seats > 0) {
-        if (this.hold("large_order", action, () => void place())) return this.ack(true);
+        if (this.hold("large_order", action, () => void place())) return this.heldAck(action);
         return place();
       }
       // A session without seats is rebuilt with one first; the market does not change.
@@ -615,7 +586,7 @@ export class LabDoubleSource implements FeedSource {
           this.a.desk = { pos: 0, cash: 0, open: [], reports: [], next: 1 };
           this.a.forceKey = true;
           this.swap("seats");
-          if (this.hold("large_order", action, () => void place())) resolve(this.ack(true));
+          if (this.hold("large_order", action, () => void place())) resolve(this.heldAck(action));
           else void place().then(resolve);
         });
       });
@@ -627,7 +598,7 @@ export class LabDoubleSource implements FeedSource {
       return this.ack(true);
     }
     if (kind === "perp_shock") {
-      if (!inRange(action.bp, limits.perp_shock.bp) || action.bp === 0) return outOfRange("bp", limits.perp_shock.bp, " and not 0");
+      if (typeof action.bp !== "number" || !inRange(Math.abs(action.bp), limits.perp_shock.bp_abs)) return outOfRange("bp", limits.perp_shock.bp_abs, " in absolute value");
       if (action.duration_ns !== undefined && !inRange(action.duration_ns, limits.perp_shock.duration_ns)) return outOfRange("duration_ns", limits.perp_shock.duration_ns, " ns");
       if (this.job) return this.refuse(action, "a rebuild is already running", "busy");
       const wallMs = rebuildMs(this.nowNs, this.options.rebuildSpeed);
@@ -640,7 +611,8 @@ export class LabDoubleSource implements FeedSource {
         this.a.forceKey = true;
         this.swap("perp_shock");
       });
-      return this.ack(true);
+      // The server answers at once with the instant the shock takes.
+      return this.ack(true, undefined, undefined, { at_ns: at });
     }
     if (kind === "liquidity_withdrawal") {
       if (!inRange(action.fraction, limits.liquidity_withdrawal.fraction)) return outOfRange("fraction", limits.liquidity_withdrawal.fraction, "");
@@ -650,7 +622,8 @@ export class LabDoubleSource implements FeedSource {
         this.a.withdrawals.push({ atNs: at, fraction: action.fraction as number, durationNs: action.duration_ns as number });
         this.record({ boundary_ns: at, at_ns: at, action });
       };
-      if (!this.hold("liquidity_withdrawal", action, apply)) apply();
+      if (this.hold("liquidity_withdrawal", action, apply)) return this.heldAck(action);
+      apply();
       return this.ack(true);
     }
     return this.refuse(action, `unknown action ${String(kind)}`, "bad_request");
@@ -700,7 +673,9 @@ export class LabDoubleSource implements FeedSource {
   }
 
   private swap(reason: string): void {
+    // A rebuild replays every world the session keeps: both are swapped.
     this.event("swap", { feed: 0, reason });
+    if (this.b) this.event("swap", { feed: 1, reason });
     this.send(this.hello());
   }
 

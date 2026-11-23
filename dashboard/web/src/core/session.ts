@@ -140,10 +140,12 @@ export class FeedSession implements FeedSink {
   /** Frames in a row that arrived in time since one arrived too early for the clocks to agree. */
   private framesInTime = CLOCK_RECOVERY_FRAMES;
   /**
-   * Feeds whose world the server replaced (`swap` event, §2.3), until the `hello` that follows it: their stores
-   * hold the history of the world that is gone, so they are emptied and wait for the key frame of the new one.
+   * Feeds whose world the server replaced (`swap` event, §2.3), until the `hello` that follows it: what becomes
+   * of their history depends on the `since_q` that `hello` gives (see `describe`).
    */
   private swapped: Set<number> | null = null;
+  /** Feeds that take no frame but a key frame: the next frame of a swapped feed is the new world's key frame. */
+  private readonly awaitingKey = new Set<number>();
 
   constructor(source: FeedSource, storeOptions: Partial<FeedStoreOptions> = {}, options: Partial<SessionOptions> = {}) {
     this.source = source;
@@ -324,6 +326,10 @@ export class FeedSession implements FeedSink {
     totals.bytes += bytes.byteLength;
     totals.decodeMs += t1 - t0;
     if (message.t === "f") {
+      if (this.awaitingKey.has(message.feed)) {
+        if (message.book?.key !== true) return;
+        this.awaitingKey.delete(message.feed);
+      }
       const store = this.stores.get(message.feed);
       if (!store || !store.beginFrame(message)) return;
       const sample = this.sample;
@@ -373,16 +379,16 @@ export class FeedSession implements FeedSink {
   }
 
   /**
-   * The world of a feed (every feed when the event names none) was replaced: what its store holds belongs to
-   * the world that is gone. The store is kept (panels hold it) but emptied, and starts again at the key frame
-   * that follows the new `hello`.
+   * The world of a feed (every feed when the event names none) was replaced. Until the key frame of the new world
+   * the feed takes no frame; the `hello` that follows says whether the history the store holds is still that of
+   * the feed (see `describe`).
    */
   private swap(feed: unknown): void {
     const feeds = typeof feed === "number" ? [feed] : [...this.stores.keys()];
     this.swapped ??= new Set();
     for (const id of feeds) {
       this.swapped.add(id);
-      this.stores.get(id)?.restart();
+      this.awaitingKey.add(id);
     }
     this.shownDueMs = null;
     this.onChange?.();
@@ -390,8 +396,11 @@ export class FeedSession implements FeedSink {
 
   /**
    * Takes a session description. A feed that was already there with the same units and groups keeps its
-   * store and its history (the server says hello again on every connection), except a feed whose world was
-   * swapped, whose store is emptied (see `swap`); any other feed gets a new store.
+   * store and its history (the server says hello again on every connection); any other feed gets a new store.
+   * A feed whose world was swapped keeps its history only when its `since_q` (§3.1) did not move: the world was
+   * rebuilt with the same market up to the swap (a seat, a shock). When it moved, the history is of another world:
+   * after a `respec` with the twin, the world replaced is B, so the store of feed 0 becomes that of feed 1 and
+   * feed 0 starts afresh; otherwise the store is emptied and starts again at the key frame.
    */
   private describe(hello: HelloMessage): void {
     const previous = this.hello;
@@ -401,13 +410,31 @@ export class FeedSession implements FeedSink {
       previous.session.quantum_ns === hello.session.quantum_ns;
     const swapped = this.swapped;
     this.swapped = null;
+    const sinceOf = (message: HelloMessage | null, id: number): number | undefined => {
+      const value = message?.session.feeds.find((feed) => feed.feed === id)?.since_q;
+      return typeof value === "number" ? value : undefined;
+    };
+    const moved = (id: number): boolean => {
+      const before = sinceOf(previous, id);
+      const now = sinceOf(hello, id);
+      return before === undefined || now === undefined || before !== now;
+    };
     const kept = new Map<number, FeedStore>();
+    // A `respec` with the twin: B (feed 1) is the world feed 0 was, from the same quantum as the new A.
+    const toTwin =
+      sameSession && swapped?.has(0) === true && moved(0) && sinceOf(hello, 0) !== undefined && sinceOf(hello, 1) === sinceOf(hello, 0) ? this.stores.get(0) : undefined;
     for (const feed of hello.session.feeds) {
-      const existing = sameSession ? this.stores.get(feed.feed) : undefined;
-      if (existing && feedSignature(existing.feed) === feedSignature(feed)) {
+      if (toTwin && feed.feed === 1 && feedSignature({ ...toTwin.feed, feed: 1 }) === feedSignature(feed)) {
+        toTwin.describe(feed);
+        this.awaitingKey.add(1);
+        kept.set(1, toTwin);
+        continue;
+      }
+      const existing = sameSession && !(toTwin && feed.feed === 0) ? this.stores.get(feed.feed) : undefined;
+      if (existing && existing !== toTwin && feedSignature(existing.feed) === feedSignature(feed)) {
         existing.describe(feed);
         // Anything applied between the swap and this description still belongs to the old world.
-        if (swapped?.has(feed.feed)) existing.restart();
+        if (swapped?.has(feed.feed) && moved(feed.feed)) existing.restart();
         kept.set(feed.feed, existing);
       } else {
         kept.set(feed.feed, new FeedStore(feed, hello.session.quantum_ns, this.storeOptions));

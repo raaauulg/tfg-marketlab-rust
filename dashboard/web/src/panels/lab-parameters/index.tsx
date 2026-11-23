@@ -341,7 +341,10 @@ function ParametersPanel(): ReactElement {
   const canApply = interactive && pending > 0 && errors === 0 && !validation.pending && rebuild === null && apply.state !== "sending";
   const windowLabel = hello?.session.feeds[0]?.window.label ?? hello?.session.spec.window ?? "";
   const horizon = hello ? durationText(t, fmt, hello.session.horizon_ns / 1e9) : "";
-  const generalSub = [hello ? fmt.integer(hello.session.spec.seed) : null, windowLabel || null, horizon || null].filter(Boolean).join(" · ");
+  // The window by its day in the head of the section (the hour, when there is one, is in its title).
+  const windowDay = /^\d{4}-\d{2}-\d{2}\b/.exec(windowLabel)?.[0] ?? windowLabel;
+  const generalSub = [hello ? fmt.integer(hello.session.spec.seed) : null, windowDay || null, horizon || null].filter(Boolean).join(" · ");
+  const generalTitle = [hello ? fmt.integer(hello.session.spec.seed) : null, windowLabel || null, horizon || null].filter(Boolean).join(" · ");
   const presetLabel = changes > 0 ? t("lab.params.presetChanged") : t("lab.params.presetBase");
 
   let listMessage: string | null = null;
@@ -405,7 +408,9 @@ function ParametersPanel(): ReactElement {
                     <ChevronIcon size={10} />
                   </span>
                   <span className="ml-lab-section__name">{t(`lab.section.${section.id}`)}</span>
-                  <span className="ml-lab-section__sub">{sectionSub(t, fmt, section.id, section.params.length, { table: t(feeKey(feeSchedule)), general: generalSub })}</span>
+                  <span className="ml-lab-section__sub" title={section.id === "general" ? generalTitle : undefined}>
+                    {sectionSub(t, fmt, section.id, section.params.length, { table: t(feeKey(feeSchedule)), general: generalSub })}
+                  </span>
                   <span className="ml-lab-grow" />
                   {(sectionOutside || sectionErrors) && (
                     <span className="ml-lab-section__outside">

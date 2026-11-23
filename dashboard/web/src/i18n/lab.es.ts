@@ -4,9 +4,9 @@
 export const labEs = {
   "lab.notice.title": "Los escenarios manuales y las inyecciones son análisis de estrés, no realismo validado.",
   "lab.notice.text": "Sirven para comparar A con B, no como predicción.",
-  "lab.caveat.intensity_fixed": "La actividad de los agentes no reacciona al choque: su intensidad es un fichero calculado de antemano.",
+  "lab.caveat.intensity_fixed": "Los agentes no reaccionan al choque (su intensidad está fijada de antemano).",
   "lab.caveat.outside_domain": "Hay parámetros fuera del dominio validado.",
-  "lab.caveat.stress": "La sesión lleva escenarios de estrés.",
+  "lab.caveat.stress": "Es una prueba de estrés, no el modelo calibrado.",
   "lab.caveat.other": "Aviso de la sesión: {id}",
   "lab.readOnly": "Solo lectura: la fuente {source} no admite cambios ni inyecciones. El Laboratorio necesita una sesión en directo del servidor.",
   "lab.needsLive": "Hace falta una sesión en directo del servidor.",
@@ -229,6 +229,7 @@ export const labEs = {
   "lab.ab.diff": "A − B",
   "lab.ab.a.base": "v1.0 sin cambios",
   "lab.ab.a.changed": "con cambios · {summary}",
+  "lab.ab.a.since": "desde {t}",
   "lab.ab.b.base": "base · v1.0 sin cambios ni inyecciones",
   "lab.ab.b.changed": "base · sin inyecciones",
   "lab.ab.bNoEvents": "Sin eventos: contrafactual de A",
@@ -283,6 +284,7 @@ export const labEs = {
   "lab.studies.imbalance": "Desequilibrio",
   "lab.studies.resilience": "Resiliencia",
   "lab.studies.warming": "{study} del estudio: calentamiento {pct} %",
+  "lab.studies.warmingShort": "{study}: calentando {pct} %",
   "lab.studies.delta": "Diferencia A − B",
   "lab.studies.noTwin": "B sin gemelo",
 

@@ -75,6 +75,14 @@ export interface FeedDescription {
   caps: FeedCaps;
   groups: FeedGroup[];
   window: { label: string; t0_abs_ns?: number };
+  /**
+   * Live sessions: the first quantum whose frames in the stream are of the world of this feed (§3.1, «History
+   * across a swap»). Before it, after a `respec`, the frames of feed 0 are of the world it replaced, and feed 1
+   * (B) was feed 0.
+   */
+  since_q?: number;
+  /** Feed 1 only: what reproduces B (its specification, with `actions_prefix`; §3.2). */
+  spec?: Record<string, unknown>;
 }
 
 export interface SessionSpec {

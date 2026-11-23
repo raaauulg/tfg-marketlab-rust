@@ -131,9 +131,9 @@ describe("the Laboratorio in /api/meta", () => {
 
   it("completes the ranges of the injections with those of the plan", () => {
     expect(injectLimitsOf(null)).toEqual(DEFAULT_INJECT_LIMITS);
-    const meta = { presets: [], limits: { inject: { perp_shock: { bp: [-100, 100] }, liquidity_withdrawal: { groups: ["mm"] } } } } as unknown as ServerMeta;
+    const meta = { presets: [], limits: { inject: { perp_shock: { bp_abs: [2, 100] }, liquidity_withdrawal: { groups: ["mm"] } } } } as unknown as ServerMeta;
     const limits = injectLimitsOf(meta);
-    expect(limits.perp_shock.bp).toEqual([-100, 100]);
+    expect(limits.perp_shock.bp_abs).toEqual([2, 100]);
     expect(limits.perp_shock.duration_ns).toEqual(DEFAULT_INJECT_LIMITS.perp_shock.duration_ns);
     expect(limits.liquidity_withdrawal.groups).toEqual(["mm"]);
   });

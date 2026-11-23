@@ -107,6 +107,10 @@ function AbPanel(): ReactElement {
   const overrides = appliedOverrides(hello);
   const aLabel = Object.keys(overrides).length > 0 ? t("lab.ab.a.changed", { summary: overridesSummary(t, fmt, overrides) }) : t("lab.ab.a.base");
   const bLabel = Object.keys(overrides).length > 0 ? t("lab.ab.b.changed") : t("lab.ab.b.base");
+  // After a `respec` the stream has A only from its `since_q` (protocol §3.1): its pane is empty before.
+  const sinceA = hello?.session.feeds.find((feed) => feed.feed === 0)?.since_q;
+  const aSince = typeof sinceA === "number" && sinceA > 0 && storeA ? t("lab.ab.a.since", { t: fmt.clock(sinceA * storeA.quantumNs, 0) }) : "";
+  const aText = aSince ? `${aLabel} · ${aSince}` : aLabel;
   const [lo, hi, bucket] = scale ? scale.split("|") : ["", "", "1"];
   const bucketSize = fmt.compact(Number(bucket) * (storeA?.feed.tick_size ?? 0.01), 3);
 
@@ -167,8 +171,8 @@ function AbPanel(): ReactElement {
         <div className="ml-lab-ab__labels">
           <span className="ml-lab-ab__label">
             <span className="ml-lab-tag ml-lab-tag--strong">A</span>
-            <span className="ml-lab-ab__label-text" title={aLabel}>
-              {aLabel}
+            <span className="ml-lab-ab__label-text" title={aText}>
+              {aText}
             </span>
           </span>
           <span className="ml-lab-ab__label">

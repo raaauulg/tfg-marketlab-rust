@@ -70,9 +70,9 @@ function inRange(value: number, [lo, hi]: readonly [number, number]): boolean {
 export function buildOrder(form: OrderForm, units: FeedUnits, limits: InjectLimits, atNs: number | null = null): Built {
   const errors: FormError[] = [];
   const lots = Math.round(form.qty / units.lotSize);
-  const [lo, hi] = limits.large_order.qty;
-  if (!Number.isFinite(form.qty) || !inRange(lots, [lo, hi])) {
-    errors.push({ field: "qty", key: "lab.error.range", params: { lo: lo * units.lotSize, hi: hi * units.lotSize } });
+  const [lo, hi] = limits.large_order.qty_base;
+  if (!Number.isFinite(form.qty) || lots <= 0 || !inRange(lots * units.lotSize, [lo, hi])) {
+    errors.push({ field: "qty", key: "lab.error.range", params: { lo, hi } });
   }
   let limitTicks: number | undefined;
   if (form.type === "limit") {
@@ -90,12 +90,9 @@ export function buildOrder(form: OrderForm, units: FeedUnits, limits: InjectLimi
 /** A `perp_shock`: `atNs` null means as soon as possible (the server picks the instant). */
 export function buildShock(form: ShockForm, atNs: number | null, limits: InjectLimits): Built {
   const errors: FormError[] = [];
-  const { bp, duration_ns, ramp_ns } = limits.perp_shock;
-  const magnitude = Math.abs(form.bp);
-  const smallest = Math.max(1, Math.min(...bp.map(Math.abs).filter((x) => x > 0), 1));
-  const largest = Math.max(Math.abs(bp[0]), Math.abs(bp[1]));
-  if (!Number.isFinite(form.bp) || magnitude < smallest || form.bp < bp[0] || form.bp > bp[1]) {
-    errors.push({ field: "bp", key: "lab.error.bp", params: { lo: smallest, hi: largest } });
+  const { bp_abs: magnitudes, duration_ns, ramp_ns } = limits.perp_shock;
+  if (!Number.isFinite(form.bp) || !inRange(Math.abs(form.bp), magnitudes)) {
+    errors.push({ field: "bp", key: "lab.error.bp", params: { lo: magnitudes[0], hi: magnitudes[1] } });
   }
   const durationNs = form.durationS * 1e9;
   if (!form.permanent && !inRange(durationNs, duration_ns)) {

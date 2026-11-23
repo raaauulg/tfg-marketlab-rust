@@ -104,7 +104,7 @@ function InjectionsPanel(): ReactElement {
                       <>
                         <FormRow label={t("lab.inject.magnitude")} error={errorText("bp")}>
                           <NumberField label={t("lab.inject.magnitude")} value={lab.shock.bp} decimals={0} signed unit={t("lab.unit.bp")} onChange={(bp) => lab.setShock({ bp })} invalid={errorText("bp") !== null} testId="shock-bp" />
-                          <span className="ml-lab-range">{t("lab.inject.range.bp", { lo: fmt.integer(1), hi: fmt.integer(Math.max(Math.abs(limits.perp_shock.bp[0]), Math.abs(limits.perp_shock.bp[1]))) })}</span>
+                          <span className="ml-lab-range">{t("lab.inject.range.bp", { lo: fmt.integer(limits.perp_shock.bp_abs[0]), hi: fmt.integer(limits.perp_shock.bp_abs[1]) })}</span>
                         </FormRow>
                         <FormRow label={t("lab.inject.duration")} error={errorText("duration")}>
                           {!lab.shock.permanent && <NumberField label={t("lab.inject.duration")} value={lab.shock.durationS} decimals={0} unit="s" onChange={(durationS) => lab.setShock({ durationS })} invalid={errorText("duration") !== null} testId="shock-duration" />}
@@ -205,8 +205,10 @@ function InjectionsPanel(): ReactElement {
           {scheduled.map((item, i) => {
             const what = describeAction(item.action, lot);
             const text = t(what.key, rangeParams(fmt, what.params));
-            const swapping = item.kind === "perp_shock" && rebuild !== null;
-            const left = Math.max(0, item.atNs - nowNs) / 1e9;
+            const known = Number.isFinite(item.atNs);
+            const swapping = item.kind === "perp_shock" && (rebuild !== null || !known);
+            // Until the server names the instant of a shock being built, what is left is the rebuild.
+            const left = known ? Math.max(0, item.atNs - nowNs) / 1e9 : (rebuild?.etaS ?? Number.NaN);
             return (
               <div key={`${item.kind}-${item.atNs}-${i}`} className="ml-lab-scheduled" data-testid="inject-scheduled">
                 <FlagIcon size={11} />
@@ -215,9 +217,10 @@ function InjectionsPanel(): ReactElement {
                 </span>
                 <span className="ml-lab-grow" />
                 {/* The countdown is written out while a shock waits for its swap; otherwise it is the hint of the instant. */}
-                {swapping && rebuild ? (
+                {swapping ? (
                   <span className="ml-lab-muted" data-testid="inject-countdown">
-                    {t("lab.inject.swap", { pct: fmt.integer(Math.floor(rebuild.fraction * 100)) })} · {t("lab.inject.left", { t: durationText(t, fmt, left) })}
+                    {t("lab.inject.swap", { pct: fmt.integer(Math.floor((rebuild?.fraction ?? 0) * 100)) })}
+                    {Number.isFinite(left) ? ` · ${t("lab.inject.left", { t: durationText(t, fmt, left) })}` : ""}
                   </span>
                 ) : (
                   <span className="ml-lab-muted" title={t("lab.inject.left", { t: durationText(t, fmt, left) })} data-testid="inject-countdown">

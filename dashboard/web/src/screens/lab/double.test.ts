@@ -47,10 +47,10 @@ describe("the Laboratorio's double", () => {
     const meta = await api.meta();
     expect(meta.ok).toBe(true);
     if (!meta.ok) return;
-    const specs = paramsOf(meta.data, "c99h1-v10");
+    const specs = paramsOf(meta.data, "referencia-26sep");
     expect(specs.length).toBe(32);
     expect(specs.find((spec) => spec.id === "population.arb")?.fixed).toBe(true);
-    const answer = await api.validate({ "latency.perp_high": 300 }, "c99h1-v10");
+    const answer = await api.validate({ "latency.perp_high": 300 }, "referencia-26sep");
     expect(answer.ok && answer.data.outside).toEqual(["latency.perp_high"]);
   });
 
@@ -82,6 +82,8 @@ describe("the Laboratorio's double", () => {
     const { source, messages } = open({ prefillSeconds: 20, seats: 1 });
     const order = await source.inject({ kind: "large_order", seat: 0, side: 1, qty: 1000, at_ns: 22e9 });
     expect(order.ok).toBe(true);
+    // Accepted at once, as the server does, with its instant; the action event comes when it is applied.
+    expect(order.data).toEqual({ scheduled: true, at_ns: 22e9 });
     const withdrawal = await source.inject({ kind: "liquidity_withdrawal", groups: ["mm"], fraction: 0.5, duration_ns: 10e9, at_ns: 23e9 });
     expect(withdrawal.ok).toBe(true);
     expect(actions(messages).filter((m) => m.ok)).toHaveLength(0);
@@ -105,6 +107,7 @@ describe("the Laboratorio's double", () => {
     const refused = await source.command("unschedule", { at_ns: shock.at_ns, kind: "perp_shock" });
     expect(refused.ok).toBe(false);
     expect(refused.reason).toMatch(/cannot be withdrawn/);
+    expect(refused).toMatchObject({ code: "not_scheduled", data: { built: true } });
   });
 
   it("refuses a respec with an invalid value and keeps a twin on fork", async () => {

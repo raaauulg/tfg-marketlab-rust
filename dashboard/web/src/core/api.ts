@@ -62,17 +62,21 @@ export interface ParamSpec {
   [key: string]: unknown;
 }
 
-/** Ranges of the injections (`limits.inject`), in the units of the actions (§3): lots, basis points, ns. */
+/**
+ * Ranges of the injections (`limits.inject`): the size of an own order in units of the base asset (the action
+ * carries lots: the size over the lot of the feed), the size of a shock in basis points in absolute value (either
+ * sign), durations in ns.
+ */
 export interface InjectLimits {
-  large_order: { qty: [number, number] };
-  perp_shock: { bp: [number, number]; duration_ns: [number, number]; ramp_ns: [number, number] };
+  large_order: { qty_base: [number, number] };
+  perp_shock: { bp_abs: [number, number]; duration_ns: [number, number]; ramp_ns: [number, number] };
   liquidity_withdrawal: { fraction: [number, number]; duration_ns: [number, number]; groups: string[] };
 }
 
 /** The ranges of §6 of the plan, used for what `limits.inject` does not give. */
 export const DEFAULT_INJECT_LIMITS: InjectLimits = {
-  large_order: { qty: [1_000, 5_000_000] },
-  perp_shock: { bp: [-200, 200], duration_ns: [1e9, 1_800e9], ramp_ns: [0, 1_800e9] },
+  large_order: { qty_base: [0.01, 50] },
+  perp_shock: { bp_abs: [1, 200], duration_ns: [1e9, 1_800e9], ramp_ns: [0, 1_800e9] },
   liquidity_withdrawal: { fraction: [0.1, 1], duration_ns: [1e9, 300e9], groups: ["mm", "mmq"] },
 };
 
@@ -228,9 +232,9 @@ export function injectLimitsOf(meta: ServerMeta | null | undefined): InjectLimit
   const d = DEFAULT_INJECT_LIMITS;
   const groups = raw.liquidity_withdrawal?.groups;
   return {
-    large_order: { qty: pair("large_order", "qty", d.large_order.qty) },
+    large_order: { qty_base: pair("large_order", "qty_base", d.large_order.qty_base) },
     perp_shock: {
-      bp: pair("perp_shock", "bp", d.perp_shock.bp),
+      bp_abs: pair("perp_shock", "bp_abs", d.perp_shock.bp_abs),
       duration_ns: pair("perp_shock", "duration_ns", d.perp_shock.duration_ns),
       ramp_ns: pair("perp_shock", "ramp_ns", d.perp_shock.ramp_ns),
     },

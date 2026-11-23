@@ -285,7 +285,7 @@ describe("FeedSession: history applied in slices", () => {
     expect(session.store()).not.toBe(current);
   });
 
-  it("empties the store of a swapped world and waits for the key frame of the new one", () => {
+  it("after a swap takes only the key frame of the new world, and empties the store without since_q", () => {
     const h = harness();
     const source = new ManualSource();
     const session = new FeedSession(source, { depth: false }, h.options);
@@ -301,10 +301,10 @@ describe("FeedSession: history applied in slices", () => {
     // The server rebuilt the world of feed 0: `swap`, a new `hello` and a key frame (§3.1).
     source.send({ t: "ev", ts: 3e9, kind: "swap", feed: 0, reason: "respec" } as EventMessage);
     expect(events.map((event) => (event as EventMessage).kind)).toEqual(["swap"]);
-    expect(store.nextQ).toBe(-1);
     // A frame of the old world that was already on its way is not taken.
     source.send(market.nextFrame(10));
-    expect(store.nextQ).toBe(-1);
+    expect(store.nextQ).toBe(30);
+    // Without `since_q` the history cannot be told apart: it is dropped.
     source.send(structuredClone(hello));
     expect(session.store()).toBe(store);
     expect(store.nextQ).toBe(-1);
@@ -328,6 +328,74 @@ describe("FeedSession: history applied in slices", () => {
     source.send(structuredClone(hello));
     flush();
     expect(store.nextQ).toBe(frame.q0 + frame.n);
+  });
+
+  /** A session whose `hello` carries `since_q`, and frames of one quantum that can be made key frames. */
+  function liveWithSince() {
+    const h = harness();
+    const source = new ManualSource();
+    const session = new FeedSession(source, { depth: false }, h.options);
+    session.open();
+    const market = new SyntheticMarket({ seed: 68 });
+    const base = market.hello();
+    const helloWith = (since: number[]) => {
+      const hello = structuredClone(base);
+      const feed0 = hello.session.feeds[0];
+      hello.session.feeds = since.map((q, feed) => ({ ...feed0, feed, label: feed === 0 ? "A" : "B", since_q: q }));
+      return hello;
+    };
+    const flush = () => {
+      h.endTask();
+      while (h.runDeferred());
+    };
+    /** The next quantum of the market as a frame of `feed`, a key frame when asked. */
+    const next = (feed: number, key = false) => {
+      const frame = market.nextFrame(1);
+      if (key && !frame.book?.key) {
+        // The whole book at the end of the quantum, as the key frame after a swap carries it.
+        const snapshot = market.snapshot();
+        const rows = [...snapshot.bids.map(([p, q]) => [1, p, q]), ...snapshot.asks.map(([p, q]) => [-1, p, q])];
+        frame.book = { key: true, k: new Uint16Array(rows.length), s: Int8Array.from(rows, (r) => r[0]), p: Int32Array.from(rows, (r) => r[1]), q: Float64Array.from(rows, (r) => r[2]) };
+      }
+      return { ...frame, feed };
+    };
+    return { source, session, helloWith, flush, next, market };
+  }
+
+  it("keeps the history of a swapped world whose since_q did not move (a rebuild for a seat or a shock)", () => {
+    const { source, session, helloWith, flush, next } = liveWithSince();
+    source.send(helloWith([0]));
+    for (let i = 0; i < 20; i++) source.send(next(0, i === 0));
+    flush();
+    const store = session.store(0)!;
+    expect([store.baseQ, store.nextQ]).toEqual([0, 20]);
+    source.send({ t: "ev", ts: 2e9, kind: "swap", feed: 0, reason: "perp_shock" } as EventMessage);
+    source.send(helloWith([0]));
+    expect(store.nextQ).toBe(20);
+    source.send(next(0, true));
+    source.send(next(0));
+    flush();
+    expect(session.store(0)).toBe(store);
+    expect([store.baseQ, store.nextQ]).toEqual([0, 22]);
+  });
+
+  it("after a respec with the twin, hands the store of feed 0 to B and starts A afresh", () => {
+    const { source, session, helloWith, flush, next } = liveWithSince();
+    source.send(helloWith([0]));
+    for (let i = 0; i < 20; i++) source.send(next(0, i === 0));
+    flush();
+    const old = session.store(0)!;
+    source.send({ t: "ev", ts: 2e9, kind: "swap", feed: 0, reason: "respec" } as EventMessage);
+    source.send(helloWith([20, 20]));
+    expect(session.store(1)).toBe(old);
+    expect(old.feed.feed).toBe(1);
+    const fresh = session.store(0)!;
+    expect(fresh).not.toBe(old);
+    source.send(next(1, true));
+    source.send(next(0, true));
+    flush();
+    expect([old.baseQ, old.nextQ]).toEqual([0, 21]);
+    expect(fresh.nextQ).toBe(22);
   });
 
   it("hands events and acknowledgements over, and survives a message it cannot decode", () => {

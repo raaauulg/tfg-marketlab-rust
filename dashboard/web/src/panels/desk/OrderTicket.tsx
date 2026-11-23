@@ -36,7 +36,6 @@ export function OrderFields({ store, errors, disabled }: { store: FeedStore; err
   const order = useLab((state) => state.order);
   const setOrder = useLab((state) => state.setOrder);
   const limits = injectLimits();
-  const lot = store.feed.lot_size;
   const base = store.feed.base ?? t("unit.base");
   const quote = store.feed.quote ?? t("unit.quote");
   const errorText = (field: string): string | null => {
@@ -69,7 +68,7 @@ export function OrderFields({ store, errors, disabled }: { store: FeedStore; err
       </FormRow>
       <FormRow label={t("lab.inject.size")} error={errorText("qty")}>
         <NumberField label={t("lab.inject.size")} value={order.qty} decimals={2} unit={base} onChange={(qty) => setOrder({ qty })} invalid={errorText("qty") !== null} disabled={disabled} testId="order-qty" />
-        <span className="ml-lab-range">{t("lab.inject.range.qty", { lo: fmt.compact(limits.large_order.qty[0] * lot, 4), hi: fmt.compact(limits.large_order.qty[1] * lot, 4), unit: base })}</span>
+        <span className="ml-lab-range">{t("lab.inject.range.qty", { lo: fmt.compact(limits.large_order.qty_base[0], 4), hi: fmt.compact(limits.large_order.qty_base[1], 4), unit: base })}</span>
       </FormRow>
       <FormRow label={t("lab.inject.type")}>
         <Segmented<string>
