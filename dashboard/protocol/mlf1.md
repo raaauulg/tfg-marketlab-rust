@@ -103,11 +103,13 @@ slow: { acct: { quote_f64, base_f64, mkr_f64, tkr_f64 },     # per agent: balanc
         seats: [ { seat, pos_f64, cash_f64, open: [...], reports: [...] } ] }
 ```
 
-- **`acct`.** Row `i` is the agent with id `i`; ids are dense from `0` (the groups of `hello` cover them with
+- **`acct`.** Row `i` is the agent with id `i` (units: asset units, not ticks or lots); ids are dense from `0` (the groups of `hello` cover them with
   `first_agent` and `count`, and seats follow the population). Balances in units of the quote and of the base
   asset; `mkr` / `tkr` are cumulative traded notional in quote units as maker and as taker.
-- **`lat`.** `dir`: `0` inbound (market data and reports reaching the agent), `1` outbound (requests reaching the
-  exchange). `bin`: half-octave bins of nanoseconds, 96 in all: bin `0` holds 0 ns and bin `b ≥ 1` holds
+- **`lat`.** `dir`: `0` towards the agent (execution reports, market data and reference prints reaching it: the
+  probe's *outbound* latency), `1` towards the exchange (the agent's requests reaching it: the probe's *inbound*
+  latency, which the glossary calls «latencia de entrada»). The `latency` of a group in `hello` keeps the probe's
+  names: `inbound` is agent → exchange, `outbound` is exchange → agent. `bin`: half-octave bins of nanoseconds, 96 in all: bin `0` holds 0 ns and bin `b ≥ 1` holds
   `[2^((b−1)/2), 2^(b/2))` ns; the last bin also takes everything beyond. Rows with `c = 0` are omitted.
 - **`own`.** The 20 best price levels of each side; one row per (side, price, group) with the quantity that group
   rests there, so the rows of a level add up to its quantity.
