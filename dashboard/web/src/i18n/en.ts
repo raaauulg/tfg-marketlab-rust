@@ -1,5 +1,6 @@
 import type { MessageKey } from "./es";
 import { agentsEn } from "./agents.en";
+import { labEn } from "./lab.en";
 import { studiesEn } from "./studies.en";
 
 const base = {
@@ -387,4 +388,4 @@ const base = {
   "source.gone": "The session no longer exists on the server",
 };
 
-export const en: Record<MessageKey, string> = { ...base, ...studiesEn, ...agentsEn };
+export const en: Record<MessageKey, string> = { ...base, ...studiesEn, ...agentsEn, ...labEn };

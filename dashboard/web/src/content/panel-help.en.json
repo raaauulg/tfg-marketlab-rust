@@ -301,7 +301,7 @@
     "desk": {
       "title": "Own desk",
       "what": "Your seat inside the simulated market: position, P&L and live orders, plus the ticket for sending market orders or passive limit orders.",
-      "how": "An order sent from here enters the book with the desk's declared latency, and the other agents react to it. Position and P&L update with every fill, and live orders can be cancelled. The seat's account has already paid the model's fees; under an accounting schedule they are given back and the schedule's are charged.",
+      "how": "An order sent from here enters the book with the desk's declared latency, and the other agents react to it. Position and P&L update with every fill, and live orders can be cancelled. The seat's account has already paid the model's fees; under an accounting schedule they are given back and the schedule's are charged. The «queue ahead» column is a bound: what rests at the same price and side besides the order; part of it may be behind, because the order of arrival within the level is not known.",
       "units": "Quantity and position in BTC; price in USDT; P&L in USDT; declared latency in ms.",
       "note": "A session is pure by default, identical to v1.0; enabling the desk means rebuilding it from t = 0 and changes its log_hash, though not the market's path as long as the desk does not trade. Whatever you do with it is stress analysis: the model underestimates the cost of large orders (by a factor of 6 to 11 up to 100,000 dollars) and its book is almost empty beyond 0.5–1 bp.",
       "terms": [
@@ -333,7 +333,7 @@
     "injections": {
       "title": "Inject event",
       "what": "Three disturbances that can be applied to the session: a large order of your own (0.01–50 BTC, at market or as a passive limit), a shock to the perpetual (±1–200 bp, as a step or a ramp, temporary or permanent) and a liquidity withdrawal (10 to 100 % of the market makers for 1–300 s).",
-      "how": "Pick the type, set its parameters and fire it now or schedule it for a given instant. On injection the session forks: A receives the event and B does not, and the comparison and impact panels show the difference.",
+      "how": "Pick the type, set its parameters and fire it now or schedule it for a given instant. On injection the session forks: A receives the event and B does not, and the comparison and impact panels show the difference. What is scheduled waits in the list with its countdown and can be removed with the ✕ while it has not been applied; a shock cannot, because it is already built into the world.",
       "units": "Order size in BTC; shock in bp and its duration in s or min; withdrawal as a % of market makers and its duration in s; the scheduled instant in session time.",
       "note": "Injections are stress analysis, not validated realism: the model has not been validated for crashes or liquidity withdrawals, and its depth does not react to volatility. After a perp shock the price moves but activity does not pick up, because the intensity coupling is a precomputed file; the shock also has to be scheduled in advance, since it forces the session to be rebuilt.",
       "terms": [
@@ -350,7 +350,7 @@
       "title": "A/B comparison",
       "what": "Two versions of the same market side by side: A, with your changes or with the injection, and B, the baseline or the counterfactual without it. It compares the mid, the spread, depth within 1 and 5 bp and the heat map of each.",
       "how": "Before the injection A and B are identical; everything that differs afterwards is due to it. Look at how far apart they move, where (price, spread or depth) and how long they take to look alike again.",
-      "units": "Mid in USDT; spread in ticks; depth in USDT of notional; A − B differences in bp; session time since the start of the window.",
+      "units": "Mid in USDT; spread in ticks; depth in BTC; A − B differences in the same units; session time since the start of the window.",
       "note": "A − B is not pure impact for long: once an order executes, the two paths drift apart on their own (in the ranking study, by about 0.1–0.25 bp of mid after 1 s and about 0.35 bp after an hour). When what changes is a parameter, A has been rebuilt from t = 0 and B is the baseline session, so they differ from the start.",
       "terms": [
         "ab-comparison",
@@ -410,9 +410,9 @@
     "impact": {
       "title": "Impact (A − B)",
       "what": "The measured effect of an injection, as the difference between the world that received it (A) and its twin without it (B): the shift in the mid, the cost of the order in bp, the change in spread and depth, and the recovery time.",
-      "how": "Δmid tells you how far the injection moved the price and whether the move reverts; cost compares the average price achieved with the arrival mid. Recovery time is how long A's spread and depth take to look like B's again.",
-      "units": "Δmid and cost in bp; spread in ticks; depth in USDT of notional; recovery time in ms and s.",
-      "note": "This is stress analysis, not an estimate of real cost. The model underestimates the cost of large orders (by a factor of 6 to 11 up to 100,000 dollars), its book is almost empty beyond 0.5–1 bp and it has no permanent impact: by construction, the spot returns to the level set by the perpetual. Because the spread is 1 tick almost all the time, recovery is judged by the queue at the touch and depth.",
+      "how": "Δmid tells you how far the injection moved the price and whether the move reverts; cost compares the average price the own order achieved with the arrival mid. Recovery time runs from the latest injection until |Δmid| falls below 0.2 bp and stays below for 5 s in a row; until then, the panel says how long it has lasted.",
+      "units": "Δmid and cost in bp; spread in ticks; depth within 1 bp in BTC; recovery time in s.",
+      "note": "This is stress analysis, not an estimate of real cost. The model underestimates the cost of large orders (by a factor of 6 to 11 up to 100,000 dollars), its book is almost empty beyond 0.5–1 bp and it has no permanent impact: by construction, the spot returns to the level set by the perpetual. Because the spread is 1 tick almost all the time, recovery is judged by the mid; that of the book shows in depth.",
       "terms": [
         "ab-comparison",
         "event-injection",
@@ -474,6 +474,33 @@
         "latency",
         "inventory",
         "pnl"
+      ]
+    },
+    "lab-timeline": {
+      "title": "Laboratory timeline",
+      "what": "The whole session on one axis: the warm-up, the stretch the A against B comparison shows, the present instant and the injections of A, those already applied (filled diamonds) and those scheduled (hollow diamonds, joined to the present by a dashed line, with the next one named).",
+      "how": "Use it to place what the comparison and the impact show: what was done to A, when, and how long until what is scheduled. Hovering over a diamond shows its instant and what was injected.",
+      "units": "Session time since t = 0, in hours, minutes and seconds.",
+      "note": "Only accepted injections are drawn: a refused one is explained in the injection panel and does not enter the action log of the session. A scheduled shock of the perpetual makes the session rebuild before its instant.",
+      "terms": [
+        "event-injection",
+        "ab-comparison",
+        "warm-up",
+        "seed-and-determinism"
+      ]
+    },
+    "lab-studies": {
+      "title": "Studies A · B",
+      "what": "Three microstructure studies computed at the same time on A and on its twin B: VPIN, book imbalance and resilience, with the value of A first and that of B after it.",
+      "how": "If an injection changes the state of the market, this shows whether the studies of A move away from those of B and how long they take to come back. Each study needs its warm-up before it gives a value; meanwhile the strip says how far along it is.",
+      "units": "Dimensionless: VPIN between 0 and 1, imbalance between −1 and 1 and resilience as a score from 0 to 1.",
+      "note": "B starts computing its studies when it comes into existence (when the twin is turned on), so its warm-up may lag behind that of A; VPIN with the definition of the study takes about 1.6 h in simulation.",
+      "terms": [
+        "vpin",
+        "book-imbalance",
+        "resilience",
+        "warm-up",
+        "ab-comparison"
       ]
     }
   }

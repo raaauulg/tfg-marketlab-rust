@@ -301,7 +301,7 @@
     "desk": {
       "title": "Mesa propia",
       "what": "Tu asiento dentro del mercado simulado: posición, PnL y órdenes vivas, y la boleta para enviar órdenes a mercado o límite pasivas.",
-      "how": "Una orden enviada desde aquí entra en el libro con la latencia declarada de la mesa, y el resto de los agentes reacciona a ella. La posición y la PnL se actualizan con cada llenado, y las órdenes vivas se pueden cancelar. La cuenta del asiento ya pagó las comisiones del modelo; con una tabla contable se devuelven y se cobra la de la tabla.",
+      "how": "Una orden enviada desde aquí entra en el libro con la latencia declarada de la mesa, y el resto de los agentes reacciona a ella. La posición y la PnL se actualizan con cada llenado, y las órdenes vivas se pueden cancelar. La cuenta del asiento ya pagó las comisiones del modelo; con una tabla contable se devuelven y se cobra la de la tabla. La columna «cola delante» es una cota: lo que reposa en el mismo precio y lado sin contar la orden; parte puede estar detrás, porque no se sabe el orden de llegada dentro del nivel.",
       "units": "Cantidad y posición en BTC; precio en USDT; PnL en USDT; latencia declarada en ms.",
       "note": "Una sesión es pura por defecto, idéntica a la v1.0; activar la mesa obliga a reconstruirla desde t = 0 y cambia su log_hash, aunque no la trayectoria del mercado mientras la mesa no opere. Lo que hagas con ella es análisis de estrés: el modelo subestima el coste de las órdenes grandes (entre 6 y 11 veces hasta 100 000 dólares) y su libro está casi vacío más allá de 0,5–1 pb.",
       "terms": [
@@ -333,7 +333,7 @@
     "injections": {
       "title": "Inyectar evento",
       "what": "Tres perturbaciones que se pueden aplicar a la sesión: una orden propia grande (0,01–50 BTC, a mercado o límite pasiva), un choque en el perpetuo (±1–200 pb, en escalón o en rampa, temporal o permanente) y una retirada de liquidez (del 10 al 100 % de los creadores durante 1–300 s).",
-      "how": "Elige el tipo, ajusta sus parámetros y lánzalo ahora o prográmalo para un instante. Al inyectar, la sesión se bifurca: A recibe el evento y B no, y los paneles de comparación y de impacto enseñan la diferencia.",
+      "how": "Elige el tipo, ajusta sus parámetros y lánzalo ahora o prográmalo para un instante. Al inyectar, la sesión se bifurca: A recibe el evento y B no, y los paneles de comparación y de impacto enseñan la diferencia. Lo programado espera en la lista con su cuenta atrás y se puede quitar con la ✕ mientras no se haya aplicado; un choque no, porque ya está construido en el mundo.",
       "units": "Tamaño de la orden en BTC; choque en pb y su duración en s o min; retirada en % de creadores y su duración en s; el instante programado, en tiempo de sesión.",
       "note": "Las inyecciones son análisis de estrés, no realismo validado: el modelo no está validado para caídas ni para retiradas de liquidez, y su profundidad no reacciona a la volatilidad. Tras un choque del perpetuo el precio se mueve pero la actividad no sube, porque el acoplamiento de intensidad es un fichero precalculado; además, el choque hay que programarlo con antelación, porque obliga a reconstruir la sesión.",
       "terms": [
@@ -350,7 +350,7 @@
       "title": "Comparación A/B",
       "what": "Dos versiones del mismo mercado, una junto a otra: A, con tus cambios o con la inyección, y B, la base o el contrafactual sin ella. Compara el mid, el spread, la profundidad a 1 y 5 pb y el mapa de calor de cada una.",
       "how": "Antes de la inyección A y B son idénticos; todo lo que difiere después se debe a ella. Fíjate en cuánto se separan, por dónde (precio, spread o profundidad) y cuánto tardan en volver a parecerse.",
-      "units": "Mid en USDT; spread en ticks; profundidad en USDT de nocional; diferencias A − B en pb; tiempo de sesión desde el inicio de la ventana.",
+      "units": "Mid en USDT; spread en ticks; profundidad en BTC; diferencias A − B en las mismas unidades; tiempo de sesión desde el inicio de la ventana.",
       "note": "A − B no es impacto puro durante mucho tiempo: en cuanto una orden se ejecuta, las dos trayectorias se separan por sí solas (en el estudio de cruce, unos 0,1–0,25 pb de mid al cabo de 1 s y unos 0,35 pb al cabo de una hora). Cuando lo que cambia es un parámetro, A se ha reconstruido desde t = 0 y B es la sesión base, así que difieren desde el principio.",
       "terms": [
         "ab-comparison",
@@ -410,9 +410,9 @@
     "impact": {
       "title": "Impacto (A − B)",
       "what": "El efecto medido de una inyección, como diferencia entre el mundo que la recibió (A) y su gemelo sin ella (B): desplazamiento del mid, coste de la orden en pb, cambio del spread y de la profundidad, y tiempo de recuperación.",
-      "how": "Δmid dice cuánto movió el precio la inyección y si el movimiento revierte; el coste compara el precio medio conseguido con el mid de llegada. El tiempo de recuperación es lo que tardan el spread y la profundidad de A en volver a parecerse a los de B.",
-      "units": "Δmid y coste en pb; spread en ticks; profundidad en USDT de nocional; tiempo de recuperación en ms y s.",
-      "note": "Es análisis de estrés, no una estimación del coste real. El modelo subestima el coste de las órdenes grandes (entre 6 y 11 veces hasta 100 000 dólares), su libro está casi vacío más allá de 0,5–1 pb y no tiene impacto permanente: por construcción, el spot vuelve al nivel que marca el perpetuo. Como el spread es de 1 tick casi siempre, la recuperación se juzga por la cola del toque y la profundidad.",
+      "how": "Δmid dice cuánto movió el precio la inyección y si el movimiento revierte; el coste compara el precio medio conseguido por la orden propia con el mid de llegada. El tiempo de recuperación se cuenta desde la última inyección hasta que |Δmid| baja de 0,2 pb y se queda por debajo 5 s seguidos; mientras no ocurre, el panel dice desde cuándo dura.",
+      "units": "Δmid y coste en pb; spread en ticks; profundidad a 1 pb en BTC; tiempo de recuperación en s.",
+      "note": "Es análisis de estrés, no una estimación del coste real. El modelo subestima el coste de las órdenes grandes (entre 6 y 11 veces hasta 100 000 dólares), su libro está casi vacío más allá de 0,5–1 pb y no tiene impacto permanente: por construcción, el spot vuelve al nivel que marca el perpetuo. Como el spread es de 1 tick casi siempre, la recuperación se juzga por el mid; la del libro se ve en la profundidad.",
       "terms": [
         "ab-comparison",
         "event-injection",
@@ -474,6 +474,33 @@
         "latency",
         "inventory",
         "pnl"
+      ]
+    },
+    "lab-timeline": {
+      "title": "Línea de tiempo del Laboratorio",
+      "what": "Toda la sesión en un eje: el calentamiento, el tramo que enseña la comparación A frente a B, el instante actual y las inyecciones de A, las ya aplicadas (rombos llenos) y las programadas (rombos huecos, unidas al presente por una línea discontinua, con la próxima nombrada).",
+      "how": "Sirve para situar lo que se ve en la comparación y en el impacto: qué se hizo a A, cuándo, y cuánto falta para lo programado. Al pasar el puntero por un rombo aparece su instante y lo que se inyectó.",
+      "units": "Tiempo de sesión desde t = 0, en horas, minutos y segundos.",
+      "note": "Solo están las inyecciones aceptadas: una rechazada se explica en el panel de inyecciones y no entra en el registro de la sesión. Un choque en el perpetuo programado obliga a reconstruir la sesión antes de su instante.",
+      "terms": [
+        "event-injection",
+        "ab-comparison",
+        "warm-up",
+        "seed-and-determinism"
+      ]
+    },
+    "lab-studies": {
+      "title": "Estudios A · B",
+      "what": "Tres estudios de microestructura calculados a la vez sobre A y sobre su gemelo B: VPIN, desequilibrio del libro y resiliencia, con el valor de A primero y el de B después.",
+      "how": "Si una inyección cambia el estado del mercado, aquí se ve si los estudios de A se separan de los de B y cuánto tardan en volver. Cada estudio necesita su calentamiento antes de dar un valor; mientras tanto la franja dice cuánto lleva.",
+      "units": "Adimensionales: el VPIN entre 0 y 1, el desequilibrio entre −1 y 1 y la resiliencia como puntuación de 0 a 1.",
+      "note": "B empieza a calcular sus estudios cuando existe (al activar el gemelo), así que su calentamiento puede ir por detrás del de A; el VPIN con la definición del estudio tarda unas 1,6 h en simulación.",
+      "terms": [
+        "vpin",
+        "book-imbalance",
+        "resilience",
+        "warm-up",
+        "ab-comparison"
       ]
     }
   }

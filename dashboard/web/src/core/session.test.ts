@@ -285,6 +285,51 @@ describe("FeedSession: history applied in slices", () => {
     expect(session.store()).not.toBe(current);
   });
 
+  it("empties the store of a swapped world and waits for the key frame of the new one", () => {
+    const h = harness();
+    const source = new ManualSource();
+    const session = new FeedSession(source, { depth: false }, h.options);
+    session.open();
+    const market = new SyntheticMarket({ seed: 68 });
+    const hello = market.hello();
+    source.send(hello);
+    const store = session.store()!;
+    for (let i = 0; i < 3; i++) source.send(market.nextFrame(10));
+    expect(store.nextQ).toBe(30);
+    const events: ServerMessage[] = [];
+    session.onMessage = (message) => events.push(message);
+    // The server rebuilt the world of feed 0: `swap`, a new `hello` and a key frame (§3.1).
+    source.send({ t: "ev", ts: 3e9, kind: "swap", feed: 0, reason: "respec" } as EventMessage);
+    expect(events.map((event) => (event as EventMessage).kind)).toEqual(["swap"]);
+    expect(store.nextQ).toBe(-1);
+    // A frame of the old world that was already on its way is not taken.
+    source.send(market.nextFrame(10));
+    expect(store.nextQ).toBe(-1);
+    source.send(structuredClone(hello));
+    expect(session.store()).toBe(store);
+    expect(store.nextQ).toBe(-1);
+    // Ordinary frames are dropped until the key frame.
+    let frame = market.nextFrame(10);
+    const flush = () => {
+      h.endTask();
+      while (h.runDeferred());
+    };
+    while (!frame.book?.key) {
+      source.send(frame);
+      flush();
+      expect(store.nextQ).toBe(-1);
+      frame = market.nextFrame(10);
+    }
+    source.send(frame);
+    flush();
+    expect(store.baseQ).toBe(frame.q0);
+    expect(store.nextQ).toBe(frame.q0 + frame.n);
+    // A later `hello` without a swap keeps the history again.
+    source.send(structuredClone(hello));
+    flush();
+    expect(store.nextQ).toBe(frame.q0 + frame.n);
+  });
+
   it("hands events and acknowledgements over, and survives a message it cannot decode", () => {
     const h = harness();
     const source = new ManualSource();

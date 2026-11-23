@@ -10,7 +10,9 @@ import { trackerOf } from "../inventory-pnl/tracker";
 import { useFeedStore } from "../shared/context";
 import { PanelFrame } from "../shared/PanelFrame";
 import type { PanelPlugin } from "../types";
-import { deskFigures, openOrders, seatLatency, seatModelFee, type OpenOrder } from "./deskData";
+import { deskFigures, openOrders, queueAheadBound, seatLatency, seatModelFee, type OpenOrder } from "./deskData";
+import { OrderTicket } from "./OrderTicket";
+import type { FormError } from "../../screens/lab/actions";
 import "./desk.css";
 
 /**
@@ -53,8 +55,9 @@ function Line({ label, value }: { label: string; value: string }): ReactElement 
   );
 }
 
-function PureSession({ t }: { t: Translate }): ReactElement {
+function PureSession({ t, store, interactive }: { t: Translate; store: FeedStore; interactive: boolean }): ReactElement {
   const [asked, setAsked] = useState(false);
+  const [errors, setErrors] = useState<FormError[]>([]);
   return (
     <div className="ml-ag-desk__pure" data-testid="desk-pure">
       <p className="ml-ag-desk__pure-title">
@@ -62,19 +65,23 @@ function PureSession({ t }: { t: Translate }): ReactElement {
         <span className="ml-ag-desk__pure-name">{t("agents.desk.title")}</span>
         <span className="ml-ag-faint">{t("agents.desk.noSeat")}</span>
       </p>
-      <p className="ml-ag-desk__pure-text">{t("agents.desk.pureText")}</p>
-      <div>
-        <Button
-          label={t("agents.desk.newSession")}
-          onClick={() => {
-            window.dispatchEvent(new CustomEvent(NEW_SESSION_EVENT, { detail: { seats: 1 } }));
-            setAsked(true);
-          }}
-          testId="desk-new-session"
-        >
-          {t("agents.desk.newSession")}
-        </Button>
-      </div>
+      {!interactive && <p className="ml-ag-desk__pure-text">{t("agents.desk.pureText")}</p>}
+      {interactive ? (
+        <OrderTicket store={store} interactive={interactive} errors={errors} onErrors={setErrors} />
+      ) : (
+        <div>
+          <Button
+            label={t("agents.desk.newSession")}
+            onClick={() => {
+              window.dispatchEvent(new CustomEvent(NEW_SESSION_EVENT, { detail: { seats: 1 } }));
+              setAsked(true);
+            }}
+            testId="desk-new-session"
+          >
+            {t("agents.desk.newSession")}
+          </Button>
+        </div>
+      )}
       {asked && <p className="ml-ag-desk__pure-text ml-ag-faint">{t("agents.desk.newSessionAsked")}</p>}
     </div>
   );
@@ -96,6 +103,8 @@ function DeskPanel(): ReactElement {
   const [seatIndex, setSeatIndex] = useState(0);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [ticketOpen, setTicketOpen] = useState(false);
+  const [ticketErrors, setTicketErrors] = useState<FormError[]>([]);
 
   const agents = store.agents;
   const tracker = agents ? trackerOf(store) : null;
@@ -159,6 +168,11 @@ function DeskPanel(): ReactElement {
       toolbar={
         seatCount > 0 ? (
           <>
+            {interactive && (
+              <Button label={ticketOpen ? t("lab.ticket.hide") : t("lab.ticket.open")} pressed={ticketOpen} onClick={() => setTicketOpen(!ticketOpen)} testId="desk-ticket-toggle">
+                {t("lab.ticket.open")}
+              </Button>
+            )}
             {seatCount > 1 && (
               <Segmented<number>
                 label={t("agents.desk.seat")}
@@ -180,9 +194,10 @@ function DeskPanel(): ReactElement {
       }
     >
       {seatCount === 0 || !view ? (
-        <PureSession t={t} />
+        <PureSession t={t} store={store} interactive={interactive} />
       ) : (
         <div className="ml-ag-desk" data-testid="desk-seat">
+          {ticketOpen && interactive && <OrderTicket store={store} interactive={interactive} errors={ticketErrors} onErrors={setTicketErrors} />}
           <div className="ml-ag-desk__figures">
             <Figure label={t("agents.desk.position")} value={signed(fmt, store.qtyOf(view.figures.position), 3)} unit={t("unit.base")} />
             <Figure label={t("agents.desk.pnlTotal")} value={view.midKnown && Number.isFinite(view.figures.total) ? quote(view.figures.total) : "–"} unit={t("unit.quote")} />
@@ -200,8 +215,8 @@ function DeskPanel(): ReactElement {
               <span className="ml-ag-num" role="columnheader">
                 {t("unit.base")}
               </span>
-              <span className="ml-ag-num" role="columnheader" title={t("agents.desk.col.levelHelp")}>
-                {t("agents.desk.col.level")}
+              <span className="ml-ag-num" role="columnheader" title={t("lab.desk.col.aheadHelp")}>
+                {t("lab.desk.col.ahead")}
               </span>
               <span role="columnheader" />
             </div>
@@ -212,6 +227,9 @@ function DeskPanel(): ReactElement {
                 view.orders.map((order) => {
                   const side = order.side > 0 ? store.book.bids : store.book.asks;
                   const level = order.price === null ? Number.NaN : side.quantityAt(order.price - store.feed.price_base);
+                  // A bound, not the queue: everything else resting at that price may be ahead of the order, and
+                  // the order of arrival at the level is not known.
+                  const ahead = queueAheadBound(level, order.remaining);
                   return (
                     <div key={String(order.id)} className="ml-ag-desk__order" role="row">
                       <span className="ml-ag-desk__kind">
@@ -220,7 +238,9 @@ function DeskPanel(): ReactElement {
                       </span>
                       <span className="ml-ag-num">{priceText(store, fmt, order.price, t)}</span>
                       <span className="ml-ag-num">{fmt.fixed(store.qtyOf(order.remaining), 3)}</span>
-                      <span className="ml-ag-num ml-ag-muted">{Number.isFinite(level) && level > 0 ? fmt.fixed(store.qtyOf(level), 3) : "–"}</span>
+                      <span className="ml-ag-num ml-ag-muted" title={t("lab.desk.col.aheadHelp")}>
+                        {Number.isFinite(ahead) ? t("lab.desk.ahead", { qty: fmt.fixed(store.qtyOf(ahead), 3) }) : "–"}
+                      </span>
                       <Button label={t("agents.desk.cancel")} icon={<span className="ml-ag-desk__x" aria-hidden />} disabled={!interactive || busy} onClick={() => cancel(order)} />
                     </div>
                   );

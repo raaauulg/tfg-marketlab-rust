@@ -11,6 +11,7 @@ import { Glossary } from "./Glossary";
 import { installShortcuts, type ShortcutAction } from "./shortcuts";
 import { TopBar } from "./TopBar";
 import { SCREEN_INFO, useUi, type ScreenId } from "./uiState";
+import { LabScreen } from "../screens/lab/LabScreen";
 import "./app.css";
 
 function runShortcut(action: ShortcutAction): void {
@@ -75,7 +76,9 @@ export function App(): ReactElement {
   return (
     <div className="ml-app">
       <TopBar />
-      {screen !== "mercado" ? (
+      {screen === "laboratorio" ? (
+        <LabScreen />
+      ) : screen !== "mercado" ? (
         <MilestonePage screen={screen} />
       ) : store ? (
         <FeedStoreContext.Provider value={store}>

@@ -14,7 +14,7 @@ export type ScreenId = (typeof SCREENS)[number];
 /** Name of each screen and, for those not built yet, the milestone that brings them. */
 export const SCREEN_INFO: Record<ScreenId, { label: MessageKey; milestone?: { id: string; name: MessageKey } }> = {
   mercado: { label: "screen.mercado" },
-  laboratorio: { label: "screen.laboratorio", milestone: { id: "H3", name: "milestone.h3" } },
+  laboratorio: { label: "screen.laboratorio" },
   "real-simulado": { label: "screen.realSimulado", milestone: { id: "H4", name: "milestone.h4" } },
   validacion: { label: "screen.validacion", milestone: { id: "H5", name: "milestone.h5" } },
   cruce: { label: "screen.cruce", milestone: { id: "H5", name: "milestone.h5" } },

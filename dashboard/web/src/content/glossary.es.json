@@ -1168,6 +1168,29 @@
         "round-trip-cost",
         "r1"
       ]
+    },
+    {
+      "id": "recovery-time",
+      "term": "Tiempo de recuperación",
+      "definition": "Lo que tarda el mundo que recibió una inyección (A) en volver a parecerse a su gemelo sin ella (B). El panel de impacto lo mide con la diferencia de mid A − B: desde la inyección hasta que esa diferencia queda por debajo de un umbral pequeño y se mantiene así unos segundos; la ayuda del panel da el umbral y la espera.",
+      "category": "model",
+      "see": [
+        "ab-comparison",
+        "event-injection",
+        "resilience"
+      ]
+    },
+    {
+      "id": "session-rebuild",
+      "term": "Reconstrucción de la sesión",
+      "definition": "Lo que hace el servidor cuando la sesión necesita otro mundo: un cambio de parámetros, la primera orden de una sesión sin mesa o un choque en el perpetuo. Construye el mundo nuevo desde el principio con el registro de acciones, en segundo plano y más rápido que el tiempo real, y cuando alcanza el instante actual lo cambia por el visible; con el gemelo activado, el mundo sustituido sigue como B.",
+      "category": "model",
+      "see": [
+        "ab-comparison",
+        "event-injection",
+        "seed-and-determinism",
+        "own-desk"
+      ]
     }
   ]
 }

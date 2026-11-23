@@ -5,8 +5,10 @@
 // whether there is a server at all. The shapes below are what `marketlab-dash serve` answers (checked against
 // the server in `web/e2e/live/`); fields the client does not know are kept as they come.
 //
-// `POST /api/validate` and `POST /api/real` belong to later milestones: until the server has them they
-// answer 404, which comes back as `{ ok: false, status: 404 }`.
+// `POST /api/real` belongs to a later milestone: until the server has it, it answers 404, which comes back as
+// `{ ok: false, status: 404 }`. The parameters of the Laboratorio (`params`, `limits.inject`, `POST
+// /api/validate`) follow §5 of the protocol; `paramsOf` and `injectLimitsOf` read them in the shapes the contract
+// leaves open.
 
 export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: string; status?: number };
 
@@ -40,16 +42,46 @@ export interface PresetInfo {
   [key: string]: unknown;
 }
 
-export interface ParameterControl {
-  key: string;
+/**
+ * A control of the Laboratorio (protocol §5, `params`): `default` is the preset's value (v1.0 for the C99H1
+ * presets), `ui` the range the control allows, `calibrated` the domain the model was calibrated on (outside it
+ * the front end marks «outside the validated domain»), `fixed` shown but not editable, with the reason in `note`.
+ * Texts are the front end's, keyed by `id`.
+ */
+export interface ParamSpec {
+  id: string;
   group: string;
-  default: unknown;
-  calibration?: [number, number];
-  ui?: [number, number];
+  kind: "int" | "float";
   unit?: string;
-  help?: string;
-  restart?: boolean;
+  default: number;
+  ui: [number, number];
+  calibrated?: [number, number];
+  step?: number;
+  fixed?: boolean;
+  note?: string;
   [key: string]: unknown;
+}
+
+/** Ranges of the injections (`limits.inject`), in the units of the actions (§3): lots, basis points, ns. */
+export interface InjectLimits {
+  large_order: { qty: [number, number] };
+  perp_shock: { bp: [number, number]; duration_ns: [number, number]; ramp_ns: [number, number] };
+  liquidity_withdrawal: { fraction: [number, number]; duration_ns: [number, number]; groups: string[] };
+}
+
+/** The ranges of §6 of the plan, used for what `limits.inject` does not give. */
+export const DEFAULT_INJECT_LIMITS: InjectLimits = {
+  large_order: { qty: [1_000, 5_000_000] },
+  perp_shock: { bp: [-200, 200], duration_ns: [1e9, 1_800e9], ramp_ns: [0, 1_800e9] },
+  liquidity_withdrawal: { fraction: [0.1, 1], duration_ns: [1e9, 300e9], groups: ["mm", "mmq"] },
+};
+
+/** Answer of `POST /api/validate`. */
+export interface ValidateResult {
+  ok: boolean;
+  errors: Array<{ param?: string; message: string }>;
+  /** Parameters outside the calibrated domain. */
+  outside: string[];
 }
 
 export interface ServerLimits {
@@ -78,7 +110,8 @@ export interface ServerMeta {
   presets: PresetInfo[];
   /** Whether the server serves the front end. */
   web?: boolean;
-  parameters?: ParameterControl[];
+  /** Controls of the Laboratorio: one list, or one list per preset id. */
+  params?: ParamSpec[] | Record<string, ParamSpec[]>;
   [key: string]: unknown;
 }
 
@@ -139,11 +172,74 @@ export interface CreateSessionRequest {
   speed?: number;
   /** Stay paused after the warm-up. */
   paused?: boolean;
+  /** Parameter overrides (ids of `params`). */
+  overrides?: Record<string, number>;
+  /** Build the world with probes (needed by `liquidity_withdrawal`). */
+  probes?: boolean;
+  /** An action log to replay: the session is rebuilt up to its last action before it is handed out. */
+  actions?: unknown[];
 }
 
-export interface FieldError {
-  field: string;
-  message: string;
+function isPair(value: unknown): value is [number, number] {
+  return Array.isArray(value) && value.length === 2 && value.every((x) => typeof x === "number" && Number.isFinite(x));
+}
+
+function isParamSpec(value: unknown): value is ParamSpec {
+  if (!value || typeof value !== "object") return false;
+  const spec = value as Record<string, unknown>;
+  return typeof spec.id === "string" && typeof spec.default === "number" && isPair(spec.ui);
+}
+
+/**
+ * The controls of a preset in `/api/meta`: `params` as one list (optionally with a `preset` field per entry),
+ * as a list per preset id, or as `presets[].params`. Entries that cannot be read are left out; a missing
+ * `group` becomes `other` and a missing `kind` is guessed from the default value.
+ */
+export function paramsOf(meta: ServerMeta | null | undefined, preset?: string | null): ParamSpec[] {
+  if (!meta) return [];
+  let raw: unknown = meta.params;
+  if (raw && !Array.isArray(raw) && typeof raw === "object") {
+    const byPreset = raw as Record<string, unknown>;
+    raw = (preset && byPreset[preset]) ?? Object.values(byPreset)[0];
+  }
+  if (!Array.isArray(raw)) {
+    const entry = meta.presets?.find((candidate) => candidate.id === preset) ?? meta.presets?.find((candidate) => Array.isArray(candidate.params));
+    raw = entry?.params;
+  }
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter(isParamSpec)
+    .filter((spec) => preset == null || typeof spec.preset !== "string" || spec.preset === preset)
+    .map((spec) => ({
+      ...spec,
+      group: typeof spec.group === "string" ? spec.group : "other",
+      kind: spec.kind === "int" || spec.kind === "float" ? spec.kind : Number.isInteger(spec.default) ? "int" : "float",
+      calibrated: isPair(spec.calibrated) ? spec.calibrated : undefined,
+    }));
+}
+
+/** The ranges of the injections in `/api/meta` (`limits.inject`), completed with those of the plan. */
+export function injectLimitsOf(meta: ServerMeta | null | undefined): InjectLimits {
+  const raw = (meta?.limits as { inject?: Record<string, Record<string, unknown>> } | undefined)?.inject ?? {};
+  const pair = (kind: string, field: string, fallback: [number, number]): [number, number] => {
+    const value = raw[kind]?.[field];
+    return isPair(value) ? value : fallback;
+  };
+  const d = DEFAULT_INJECT_LIMITS;
+  const groups = raw.liquidity_withdrawal?.groups;
+  return {
+    large_order: { qty: pair("large_order", "qty", d.large_order.qty) },
+    perp_shock: {
+      bp: pair("perp_shock", "bp", d.perp_shock.bp),
+      duration_ns: pair("perp_shock", "duration_ns", d.perp_shock.duration_ns),
+      ramp_ns: pair("perp_shock", "ramp_ns", d.perp_shock.ramp_ns),
+    },
+    liquidity_withdrawal: {
+      fraction: pair("liquidity_withdrawal", "fraction", d.liquidity_withdrawal.fraction),
+      duration_ns: pair("liquidity_withdrawal", "duration_ns", d.liquidity_withdrawal.duration_ns),
+      groups: Array.isArray(groups) && groups.every((g) => typeof g === "string") ? (groups as string[]) : d.liquidity_withdrawal.groups,
+    },
+  };
 }
 
 export class ApiClient {
@@ -195,8 +291,22 @@ export class ApiClient {
     return this.request<RecordingInfo>("POST", `/api/sessions/${encodeURIComponent(id)}/save`, body);
   }
 
-  validate(overrides: Record<string, unknown>, preset?: string): Promise<ApiResult<{ ok: boolean; errors: FieldError[] }>> {
-    return this.request("POST", "/api/validate", { overrides, ...(preset ? { preset } : {}) });
+  /**
+   * Builds the configuration of a preset with these overrides, dry (protocol §5). A missing `errors` or
+   * `outside` in the answer reads as empty.
+   */
+  validate(overrides: Record<string, unknown>, preset?: string): Promise<ApiResult<ValidateResult>> {
+    return this.request<Partial<ValidateResult>>("POST", "/api/validate", { ...(preset ? { preset } : {}), overrides }).then((result) => {
+      if (!result.ok) return result;
+      const data = result.data ?? {};
+      const errors = Array.isArray(data.errors)
+        ? data.errors
+            .filter((error) => error && typeof error === "object")
+            .map((error) => ({ ...(typeof error.param === "string" ? { param: error.param } : {}), message: String(error.message ?? "") }))
+        : [];
+      const outside = Array.isArray(data.outside) ? data.outside.filter((id): id is string => typeof id === "string") : [];
+      return { ok: true, data: { ok: data.ok === true || (data.ok === undefined && errors.length === 0), errors, outside } };
+    });
   }
 
   listRecordings(): Promise<ApiResult<RecordingInfo[]>> {

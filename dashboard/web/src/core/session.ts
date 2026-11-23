@@ -139,6 +139,11 @@ export class FeedSession implements FeedSink {
   private shownDueMs: number | null = null;
   /** Frames in a row that arrived in time since one arrived too early for the clocks to agree. */
   private framesInTime = CLOCK_RECOVERY_FRAMES;
+  /**
+   * Feeds whose world the server replaced (`swap` event, §2.3), until the `hello` that follows it: their stores
+   * hold the history of the world that is gone, so they are emptied and wait for the key frame of the new one.
+   */
+  private swapped: Set<number> | null = null;
 
   constructor(source: FeedSource, storeOptions: Partial<FeedStoreOptions> = {}, options: Partial<SessionOptions> = {}) {
     this.source = source;
@@ -343,6 +348,7 @@ export class FeedSession implements FeedSink {
       this.describe(message);
       return;
     }
+    if (message.t === "ev" && message.kind === "swap") this.swap(message.feed);
     this.onMessage?.(message);
   }
 
@@ -367,9 +373,25 @@ export class FeedSession implements FeedSink {
   }
 
   /**
+   * The world of a feed (every feed when the event names none) was replaced: what its store holds belongs to
+   * the world that is gone. The store is kept (panels hold it) but emptied, and starts again at the key frame
+   * that follows the new `hello`.
+   */
+  private swap(feed: unknown): void {
+    const feeds = typeof feed === "number" ? [feed] : [...this.stores.keys()];
+    this.swapped ??= new Set();
+    for (const id of feeds) {
+      this.swapped.add(id);
+      this.stores.get(id)?.restart();
+    }
+    this.shownDueMs = null;
+    this.onChange?.();
+  }
+
+  /**
    * Takes a session description. A feed that was already there with the same units and groups keeps its
-   * store and its history (the server says hello again on every connection and when a world is swapped);
-   * any other feed gets a new store.
+   * store and its history (the server says hello again on every connection), except a feed whose world was
+   * swapped, whose store is emptied (see `swap`); any other feed gets a new store.
    */
   private describe(hello: HelloMessage): void {
     const previous = this.hello;
@@ -377,11 +399,15 @@ export class FeedSession implements FeedSink {
       previous !== null &&
       previous.session.id === hello.session.id &&
       previous.session.quantum_ns === hello.session.quantum_ns;
+    const swapped = this.swapped;
+    this.swapped = null;
     const kept = new Map<number, FeedStore>();
     for (const feed of hello.session.feeds) {
       const existing = sameSession ? this.stores.get(feed.feed) : undefined;
       if (existing && feedSignature(existing.feed) === feedSignature(feed)) {
         existing.describe(feed);
+        // Anything applied between the swap and this description still belongs to the old world.
+        if (swapped?.has(feed.feed)) existing.restart();
         kept.set(feed.feed, existing);
       } else {
         kept.set(feed.feed, new FeedStore(feed, hello.session.quantum_ns, this.storeOptions));

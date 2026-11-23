@@ -654,5 +654,11 @@
   },
   "seleccion-adversa": {
     "sources": []
+  },
+  "recovery-time": {
+    "sources": []
+  },
+  "session-rebuild": {
+    "sources": []
   }
 }

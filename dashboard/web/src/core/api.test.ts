@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ApiClient, type FetchFn } from "./api";
+import { ApiClient, DEFAULT_INJECT_LIMITS, injectLimitsOf, paramsOf, type FetchFn, type ServerMeta } from "./api";
 
 function server(routes: Record<string, (init?: RequestInit) => Response>): { fetch: FetchFn; calls: string[] } {
   const calls: string[] = [];
@@ -91,5 +91,62 @@ describe("ApiClient", () => {
     });
     const result = await slow.meta();
     expect(!result.ok && result.error).toMatch(/no answer in 20 ms/);
+  });
+
+  it("validates overrides and reads the answer of §5", async () => {
+    let body: unknown = null;
+    const { fetch } = server({
+      "POST /api/validate": (init) => {
+        body = JSON.parse(String(init?.body));
+        return json({ ok: false, errors: [{ param: "population.zi", message: "must be > 0" }, { message: "general" }], outside: ["population.mm", 3] });
+      },
+    });
+    const client = new ApiClient({ fetch });
+    const result = await client.validate({ "population.zi": 0 }, "c99h1");
+    expect(body).toEqual({ preset: "c99h1", overrides: { "population.zi": 0 } });
+    expect(result).toEqual({
+      ok: true,
+      data: { ok: false, errors: [{ param: "population.zi", message: "must be > 0" }, { message: "general" }], outside: ["population.mm"] },
+    });
+  });
+});
+
+describe("the Laboratorio in /api/meta", () => {
+  const zi = { id: "population.zi", group: "population", kind: "int", unit: "agents", default: 150, ui: [50, 300], calibrated: [100, 200], step: 1 };
+  const arb = { id: "population.arb", group: "population", default: 1, ui: [1, 1], fixed: true, note: "the code requires 1" };
+
+  it("reads the controls as one list, per preset or inside the presets", () => {
+    const flat = { presets: [], params: [zi, arb, { id: "broken" }] } as unknown as ServerMeta;
+    const list = paramsOf(flat, "c99h1");
+    expect(list.map((spec) => spec.id)).toEqual(["population.zi", "population.arb"]);
+    // A missing kind is guessed from the default; a missing group becomes "other".
+    expect(list[1].kind).toBe("int");
+    const byPreset = { presets: [], params: { sintetico: [zi], c99h1: [arb] } } as unknown as ServerMeta;
+    expect(paramsOf(byPreset, "c99h1").map((spec) => spec.id)).toEqual(["population.arb"]);
+    expect(paramsOf(byPreset, "unknown").map((spec) => spec.id)).toEqual(["population.zi"]);
+    const inPresets = { presets: [{ id: "c99h1", params: [zi] }] } as unknown as ServerMeta;
+    expect(paramsOf(inPresets, "c99h1")[0].calibrated).toEqual([100, 200]);
+    expect(paramsOf(null)).toEqual([]);
+  });
+
+  it("completes the ranges of the injections with those of the plan", () => {
+    expect(injectLimitsOf(null)).toEqual(DEFAULT_INJECT_LIMITS);
+    const meta = { presets: [], limits: { inject: { perp_shock: { bp: [-100, 100] }, liquidity_withdrawal: { groups: ["mm"] } } } } as unknown as ServerMeta;
+    const limits = injectLimitsOf(meta);
+    expect(limits.perp_shock.bp).toEqual([-100, 100]);
+    expect(limits.perp_shock.duration_ns).toEqual(DEFAULT_INJECT_LIMITS.perp_shock.duration_ns);
+    expect(limits.liquidity_withdrawal.groups).toEqual(["mm"]);
+  });
+
+  it("sends overrides, probes and an action log with a new session", async () => {
+    let body: unknown = null;
+    const { fetch } = server({
+      "POST /api/sessions": (init) => {
+        body = JSON.parse(String(init?.body));
+        return json({ id: "s3" }, 201);
+      },
+    });
+    await new ApiClient({ fetch }).createSession({ preset: "c99h1", overrides: { "population.zi": 200 }, probes: true, actions: [{ boundary_ns: 0 }] });
+    expect(body).toEqual({ preset: "c99h1", overrides: { "population.zi": 200 }, probes: true, actions: [{ boundary_ns: 0 }] });
   });
 });

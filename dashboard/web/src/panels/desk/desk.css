@@ -53,7 +53,7 @@
 .ml-ag-desk__orders-head,
 .ml-ag-desk__order {
   display: grid;
-  grid-template-columns: minmax(calc(5 * var(--space-5)), 1fr) calc(6.5 * var(--space-5)) calc(4.5 * var(--space-5)) calc(4.5 * var(--space-5)) var(--control-h);
+  grid-template-columns: minmax(0, 1fr) calc(5.5 * var(--space-5)) calc(3.5 * var(--space-5)) calc(5 * var(--space-5)) var(--control-h);
   gap: var(--space-3);
   align-items: center;
   padding: 0 var(--space-5);
@@ -176,11 +176,8 @@
 @container panel (max-width: 400px) {
   .ml-ag-desk__orders-head,
   .ml-ag-desk__order {
-    grid-template-columns: minmax(0, 1fr) calc(6.5 * var(--space-5)) calc(4.5 * var(--space-5)) var(--control-h);
-  }
-  .ml-ag-desk__orders-head > :nth-child(4),
-  .ml-ag-desk__order > :nth-child(4) {
-    display: none;
+    gap: var(--space-2);
+    padding: 0 var(--space-4);
   }
   .ml-ag-desk__fill {
     grid-template-columns: minmax(0, 1fr) calc(4.5 * var(--space-5)) calc(6.5 * var(--space-5));

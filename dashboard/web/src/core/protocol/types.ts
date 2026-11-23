@@ -83,8 +83,13 @@ export interface SessionSpec {
   seed: number;
   seats: unknown[];
   overrides: Record<string, unknown>;
+  /** The world was built with probes (needed by `liquidity_withdrawal`). */
+  probes?: boolean;
   actions: unknown[];
 }
+
+/** Warnings the front end shows about a session (§1). */
+export type SessionCaveat = "intensity_fixed" | "outside_domain" | "stress" | (string & {});
 
 export interface SessionDescription {
   id: string;
@@ -96,6 +101,7 @@ export interface SessionDescription {
   warmup_ns: number;
   spec: SessionSpec;
   feeds: FeedDescription[];
+  caveats?: SessionCaveat[];
 }
 
 export interface HelloMessage {
@@ -237,7 +243,12 @@ export interface AckMessage {
   t: "ack";
   id: number | string;
   ok: boolean;
+  /** Why it was refused, in English. */
   reason?: string;
+  /** Stable code of a refusal (§3): `out_of_range`, `too_late`, `needs_probes`, `busy`... */
+  code?: string;
+  /** Details of the refusal, by code (`field`, `min`, `max`, `earliest_ns`, `errors`...). */
+  data?: Record<string, unknown>;
 }
 
 export type ServerMessage = HelloMessage | FrameMessage | EventMessage | AckMessage;

@@ -99,3 +99,13 @@ export function seatLatency(seats: readonly unknown[] | undefined, index: number
   const read = (key: string) => (typeof record[key] === "number" ? (record[key] as number) : Number.NaN);
   return { inbound: read("inbound_ns"), outbound: read("outbound_ns") };
 }
+
+/**
+ * Bound of the queue ahead of a resting order, in lots: what rests at its price and side besides the order itself.
+ * The order of arrival within the level is not known, so part of it may be behind: the real queue is at most this.
+ * NaN when the level is not in the book.
+ */
+export function queueAheadBound(levelLots: number, remainingLots: number): number {
+  if (!(levelLots > 0)) return Number.NaN;
+  return Math.max(0, levelLots - remainingLots);
+}

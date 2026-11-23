@@ -1168,6 +1168,29 @@
         "round-trip-cost",
         "r1"
       ]
+    },
+    {
+      "id": "recovery-time",
+      "term": "Recovery time",
+      "definition": "How long the world that received an injection (A) takes to look like its twin without it (B) again. The impact panel measures it with the mid difference A − B: from the injection until that difference stays below a small threshold for a few seconds; the help of the panel gives the threshold and the wait.",
+      "category": "model",
+      "see": [
+        "ab-comparison",
+        "event-injection",
+        "resilience"
+      ]
+    },
+    {
+      "id": "session-rebuild",
+      "term": "Session rebuild",
+      "definition": "What the server does when the session needs another world: a change of parameters, the first order of a session without a desk or a shock of the perpetual. It builds the new world from the start with the action log, in the background and faster than real time, and when it reaches the present instant it replaces the visible one; with the twin turned on, the replaced world carries on as B.",
+      "category": "model",
+      "see": [
+        "ab-comparison",
+        "event-injection",
+        "seed-and-determinism",
+        "own-desk"
+      ]
     }
   ]
 }

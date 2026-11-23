@@ -3,7 +3,7 @@ import { FEE_SCHEDULES, type SeatState } from "../../core/agents";
 import { GROUP_OWN_DESK } from "../../core/protocol";
 import { acct, testFeed, testFrame, testStore } from "../flow-by-agent/testing";
 import { trackerOf } from "../inventory-pnl/tracker";
-import { deskFigures, openOrders, seatLatency, seatModelFee } from "./deskData";
+import { deskFigures, openOrders, queueAheadBound, seatLatency, seatModelFee } from "./deskData";
 
 function seat(partial: Partial<SeatState>): SeatState {
   return { seat: "0", position: Number.NaN, cash: Number.NaN, open: [], reports: [], ...partial };
@@ -93,5 +93,13 @@ describe("own desk", () => {
     const missing = seatLatency([], 0);
     expect(missing.inbound).toBeNaN();
     expect(missing.outbound).toBeNaN();
+  });
+
+  it("bounds the queue ahead of a resting order by the rest of its level", () => {
+    expect(queueAheadBound(342_000 + 100_000, 100_000)).toBe(342_000);
+    expect(queueAheadBound(100_000, 100_000)).toBe(0);
+    expect(queueAheadBound(50_000, 100_000)).toBe(0);
+    expect(queueAheadBound(Number.NaN, 100_000)).toBeNaN();
+    expect(queueAheadBound(0, 100_000)).toBeNaN();
   });
 });
