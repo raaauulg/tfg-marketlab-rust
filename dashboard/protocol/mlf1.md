@@ -1,6 +1,6 @@
 # MarketLab feed protocol, version 1 (`mlf/1`)
 
-Status: draft 5. The server (`marketlab-dash`) and the front end (`web/`) both implement this document. The
+Status: draft 6 (adds §6, comparison sessions and real tapes; nothing of draft 5 changes). The server (`marketlab-dash`) and the front end (`web/`) both implement this document. The
 same messages are sent over the WebSocket and stored in a recording, so a recording plays back in the browser
 without a server.
 
@@ -52,8 +52,11 @@ Feed = { feed: 0, label, source: "sim" | "real",
          groups: [ { g: 0, name: "zi", kind, count, first_agent, latency: {inbound, outbound} }, ... ],
          window: { label, t0_abs_ns? },
          since_q?,                                            # live sessions: see §3.1
-         spec? }                                              # feed 1 only: what reproduces B (§3.2)
+         spec?,                                               # feed 1 only: what reproduces B (§3.2)
+         span?, depth?, invalid?, valid_fraction?, origin?, gaps?, resyncs? }   # real feeds only, §6.3
 ```
+
+A comparison session (§6) also carries `session.compare` and `session.spec.compare`.
 
 `caveats` (absent when empty): `"intensity_fixed"`, the action log has a `perp_shock` (§3); `"outside_domain"`, a
 parameter lies outside its `calibrated` range (§5); `"stress"`, the session is a stress test rather than the
@@ -174,6 +177,7 @@ reports = [ { ts, order_id, cid, status, qty, price?, remaining, reason? } ]   #
 | `swap` | `feed`, `reason` (the visible world was replaced; a key frame follows) |
 | `verify` | `log_hash`, `econ_hash`, `events`, `horizon_ns` (the horizon of the session), `finished` (whether the world reached it), `reference?` (name of the reference run), `expected?` (`{log_hash, econ_hash, events}` pinned for it), `match?`, `twin?` (`{log_hash, econ_hash, events}` of B, with a twin) |
 | `error` | `message` |
+| `jump` | `from_ns`, `to_ns`: a comparison session jumped (§6.2); key frames of every feed at `to_ns` follow |
 
 `ts` is the boundary at which the event was published, in ns. Events and frames go out in time order, with one
 exception: right after every `hello` the server sends the state of the session now (a `status`, or the `error`
@@ -206,6 +210,7 @@ Control messages are JSON text frames: `{ id, op, ... }`.
 | `respec` | `overrides?`, `seats?`, `seed?`, `twin?` | Rebuild the session with another specification (§3.1). |
 | `unschedule` | `at_ns`, `kind` | Withdraw an action held for later (§3). |
 | `subscribe` | `feeds`, `from_q` | Choose feeds and ask for the stream again from a quantum index (§5). |
+| `seek` | `t_ns` | Comparison sessions only: jump to the key frame at or before `t_ns` (§6.2). |
 
 Actions follow the names of the strategy protocol of the ranking study:
 
@@ -330,7 +335,7 @@ The server (`marketlab-dash serve`) listens on a loopback address only (`127.0.0
 another machine through an SSH tunnel).
 
 **HTTP.** `GET /api/meta` (version, limits, presets, parameters), `POST /api/validate`, `GET|POST /api/sessions`,
-`DELETE /api/sessions/{id}`,
+`DELETE /api/sessions/{id}`, `POST /api/real` (§6.4),
 `POST /api/sessions/{id}/save`, `GET /api/recordings`, `GET /api/recordings/{name}` (single `bytes=` ranges), and
 the files of the front end. Every request, the WebSocket included, is refused with `403` unless its `Host` is
 `127.0.0.1:<port>`, `localhost:<port>` or `[::1]:<port>` (the port the server listens on) and its `Origin`, when
@@ -365,3 +370,150 @@ action before it is handed out.
 (`client_queue` messages) loses messages: the server stops sending it ordinary frames and sends it the next key
 frame of the live stream; the client, seeing a gap before that key frame, asks with `subscribe` for the stream
 from its last quantum, so it keeps its history.
+
+## 6. Real against simulated
+
+A *comparison session* shows the real market of a window of the study and the simulation of the same window on
+one clock: feed `0` is the simulated world (`source: "sim"`), feed `1` the real tape (`source: "real"`). The real
+tape is converted by the server; nothing outside the open data is ever read (§6.5).
+
+### 6.1 Windows, seeds and spans (`GET /api/meta`)
+
+Every preset of `presets` carries, besides the fields of §5:
+
+```
+seeds:   [ { seed, role: "reference" | "other", note } ]      # the seed of reference first
+compare: { available, missing?, from_s, to_s, grid_s, max_s }  # whether its real tape can be played
+```
+
+- **Presets.** The seven sample windows (`ventana-<token>`) and `referencia-26sep` (the window of 26 September 00Z,
+  the self-test of the engine; its tape is valid 97 % of the time, see `invalid` below) can be compared. The
+  synthetic preset cannot (`compare.available: false`, with the reason in `missing`). A preset whose inputs are
+  missing, or whose replay directory holds perpetual files whose recorded digests are not those of its
+  configuration, is unavailable with the reason in `missing`.
+- **Seeds.** Official windows: their original seed is the `reference` one; the `other` one is the seed of the
+  validation campaign (7500 + the index of the window). Out-of-sample windows: the campaign seed is the
+  `reference` one, the next seed the `other`. The front end labels the `other` seed as not a reference run.
+- **Span.** `from_s`, `to_s` are the default span (600 s to 1500 s: the first 600 s of a window are the warm-up of the
+  model); `grid_s` (5) the grid spans are aligned to (a span is widened to it: `from` down, `to` up); `max_s` the
+  length of a window (21 600).
+- `meta.compare` gives the same defaults, the depth of the real book (`{mode: "band", band_bp: 25}`) and `notes`:
+  among them, that the windows of 23 September 06Z and 25 September 12Z are not presets (their research
+  configurations do not start with the perpetual files of the official runs; the validation configuration and
+  its replay directory do).
+
+### 6.2 The session
+
+`POST /api/sessions` with `{ preset, compare: true, from_s?, to_s?, seed?, name?, speed?, paused? }` (any other
+field of a session is refused with `400`, as are `from_s` / `to_s` without `compare`; a span outside
+`0 <= from_s < to_s <= 21600` too). The answer is the session as `GET /api/sessions` lists it, with `compare`:
+`{ from_ns, to_ns, sim: { cached, end_ns }, real: { cached, end_ns } }` (how far each track is written, and
+whether it came from the cache).
+
+```
+hello.session = { ..., kind: "live",
+                  horizon_ns: to_ns, warmup_ns: from_ns,
+                  spec: { preset, window, seed, seats: [], overrides: {}, probes: false, actions: [],
+                          compare: { from_ns, to_ns } },
+                  compare: { from_ns, to_ns, grid_ns, sim_horizon_ns },
+                  feeds: [ <feed 0: the simulated world, label "sim">, <feed 1: the real tape, label "real"> ] }
+```
+
+- **The simulation** is the world of the window for six hours (`sim_horizon_ns`), without seats or probes, from
+  `t = 0`. Until it has reached `from_ns` the session is warming up (`status` `warming`, `progress` in [0, 1]); the
+  stream starts at `from_ns`, with a key frame of each feed, and ends at `to_ns` (`status` `finished`). Nothing
+  before `from_ns` is streamed.
+- **One clock.** Both feeds advance together: a frame of feed `0` and a frame of feed `1` cover the same quanta
+  and go out in time order. `play`, `pause`, `speed`, `step` act on both. `inject`, `fork`, `respec`,
+  `unschedule` are refused (`bad_request`): the tape cannot react, and the comparison is of the model as
+  calibrated.
+- **`seek`** `{ op: "seek", t_ns }` jumps, forwards or backwards, to the key frame at or before `t_ns`: the
+  quantum `from + 50·⌊(t/100 ms − from)/50⌋` (5 s grid from `from_ns`). `t_ns` outside `[from_ns, to_ns)` is
+  refused (`out_of_range`, field `t_ns`). The server sends `ev` `jump` `{from_ns, to_ns}`, then the key frame of
+  each feed at the target (also when paused), then goes on in the state it was in (a finished session is paused
+  after a jump). A jump forwards past what the simulation has written so far waits for it (`status` `warming`).
+  A client resets its stores at the key frames after `jump` (they are not contiguous with what it had).
+- **History and recording.** A jump restarts the history and the recording of the session: `subscribe` /
+  `from_q` and `POST /api/sessions/{id}/save` reach back to the last jump only. A saved comparison is an ordinary
+  recording with both feeds.
+- **Pacing figures.** `due_ms` as in §2.2. The `perf` of the slow blocks of feed `0` is that of the playback
+  (`speed` achieved, `lag_ms`), not that of the simulation, which ran ahead at full speed; `hash` is the running
+  hash of the simulated world.
+- **Key frames on request.** A client that fell behind gets the next key frame of the grid (at most 5 s of
+  simulated time later).
+- **Cache.** The server keeps the frames of each simulated world (from `t = 0` to the end of the longest span
+  asked) and of each converted span in its cache directory (`cache_dir`, at most `cache_max_mib`; the least
+  recently used tracks go first, never one being played). A second session of the same window, seed and
+  version of the server does not simulate again; one whose span ends further than the cached world simulates
+  from `t = 0` and replaces it.
+
+### 6.3 The real feed
+
+The description of feed `1` (`hello.session.feeds[1]`):
+
+```
+{ feed: 1, label: "real", source: "real", symbol: "BTCUSDT", base: "BTC", quote: "USDT",
+  tick_size: 0.01, lot_size: 1e-5, price_base,                    # middle of the touch at the start of the window
+  caps: { interactive: false, groups: false, order_counts: false, l3: false, accounts: false,
+          reference: true, hashes: false },
+  groups: [],
+  window: { label, t0_abs_ns },
+  span: { from_ns, to_ns },
+  depth: { mode: "band", band_bp, band_ticks, recentre_ticks } | { mode: "full" },
+  invalid: [ [from_ns, to_ns], ... ],                             # quanta whose book is not usable
+  valid_fraction,                                                 # share of the span outside `invalid`
+  origin: { kind: "snapshot", age_ns } | { kind: "cold", lead_ns },   # how the book of the tape was started
+  gaps, resyncs }                                                 # counts of sequence gaps and resynchronisations
+```
+
+- **Frames** follow §2.2 with one quantum per tape step: quantum `q` is the book after the events stamped before
+  `(q + 1) · 100 ms`. `l1` is the touch of the tape at the end of each quantum. The book rows are the levels of the
+  band that changed; a key frame lists the whole band (every 5 s on the grid, at the start of the span, and in
+  a quantum in which the tape cleared its book to resynchronise). The server checks while converting that the
+  touch rebuilt from the rows it sends equals the touch of the tape at every quantum and refuses to send a
+  tape where it does not.
+- **Trades** (`tr`) are those of the tape, one row each, with the aggressor side of the tape (`a`), `tg` and
+  `mg` 255 (unknown), `fl` 0, and as the touch before the trade (`pb`, `pa`) the touch at the start of the
+  quantum (the tape does not time the book inside a step). `ts` has millisecond resolution.
+- **Reference** (`ref`): the prints of the perpetual (at most one per millisecond, no quantity), `s` its aggressor
+  side when known. The simulated feed replays the same series, so the reference line is the same in both panels.
+- **Depth: a band.** The tape keeps every level ever seen (up to 59 000 at once in the most active window, most of
+  them stale far from the touch). The server sends, on each side, the levels within `band_ticks` of an anchor that
+  follows the best price of that side; the anchor moves when the best price is more than `recentre_ticks` (a
+  quarter of the band) away from it, and the levels that enter or leave the band then are sent as rows.
+  `band_bp` is 25 basis points of `price_base` (`band_ticks` ≈ 21 000 ticks at 85 000 USDT): it covers the
+  ladder (20 levels a side), the depth curve and the heatmap of ±10 bp with room for the touch to move between
+  recentrings. Measured on the default span of the window of 21 September 12Z: 1 700 levels sent on average
+  (2 000 at most) against 45 000 in the book; 3.5 MB of recording instead of 34 MB with the whole book. A level
+  outside the band is not shown, so depth beyond 25 bp is not available from the real feed.
+- **`invalid`**: the intervals where the tape marks its book unusable (`valid = 0`), in ns since the start of the
+  window, inside the span. They travel in `hello` (they are known before the session starts and are few) rather
+  than as events; a panel shades them and leaves them out of comparisons. The frames go on through them.
+- Absolute dates are only in `window` (`t0_abs_ns`); everything else is relative to the start of the window.
+
+### 6.4 Converted spans (`POST /api/real`, `marketlab-dash convert-real`)
+
+`POST /api/real` with `{ window, from_s?, to_s?, depth?: "band:<bp>" | "full", name?, overwrite? }` converts a span of
+the tape of a window (default the whole window, `band:25`) into a recording of the library and answers
+`{ name, bytes, url, window, from_s, to_s, quanta, trades, prints, rows_sent, wall_s }` (`201`), `400` for a window
+or span the guard or the tape refuse, `409` if the name exists. `marketlab-dash convert-real --window <token>
+[--from 600s --to 1500s] [--depth band:25] --out x.mlrec` does the same from the command line, and without `--out`
+only measures. The recording has one feed, the real one (feed `0` in it), and
+`hello.session = { kind: "recording", horizon_ns: to_ns, warmup_ns: 0, spec: { preset: "real", window, seed: null,
+seats: [], overrides: {}, probes: false, actions: [], span: { from_ns, to_ns } }, feeds: [ <real feed> ] }`; its
+header carries `track: { kind: "real", converter }`. A sample is `protocol/fixtures/real/real-600s-3s.mlrec` (3 s
+of the window of 21 September 12Z from 600 s); it is kept apart from the recordings of `protocol/fixtures/`, which
+are all of simulated sessions. A span need not be on the 5 s grid; the first frame
+is a key frame either way. `marketlab-dash check-real [--window <token> ...]` runs the self-test of the tapes
+(every tape of the study by default): the touch rebuilt from all the rows of a tape equals its `l1` at every step.
+
+### 6.5 The seal
+
+The server opens a tape only if: the token has the form `YYYYMMDDTHHZ` and is one of the 180 windows of the study
+(compiled into the server); the window ends at or before 2026-11-08T00:00Z; the file `<token>.npz` resolves, after
+every `..` and symbolic link (links into the directories that are never read are refused without being
+followed), to that same name directly inside the tape directory, and through the guard of the configurations;
+and its `meta` says `source: "real"`, the same window, the start of that window, steps of 100 ms and no more than
+six hours. A tape carries no symbol: BTCUSDT follows from its directory and the list of windows. The simulated
+side goes through the guard of every session (§5): `BTCUSDT` only, windows ending at or before the seal, perpetual
+files dated 2026-11-07 or earlier.

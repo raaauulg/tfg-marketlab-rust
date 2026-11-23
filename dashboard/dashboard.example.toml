@@ -48,3 +48,9 @@ socket_send_buffer = 0
 
 # Simulated seconds of history a client gets when it connects (it may ask for more with `from_q`).
 history_s = 300
+
+# Simulated and converted tracks kept by the comparison sessions (real against simulated), so that a window is
+# not simulated from the start every time, and the size limit of that cache in MiB (the least recently used
+# tracks go first; a track in use is never removed). Default: `sessions/cache` next to the repository.
+# cache_dir = "/data/scratch-operator/dashboard/sessions/cache"
+cache_max_mib = 4096

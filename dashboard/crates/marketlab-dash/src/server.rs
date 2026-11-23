@@ -4,7 +4,8 @@
 //! |---|---|
 //! | `GET /api/meta` | version, limits, presets, parameters |
 //! | `POST /api/validate` | a set of parameter overrides checked against the catalogue and the reader |
-//! | `GET /api/sessions`, `POST /api/sessions`, `DELETE /api/sessions/{id}` | live sessions |
+//! | `GET /api/sessions`, `POST /api/sessions`, `DELETE /api/sessions/{id}` | live sessions (and comparison sessions, `compare: true`) |
+//! | `POST /api/real` | a span of a real tape converted into a recording of the library |
 //! | `POST /api/sessions/{id}/save` | the recording of a session into the library |
 //! | `GET /api/recordings`, `GET /api/recordings/{name}` | the library, downloads with ranges |
 //! | `GET /ws/sessions/{id}` | binary frames to the client, JSON control messages from it |
@@ -20,6 +21,7 @@
 //! `POST` must say `Content-Type: application/json` (415 otherwise), so it cannot be sent by a plain
 //! cross-site form either.
 
+use crate::cache::Cache;
 use crate::engine::{EngineConfig, SECOND_NS, SERVER};
 use crate::hub::{HistPart, HubOptions, Msg};
 use crate::recording;
@@ -80,6 +82,8 @@ pub struct App {
     counter: AtomicU64,
     /// The port the server listens on (0 until it is bound): the one `Host` must name.
     port: AtomicU16,
+    /// The cache of the comparison sessions, opened by the first one.
+    cache: std::sync::OnceLock<Arc<Cache>>,
 }
 
 impl App {
@@ -95,7 +99,20 @@ impl App {
             tape_cache: Arc::new(TapeCache::new()),
             counter: AtomicU64::new(0),
             port: AtomicU16::new(port),
+            cache: std::sync::OnceLock::new(),
         }
+    }
+
+    fn cache(&self) -> Result<Arc<Cache>> {
+        if let Some(c) = self.cache.get() {
+            return Ok(c.clone());
+        }
+        let c = Cache::open(&self.settings.cache_dir, self.settings.cache_max_mib)?;
+        Ok(self.cache.get_or_init(|| c).clone())
+    }
+
+    fn real_tapes(&self) -> crate::realtape::RealTapes {
+        crate::realtape::RealTapes::new(&self.settings.real_tapes_dir, self.presets.guard().clone())
     }
 
     /// Records the port the server was bound to (the address may have asked for port 0).
@@ -206,7 +223,8 @@ fn session_json(s: &Session) -> Value {
         "id": s.id, "name": d.name, "preset": d.preset, "window": d.window,
         "seed": info.spec.get("seed").cloned().unwrap_or_else(|| Value::from(d.spec.seed)),
         "seats": info.spec.get("seats").and_then(Value::as_array).map_or(d.spec.seats.len(), Vec::len),
-        "horizon_ns": d.spec.duration_ns, "warmup_ns": d.warmup_ns, "spec": info.spec, "feeds": info.feeds,
+        "horizon_ns": info.compare.as_ref().and_then(|c| c["to_ns"].as_i64()).unwrap_or(d.spec.duration_ns),
+        "warmup_ns": d.warmup_ns, "spec": info.spec, "feeds": info.feeds, "compare": info.compare,
         "rebuild": info.rebuild, "last_rebuild": info.last_rebuild,
         "state": info.state, "now_ns": info.now_ns, "speed": info.speed, "achieved_speed": info.achieved_speed,
         "error": info.error, "verify": info.verify, "clients": s.hub().receivers(),
@@ -237,6 +255,15 @@ pub fn meta_json(presets: &Presets, settings: &Settings, opts: &ServeOptions) ->
             "inject": crate::params::inject_limits_json(),
         },
         "presets": presets.to_json(),
+        "compare": {
+            "from_s": crate::settings::COMPARE_DEFAULT_S.0, "to_s": crate::settings::COMPARE_DEFAULT_S.1,
+            "grid_s": crate::settings::COMPARE_GRID_Q / 10,
+            "depth": {"mode": "band", "band_bp": crate::realtape::DEFAULT_BAND_BP},
+            "notes": [
+                "20260923T06Z and 20260925T12Z are not among the presets: their research configurations do not start with the perpetual of the official runs (the hour before the window is missing); the validation configuration and its replay directory do",
+                "the simulated world runs from t = 0 at full speed up to from_s before the span is shown; tracks are cached",
+            ],
+        },
         "params": params,
         "web": opts.web_dir.is_some(),
     })
@@ -288,6 +315,12 @@ async fn create_session(State(app): State<Arc<App>>, body: Option<Json<SessionRe
         );
     }
     let id = app.new_id();
+    if req.compare == Some(true) {
+        return create_compare(app.clone(), req, id).await;
+    }
+    if req.from_s.is_some() || req.to_s.is_some() {
+        return err(StatusCode::BAD_REQUEST, "from_s and to_s need \"compare\": true");
+    }
     let desc = match app.presets.resolve(&req, &id) {
         Ok(d) => d,
         Err(e) => {
@@ -330,6 +363,140 @@ async fn create_session(State(app): State<Arc<App>>, body: Option<Json<SessionRe
             app.sessions().insert(s.id.clone(), s.clone());
             (StatusCode::CREATED, Json(session_json(&s))).into_response()
         }
+        Ok(Err(e)) => err(StatusCode::UNPROCESSABLE_ENTITY, format!("{e:#}")),
+        Err(e) => err(StatusCode::INTERNAL_SERVER_ERROR, e),
+    }
+}
+
+fn bad_request(e: &anyhow::Error) -> Response {
+    let r = Refused::of(e);
+    let mut body = json!({"error": r.reason, "code": r.code});
+    if let Some(d) = r.data {
+        body["data"] = d;
+    }
+    (StatusCode::BAD_REQUEST, Json(body)).into_response()
+}
+
+/// `POST /api/sessions` with `compare: true` (protocol §6): the guard checks the window and its tape
+/// before the session starts.
+async fn create_compare(app: Arc<App>, req: SessionRequest, id: String) -> Response {
+    let (desc, span) = match app.presets.resolve_compare(&req, &id) {
+        Ok(x) => x,
+        Err(e) => return bad_request(&e),
+    };
+    let speed = req.speed.unwrap_or(1.0);
+    if !(speed.is_finite() && (speed == 0.0 || (speed > 0.0 && speed <= MAX_SPEED))) {
+        return err(
+            StatusCode::BAD_REQUEST,
+            format!("speed must be 0 or in (0, {MAX_SPEED}]"),
+        );
+    }
+    let opts = crate::compare::CompareOptions {
+        engine: EngineConfig::default(),
+        hub: HubOptions {
+            capacity: app.settings.client_queue.max(16),
+            chunk_quanta: 100,
+            max_bytes: app.settings.max_session_mib.saturating_mul(1 << 20),
+        },
+        speed,
+        start_paused: req.paused.unwrap_or(false),
+        dir: app.settings.state_dir.join(&id),
+        depth: crate::realtape::Depth::Band {
+            bp: crate::realtape::DEFAULT_BAND_BP,
+        },
+    };
+    let deps = BuildDeps {
+        tape_cache: Some(app.tape_cache.clone()),
+        ..BuildDeps::default()
+    };
+    let app2 = app.clone();
+    let started = tokio::task::spawn_blocking(move || -> Result<Arc<Session>> {
+        let tape = app2.real_tapes().open(&desc.window)?;
+        let cache = app2.cache()?;
+        crate::compare::start(desc, span, &tape, &cache, &deps, opts)
+    })
+    .await;
+    match started {
+        Ok(Ok(s)) => {
+            app.sessions().insert(s.id.clone(), s.clone());
+            (StatusCode::CREATED, Json(session_json(&s))).into_response()
+        }
+        Ok(Err(e)) => err(StatusCode::UNPROCESSABLE_ENTITY, format!("{e:#}")),
+        Err(e) => err(StatusCode::INTERNAL_SERVER_ERROR, e),
+    }
+}
+
+/// A request of `POST /api/real`.
+#[derive(Deserialize, Default)]
+#[serde(default, deny_unknown_fields)]
+struct RealRequest {
+    window: Option<String>,
+    from_s: Option<f64>,
+    to_s: Option<f64>,
+    depth: Option<String>,
+    name: Option<String>,
+    overwrite: bool,
+}
+
+/// `POST /api/real`: converts a span of a real tape into a recording of the library (`convert-real`).
+async fn convert_real(State(app): State<Arc<App>>, body: Option<Json<RealRequest>>) -> Response {
+    let req = body.map(|Json(r)| r).unwrap_or_default();
+    let Some(window) = req.window.clone() else {
+        return err(
+            StatusCode::BAD_REQUEST,
+            "`window` is required (a token such as 20260921T12Z)",
+        );
+    };
+    let depth = match crate::cli::parse_depth(req.depth.as_deref().unwrap_or("band:25")) {
+        Ok(d) => d,
+        Err(e) => return err(StatusCode::BAD_REQUEST, format!("{e:#}")),
+    };
+    let app2 = app.clone();
+    let out = tokio::task::spawn_blocking(move || -> Result<(StatusCode, Value)> {
+        let tape = match app2.real_tapes().open(&window) {
+            Ok(t) => t,
+            Err(e) => return Ok((StatusCode::BAD_REQUEST, json!({"error": format!("{e:#}")}))),
+        };
+        let window_s = tape.meta.n_steps as f64 / 10.0;
+        let mut opts =
+            match crate::realtape::ConvertOptions::span(req.from_s.unwrap_or(0.0), req.to_s.unwrap_or(window_s)) {
+                Ok(o) => o,
+                Err(e) => return Ok((StatusCode::BAD_REQUEST, json!({"error": format!("{e:#}")}))),
+            };
+        opts.depth = depth;
+        let raw = req
+            .name
+            .clone()
+            .unwrap_or_else(|| format!("real-{}-{}-{}s", tape.token, opts.from_q / 10, opts.to_q / 10));
+        let name = match recording::library_name(&raw) {
+            Ok(n) => n,
+            Err(e) => return Ok((StatusCode::BAD_REQUEST, json!({"error": format!("{e:#}")}))),
+        };
+        let dir = app2.settings.library_dir.clone();
+        std::fs::create_dir_all(&dir).with_context(|| format!("creating {}", dir.display()))?;
+        let path = dir.join(&name);
+        if path.exists() && !req.overwrite {
+            return Ok((
+                StatusCode::CONFLICT,
+                json!({"error": format!("{name} exists (pass \"overwrite\": true)")}),
+            ));
+        }
+        let part = dir.join(format!(".{name}.part"));
+        let began = std::time::Instant::now();
+        let (_, stats, bytes) = crate::realtape::convert_to_file(&tape, &opts, &path, &part)?;
+        Ok((
+            StatusCode::CREATED,
+            json!({
+                "name": name, "bytes": bytes, "url": format!("/api/recordings/{name}"),
+                "window": tape.token, "from_s": opts.from_q as f64 / 10.0, "to_s": opts.to_q as f64 / 10.0,
+                "quanta": stats.quanta, "trades": stats.trades, "prints": stats.prints,
+                "rows_sent": stats.rows_sent, "wall_s": began.elapsed().as_secs_f64(),
+            }),
+        ))
+    })
+    .await;
+    match out {
+        Ok(Ok((status, body))) => (status, Json(body)).into_response(),
         Ok(Err(e)) => err(StatusCode::UNPROCESSABLE_ENTITY, format!("{e:#}")),
         Err(e) => err(StatusCode::INTERNAL_SERVER_ERROR, e),
     }
@@ -717,6 +884,10 @@ fn control(text: &str, s: &Arc<Session>, out: &mpsc::Sender<Outgoing>) {
                 })
             })
         }
+        "seek" => match v.get("t_ns").and_then(Value::as_i64) {
+            Some(t) => Ok(Op::Seek(t)),
+            None => Err(Refused::bad("seek needs an integer `t_ns`")),
+        },
         "unschedule" => match (
             v.get("at_ns").and_then(Value::as_i64),
             v.get("kind").and_then(Value::as_str),
@@ -951,6 +1122,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/sessions", get(list_sessions).post(create_session))
         .route("/api/sessions/{id}", axum::routing::delete(delete_session))
         .route("/api/sessions/{id}/save", post(save_session))
+        .route("/api/real", post(convert_real))
         .route("/api/recordings", get(list_recordings))
         .route("/api/recordings/{name}", get(get_recording))
         .route("/ws/sessions/{id}", get(ws_session))

@@ -108,6 +108,8 @@ pub enum Op {
     Save(mpsc::SyncSender<SavePoint>),
     /// The book of the kernel at the current boundary (see [`Engine::book_snapshot`]; test routes).
     Book,
+    /// Jump to an instant (comparison sessions only, [`crate::compare`]; others refuse it).
+    Seek(i64),
     /// End the thread.
     Stop,
 }
@@ -116,16 +118,16 @@ pub enum Op {
 /// state of the recording at the same boundary.
 #[derive(Debug)]
 pub struct SavePoint {
-    hello: Value,
-    snapshot: Snapshot,
+    pub(crate) hello: Value,
+    pub(crate) snapshot: Snapshot,
 }
 
 /// Outcome of a control message: `Ok` with optional details, or why it was refused.
 pub type Reply = std::result::Result<Value, Refused>;
 
-struct Command {
-    op: Op,
-    reply: Option<oneshot::Sender<Reply>>,
+pub(crate) struct Command {
+    pub(crate) op: Op,
+    pub(crate) reply: Option<oneshot::Sender<Reply>>,
 }
 
 /// What a session is doing.
@@ -169,6 +171,8 @@ pub struct Info {
     pub feeds: usize,
     /// Figures of the last rebuild: `{kind, wall_s, replayed_s, rate, worlds, swap_wait_s}`.
     pub last_rebuild: Option<Value>,
+    /// A comparison session: its span and how far its tracks are (see [`crate::compare`]).
+    pub compare: Option<Value>,
 }
 
 /// Lags measured at every emitted frame while paced (wall time from the instant the frame was due to
@@ -201,7 +205,7 @@ pub struct Options {
 }
 
 /// The threads of a session: the simulation thread and, while one runs, the rebuild thread.
-type Threads = Arc<Mutex<Vec<JoinHandle<()>>>>;
+pub(crate) type Threads = Arc<Mutex<Vec<JoinHandle<()>>>>;
 
 /// A live session. See the module documentation.
 pub struct Session {
@@ -265,6 +269,7 @@ impl Session {
             spec: Value::Null,
             feeds: 1,
             last_rebuild: None,
+            compare: None,
         }));
         let pace = Arc::new(Mutex::new(PaceStats::default()));
         let threads: Threads = Arc::new(Mutex::new(Vec::new()));
@@ -327,6 +332,26 @@ impl Session {
             threads,
             created: Instant::now(),
         }))
+    }
+
+    /// A session made of parts a thread of its own drives (a comparison session, [`crate::compare`]).
+    pub(crate) fn from_parts(
+        desc: SessionDesc,
+        tx: mpsc::Sender<Command>,
+        hub: Arc<Hub>,
+        info: Arc<Mutex<Info>>,
+        threads: Threads,
+    ) -> Arc<Session> {
+        Arc::new(Session {
+            id: desc.id.clone(),
+            desc,
+            tx,
+            hub,
+            info,
+            pace: Arc::new(Mutex::new(PaceStats::default())),
+            threads,
+            created: Instant::now(),
+        })
     }
 
     /// The description the session was created with (a `respec` changes the specification: see
@@ -966,6 +991,7 @@ impl Runner {
                 Some(e) => e.book_snapshot().map_err(|e| Refused::of(&e)),
                 None => Err(Refused::bad("the session has no world")),
             },
+            Op::Seek(_) => Err(Refused::bad("only a comparison session can jump to an instant")),
             _ if !live => Err(Refused::bad(
                 format!("the session is {:?}", self.core.state).to_lowercase(),
             )),

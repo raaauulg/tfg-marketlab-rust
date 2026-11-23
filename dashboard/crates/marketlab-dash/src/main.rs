@@ -45,6 +45,10 @@ enum Cmd {
     Record(cli::RecordArgs),
     /// Run a live session in this process and measure its pacing (lag, CPU, bytes per minute).
     Pace(cli::PaceArgs),
+    /// Convert a span of a real tape into a recording (`.mlrec`), through the seal guard.
+    ConvertReal(cli::ConvertRealArgs),
+    /// Check the real tapes: the touch rebuilt from their book rows equals their L1 series at every step.
+    CheckReal(cli::CheckRealArgs),
 }
 
 /// Root of the simulator repository this binary was built from (`<root>/dashboard/crates/marketlab-dash`).
@@ -84,6 +88,14 @@ fn main() -> ExitCode {
         Cmd::Pace(args) => cli::pace(&args).map(|v| {
             println!("{}", serde_json::to_string_pretty(&v).unwrap_or_default());
             true
+        }),
+        Cmd::ConvertReal(args) => cli::convert_real(&args).map(|v| {
+            println!("{}", serde_json::to_string_pretty(&v).unwrap_or_default());
+            true
+        }),
+        Cmd::CheckReal(args) => cli::check_real(&args).map(|(v, ok)| {
+            println!("{}", serde_json::to_string_pretty(&v).unwrap_or_default());
+            ok
         }),
     };
     match outcome {

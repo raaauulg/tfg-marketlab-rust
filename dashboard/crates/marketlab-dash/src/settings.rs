@@ -37,7 +37,7 @@ pub struct Settings {
     pub window_replay_dir: PathBuf,
     /// Intensity files of the validation windows.
     pub window_intensity_dir: PathBuf,
-    /// Real tapes of the windows (for a later milestone).
+    /// Real tapes of the windows (`<token>.npz`, see [`crate::realtape`]).
     pub real_tapes_dir: PathBuf,
     /// Daily archive of the perpetual's aggregated trades (BTCUSDT only; the guard refuses sealed days).
     pub perp_archive_dir: PathBuf,
@@ -55,6 +55,10 @@ pub struct Settings {
     pub socket_send_buffer: u32,
     /// History sent to a client that connects, in simulated seconds.
     pub history_s: u64,
+    /// Where the comparison sessions keep their simulated and converted tracks ([`crate::cache`]).
+    pub cache_dir: PathBuf,
+    /// Size limit of that cache, in MiB (the least recently used tracks go first).
+    pub cache_max_mib: u64,
 }
 
 /// Root of the simulator repository this binary was built from (`<root>/dashboard/crates/marketlab-dash`).
@@ -83,6 +87,8 @@ impl Default for Settings {
             client_queue: 1024,
             socket_send_buffer: 0,
             history_s: 300,
+            cache_dir: home.join("sessions/cache"),
+            cache_max_mib: 4096,
             repo_root: repo,
         }
     }
@@ -163,6 +169,10 @@ pub struct Preset {
     /// The value of every parameter of the catalogue its configuration and sidecar hold (empty when the
     /// preset is unavailable).
     pub values: BTreeMap<String, f64>,
+    /// The seeds offered: the seed of reference first, then another one, labelled (`reference`, `other`).
+    pub seeds: Vec<(u64, &'static str, String)>,
+    /// Whether the preset is a window with a real tape to compare with (`None`), or why not.
+    pub compare_missing: Option<String>,
     kind: Kind,
 }
 
@@ -176,6 +186,70 @@ const WINDOWS: [(&str, u64, bool, &str); 7] = [
     ("20261025T06Z", 7637, false, "out of sample, weekend, quiet"),
     ("20261102T12Z", 7670, false, "out of sample, worst tracking"),
 ];
+
+/// The seeds a window offers (protocol §6.1): official windows, their original seed and, as the other one,
+/// the seed of the validation campaign (7500 + i); out-of-sample windows, the campaign seed and the next one.
+fn seeds_of(token: &str, seed: u64, official: bool) -> Vec<(u64, &'static str, String)> {
+    let campaign = crate::windows::lookup(token).map(|w| w.0);
+    match (official, campaign) {
+        (true, Some(c)) if c != seed => vec![
+            (seed, "reference", "original seed of the official window".into()),
+            (
+                c,
+                "other",
+                "seed of the validation campaign; not the reference run".into(),
+            ),
+        ],
+        _ => vec![
+            (seed, "reference", "seed of the validation campaign".into()),
+            (seed + 1, "other", "another seed; not a reference run".into()),
+        ],
+    }
+}
+
+/// Checks that the perpetual files a configuration names are in its replay directory and that the digests
+/// recorded there (`<name>.CHECKSUM`, or a `SHA256SUMS` list) are the configured ones: research
+/// configurations of the same window name different files with different digests (protocol §6.1). The
+/// world checks every digest again when it is built.
+fn replay_coherence(guard: &Guard, spec: &WorldSpec) -> Result<()> {
+    let Some(dir) = &spec.replay_dir else { return Ok(()) };
+    let dir = guard.check_path(&marketlab_live::config::resolve_path(spec, dir)?)?;
+    let value = marketlab_live::config::effective_config_value(spec)?;
+    let sums = guard
+        .check_path(&dir.join("SHA256SUMS"))
+        .ok()
+        .and_then(|p| std::fs::read_to_string(p).ok());
+    for f in value["fundamental"]["replay"]["files"].as_array().into_iter().flatten() {
+        let name = f["name"].as_str().context("a replay file without a name")?;
+        let sha = f["sha256"].as_str().context("a replay file without sha256")?;
+        let path = guard.check_path(&dir.join(name))?;
+        ensure!(path.is_file(), "{name} is not in {}", dir.display());
+        let side = guard
+            .check_path(&dir.join(format!("{name}.CHECKSUM")))
+            .ok()
+            .and_then(|p| std::fs::read_to_string(p).ok());
+        let recorded = side
+            .as_deref()
+            .and_then(|t| t.split_whitespace().next().map(str::to_lowercase))
+            .or_else(|| {
+                sums.as_deref().and_then(|t| {
+                    t.lines().find_map(|l| {
+                        let mut it = l.split_whitespace();
+                        let (d, n) = (it.next()?, it.next()?);
+                        (n.trim_start_matches('*') == name).then(|| d.to_lowercase())
+                    })
+                })
+            });
+        if let Some(r) = recorded {
+            ensure!(
+                r == sha,
+                "{name} in {} has sha256 {r}, the configuration wants {sha}: wrong replay directory",
+                dir.display()
+            );
+        }
+    }
+    Ok(())
+}
 
 fn window_label(token: &str) -> String {
     // 20260921T12Z -> 2026-09-21 12:00 UTC
@@ -201,6 +275,40 @@ fn window_start_ns(token: &str) -> Option<i64> {
         token.get(9..11)?
     ))
     .ok()
+}
+
+/// Comparison sessions (`compare: true`, [`crate::compare`]): their span lies on this grid of quanta (the
+/// key frames of both feeds, 5 s).
+pub const COMPARE_GRID_Q: u64 = 50;
+/// The default span of a comparison session, in seconds: the first 600 s are the warm-up of the model.
+pub const COMPARE_DEFAULT_S: (f64, f64) = (600.0, 1500.0);
+/// Quanta of a window of six hours.
+pub const WINDOW_QUANTA: u64 = 216_000;
+
+/// The span of a comparison session, in quanta `[from_q, to_q)`, on the grid [`COMPARE_GRID_Q`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CompareSpan {
+    /// First quantum shown (the simulation runs from 0 to it at full speed first).
+    pub from_q: u64,
+    /// One past the last quantum.
+    pub to_q: u64,
+}
+
+impl CompareSpan {
+    /// The span of `[from_s, to_s)` seconds, widened to the grid: `from` down, `to` up.
+    ///
+    /// # Errors
+    /// Fails unless `0 <= from_s < to_s <= 21600`.
+    pub fn of_seconds(from_s: f64, to_s: f64) -> Result<CompareSpan> {
+        ensure!(
+            from_s.is_finite() && to_s.is_finite() && from_s >= 0.0 && from_s < to_s && to_s <= 21_600.0,
+            "the span must satisfy 0 <= from_s < to_s <= 21600"
+        );
+        let g = COMPARE_GRID_Q as f64;
+        let from_q = ((from_s * 10.0 / g).floor() * g) as u64;
+        let to_q = (((to_s * 10.0 / g).ceil() * g) as u64).min(WINDOW_QUANTA);
+        Ok(CompareSpan { from_q, to_q })
+    }
 }
 
 /// A request for a new session (`POST /api/sessions`).
@@ -229,6 +337,12 @@ pub struct SessionRequest {
     pub probes: Option<bool>,
     /// An action log to replay before the session is handed out (`hello.session.spec.actions`).
     pub actions: Option<Vec<Value>>,
+    /// A comparison session: the real tape of the window and its simulation on one clock.
+    pub compare: Option<bool>,
+    /// Comparison: start of the span in seconds of the window (default 600).
+    pub from_s: Option<f64>,
+    /// Comparison: end of the span (default 1500).
+    pub to_s: Option<f64>,
 }
 
 /// A request of `POST /api/validate`.
@@ -271,6 +385,8 @@ impl Presets {
                 default: false,
                 missing: None,
                 values: BTreeMap::new(),
+                seeds: vec![(1, "reference", "seed of the synthetic preset".into())],
+                compare_missing: Some("the synthetic perpetual has no real tape".into()),
                 kind: Kind::Synthetic,
             },
             Preset {
@@ -285,6 +401,8 @@ impl Presets {
                 default: false,
                 missing: None,
                 values: BTreeMap::new(),
+                seeds: seeds_of("20260926T00Z", 101, true),
+                compare_missing: None,
                 kind: Kind::Reference,
             },
         ];
@@ -306,6 +424,8 @@ impl Presets {
                 default: token == "20260921T12Z",
                 missing: None,
                 values: BTreeMap::new(),
+                seeds: seeds_of(token, seed, official),
+                compare_missing: None,
                 kind: Kind::Window {
                     config: dir.join(format!("cfg_{token}.yaml")),
                     replay_dir: replay.clone(),
@@ -328,6 +448,22 @@ impl Presets {
                     .find(|f| !f.is_file())
                     .map(|f| format!("{} not found", f.display())),
             };
+            if presets.list[i].missing.is_none() {
+                if let Err(e) = presets
+                    .spec(&p, p.default_seed, p.default_duration_ns)
+                    .and_then(|s| replay_coherence(&presets.guard, &s))
+                {
+                    presets.list[i].missing = Some(format!("{e:#}"));
+                }
+            }
+            if presets.list[i].compare_missing.is_none() {
+                let tapes = crate::realtape::RealTapes::new(&settings.real_tapes_dir, presets.guard.clone());
+                presets.list[i].compare_missing = match (&presets.list[i].missing, tapes.path_of(&p.window)) {
+                    (Some(why), _) => Some(format!("the preset is not available: {why}")),
+                    (None, Err(e)) => Some(format!("{e:#}")),
+                    (None, Ok(_)) => None,
+                };
+            }
             if presets.list[i].missing.is_none() {
                 match presets
                     .spec(&p, p.default_seed, p.default_duration_ns)
@@ -538,6 +674,53 @@ impl Presets {
         blank.derive(&values, n_seats, req.probes.unwrap_or(true))
     }
 
+    /// The description of a comparison session (`compare: true`): the world of the window for six hours,
+    /// without seats or probes, with the warm-up up to the start of the span, and the span.
+    ///
+    /// # Errors
+    /// Fails if the request has fields a comparison does not take, the preset has no real tape, or the span
+    /// or the seed are refused.
+    pub fn resolve_compare(&self, req: &SessionRequest, id: &str) -> Result<(SessionDesc, CompareSpan)> {
+        ensure!(
+            req.overrides.as_ref().is_none_or(Map::is_empty)
+                && req.actions.as_ref().is_none_or(Vec::is_empty)
+                && req.seats.unwrap_or(0) == 0
+                && req.duration_s.is_none()
+                && req.warmup_s.is_none()
+                && req.probes.is_none(),
+            "a comparison session takes preset, seed, from_s, to_s, name, speed and paused only"
+        );
+        let p = self.pick(req.preset.as_deref())?;
+        if let Some(why) = &p.compare_missing {
+            bail!("preset {} cannot be compared with its real tape: {why}", p.id);
+        }
+        let (from_s, to_s) = (
+            req.from_s.unwrap_or(COMPARE_DEFAULT_S.0),
+            req.to_s.unwrap_or(COMPARE_DEFAULT_S.1),
+        );
+        let span = CompareSpan::of_seconds(from_s, to_s)?;
+        let seed = req.seed.unwrap_or(p.default_seed);
+        let name = req.name.clone().filter(|n| !n.trim().is_empty()).unwrap_or_else(|| {
+            format!(
+                "{} · real vs sim · {}–{} s · seed {seed}",
+                p.label,
+                span.from_q / 10,
+                span.to_q / 10
+            )
+        });
+        let sub = SessionRequest {
+            preset: Some(p.id.clone()),
+            seed: Some(seed),
+            duration_s: Some((WINDOW_QUANTA / 10) as f64),
+            warmup_s: Some((span.from_q / 10) as f64),
+            seats: Some(0),
+            name: Some(name),
+            probes: Some(false),
+            ..SessionRequest::default()
+        };
+        Ok((self.resolve(&sub, id)?, span))
+    }
+
     /// The presets as `/api/meta` lists them.
     pub fn to_json(&self) -> Value {
         Value::Array(
@@ -550,6 +733,12 @@ impl Presets {
                         "max_duration_s": p.max_duration_ns / SECOND_NS,
                         "warmup_s": p.default_warmup_ns / SECOND_NS, "default": p.default,
                         "available": p.missing.is_none(), "missing": p.missing,
+                        "seeds": p.seeds.iter().map(|(seed, role, note)| json!({"seed": seed, "role": role, "note": note})).collect::<Vec<_>>(),
+                        "compare": {
+                            "available": p.compare_missing.is_none(), "missing": p.compare_missing,
+                            "from_s": COMPARE_DEFAULT_S.0, "to_s": COMPARE_DEFAULT_S.1,
+                            "grid_s": COMPARE_GRID_Q / 10, "max_s": WINDOW_QUANTA / 10,
+                        },
                     })
                 })
                 .collect(),

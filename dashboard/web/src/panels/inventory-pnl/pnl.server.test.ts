@@ -113,7 +113,7 @@ async function replay(path: string): Promise<{ store: FeedStore; first: Acct; la
       }
     }
   }
-  if (!first || !last) throw new Error(`${name} has no account block`);
+  if (!first || !last) throw new Error(`${path} has no account block`);
   return { store, first, last, seededTrades, flows };
 }
 

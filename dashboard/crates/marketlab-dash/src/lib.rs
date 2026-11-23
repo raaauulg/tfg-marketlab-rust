@@ -13,20 +13,28 @@
 //! * [`settings`]: `dashboard.toml` and the presets;
 //! * [`server`]: the HTTP API, the WebSocket and the static front end;
 //! * [`rerun`]: a recording replayed from its specification and action log (`verify --recording`);
-//! * [`cli`]: the `serve`, `record` and `pace` commands.
+//! * [`npy`], [`realtape`], [`windows`]: the real tapes of the study and their conversion into frames;
+//! * [`track`], [`cache`], [`compare`]: the comparison of a real window with its simulation on one clock;
+//! * [`cli`]: the `serve`, `record`, `pace`, `convert-real` and `check-real` commands.
 
 #![warn(missing_docs)]
 
+pub mod cache;
 pub mod cli;
+pub mod compare;
 pub mod engine;
 pub mod framer;
 pub mod guard;
 pub mod hub;
+pub mod npy;
 pub mod params;
+pub mod realtape;
 pub mod recording;
 pub mod refusal;
 pub mod rerun;
 pub mod server;
 pub mod session;
 pub mod settings;
+pub mod track;
+pub mod windows;
 pub mod wire;

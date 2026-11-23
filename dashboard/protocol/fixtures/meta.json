@@ -89,7 +89,22 @@
       "warmup_s": 600,
       "default": false,
       "available": true,
-      "missing": null
+      "missing": null,
+      "seeds": [
+        {
+          "seed": 1,
+          "role": "reference",
+          "note": "seed of the synthetic preset"
+        }
+      ],
+      "compare": {
+        "available": false,
+        "missing": "the synthetic perpetual has no real tape",
+        "from_s": 600.0,
+        "to_s": 1500.0,
+        "grid_s": 5,
+        "max_s": 21600
+      }
     },
     {
       "id": "referencia-26sep",
@@ -102,7 +117,27 @@
       "warmup_s": 0,
       "default": false,
       "available": true,
-      "missing": null
+      "missing": null,
+      "seeds": [
+        {
+          "seed": 101,
+          "role": "reference",
+          "note": "original seed of the official window"
+        },
+        {
+          "seed": 7520,
+          "role": "other",
+          "note": "seed of the validation campaign; not the reference run"
+        }
+      ],
+      "compare": {
+        "available": true,
+        "missing": null,
+        "from_s": 600.0,
+        "to_s": 1500.0,
+        "grid_s": 5,
+        "max_s": 21600
+      }
     },
     {
       "id": "ventana-20260921T12Z",
@@ -115,7 +150,27 @@
       "warmup_s": 600,
       "default": true,
       "available": true,
-      "missing": null
+      "missing": null,
+      "seeds": [
+        {
+          "seed": 103,
+          "role": "reference",
+          "note": "original seed of the official window"
+        },
+        {
+          "seed": 7502,
+          "role": "other",
+          "note": "seed of the validation campaign; not the reference run"
+        }
+      ],
+      "compare": {
+        "available": true,
+        "missing": null,
+        "from_s": 600.0,
+        "to_s": 1500.0,
+        "grid_s": 5,
+        "max_s": 21600
+      }
     },
     {
       "id": "ventana-20260923T18Z",
@@ -128,7 +183,27 @@
       "warmup_s": 600,
       "default": false,
       "available": true,
-      "missing": null
+      "missing": null,
+      "seeds": [
+        {
+          "seed": 108,
+          "role": "reference",
+          "note": "original seed of the official window"
+        },
+        {
+          "seed": 7511,
+          "role": "other",
+          "note": "seed of the validation campaign; not the reference run"
+        }
+      ],
+      "compare": {
+        "available": true,
+        "missing": null,
+        "from_s": 600.0,
+        "to_s": 1500.0,
+        "grid_s": 5,
+        "max_s": 21600
+      }
     },
     {
       "id": "ventana-20260926T06Z",
@@ -141,7 +216,27 @@
       "warmup_s": 600,
       "default": false,
       "available": true,
-      "missing": null
+      "missing": null,
+      "seeds": [
+        {
+          "seed": 106,
+          "role": "reference",
+          "note": "original seed of the official window"
+        },
+        {
+          "seed": 7521,
+          "role": "other",
+          "note": "seed of the validation campaign; not the reference run"
+        }
+      ],
+      "compare": {
+        "available": true,
+        "missing": null,
+        "from_s": 600.0,
+        "to_s": 1500.0,
+        "grid_s": 5,
+        "max_s": 21600
+      }
     },
     {
       "id": "ventana-20260928T00Z",
@@ -154,7 +249,27 @@
       "warmup_s": 600,
       "default": false,
       "available": true,
-      "missing": null
+      "missing": null,
+      "seeds": [
+        {
+          "seed": 105,
+          "role": "reference",
+          "note": "original seed of the official window"
+        },
+        {
+          "seed": 7528,
+          "role": "other",
+          "note": "seed of the validation campaign; not the reference run"
+        }
+      ],
+      "compare": {
+        "available": true,
+        "missing": null,
+        "from_s": 600.0,
+        "to_s": 1500.0,
+        "grid_s": 5,
+        "max_s": 21600
+      }
     },
     {
       "id": "ventana-20261016T12Z",
@@ -167,7 +282,27 @@
       "warmup_s": 600,
       "default": false,
       "available": true,
-      "missing": null
+      "missing": null,
+      "seeds": [
+        {
+          "seed": 7602,
+          "role": "reference",
+          "note": "seed of the validation campaign"
+        },
+        {
+          "seed": 7603,
+          "role": "other",
+          "note": "another seed; not a reference run"
+        }
+      ],
+      "compare": {
+        "available": true,
+        "missing": null,
+        "from_s": 600.0,
+        "to_s": 1500.0,
+        "grid_s": 5,
+        "max_s": 21600
+      }
     },
     {
       "id": "ventana-20261025T06Z",
@@ -180,7 +315,27 @@
       "warmup_s": 600,
       "default": false,
       "available": true,
-      "missing": null
+      "missing": null,
+      "seeds": [
+        {
+          "seed": 7637,
+          "role": "reference",
+          "note": "seed of the validation campaign"
+        },
+        {
+          "seed": 7638,
+          "role": "other",
+          "note": "another seed; not a reference run"
+        }
+      ],
+      "compare": {
+        "available": true,
+        "missing": null,
+        "from_s": 600.0,
+        "to_s": 1500.0,
+        "grid_s": 5,
+        "max_s": 21600
+      }
     },
     {
       "id": "ventana-20261102T12Z",
@@ -193,9 +348,42 @@
       "warmup_s": 600,
       "default": false,
       "available": true,
-      "missing": null
+      "missing": null,
+      "seeds": [
+        {
+          "seed": 7670,
+          "role": "reference",
+          "note": "seed of the validation campaign"
+        },
+        {
+          "seed": 7671,
+          "role": "other",
+          "note": "another seed; not a reference run"
+        }
+      ],
+      "compare": {
+        "available": true,
+        "missing": null,
+        "from_s": 600.0,
+        "to_s": 1500.0,
+        "grid_s": 5,
+        "max_s": 21600
+      }
     }
   ],
+  "compare": {
+    "from_s": 600.0,
+    "to_s": 1500.0,
+    "grid_s": 5,
+    "depth": {
+      "mode": "band",
+      "band_bp": 25.0
+    },
+    "notes": [
+      "20260923T06Z and 20260925T12Z are not among the presets: their research configurations do not start with the perpetual of the official runs (the hour before the window is missing); the validation configuration and its replay directory do",
+      "the simulated world runs from t = 0 at full speed up to from_s before the span is shown; tracks are cached"
+    ]
+  },
   "params": {
     "sintetico": [
       {

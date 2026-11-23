@@ -345,6 +345,24 @@ impl Hub {
         let _ = inner.tx.send(msg);
     }
 
+    /// Starts the recording and the history again at quantum `q` (a comparison session jumped, forwards
+    /// or backwards): what was collected is written out as a chunk, then the index is emptied and the next
+    /// key frame opens the first chunk of the new history. The chunk file keeps its bytes (a save copies
+    /// from the first chunk of the index); clients connected get the live stream as before.
+    pub fn restart(&self, q: u64) {
+        let mut inner = self.lock();
+        self.cut(&mut inner);
+        inner.rows.clear();
+        inner.pending.clear();
+        inner.pending_end_q = 0;
+        inner.chunk_q0 = None;
+        inner.stats.chunks = 0;
+        inner.stats.end_q = q;
+        if let Err(e) = self.write_side_header(&inner) {
+            inner.rec = RecState::Failed(format!("{e:#}"));
+        }
+    }
+
     /// Writes the last chunk and closes the recording; later messages are still broadcast.
     pub fn finish(&self) {
         let mut inner = self.lock();
@@ -458,16 +476,23 @@ impl Hub {
                 end_q: pending_end_q,
             });
         }
+        // after a restart the index starts further into the chunk file: copy from there
+        let base = rows.first().map_or(data_len, |r| r.offset).min(data_len);
+        for r in &mut rows {
+            r.offset -= base;
+        }
         let head = recording::header(hello, &rows, extra);
         let data = self.dir.join(DATA_FILE);
         recording::write_file_with(out, &head, |w| {
-            if data_len > 0 {
-                let f = File::open(&data).with_context(|| format!("opening {}", data.display()))?;
-                let copied = std::io::copy(&mut f.take(data_len), w)?;
-                anyhow::ensure!(copied == data_len, "{} is shorter than its index", data.display());
+            let len = data_len - base;
+            if len > 0 {
+                let mut f = File::open(&data).with_context(|| format!("opening {}", data.display()))?;
+                f.seek(SeekFrom::Start(base))?;
+                let copied = std::io::copy(&mut f.take(len), w)?;
+                anyhow::ensure!(copied == len, "{} is shorter than its index", data.display());
             }
             w.write_all(&tail)?;
-            Ok(data_len + tail.len() as u64)
+            Ok(len + tail.len() as u64)
         })
     }
 }

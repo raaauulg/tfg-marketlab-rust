@@ -391,6 +391,159 @@ pub fn pace(args: &PaceArgs) -> Result<Value> {
     }))
 }
 
+/// Options of `convert-real`.
+#[derive(Args, Debug)]
+pub struct ConvertRealArgs {
+    /// Window token, as `20260921T12Z` (one of the 180 windows of the study; never one from 8 November 2026).
+    #[arg(long)]
+    pub window: String,
+    /// Start of the span inside the window (`600s`, `10m`; default the start of the window).
+    #[arg(long)]
+    pub from: Option<String>,
+    /// End of the span (default the end of the window).
+    #[arg(long)]
+    pub to: Option<String>,
+    /// Depth of the book: `full`, or `band:<bp>` (the levels within that many basis points of the touch).
+    #[arg(long, default_value = "band:25")]
+    pub depth: String,
+    /// Settings file (the directory of the tapes and the data roots of the guard).
+    #[arg(long)]
+    pub data: Option<PathBuf>,
+    /// Output recording; without it the span is converted and measured but nothing is written.
+    #[arg(long)]
+    pub out: Option<PathBuf>,
+}
+
+/// `full` or `band:<bp>`.
+///
+/// # Errors
+/// Fails for any other text.
+pub fn parse_depth(text: &str) -> Result<crate::realtape::Depth> {
+    use crate::realtape::Depth;
+    if text == "full" {
+        return Ok(Depth::Full);
+    }
+    let bp: f64 = text
+        .strip_prefix("band:")
+        .and_then(|b| b.parse().ok())
+        .with_context(|| format!("{text:?} is not a depth: `full` or `band:<bp>`"))?;
+    ensure!(bp.is_finite() && bp > 0.0, "the band must be positive");
+    Ok(Depth::Band { bp })
+}
+
+/// Peak resident memory of this process, in MiB (`VmHWM` of `/proc/self/status`).
+pub fn peak_rss_mib() -> f64 {
+    std::fs::read_to_string("/proc/self/status")
+        .unwrap_or_default()
+        .lines()
+        .find_map(|l| l.strip_prefix("VmHWM:"))
+        .and_then(|v| v.trim().trim_end_matches("kB").trim().parse::<f64>().ok())
+        .map_or(0.0, |kb| kb / 1024.0)
+}
+
+/// Converts a span of a real tape into a recording (or only measures the conversion). Everything goes
+/// through the seal guard first.
+///
+/// # Errors
+/// Fails if the window or the tape is refused, the span is not inside the window, or the conversion fails.
+pub fn convert_real(args: &ConvertRealArgs) -> Result<Value> {
+    use crate::realtape::{self, ConvertOptions, RealTapes};
+    let settings = Settings::load(args.data.as_deref())?;
+    let tapes = RealTapes::new(&settings.real_tapes_dir, settings.guard());
+    let began = Instant::now();
+    let tape = tapes.open(&args.window)?;
+    let window_s = (tape.meta.n_steps as i64 * realtape::STEP_NS) as f64 / 1e9;
+    let secs = |t: &Option<String>, default: f64| -> Result<f64> {
+        t.as_deref()
+            .map(|s| if s.trim() == "0" { Ok(0) } else { parse_duration(s) })
+            .transpose()
+            .map(|v| v.map_or(default, |ns| ns as f64 / 1e9))
+    };
+    let mut opts = ConvertOptions::span(secs(&args.from, 0.0)?, secs(&args.to, window_s)?)?;
+    opts.depth = parse_depth(&args.depth)?;
+    let (stats, bytes, frames_bytes) = match &args.out {
+        Some(out) => {
+            let name = out
+                .file_name()
+                .map_or_else(|| "real".into(), |s| s.to_string_lossy().into_owned());
+            let part = out.with_file_name(format!(".{name}.part"));
+            let (_, stats, size) = realtape::convert_to_file(&tape, &opts, out, &part)?;
+            (stats, size, None)
+        }
+        None => {
+            let mut raw = 0u64;
+            let (_, stats) = realtape::convert(&tape, &opts, &mut |f| {
+                raw += wire::encode_frame(&f)?.len() as u64;
+                Ok(())
+            })?;
+            (stats, 0, Some(raw))
+        }
+    };
+    let wall = began.elapsed().as_secs_f64();
+    let span_s = (opts.to_q - opts.from_q) as f64 / 10.0;
+    Ok(serde_json::json!({
+        "window": tape.token, "from_s": opts.from_q as f64 / 10.0, "to_s": opts.to_q as f64 / 10.0,
+        "depth": args.depth, "out": args.out.as_ref().map(|p| p.display().to_string()),
+        "bytes": bytes, "bytes_per_minute": bytes as f64 / span_s * 60.0,
+        "uncompressed_frame_bytes": frames_bytes,
+        "wall_s": wall, "peak_rss_mib": peak_rss_mib(),
+        "quanta": stats.quanta, "rows_read": stats.rows_read, "rows_sent": stats.rows_sent,
+        "key_frames": stats.key_frames, "key_rows": stats.key_rows, "recentres": stats.recentres,
+        "max_book_levels": stats.max_book_levels, "mean_sent_levels": stats.mean_sent_levels,
+        "max_sent_levels": stats.max_sent_levels, "trades": stats.trades, "prints": stats.prints,
+        "band_ticks": stats.band_ticks, "recentre_ticks": stats.recentre_ticks,
+        "l1_mismatches": stats.l1_mismatches,
+    }))
+}
+
+/// Options of `check-real`.
+#[derive(Args, Debug)]
+pub struct CheckRealArgs {
+    /// Window tokens (default: every window of the study whose tape exists).
+    #[arg(long = "window")]
+    pub windows: Vec<String>,
+    /// Settings file.
+    #[arg(long)]
+    pub data: Option<PathBuf>,
+}
+
+/// The self-test of the tapes: the touch rebuilt from the book rows equals `l1` at every step
+/// ([`crate::realtape::check_l1`]). Returns one row per window and whether all of them passed.
+///
+/// # Errors
+/// Fails if a tape is refused by the guard or cannot be read.
+pub fn check_real(args: &CheckRealArgs) -> Result<(Value, bool)> {
+    use crate::realtape::{self, RealTapes};
+    let settings = Settings::load(args.data.as_deref())?;
+    let tapes = RealTapes::new(&settings.real_tapes_dir, settings.guard());
+    let tokens: Vec<String> = if args.windows.is_empty() {
+        crate::windows::WINDOWS
+            .iter()
+            .map(|w| w.0.to_string())
+            .filter(|t| tapes.path_of(t).is_ok())
+            .collect()
+    } else {
+        args.windows.clone()
+    };
+    let mut rows = Vec::new();
+    let mut ok = true;
+    for t in &tokens {
+        let began = Instant::now();
+        let tape = tapes.open(t)?;
+        let c = realtape::check_l1(&tape)?;
+        ok &= c.mismatches == 0;
+        rows.push(serde_json::json!({
+            "window": t, "steps": c.steps, "rows": c.rows, "mismatches": c.mismatches,
+            "first": c.first.map(|(k, got, want)| serde_json::json!({"step": k, "rebuilt": got, "tape": want})),
+            "max_levels": c.max_levels, "wall_s": began.elapsed().as_secs_f64(),
+        }));
+    }
+    Ok((
+        serde_json::json!({"windows": rows.len(), "all_match": ok, "rows": rows, "peak_rss_mib": peak_rss_mib()}),
+        ok,
+    ))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

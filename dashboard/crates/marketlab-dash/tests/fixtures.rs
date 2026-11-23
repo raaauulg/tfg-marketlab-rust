@@ -235,3 +235,43 @@ fn a_frame_decodes_to_what_was_encoded() {
         assert_eq!(frame_bytes(&back), b);
     }
 }
+
+/// A small real recording: three seconds of the window of 21 September 12Z (from 600 s), converted with the
+/// default band. Regenerated and compared like the others; skipped where the tape is not available.
+#[test]
+fn the_real_fixture_is_up_to_date() {
+    use marketlab_dash::realtape::{self, ConvertOptions, RealTapes};
+    let s = Settings::default();
+    let tapes = RealTapes::new(&s.real_tapes_dir, s.guard());
+    let Ok(tape) = tapes.open("20260921T12Z") else {
+        eprintln!("real fixture not checked: the tape is not available on this machine");
+        return;
+    };
+    let tmp = common::tmp("fixtures-real");
+    let out = tmp.join("real.mlrec");
+    let opts = ConvertOptions::span(600.0, 603.0).unwrap();
+    let (hello, stats, _) = realtape::convert_to_file(&tape, &opts, &out, &tmp.join("real.part")).unwrap();
+    assert_eq!(stats.quanta, 30);
+    assert_eq!(hello["session"]["feeds"][0]["source"], "real");
+    let bytes = std::fs::read(&out).unwrap();
+    let _ = std::fs::remove_dir_all(&tmp);
+    // absolute dates only in `hello`: the header has no other mention of the window
+    let head = marketlab_dash::recording::parse_header(&bytes).unwrap().0;
+    let mut keys: Vec<&str> = head.as_object().unwrap().keys().map(String::as_str).collect();
+    keys.sort_unstable();
+    assert_eq!(keys, ["end_q", "end_qs", "hello", "index", "proto", "stats", "track"]);
+    assert_eq!(
+        head["track"],
+        json!({"kind": "real", "converter": realtape::CONVERTER_VERSION})
+    );
+    // in a directory of its own: the tests of the front end that read every recording of `fixtures/` expect
+    // simulated sessions (accounts, groups), which a real feed does not have
+    let path = dir().join("real/real-600s-3s.mlrec");
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    let update = std::env::var("MLF_UPDATE_FIXTURES").is_ok_and(|v| v == "1");
+    match std::fs::read(&path) {
+        Ok(old) if old == bytes => {}
+        Ok(_) if !update => panic!("real/real-600s-3s.mlrec is out of date (rerun with MLF_UPDATE_FIXTURES=1)"),
+        _ => std::fs::write(&path, &bytes).unwrap(),
+    }
+}
