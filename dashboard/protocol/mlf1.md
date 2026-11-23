@@ -73,7 +73,7 @@ elements; every event array carries the quantum offset `k` (0 ≤ k < n) of each
 - **Level rows.** A row says that, at the end of quantum `q0 + k`, the level (side, price) holds quantity `q`.
   Updates inside one quantum are merged: the last update of a (side, price) wins. Rows are sorted by `k`
   (non-decreasing); so are the rows of every other array that carries `k` or `ts`.
-- **Key frame** (`key: true`). The rows with `k = 0` list the complete book at the end of quantum `q0`: the
+- **Key frame** (`key: true`; an ordinary frame omits `key`, and a reader treats `key: false` as absent). The rows with `k = 0` list the complete book at the end of quantum `q0`: the
   client drops every level they do not mention. The rows with `k ≥ 1` are ordinary updates. The server sends a
   key frame at the start of a session, every 5 s of simulated time, and as the first frame a client receives
   (on connection, after a `subscribe`, after a `swap`, and after the client fell behind and frames were dropped).
@@ -120,9 +120,15 @@ slow: { acct: { quote_f64, base_f64, mkr_f64, tkr_f64 },     # per agent: balanc
 { t: "ev", ts, kind, ... }
 ```
 
-`kind` is one of `status` (running, paused, finished, materialising with a progress fraction), `action` (an
-injection was applied: echo of the action record with its outcome), `swap` (the visible world was replaced),
-`verify` (final hashes and whether they match a reference), `error`.
+`kind` is one of:
+
+| `kind` | Fields |
+|---|---|
+| `status` | `state`: `"warming"`, `"running"`, `"paused"`, `"finished"` or `"materialising"`; `progress?` in [0, 1] |
+| `action` | `action` (the action record as accepted or refused), `ok`, `reason?` (when `ok` is false), `q` (boundary quantum at which it was applied) |
+| `swap` | `feed`, `reason` (the visible world was replaced; a key frame follows) |
+| `verify` | `log_hash`, `econ_hash`, `events`, `reference?` (name of the reference run), `match?` |
+| `error` | `message` |
 
 ### 2.4 `ack`
 
