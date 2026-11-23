@@ -103,10 +103,61 @@ export function detachLive(): void {
 
 let following = false;
 
+/** What the end-to-end test of the alerts reads (`web/e2e/alert.mjs`), with `?e2e=1` in the address. */
+export interface AlertProbe {
+  status: string;
+  timeNs: number | null;
+  unread: number;
+  firings: Array<{ ruleId: string; tsNs: number; sinceNs: number; endNs: number | null; values: number[]; thresholds: number[]; paused: boolean }>;
+  marks: Array<{ id: string; tsNs: number; endNs: number | null; label: string | null }>;
+  rules: Array<{ id: string; name: string | null; state: string | null }>;
+  runs: Array<{ study: string; params: Record<string, number>; values: number[]; progress: number[] }>;
+}
+
+function underTest(): boolean {
+  try {
+    return typeof window !== "undefined" && new URLSearchParams(window.location.search).get("e2e") === "1";
+  } catch {
+    return false;
+  }
+}
+
+function probe(): AlertProbe {
+  const app = useApp.getState();
+  const live = useLive.getState().live;
+  const log = useAlertLog.getState();
+  return {
+    status: app.status,
+    timeNs: app.store ? app.store.timeNs : null,
+    unread: log.unread,
+    firings: log.firings.map((firing) => ({
+      ruleId: firing.ruleId,
+      tsNs: firing.tsNs,
+      sinceNs: firing.sinceNs,
+      endNs: firing.endNs ?? null,
+      values: [...firing.values],
+      thresholds: [...firing.thresholds],
+      paused: firing.paused,
+    })),
+    marks: useMarks
+      .getState()
+      .marks.filter((mark) => mark.kind === "alert")
+      .map((mark) => ({ id: mark.id, tsNs: mark.tsNs, endNs: mark.endNs ?? null, label: mark.label ?? null })),
+    rules: useAlertRules.getState().rules.map((rule) => ({ id: rule.id, name: rule.name ?? null, state: live?.alerts.status(rule.id)?.state ?? null })),
+    runs: (live?.engine.runs ?? []).map((run) => ({
+      study: run.def.id,
+      params: { ...run.params },
+      values: [...run.values],
+      progress: [...run.progress],
+    })),
+  };
+}
+
 /** Follows the store of the application: attaches to every new one, detaches when there is none. */
 export function followApplication(): void {
   if (following) return;
   following = true;
+  if (underTest()) (window as unknown as { __mlAlerts?: () => AlertProbe }).__mlAlerts = probe;
   const sync = (store: FeedStore | null) => {
     if (store) attachLive(store);
     else if (useLive.getState().live) detachLive();

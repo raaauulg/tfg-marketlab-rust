@@ -212,6 +212,67 @@
   gap: var(--space-2);
   justify-content: flex-end;
 }
+.ml-alerts__foot {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: var(--space-3);
+}
+
+/* A narrow alerts panel (a column of «Terminal denso»): tighter cells, and each rule on two lines (switch, name
+   and actions; then its state and the source of its threshold) instead of a table wider than the panel. */
+@container panel (max-width: 460px) {
+  .ml-alerts {
+    padding: var(--space-2);
+  }
+  .ml-alerts__table th,
+  .ml-alerts__table td {
+    padding-inline: var(--space-2);
+  }
+  .ml-alerts__table--rules,
+  .ml-alerts__table--rules tbody {
+    display: block;
+  }
+  .ml-alerts__table--rules thead {
+    display: none;
+  }
+  .ml-alerts__table--rules tr {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "on name actions"
+      "on state source";
+    align-items: center;
+    column-gap: var(--space-2);
+    padding-block: var(--space-1);
+    border-bottom: var(--hairline) solid var(--grid);
+  }
+  .ml-alerts__table--rules td {
+    display: block;
+    height: auto;
+    padding: 0;
+    border-bottom: 0;
+  }
+  .ml-alerts__table--rules td:nth-child(1) {
+    grid-area: on;
+  }
+  .ml-alerts__table--rules td:nth-child(2) {
+    grid-area: name;
+  }
+  .ml-alerts__table--rules td:nth-child(3) {
+    grid-area: state;
+    color: var(--ink-3);
+    font-size: var(--text-xs);
+  }
+  .ml-alerts__table--rules td:nth-child(4) {
+    grid-area: source;
+    justify-self: end;
+    color: var(--ink-3);
+    font-size: var(--text-xs);
+  }
+  .ml-alerts__table--rules td:nth-child(5) {
+    grid-area: actions;
+  }
+}
 
 /* Rule editor. */
 .ml-rule-editor {

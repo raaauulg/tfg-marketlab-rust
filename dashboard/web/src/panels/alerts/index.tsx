@@ -98,55 +98,67 @@ function Rules({ onEdit }: { onEdit(rule: AlertRule): void }): ReactElement {
   const rules = useAlertRules((state) => state.rules);
   const put = useAlertRules((state) => state.put);
   const remove = useAlertRules((state) => state.remove);
+  const reset = useAlertRules((state) => state.reset);
   return (
-    <table className="ml-alerts__table" data-testid="alert-rules">
-      <thead>
-        <tr>
-          <th>{t("alert.rules.on")}</th>
-          <th>{t("alert.history.rule")}</th>
-          <th>{t("alert.rules.state")}</th>
-          <th>{t("alert.rules.source")}</th>
-          <th />
-        </tr>
-      </thead>
-      <tbody>
-        {rules.map((rule) => {
-          const status = live?.alerts.status(rule.id);
-          const state: RuleState = status?.state ?? (rule.enabled ? "idle" : "disabled");
-          return (
-            <tr key={rule.id}>
-              <td>
-                <input
-                  type="checkbox"
-                  aria-label={t("alert.rules.on")}
-                  checked={rule.enabled}
-                  onChange={(event) => put({ ...rule, enabled: event.target.checked })}
-                />
-              </td>
-              <td className="ml-alerts__wrap" data-multiline="">{ruleName(t, rule)}</td>
-              <td>
-                <span className="ml-alerts__severity">
-                  {state === "firing" && <StatusIcon kind={rule.severity} />}
-                  {state === "pending" && <StatusIcon kind="pending" />}
-                  {t(STATE_KEYS[state])}
-                </span>
-              </td>
-              <td>{t(rule.published ? "alert.rules.published" : "alert.rules.heuristic")}</td>
-              <td className="ml-alerts__actions">
-                <Button label={t("alert.rules.edit")} onClick={() => onEdit(rule)}>
-                  {t("alert.rules.edit")}
-                </Button>
-                {!rule.builtin && (
-                  <Button label={t("alert.rules.delete")} onClick={() => remove(rule.id)}>
-                    {t("alert.rules.delete")}
-                  </Button>
-                )}
-              </td>
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
+    <>
+      <table className="ml-alerts__table ml-alerts__table--rules" data-testid="alert-rules">
+        <thead>
+          <tr>
+            <th>{t("alert.rules.on")}</th>
+            <th>{t("alert.history.rule")}</th>
+            <th>{t("alert.rules.state")}</th>
+            <th>{t("alert.rules.source")}</th>
+            <th />
+          </tr>
+        </thead>
+        <tbody>
+          {rules.map((rule) => {
+            const status = live?.alerts.status(rule.id);
+            const state: RuleState = status?.state ?? (rule.enabled ? "idle" : "disabled");
+            return (
+              <tr key={rule.id}>
+                <td>
+                  <input
+                    type="checkbox"
+                    aria-label={t("alert.rules.on")}
+                    checked={rule.enabled}
+                    onChange={(event) => put({ ...rule, enabled: event.target.checked })}
+                  />
+                </td>
+                <td className="ml-alerts__wrap" data-multiline="">{ruleName(t, rule)}</td>
+                <td>
+                  <span className="ml-alerts__severity">
+                    {state === "firing" && <StatusIcon kind={rule.severity} />}
+                    {state === "pending" && <StatusIcon kind="pending" />}
+                    {t(STATE_KEYS[state])}
+                  </span>
+                </td>
+                <td className="ml-alerts__source">{t(rule.published ? "alert.rules.published" : "alert.rules.heuristic")}</td>
+                <td>
+                  {/* The buttons sit in a box of their own: a flex cell would leave the grid of the table. */}
+                  <div className="ml-alerts__actions">
+                    <Button label={t("alert.rules.edit")} onClick={() => onEdit(rule)}>
+                      {t("alert.rules.edit")}
+                    </Button>
+                    {!rule.builtin && (
+                      <Button label={t("alert.rules.delete")} onClick={() => remove(rule.id)}>
+                        {t("alert.rules.delete")}
+                      </Button>
+                    )}
+                  </div>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      {/* Below the rules rather than in the header, which keeps one line in a narrow panel. */}
+      <div className="ml-alerts__foot">
+        <Button label={t("alert.rules.reset")} onClick={reset}>
+          {t("alert.rules.reset")}
+        </Button>
+      </div>
+    </>
   );
 }
 
@@ -172,7 +184,6 @@ function AlertsPanel(): ReactElement {
   const [tab, setTab] = useState<"history" | "rules">("history");
   const [editing, setEditing] = useState<AlertRule | null>(null);
   const put = useAlertRules((state) => state.put);
-  const reset = useAlertRules((state) => state.reset);
   const clear = useAlertLog((state) => state.clear);
   const count = useAlertLog((state) => state.firings.length);
   const bodyRef = useRef<HTMLDivElement | null>(null);
@@ -197,14 +208,9 @@ function AlertsPanel(): ReactElement {
           {t("alert.history.clear")}
         </Button>
       ) : (
-        <>
-          <Button label={t("alert.rules.new")} onClick={() => setEditing(newRule())} testId="rule-new">
-            {t("alert.rules.new")}
-          </Button>
-          <Button label={t("alert.rules.reset")} onClick={reset}>
-            {t("alert.rules.reset")}
-          </Button>
-        </>
+        <Button label={t("alert.rules.new")} onClick={() => setEditing(newRule())} testId="rule-new">
+          {t("alert.rules.new")}
+        </Button>
       )}
     </>
   );

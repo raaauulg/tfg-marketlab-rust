@@ -180,6 +180,8 @@ export function drawTimeMarks(
     const fit = (text: string): { start: number; boxW: number; r: number } | null => {
       const boxW = marker + (text ? pad + ctx.measureText(text).width : 0) + 2 * pad;
       const start = Math.max(area.left, Math.min(x, right - boxW));
+      // A label wider than the plot (a long rule name over a narrow chart) does not fit in any row.
+      if (start + boxW > right + 0.5) return null;
       const r = rowEnds.findIndex((end) => end <= start);
       return r < 0 ? null : { start, boxW, r };
     };
