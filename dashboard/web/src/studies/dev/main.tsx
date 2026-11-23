@@ -4,7 +4,7 @@
 //   npx vite --host 127.0.0.1 --port 8503 --strictPort
 //   http://127.0.0.1:8503/src/studies/dev/index.html?lang=es&prefill=900&paused=1
 //
-// Query parameters: lang, seed, prefill (simulated seconds generated before going live), paused=1, and
+// Query parameters: lang, seed, narrow=1 (one column, 480 px wide: the charts as in a narrow window), prefill (simulated seconds generated before going live), paused=1, and
 // charts=<study>,<study> (the two charts; `vpin,order-trade-ratio` by default), and demo=0 to leave out
 // the demonstration rule (live VPIN crossing its session p80, so that alerts fire within minutes).
 
@@ -40,7 +40,7 @@ function Page(): ReactElement {
   if (!store) return <p className="ml-studies-dev__waiting">{t("app.loading")}</p>;
   return (
     <FeedStoreContext.Provider value={store}>
-      <div className="ml-studies-dev" data-testid="studies-dev">
+      <div className={params.get("narrow") === "1" ? "ml-studies-dev ml-studies-dev--narrow" : "ml-studies-dev"} data-testid="studies-dev">
         <Cell id="studies-strip" className="ml-studies-dev__strip" />
         {charts.map((study) => (
           <Cell key={study} id={`study-${study}`} className="ml-studies-dev__chart" />

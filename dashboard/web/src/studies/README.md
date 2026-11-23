@@ -15,7 +15,7 @@ output has a state: defined, warming (with progress) or unavailable on this sour
 | `adapter.ts` | Builds a `StudyInput` from the feed store at the end of every quantum and times the studies |
 | `live.ts` | The engine, adapter and alert engine of the session shown in the application |
 | `book.ts` | Helpers on the book (depth within a band, levels, two-sided check) |
-| `ui/` | The generic study panel, the chart renderer, tiles helpers and formatting |
+| `ui/` | The generic study panel, the chart renderer, tiles helpers and formatting; `ui/labels.ts` places the labels of a chart (marks and thresholds) without overlaps, off the legend and off the latest stretch of the series |
 | `testing/` | Hand-made inputs, a recorded synthetic session, the golden comparison with the offline pipeline |
 | `dev/` | Test page: strip, two charts and the alerts panel on the synthetic market |
 

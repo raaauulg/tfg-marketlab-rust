@@ -20,8 +20,8 @@ const definition: StudyDefinition = {
   short: "study.orderTradeRatio.short",
   params: [{ id: "windowS", label: "study.param.windowS", default: 60, min: 5, max: 900, step: 5 }],
   presets: [
-    { id: "w60", label: "study.orderTradeRatio.preset.w60", params: { windowS: 60 } },
-    { id: "w300", label: "study.orderTradeRatio.preset.w300", params: { windowS: 300 } },
+    { id: "w60", label: "study.orderTradeRatio.preset.w60", tag: "study.orderTradeRatio.preset.w60", params: { windowS: 60 } },
+    { id: "w300", label: "study.orderTradeRatio.preset.w300", tag: "study.orderTradeRatio.preset.w300", params: { windowS: 300 } },
   ],
   outputs: [
     { id: "exact", label: "study.orderTradeRatio.out.exact", unit: "perTrade", decimals: 1, needs: ["orderCounts"] },

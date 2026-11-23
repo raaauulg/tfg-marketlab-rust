@@ -45,11 +45,19 @@ function setUp(definitions: ReadonlyMap<string, StudyDefinition>, seed = 5) {
 }
 
 describe("study adapter", () => {
+  it("takes the basis of the reference from the feed description when it comes, and null otherwise", () => {
+    const feed = new SyntheticMarket({ seed: 1 }).hello().session.feeds[0];
+    expect(studySourceOf({ ...feed, ref_base_ticks: -4061 }, 100_000_000).refBasisTicks).toBe(-4061);
+    const { ref_base_ticks: _omitted, ...without } = feed;
+    expect(studySourceOf(without, 100_000_000).refBasisTicks).toBeNull();
+    expect(studySourceOf({ ...feed, ref_base_ticks: Number.NaN }, 100_000_000).refBasisTicks).toBeNull();
+  });
+
   it("describes the feed and hands each quantum to the studies as the frames say", () => {
     const seen: Parameters<typeof recorder>[0] = [];
     const def = recorder(seen);
     const { market, store, engine, feed } = setUp(new Map([[def.id, def]]));
-    expect(engine.source).toMatchObject({ feed: 0, kind: "sim", orderCounts: true, reference: true, refBasisTicks: null });
+    expect(engine.source).toMatchObject({ feed: 0, kind: "sim", orderCounts: true, reference: true, refBasisTicks: feed.ref_base_ticks ?? null });
     expect(engine.source.priceBase).toBe(feed.price_base);
     engine.acquire("recorder");
     const frames: FrameMessage[] = [];

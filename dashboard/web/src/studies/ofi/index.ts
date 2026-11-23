@@ -32,7 +32,7 @@ const definition: StudyDefinition = {
     { id: "halfLifeS", label: "study.param.halfLifeS", default: 300, min: 30, max: 7200, step: 30 },
   ],
   presets: [
-    { id: "live", label: "study.ofi.preset.live", params: { windowS: 1, halfLifeS: 300 } },
+    { id: "live", label: "study.ofi.preset.live", tag: "study.ofi.tag.live", params: { windowS: 1, halfLifeS: 300 } },
     { id: "study1", label: "study.ofi.preset.study1", params: { windowS: 1, halfLifeS: 1800 } },
     { id: "study5", label: "study.ofi.preset.study5", params: { windowS: 5, halfLifeS: 1800 } },
   ],

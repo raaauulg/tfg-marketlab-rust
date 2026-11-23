@@ -17,13 +17,21 @@
   overflow: hidden;
 }
 .ml-studies-dev__strip {
-  grid-column: 1 / 3;
+  grid-column: 1 / -1;
   height: calc(14 * var(--space-5));
 }
 .ml-studies-dev__alerts {
-  grid-column: 1 / 3;
+  grid-column: 1 / -1;
 }
 .ml-studies-dev__waiting {
   color: var(--ink-3);
   padding: var(--space-6);
+}
+/* Narrow: one column of 480 px, the width of a study panel in a narrow window. */
+.ml-studies-dev--narrow {
+  grid-template-columns: calc(40 * var(--space-5));
+  grid-template-rows: calc(34 * var(--space-5)) 1fr 1fr 1fr;
+}
+.ml-studies-dev--narrow .ml-studies-dev__strip {
+  height: auto;
 }

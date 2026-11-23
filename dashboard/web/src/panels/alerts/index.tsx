@@ -75,11 +75,11 @@ function History(): ReactElement {
                 {t(SEVERITY_KEYS[firing.severity])}
               </span>
             </td>
-            <td>
+            <td className="ml-alerts__wrap" data-multiline="">
               {ruleName(t, firing)}
               {firing.paused && <span className="ml-alerts__tag">{t("alert.history.paused")}</span>}
             </td>
-            <td className="ml-num">{comparison(t, fmt, byId.get(firing.ruleId), firing)}</td>
+            <td className="ml-num ml-alerts__wrap" data-multiline="">{comparison(t, fmt, byId.get(firing.ruleId), firing)}</td>
             <td className="ml-num">
               {firing.endNs === undefined ? t("alert.history.ongoing") : t("time.seconds", { n: fmt.fixed((firing.endNs - firing.tsNs) / 1e9, 1) })}
             </td>
@@ -122,7 +122,7 @@ function Rules({ onEdit }: { onEdit(rule: AlertRule): void }): ReactElement {
                   onChange={(event) => put({ ...rule, enabled: event.target.checked })}
                 />
               </td>
-              <td>{ruleName(t, rule)}</td>
+              <td className="ml-alerts__wrap" data-multiline="">{ruleName(t, rule)}</td>
               <td>
                 <span className="ml-alerts__severity">
                   {state === "firing" && <StatusIcon kind={rule.severity} />}

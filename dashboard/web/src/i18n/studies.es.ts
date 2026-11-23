@@ -85,6 +85,7 @@ export const studiesEs = {
   "study.ofi.preset.live": "En vivo (1 s, semivida 5 min)",
   "study.ofi.preset.study1": "Del estudio, 1 s",
   "study.ofi.preset.study5": "Del estudio, 5 s",
+  "study.ofi.tag.live": "1 s",
   "study.ofi.out.z": "OFI normalizado",
   "study.ofi.out.ofi": "OFI",
 
@@ -156,6 +157,7 @@ export const studiesEs = {
   "alert.severity.serious": "Serio",
   "alert.severity.critical": "Crítico",
   "alert.state.calm": "Sin alertas",
+  "alert.state.noRules": "Sin reglas",
   "alert.state.disabled": "Desactivada",
   "alert.state.unavailable": "No disponible",
   "alert.state.warming": "En calentamiento",

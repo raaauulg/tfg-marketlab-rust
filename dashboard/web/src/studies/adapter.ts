@@ -7,8 +7,8 @@
 //
 // What the protocol does not carry, and how the adapter copes:
 //   * the basis of the reference instrument (perpetual minus spot, `fundamental.replay.base_ticks` of the
-//     model): `refBasisTicks` is null and `mid-v` estimates it, saying so in its notes. A field
-//     `ref_base_ticks` in the feed description of the hello would make it exact;
+//     model) is optional in the feed description (`ref_base_ticks`): when it comes, `mid-v` uses it as it is;
+//     when it does not, `refBasisTicks` is null and `mid-v` falls back on an estimate, saying so in its notes;
 //   * a flag for a book that is not usable (the gaps of a real tape): the adapter asks `isBookValid`, which the
 //     application answers from the `gap` marks of the feed; without it every book is taken as usable.
 
@@ -19,7 +19,7 @@ import type { StudyInput, StudySource } from "./types";
 
 /** The description of a feed as the studies need it. */
 export function studySourceOf(feed: FeedDescription, quantumNs: number): StudySource {
-  const basis = (feed as FeedDescription & { ref_base_ticks?: unknown }).ref_base_ticks;
+  const basis = feed.ref_base_ticks;
   return {
     feed: feed.feed,
     kind: feed.source,
@@ -29,7 +29,7 @@ export function studySourceOf(feed: FeedDescription, quantumNs: number): StudySo
     priceBase: feed.price_base,
     orderCounts: feed.caps.order_counts,
     reference: feed.caps.reference,
-    // Not in `mlf/1` yet; read if a later version of the hello carries it.
+    // Optional in `mlf/1`: without it `mid-v` estimates the basis and says so.
     refBasisTicks: typeof basis === "number" && Number.isFinite(basis) ? basis : null,
   };
 }

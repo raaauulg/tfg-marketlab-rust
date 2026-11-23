@@ -134,6 +134,11 @@ export interface StudyPreset {
   label: MessageKey;
   /** Parameters the preset fixes; the rest keep their defaults. */
   params: StudyParams;
+  /**
+   * Short text added to the study's short name when the preset is part of what the value means (the window of
+   * TI: «TI 5 s»). Without it the default preset adds nothing.
+   */
+  tag?: MessageKey;
 }
 
 /** Outputs drawn together in one chart: they share a unit, so they share the axis. */

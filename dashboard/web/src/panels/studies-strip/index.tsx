@@ -31,8 +31,14 @@ function StudyTile({ live, tile }: { live: LiveStudies; tile: StripTile }): Reac
   const output = def.outputs[i];
   const state = run.state(i);
   const preset = def.presets.find((candidate) => candidate.id === tile.preset);
-  // The default preset goes without saying; another one is named after the study.
-  const label = preset && preset.id !== def.presets[0]?.id ? `${t(def.short)} · ${t(preset.label)}` : t(def.short);
+  // The default preset adds only its tag (the window of TI, «TI 5 s»); another preset is named after the study.
+  const label = !preset
+    ? t(def.short)
+    : preset.id !== def.presets[0]?.id
+      ? `${t(def.short)} · ${t(preset.label)}`
+      : preset.tag
+        ? `${t(def.short)} ${t(preset.tag)}`
+        : t(def.short);
 
   const props: TileProps = { label, unit: unitLabel(t, output.unit), testId: `tile-${def.id}` };
   if (state.state === "unavailable") {
@@ -58,6 +64,10 @@ function StudyTile({ live, tile }: { live: LiveStudies; tile: StripTile }): Reac
     };
   } else if (rules.some((rule) => rule.enabled && rule.conditions.some((condition) => condition.study === def.id))) {
     props.status = { kind: "good", icon: <StatusIcon kind="good" />, label: t("alert.state.calm") };
+  } else {
+    // Every tile has the same anatomy: without an active rule the state line says so, with a neutral icon
+    // (the tile has no neutral kind; the class of the icon sets its colour).
+    props.status = { kind: "good", icon: <StatusIcon kind="none" />, label: t("alert.state.noRules") };
   }
   return <Tile {...props} />;
 }

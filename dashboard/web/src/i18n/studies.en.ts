@@ -87,6 +87,7 @@ export const studiesEn: Record<keyof typeof studiesEs, string> = {
   "study.ofi.preset.live": "Live (1 s, 5 min half-life)",
   "study.ofi.preset.study1": "Study, 1 s",
   "study.ofi.preset.study5": "Study, 5 s",
+  "study.ofi.tag.live": "1 s",
   "study.ofi.out.z": "Normalised OFI",
   "study.ofi.out.ofi": "OFI",
 
@@ -158,6 +159,7 @@ export const studiesEn: Record<keyof typeof studiesEs, string> = {
   "alert.severity.serious": "Serious",
   "alert.severity.critical": "Critical",
   "alert.state.calm": "No alerts",
+  "alert.state.noRules": "No rules",
   "alert.state.disabled": "Disabled",
   "alert.state.unavailable": "Not available",
   "alert.state.warming": "Warming up",

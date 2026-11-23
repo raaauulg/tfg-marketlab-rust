@@ -1,22 +1,44 @@
 // The chart of a study: the outputs of one view over the last minutes, on one value axis, with the
 // thresholds of the alert rules that read them and the marks of the session (warm-up, gaps, alerts).
 
-import { marksInWindow, useMarks } from "../../core/marks";
+import { marksInWindow, useMarks, type MarkSeverity, type TimeMark } from "../../core/marks";
 import type { Formatters, Translate } from "../../i18n";
-import { drawTimeMarks } from "../../panels/shared/marks";
+import { canvasLabelsEnabled, setCanvasLabels, type CanvasLabel } from "../../panels/shared/canvasLabels";
+import { drawStatusIcon, markLabel } from "../../panels/shared/marks";
 import { renderFlags, type PanelRenderer } from "../../panels/shared/renderer";
-import { chartPadding, cursor, streamData, timeAxis, uPlot, valueAxis } from "../../panels/shared/uplot";
+import { chartPadding, cursor, idleLegend, streamData, timeAxis, uPlot, valueAxis } from "../../panels/shared/uplot";
 import { canvasFont, readTheme, type Theme } from "../../ui";
 import { useAlertRules } from "../../alerts/store";
 import type { AlertEngine } from "../../alerts/engine";
 import type { StudyRun } from "../run";
 import { paramsKey, presetParams, type StudyOutputDef } from "../types";
 import { outputLabel, valueText } from "./format";
+import { layoutLabels, seriesEnvelope, type Box } from "./labels";
 
 /** A horizontal threshold line: the value and its label. */
 interface ThresholdLine {
   value: number;
   label: string;
+}
+
+/** Colour of the status of an alert mark (its icon and label say it too). */
+function statusColour(theme: Theme, severity: MarkSeverity | undefined): string {
+  return severity === "good"
+    ? theme.statusGood
+    : severity === "serious"
+      ? theme.statusSerious
+      : severity === "critical"
+        ? theme.statusCritical
+        : theme.statusWarning;
+}
+
+/** A label drawn on the canvas whose full text the pointer can ask for, in CSS pixels of the plot. */
+interface Hint {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  text: string;
 }
 
 /** How the n-th series of a chart is drawn when it does not belong to a side of the market. */
@@ -48,6 +70,7 @@ export class StudyChartRenderer implements PanelRenderer {
   private dirty = true;
   private thresholds: ThresholdLine[] = [];
   private lastThresholdCheck = 0;
+  private hints: Hint[] = [];
 
   constructor(container: HTMLElement, run: StudyRun, alerts: AlertEngine, outputIds: readonly string[], t: Translate, fmt: Formatters, windowS = 300) {
     this.run = run;
@@ -197,61 +220,190 @@ export class StudyChartRenderer implements PanelRenderer {
         axes: [timeAxis(theme, fmt.axisTime), valueAxis(theme, (value) => fmt.compact(value), theme.axisWidthNarrow)],
         cursor: cursor(theme),
         legend: { show: true, live: true },
+        plugins: [idleLegend()],
         hooks: { draw: [(u) => this.drawOverlay(u)] },
       },
       [[], ...outputs.map(() => [])],
       this.host,
     );
+    // The full text of a mark label under the pointer, as the tooltip of the plot.
+    const over = this.chart.over;
+    over.addEventListener("mousemove", (event) => {
+      const hint = this.hints.find((h) => event.offsetX >= h.x && event.offsetX <= h.x + h.w && event.offsetY >= h.y && event.offsetY <= h.y + h.h);
+      const text = hint?.text ?? "";
+      if (over.title !== text) over.title = text;
+    });
     this.dirty = true;
   }
 
   /** Marks of the session and threshold lines, drawn over the plot area after the series. */
   private drawOverlay(u: uPlot): void {
-    const { theme, run } = this;
+    const { theme, run, t } = this;
     const ctx = u.ctx;
     const ratio = uPlot.pxRatio;
     const { left, top, width, height } = u.bbox;
+    const area: Box = { x: left, y: top, w: width, h: height };
     const xMin = u.scales.x.min ?? 0;
     const xMax = u.scales.x.max ?? 0;
+    const marks = marksInWindow(useMarks.getState().marks, xMin * 1e9, xMax * 1e9, run.source.feed);
+    const xOf = (ns: number) => u.valToPos(ns / 1e9, "x", true);
+    const line = Math.max(1, Math.round(theme.hairline * ratio));
+    const pad = theme.space2 * ratio;
+    const icon = theme.iconSize * ratio;
     ctx.save();
     ctx.beginPath();
     ctx.rect(left, top, width, height);
     ctx.clip();
-
     ctx.font = canvasFont(theme, theme.textSm * ratio);
-    ctx.textBaseline = "bottom";
+    ctx.textBaseline = "middle";
     ctx.textAlign = "left";
-    // Labels go above their line; one that would collide with the label above it goes below its line.
-    const placed: Array<{ top: number; bottom: number }> = [];
+
+    // Spans (warm-up, gaps) under everything else; then the lines of the point marks and of the thresholds.
+    const points: Array<{ mark: TimeMark; x: number; text: string }> = [];
+    for (const mark of marks) {
+      if (mark.kind === "warmup" || mark.kind === "gap") {
+        const x0 = Math.max(left, xOf(mark.tsNs));
+        const x1 = Math.min(left + width, xOf(mark.endNs ?? mark.tsNs));
+        if (!(x1 > x0)) continue;
+        ctx.fillStyle = mark.kind === "warmup" ? theme.markWarmup : theme.markGap;
+        ctx.fillRect(x0, top, x1 - x0, height);
+        continue;
+      }
+      const x = Math.round(xOf(mark.tsNs));
+      if (x < left - 1 || x > left + width + 1) continue;
+      const injection = mark.kind === "injection";
+      ctx.fillStyle = injection ? theme.markFlag : statusColour(theme, mark.severity);
+      ctx.globalAlpha = injection ? 1 : 0.6;
+      ctx.fillRect(x, top, line, height);
+      if (!injection && mark.endNs !== undefined) {
+        const x1 = Math.min(left + width, xOf(mark.endNs));
+        if (x1 > x) {
+          ctx.globalAlpha = 0.12;
+          ctx.fillRect(x, top, x1 - x, height);
+        }
+      }
+      ctx.globalAlpha = 1;
+      points.push({ mark, x, text: markLabel(mark, t) });
+    }
     const lines = this.thresholds
-      .map((line) => ({ line, y: Math.round(u.valToPos(line.value, "y", true)) + 0.5 }))
-      .filter(({ y }) => y >= top && y <= top + height)
-      .sort((a, b) => a.y - b.y);
-    const th = theme.textSm * ratio * 1.3;
-    const gap = theme.space1 * ratio;
-    for (const { line, y } of lines) {
-      ctx.strokeStyle = theme.ink3;
-      ctx.lineWidth = theme.hairline * ratio;
+      .map((threshold) => ({ ...threshold, y: Math.round(u.valToPos(threshold.value, "y", true)) + 0.5 }))
+      .filter(({ y }) => y >= top && y <= top + height);
+    ctx.strokeStyle = theme.ink3;
+    ctx.lineWidth = theme.hairline * ratio;
+    for (const { y } of lines) {
       ctx.beginPath();
       ctx.moveTo(left, y);
       ctx.lineTo(left + width, y);
       ctx.stroke();
-      // The label sits on a scrim so that a dense series does not hide it.
-      const tx = left + theme.space3 * ratio;
-      let ty = y - gap;
-      if (placed.some((box) => ty > box.top && ty - th < box.bottom)) ty = y + gap + th;
-      const tw = ctx.measureText(line.label).width;
-      ctx.fillStyle = theme.scrim;
-      ctx.fillRect(tx - gap, ty - th, tw + 2 * gap, th);
-      ctx.fillStyle = theme.ink2;
-      ctx.fillText(line.label, tx, ty);
-      placed.push({ top: ty - th, bottom: ty });
     }
 
+    // Labels: placed without overlaps, off the legend and, where possible, off the series.
+    const layout = layoutLabels({
+      area,
+      obstacles: this.legendBox(u),
+      avoid: seriesEnvelope(this.seriesPoints(u), area, 8 * ratio),
+      rowHeight: theme.rowHeight * ratio,
+      gap: theme.space1 * ratio,
+      marks: points.map(({ text }) => ({
+        compactWidth: icon + 2 * pad,
+        fullWidth: icon + 2 * pad + (text ? pad + ctx.measureText(text).width : 0),
+      })).map((sizes, i) => ({ x: points[i].x, ...sizes })),
+      thresholds: lines.map(({ label }) => ({ y: 0, width: ctx.measureText(label).width + 2 * pad })).map((sizes, i) => ({ ...sizes, y: lines[i].y })),
+    });
+    const veil = (box: Box): void => {
+      ctx.fillStyle = theme.surface2;
+      ctx.fillRect(box.x, box.y, box.w, box.h);
+      ctx.strokeStyle = theme.border;
+      ctx.lineWidth = line;
+      ctx.strokeRect(box.x + line / 2, box.y + line / 2, box.w - line, box.h - line);
+    };
+    this.hints = [];
+    const painted: CanvasLabel[] = [];
+    const register = (box: Box, text: string): void => {
+      if (canvasLabelsEnabled) painted.push({ text, x: box.x / ratio, y: box.y / ratio, width: box.w / ratio, height: box.h / ratio });
+    };
+    layout.thresholds.forEach((box, i) => {
+      if (!box) return;
+      // A label that had to move away from its line is tied to it by a dotted leader.
+      const y = lines[i].y;
+      const edge = box.y > y ? box.y : box.y + box.h;
+      if (Math.abs(edge - y) > 2 * theme.space1 * ratio) {
+        // At the older end of the label, away from the latest values.
+        const x = Math.round(box.x + pad) + 0.5;
+        ctx.save();
+        ctx.strokeStyle = theme.ink3;
+        ctx.lineWidth = line;
+        ctx.setLineDash([theme.dotDash * ratio, theme.dotGap * ratio]);
+        ctx.beginPath();
+        ctx.moveTo(x, edge);
+        ctx.lineTo(x, y);
+        ctx.stroke();
+        ctx.restore();
+      }
+      veil(box);
+      ctx.fillStyle = theme.ink2;
+      ctx.fillText(lines[i].label, box.x + pad, box.y + box.h / 2);
+      register(box, lines[i].label);
+    });
+    layout.marks.forEach(({ box, compact }, i) => {
+      if (!box) return;
+      const { mark, text } = points[i];
+      veil(box);
+      const cy = box.y + box.h / 2;
+      if (mark.kind === "injection") {
+        const fw = theme.flagWidth * ratio;
+        const fh = theme.flagHeight * ratio;
+        ctx.fillStyle = theme.markFlag;
+        ctx.beginPath();
+        ctx.moveTo(box.x + pad, cy - fh / 2);
+        ctx.lineTo(box.x + pad + fw, cy);
+        ctx.lineTo(box.x + pad, cy + fh / 2);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        drawStatusIcon(ctx, theme, mark.severity, box.x + pad + icon / 2, cy, icon);
+      }
+      if (!compact && text) {
+        ctx.fillStyle = theme.ink1;
+        ctx.fillText(text, box.x + 2 * pad + icon, cy);
+        register(box, text);
+      }
+      // The whole text of every mark label is shown on hover; that is the only place for an icon without text.
+      if (text) this.hints.push({ x: (box.x - left) / ratio, y: (box.y - top) / ratio, w: box.w / ratio, h: box.h / ratio, text });
+    });
     ctx.restore();
+    // For the overflow checker: the labels painted on this canvas (CSS pixels of the canvas).
+    setCanvasLabels(ctx.canvas, "study-chart", painted);
+  }
 
-    // The marks of the session (warm-up, gaps, alerts) are drawn as in every other time chart.
-    const marks = marksInWindow(useMarks.getState().marks, xMin * 1e9, xMax * 1e9, run.source.feed);
-    drawTimeMarks(ctx, theme, marks, (ns) => u.valToPos(ns / 1e9, "x", true), { left, top, width, height }, this.t, ratio);
+  /** The legend laid over the plot, in canvas pixels; nothing when it is hidden. */
+  private legendBox(u: uPlot): Box[] {
+    const legend = u.root.querySelector(".u-legend");
+    if (!legend) return [];
+    const box = legend.getBoundingClientRect();
+    if (box.width === 0 || box.height === 0) return [];
+    const canvas = u.ctx.canvas.getBoundingClientRect();
+    const sx = canvas.width > 0 ? u.ctx.canvas.width / canvas.width : 1;
+    const sy = canvas.height > 0 ? u.ctx.canvas.height / canvas.height : 1;
+    return [{ x: (box.left - canvas.left) * sx, y: (box.top - canvas.top) * sy, w: box.width * sx, h: box.height * sy }];
+  }
+
+  /** The points of the series as drawn, in canvas pixels. */
+  private seriesPoints(u: uPlot): Array<{ xs: Float64Array; ys: Float64Array }> {
+    const xs = u.data[0];
+    const n = xs.length;
+    const px = new Float64Array(n);
+    for (let k = 0; k < n; k++) px[k] = u.valToPos(xs[k], "x", true);
+    const out: Array<{ xs: Float64Array; ys: Float64Array }> = [];
+    for (let s = 1; s < u.data.length; s++) {
+      const values = u.data[s];
+      const ys = new Float64Array(n);
+      for (let k = 0; k < n; k++) {
+        const value = values[k];
+        ys[k] = value === null || value === undefined || !Number.isFinite(value) ? Number.NaN : u.valToPos(value, "y", true);
+      }
+      out.push({ xs: px, ys });
+    }
+    return out;
   }
 }

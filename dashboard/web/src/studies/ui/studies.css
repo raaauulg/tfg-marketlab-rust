@@ -73,6 +73,11 @@
 .ml-status-icon--pending {
   fill: var(--ink-2);
 }
+/* Neutral: no rule watches the study. Specific enough to win over the colour the tile gives its status icon. */
+.ml-strip .ml-tile__status svg.ml-status-icon--none,
+.ml-status-icon--none {
+  fill: var(--ink-3);
+}
 
 /* A checkbox with its label. */
 .ml-check {
@@ -122,6 +127,10 @@
   padding: var(--space-1) var(--space-3);
   border-bottom: var(--hairline) solid var(--grid);
   white-space: nowrap;
+}
+/* Names and compared values wrap in a narrow panel instead of running out of it. */
+.ml-alerts__table td.ml-alerts__wrap {
+  white-space: normal;
 }
 .ml-alerts__table .ml-num {
   font-variant-numeric: tabular-nums;
