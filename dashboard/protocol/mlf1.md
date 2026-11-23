@@ -1,6 +1,6 @@
 # MarketLab feed protocol, version 1 (`mlf/1`)
 
-Status: draft 4. The server (`marketlab-dash`) and the front end (`web/`) both implement this document. The
+Status: draft 5. The server (`marketlab-dash`) and the front end (`web/`) both implement this document. The
 same messages are sent over the WebSocket and stored in a recording, so a recording plays back in the browser
 without a server.
 
@@ -40,7 +40,8 @@ Sent first, and again whenever the session description changes (a feed is added,
     quantum_ns,                # sampling grid of the frames (100 ms)
     horizon_ns,                # the session never goes past this instant
     warmup_ns,                 # leading part shown as warm-up (600 s by default, 0 if none)
-    spec: { preset, window, seed, seats, overrides, actions },   # what reproduces the session
+    spec: { preset, window, seed, seats, overrides, probes, actions },   # what reproduces the session
+    caveats?: [ "intensity_fixed" | "outside_domain" | "stress", ... ],   # warnings the front end shows
     feeds: [ Feed, ... ] } }
 
 Feed = { feed: 0, label, source: "sim" | "real",
@@ -192,7 +193,8 @@ Control messages are JSON text frames: `{ id, op, ... }`.
 | `speed` | `x` | Pacing factor (simulated seconds per wall second); `0` means as fast as possible. |
 | `step` | `quanta` | Advance a paused session by that many quanta. |
 | `inject` | `action` | See below. |
-| `fork` | `on` | Keep or drop the counterfactual twin. |
+| `fork` | `on` | Keep or drop the counterfactual twin (§3.2). |
+| `respec` | `overrides?`, `seats?`, `twin?` | Rebuild the session with another specification (§3.1). |
 | `subscribe` | `feeds`, `from_q` | Choose feeds and ask for the stream again from a quantum index (§5). |
 
 Actions follow the names of the strategy protocol of the ranking study:
@@ -200,12 +202,50 @@ Actions follow the names of the strategy protocol of the ranking study:
 ```
 { kind: "large_order", seat, side, qty, limit_price? }              # qty in lots; limit_price in absolute ticks
 { kind: "cancel", seat, order_id } | { kind: "cancel_all", seat }   # order_id as reported in `seats.open`
-{ kind: "perp_shock", at_ns, bp, duration_ns?, ramp_ns? }
+{ kind: "perp_shock", at_ns?, bp, duration_ns?, ramp_ns? }
 { kind: "liquidity_withdrawal", at_ns?, groups, fraction, duration_ns }
 ```
 
 Every accepted action is appended to the action log of the session with the boundary at which it was applied.
-The pair (specification, action log) reproduces the session.
+The pair (specification, action log) reproduces the session: `POST /api/sessions` with `actions` (§5) and
+`marketlab-dash verify --recording <file>` replay it and must give the same `log_hash`.
+
+- **`large_order`** in a session without seats: the server first rebuilds it with one seat (§3.1, `twin` false,
+  the default seat of `/api/meta`), checks that the market trajectory is unchanged (`trajectory_digest`), swaps,
+  and then applies the order; the `ack` comes after the order is applied, or with `ok: false` and the reason.
+- **`perp_shock`**: the perpetual's prices are shifted by `bp` basis points from `at_ns` on (`ramp_ns`: reached
+  linearly over that time, `0` or absent = a step), for `duration_ns` (absent = to the end of the tape), on both
+  routes by which the perpetual reaches the agents. It needs a world built with that tape, so the server rebuilds
+  the session (§3.1) and swaps before `at_ns`. `at_ns` absent means as soon as possible: the server picks the
+  first instant it can reach in time and records it. An `at_ns` it cannot reach in time is refused with a reason
+  that says the earliest instant it can take. The intensity of the agents' activity is an input file computed
+  in advance, so it does not react to the shock: `hello.session.caveats` says so (`"intensity_fixed"`).
+- **`liquidity_withdrawal`**: a `fraction` (0–1] of the agents of `groups` (group names of `hello`, market makers
+  by default: `["mm", "mmq"]`) cancel their resting orders at `at_ns` (absent = the next boundary) and stop
+  quoting for `duration_ns`; what they receive meanwhile is delivered to them in order afterwards and they resume
+  by themselves. It needs a session with probes (`spec.probes`); without them it is refused.
+- Validation: every field is checked (ranges of `/api/meta` `limits.inject`); a refusal says which field and why.
+
+### 3.1 Rebuilding (`respec`)
+
+`{ op: "respec", overrides?: { <param id>: value, ... }, seats?: n, twin?: bool }` replaces the parameter
+overrides and/or the number of seats of the specification (absent = unchanged; `overrides: {}` = the preset's
+values). Parameters are read when the population is created, so the server builds a new world from `t = 0` with
+the new specification and the session's action log, in a second thread, up to the instant the session has
+reached (about 25 times faster than real time); meanwhile the session keeps running or paused as it was, and
+the server sends `status` with `state: "materialising"` and `progress`. When the new world has caught up it
+becomes feed `0`, the server sends `swap`, a new `hello` and a key frame. With `twin: true` the world it
+replaces stays as feed `1` (the base, B; §3.2). Overrides are validated first (as `POST /api/validate`); an
+invalid set is refused with the errors of every field and nothing is rebuilt. A `respec` while another rebuild
+runs is refused.
+
+### 3.2 Counterfactual twin (`fork`)
+
+`{ op: "fork", on: true }` clones feed `0` at the next boundary into feed `1`, labelled B: from then on,
+injections and `respec` apply to A (feed `0`) only, and B runs the same specification without them, in step
+with A. `on: false` drops B. `hello` lists the feeds; frames and `slow` blocks of B carry `feed: 1` and B's own
+agents, hashes and trades. A recording of a forked session keeps both feeds. The difference A − B of any series
+is the effect of what was done to A.
 
 ## 4. Recording (`.mlrec`)
 
@@ -237,7 +277,8 @@ next to the chunks (`chunks.bin`).
 The server (`marketlab-dash serve`) listens on a loopback address only (`127.0.0.1:8501` by default; reach it from
 another machine through an SSH tunnel).
 
-**HTTP.** `GET /api/meta` (version, limits, presets), `GET|POST /api/sessions`, `DELETE /api/sessions/{id}`,
+**HTTP.** `GET /api/meta` (version, limits, presets, parameters), `POST /api/validate`, `GET|POST /api/sessions`,
+`DELETE /api/sessions/{id}`,
 `POST /api/sessions/{id}/save`, `GET /api/recordings`, `GET /api/recordings/{name}` (single `bytes=` ranges), and
 the files of the front end. Every request, the WebSocket included, is refused with `403` unless its `Host` is
 `127.0.0.1:<port>`, `localhost:<port>` or `[::1]:<port>` (the port the server listens on) and its `Origin`, when
@@ -257,8 +298,18 @@ between. Two query parameters choose where the history starts:
   has), and the events stamped before `q · quantum_ns` are left out: the client has them. An event stamped exactly
   at that boundary may come again; the client recognises it (same bytes, same stamp).
 
-`subscribe` does the same on an open connection (`from_q` as above; `feeds` must name feed `0`, the only one of
-a live session for now) and is answered with `ack`. A client that falls behind by more than the server's queue
+**Parameters.** `GET /api/meta` carries `params`: the controls of the Laboratorio, per preset,
+`{ id, group, kind: "int" | "float", unit, default, ui: [min, max], calibrated?: [min, max], step, fixed? }`
+(`default` is the value of the preset, v1.0 for the C99H1 ones; `ui` the range the controls allow;
+`calibrated` the domain the model was calibrated on, beyond which the front end marks «outside the validated
+domain»; `fixed`: shown but not editable, with the reason as `note`). Texts are the front end's, keyed by `id`.
+`limits.inject` gives the ranges of the injections. `POST /api/validate` with `{ preset, overrides }` builds the
+configuration dry with the strict reader of the simulator and answers `{ ok, errors: [ { param?, message } ],
+outside: [ <param id>, ... ] }`. `POST /api/sessions` takes `overrides`, `probes` (bool) and `actions` (an action
+log to replay) besides the fields of a plain session; with an `actions` log the session is rebuilt up to its last
+action before it is handed out.
+
+`subscribe` does the same on an open connection (`from_q` as above; `feeds` names the feeds wanted, `0` and, with a twin, `1`) and is answered with `ack`. A client that falls behind by more than the server's queue
 (`client_queue` messages) loses messages: the server stops sending it ordinary frames and sends it the next key
 frame of the live stream; the client, seeing a gap before that key frame, asks with `subscribe` for the stream
 from its last quantum, so it keeps its history.
