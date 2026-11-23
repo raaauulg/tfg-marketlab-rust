@@ -1,4 +1,4 @@
-// The Laboratorio screen (plan §4.2 and §6): the fixed notice that manual scenarios and injections are stress
+// The Laboratorio screen: the fixed notice that manual scenarios and injections are stress
 // analysis, the warnings of the session, and the workspace of the Laboratorio's panels. On a source that takes no
 // controls (the synthetic market, a recording) the panels show what they would do and the notice offers a live
 // session of the server.

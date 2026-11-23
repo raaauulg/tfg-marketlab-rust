@@ -1,5 +1,5 @@
-// A live session of the server as a feed source: a WebSocket to `/ws/sessions/{id}` (see `diseno-servidor.md`
-// §3–§4 and the protocol, §2–§3).
+// A live session of the server as a feed source: a WebSocket to `/ws/sessions/{id}` (see
+// `protocol/mlf1.md`, §2, §3 and §5).
 //
 // Binary frames from the server are `mlf/1` messages and go to the sink untouched, after a look at their
 // envelope. Control messages go out as JSON text frames with an `id`, and every one waits for its `ack`.

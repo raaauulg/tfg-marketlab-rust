@@ -1,4 +1,4 @@
-// Parameters of the Laboratorio (plan §6): the catalog of `/api/meta` by section, a slider and a field per
+// Parameters of the Laboratorio: the catalog of `/api/meta` by section, a slider and a field per
 // parameter with its unit, the v1.0 value, a reset per control and for all, the calibrated domain, the errors
 // of the server next to each control, and «Apply and restart» (a `respec`, with the twin as an option) with the
 // progress of the rebuild.

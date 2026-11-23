@@ -1,4 +1,4 @@
-// Inject an event (plan §2.2 and §6): an own order, a shock in the perpetual or a withdrawal of liquidity,
+// Inject an event: an own order, a shock in the perpetual or a withdrawal of liquidity,
 // now or at an instant of the session, within the ranges of `limits.inject`. The refusal of the server is shown
 // in the language of the page; what waits for its instant counts down to it (a shock while A is rebuilt for it)
 // and can be withdrawn (`unschedule`), except a shock already built into the world.
