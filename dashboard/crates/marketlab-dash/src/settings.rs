@@ -7,11 +7,14 @@
 
 use crate::engine::{ReferenceMatch, SessionDesc, SECOND_NS};
 use crate::guard::{self, Guard};
+use crate::params::{self, Checked};
+use crate::refusal::{code, Refused};
 use anyhow::{bail, ensure, Context, Result};
 use marketlab_live::reference::{self, RealWindowPaths};
-use marketlab_live::{SeatSpec, WorldSpec};
+use marketlab_live::{BuildDeps, ProbeMode, TapMode, World, WorldSpec};
 use serde_derive::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 const HOUR_NS: i64 = 3_600 * SECOND_NS;
@@ -157,6 +160,9 @@ pub struct Preset {
     pub default: bool,
     /// Why the preset is not available (`None` when it is).
     pub missing: Option<String>,
+    /// The value of every parameter of the catalogue its configuration and sidecar hold (empty when the
+    /// preset is unavailable).
+    pub values: BTreeMap<String, f64>,
     kind: Kind,
 }
 
@@ -217,10 +223,25 @@ pub struct SessionRequest {
     pub speed: Option<f64>,
     /// Start paused after the warm-up.
     pub paused: Option<bool>,
+    /// Parameters that differ from the preset (`{param id: value}`; `seed` is the same as the field).
+    pub overrides: Option<Map<String, Value>>,
+    /// Wrap every agent in a probe (default true; `liquidity_withdrawal` needs them).
+    pub probes: Option<bool>,
+    /// An action log to replay before the session is handed out (`hello.session.spec.actions`).
+    pub actions: Option<Vec<Value>>,
 }
 
-/// Constant latency of a desk seat, both ways.
-pub const SEAT_LATENCY_NS: i64 = 1_000_000;
+/// A request of `POST /api/validate`.
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct ValidateRequest {
+    /// Preset id (default: the default preset).
+    pub preset: Option<String>,
+    /// The overrides to check.
+    pub overrides: Map<String, Value>,
+}
+
+pub use crate::params::SEAT_LATENCY_NS;
 /// Most seats a session can have.
 pub const MAX_SEATS: usize = 4;
 
@@ -249,6 +270,7 @@ impl Presets {
                 default_warmup_ns: 600 * SECOND_NS,
                 default: false,
                 missing: None,
+                values: BTreeMap::new(),
                 kind: Kind::Synthetic,
             },
             Preset {
@@ -262,6 +284,7 @@ impl Presets {
                 default_warmup_ns: 0,
                 default: false,
                 missing: None,
+                values: BTreeMap::new(),
                 kind: Kind::Reference,
             },
         ];
@@ -282,6 +305,7 @@ impl Presets {
                 default_warmup_ns: 600 * SECOND_NS,
                 default: token == "20260921T12Z",
                 missing: None,
+                values: BTreeMap::new(),
                 kind: Kind::Window {
                     config: dir.join(format!("cfg_{token}.yaml")),
                     replay_dir: replay.clone(),
@@ -304,6 +328,15 @@ impl Presets {
                     .find(|f| !f.is_file())
                     .map(|f| format!("{} not found", f.display())),
             };
+            if presets.list[i].missing.is_none() {
+                match presets
+                    .spec(&p, p.default_seed, p.default_duration_ns)
+                    .and_then(|s| marketlab_live::params::preset_values(&s))
+                {
+                    Ok(v) => presets.list[i].values = v,
+                    Err(e) => presets.list[i].missing = Some(format!("reading its parameters: {e:#}")),
+                }
+            }
         }
         presets
     }
@@ -363,9 +396,13 @@ impl Presets {
     /// # Errors
     /// Fails if the preset is unknown or unavailable, a value is out of range, or the guard refuses an
     /// input.
-    pub fn resolve(&self, req: &SessionRequest, id: &str) -> Result<SessionDesc> {
-        let pid = match &req.preset {
-            Some(p) => p.clone(),
+    /// The preset a request names, or the default one.
+    ///
+    /// # Errors
+    /// Fails if it is unknown or unavailable.
+    pub fn pick(&self, preset: Option<&str>) -> Result<&Preset> {
+        let pid = match preset {
+            Some(p) => p.to_string(),
             None => self
                 .list
                 .iter()
@@ -380,7 +417,70 @@ impl Presets {
         if let Some(why) = &p.missing {
             bail!("preset {pid} is not available: {why}");
         }
-        let seed = req.seed.unwrap_or(p.default_seed);
+        Ok(p)
+    }
+
+    /// The defaults of every parameter of a preset (its seed included).
+    pub fn defaults(&self, p: &Preset) -> BTreeMap<String, f64> {
+        params::defaults(&p.values, p.default_seed)
+    }
+
+    /// Checks a set of overrides for a preset: the catalogue first, then, if it passes, a dry build of
+    /// the world with the strict reader of the simulator (short horizon, no observer). Returns
+    /// `{ok, errors: [{param?, message}], outside: [id]}`.
+    pub fn validate(&self, req: &ValidateRequest, deps: &BuildDeps) -> Value {
+        let p = match self.pick(req.preset.as_deref()) {
+            Ok(p) => p,
+            Err(e) => return json!({"ok": false, "errors": [{"message": format!("{e:#}")}], "outside": []}),
+        };
+        let checked = params::check_overrides(&self.defaults(p), &req.overrides);
+        let mut errors = checked.errors_json();
+        if checked.errors.is_empty() {
+            if let Err(e) = self.dry_build(p, &checked, deps) {
+                errors = json!([{"message": format!("{e:#}")}]);
+            }
+        }
+        let ok = errors.as_array().is_some_and(Vec::is_empty);
+        json!({"ok": ok, "errors": errors, "outside": checked.outside})
+    }
+
+    /// Builds the world of a preset with checked overrides for one second, without observer.
+    fn dry_build(&self, p: &Preset, checked: &Checked, deps: &BuildDeps) -> Result<()> {
+        let mut spec = self.spec(p, p.default_seed, SECOND_NS.min(p.default_duration_ns))?;
+        spec.overrides = marketlab_live::Overrides {
+            values: params::world_patches(&checked.values),
+        };
+        spec.probe = ProbeMode::Off;
+        let deps = BuildDeps {
+            tap: TapMode::Off,
+            log: deps.log,
+            tape_cache: deps.tape_cache.clone(),
+        };
+        World::build(&spec, &deps)?;
+        Ok(())
+    }
+
+    /// The description of a new session, after the guard has checked every input.
+    ///
+    /// # Errors
+    /// Fails if the preset is unknown or unavailable, a value is out of range (overrides: with the code
+    /// `invalid_overrides` and the errors of every field), or the guard refuses an input.
+    pub fn resolve(&self, req: &SessionRequest, id: &str) -> Result<SessionDesc> {
+        let p = self.pick(req.preset.as_deref())?;
+        let pid = p.id.clone();
+        let mut raw = req.overrides.clone().unwrap_or_default();
+        if let Some(seed) = req.seed {
+            raw.insert("seed".into(), Value::from(seed));
+        }
+        let checked = params::check_overrides(&self.defaults(p), &raw);
+        if !checked.errors.is_empty() {
+            return Err(anyhow::Error::new(Refused::new(
+                code::INVALID_OVERRIDES,
+                format!("invalid overrides: {}", checked.errors_text()),
+                Some(json!({"errors": checked.errors_json()})),
+            )));
+        }
+        let seed = checked.values.get("seed").map_or(p.default_seed, |&s| s as u64);
         let duration_ns = match req.duration_s {
             None => p.default_duration_ns,
             Some(s) => {
@@ -403,9 +503,8 @@ impl Presets {
         .min(duration_ns);
         let n_seats = req.seats.unwrap_or(0);
         ensure!(n_seats <= MAX_SEATS, "at most {MAX_SEATS} seats");
-        let mut spec = self.spec(p, seed, duration_ns)?;
-        spec.seats = vec![SeatSpec::wide(SEAT_LATENCY_NS, SEAT_LATENCY_NS); n_seats];
-        let inputs = guard::refuse_unless(&self.guard, &spec)?;
+        let base = self.spec(p, seed, duration_ns)?;
+        let inputs = guard::refuse_unless(&self.guard, &base)?;
         let t0 = match p.kind {
             Kind::Synthetic => None,
             _ => inputs.window_start_ns.or_else(|| window_start_ns(&p.window)),
@@ -416,17 +515,27 @@ impl Presets {
             .filter(|n| !n.trim().is_empty())
             .unwrap_or_else(|| format!("{} · seed {seed}", p.label));
         ensure!(name.chars().count() <= 120, "the name has at most 120 characters");
-        Ok(SessionDesc {
+        let mut defaults = self.defaults(p);
+        defaults.insert("seed".into(), seed as f64);
+        let mut values = checked.values;
+        values.remove("seed");
+        let blank = SessionDesc {
             id: id.to_string(),
             name,
-            preset: p.id.clone(),
+            preset: pid,
             window: p.window.clone(),
             window_label: p.label.clone(),
             t0_abs_ns: t0,
-            reference: self.reference_of(&spec),
-            spec,
+            spec: base.clone(),
+            base_reference: self.reference_of(&base),
+            base,
+            overrides: BTreeMap::new(),
+            defaults,
+            probes: true,
             warmup_ns,
-        })
+            reference: None,
+        };
+        blank.derive(&values, n_seats, req.probes.unwrap_or(true))
     }
 
     /// The presets as `/api/meta` lists them.

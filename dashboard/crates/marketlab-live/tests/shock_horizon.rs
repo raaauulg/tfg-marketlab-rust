@@ -17,27 +17,13 @@ fn a_shock_leaves_the_prefix_identical() {
     let run = reference::synthetic_2s(&repo_root());
     let deps = BuildDeps::default();
     let shocks = [
-        (
-            SECOND,
-            TapeTransform::Shock {
-                at_ns: SECOND,
-                bp: 30.0,
-                duration_ns: None,
-            },
-        ),
-        (
-            700 * MS,
-            TapeTransform::Shock {
-                at_ns: 700 * MS,
-                bp: -20.0,
-                duration_ns: Some(600 * MS),
-            },
-        ),
+        (SECOND, TapeTransform::shock(SECOND, 30.0, None)),
+        (700 * MS, TapeTransform::shock(700 * MS, -20.0, Some(600 * MS))),
     ];
     for (at_ns, shock) in shocks {
         let mut base = World::build(&run.spec, &deps).unwrap();
         let mut spec = run.spec.clone();
-        spec.tape = shock;
+        spec.tape = shock.clone();
         let mut shocked = World::build(&spec, &deps).unwrap();
 
         // up to the shock: the same prints, the same log
@@ -54,9 +40,7 @@ fn a_shock_leaves_the_prefix_identical() {
             prints_until(&mut shocked, 2 * SECOND),
         );
         assert_eq!(p0.len(), p1.len());
-        let TapeTransform::Shock { bp, duration_ns, .. } = shock else {
-            unreachable!()
-        };
+        let (bp, duration_ns) = (shock.shocks()[0].bp, shock.shocks()[0].duration_ns);
         let end = duration_ns.map_or(i64::MAX, |d| at_ns + d);
         let mut shifted = 0;
         for (a, b) in p0.iter().zip(&p1) {
@@ -80,11 +64,7 @@ fn a_shock_leaves_the_prefix_identical() {
 #[test]
 fn a_shock_without_a_replayed_perpetual_is_rejected() {
     let mut spec = reference::default_5s(&repo_root()).spec;
-    spec.tape = TapeTransform::Shock {
-        at_ns: SECOND,
-        bp: 10.0,
-        duration_ns: None,
-    };
+    spec.tape = TapeTransform::shock(SECOND, 10.0, None);
     let err = World::build(&spec, &BuildDeps::default()).err().expect("must fail");
     assert!(format!("{err:#}").contains("replay"), "{err:#}");
 }

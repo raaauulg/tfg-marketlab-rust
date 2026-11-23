@@ -1,5 +1,6 @@
 //! The specification of a world: everything that, together with the action log, determines its state.
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 /// What identifies a world. The state of a world at an instant is a deterministic function of its
@@ -82,41 +83,116 @@ impl WorldSpec {
     }
 }
 
-/// Patches on the configuration and the sidecar. Only the identity exists so far; the patches of the
-/// parameter panel will be added here and applied to the YAML value before it is parsed, so that the
-/// validation of the reader still runs on the effective configuration.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Overrides {}
+/// Patches on the configuration and the sidecar: parameter ids of [`crate::params`] with their values.
+/// The patches are applied to the YAML value of the configuration and to the parsed sidecar before
+/// either is read, so the validation of the simulator's reader still runs on what is simulated. The
+/// empty set is the identity: the configuration and the sidecar are read exactly as they are on disk.
+///
+/// Only the parameters whose target is the configuration or the sidecar belong here; the seed and the
+/// latency of the seats are fields of [`WorldSpec`] of their own.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Overrides {
+    /// Value of every patched parameter, by id.
+    pub values: BTreeMap<String, f64>,
+}
 
 impl Overrides {
     /// No patch at all.
     pub fn identity() -> Self {
-        Overrides {}
+        Overrides::default()
     }
 
     /// Whether the overrides change nothing.
     pub fn is_identity(&self) -> bool {
-        true
+        self.values.is_empty()
+    }
+
+    /// Overrides with one more value.
+    pub fn with(mut self, id: impl Into<String>, value: f64) -> Self {
+        self.values.insert(id.into(), value);
+        self
+    }
+}
+
+/// One shock of the perpetual price: from `at_ns` on, every print is shifted by `bp` basis points,
+/// reached linearly over `ramp_ns`, for `duration_ns`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PerpShock {
+    /// Start of the shock, in nanoseconds since the start of the window. Prints strictly before it are
+    /// untouched, so the world is identical to the unshocked one up to this instant.
+    pub at_ns: i64,
+    /// Size of the shift in basis points of each print (negative = down).
+    pub bp: f64,
+    /// Length of the shock; `None` = until the end of the tape. When it ends the shift is gone at once.
+    pub duration_ns: Option<i64>,
+    /// Time over which the shift grows linearly from 0 to `bp`; 0 = a step.
+    pub ramp_ns: i64,
+}
+
+impl PerpShock {
+    /// A step shock.
+    pub fn step(at_ns: i64, bp: f64, duration_ns: Option<i64>) -> Self {
+        PerpShock {
+            at_ns,
+            bp,
+            duration_ns,
+            ramp_ns: 0,
+        }
+    }
+
+    /// Basis points of the shift at `t_ns` (nanoseconds since the start of the window).
+    pub fn bp_at(&self, t_ns: i64) -> f64 {
+        if t_ns < self.at_ns || self.duration_ns.is_some_and(|d| t_ns >= self.at_ns.saturating_add(d)) {
+            return 0.0;
+        }
+        let elapsed = t_ns - self.at_ns;
+        if self.ramp_ns > 0 && elapsed < self.ramp_ns {
+            self.bp * elapsed as f64 / self.ramp_ns as f64
+        } else {
+            self.bp
+        }
     }
 }
 
 /// Transformation applied to the perpetual tape after it is loaded. Both routes by which the perpetual
 /// reaches the agents (the reference feeds of the kernel and the replayed fundamental) are built from
 /// the transformed tape.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub enum TapeTransform {
     /// The tape as loaded.
+    #[default]
     Identity,
-    /// A level shift of the perpetual price from an instant on.
-    Shock {
-        /// Start of the shock, in nanoseconds since the start of the window. Prints strictly before
-        /// it are untouched, so the world is identical to the unshocked one up to this instant.
-        at_ns: i64,
-        /// Size of the shift in basis points of each print (negative = down).
-        bp: f64,
-        /// Length of the shock; `None` = until the end of the tape.
-        duration_ns: Option<i64>,
-    },
+    /// Shocks of the perpetual price; where several overlap, their basis points add up.
+    Shocks(Vec<PerpShock>),
+}
+
+impl TapeTransform {
+    /// A single step shock (the shape of the earlier `Shock` variant).
+    pub fn shock(at_ns: i64, bp: f64, duration_ns: Option<i64>) -> Self {
+        TapeTransform::Shocks(vec![PerpShock::step(at_ns, bp, duration_ns)])
+    }
+
+    /// The transformation of a list of shocks: the identity when the list is empty.
+    pub fn of_shocks(shocks: Vec<PerpShock>) -> Self {
+        if shocks.is_empty() {
+            TapeTransform::Identity
+        } else {
+            TapeTransform::Shocks(shocks)
+        }
+    }
+
+    /// The shocks of the transformation (none for the identity).
+    pub fn shocks(&self) -> &[PerpShock] {
+        match self {
+            TapeTransform::Identity => &[],
+            TapeTransform::Shocks(s) => s,
+        }
+    }
+
+    /// Whether the tape is left as loaded.
+    pub fn is_identity(&self) -> bool {
+        self.shocks().is_empty()
+    }
 }
 
 /// A seat: an idle agent hosted after the whole population, on whose behalf orders are injected from

@@ -186,7 +186,8 @@ pub fn record_engine(
     out: &Path,
     deps: &BuildDeps,
 ) -> Result<Value> {
-    let mut engine = Engine::build(desc, deps, EngineConfig::default())?;
+    let log: Vec<Value> = actions.iter().cloned().collect();
+    let mut engine = Engine::for_log(desc, &log, deps, EngineConfig::default())?;
     let hello = Bytes::from(wire::encode_value(engine.hello())?);
     let parent = out
         .parent()
@@ -216,7 +217,7 @@ pub fn record_engine(
                 let before = engine.actions().len();
                 engine.apply_due(actions)?;
                 if engine.actions().len() > before {
-                    if let Some(f) = engine.flush() {
+                    for f in engine.flush() {
                         publish_frame(&hub, &f)?;
                     }
                     for r in &engine.actions()[before..] {
@@ -234,7 +235,7 @@ pub fn record_engine(
             }
         }
         ensure!(actions.is_empty(), "{} action(s) lie beyond the horizon", actions.len());
-        if let Some(f) = engine.flush() {
+        for f in engine.flush() {
             publish_frame(&hub, &f)?;
         }
         let verify = engine.verify_fields()?;

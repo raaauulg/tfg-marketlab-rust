@@ -87,32 +87,45 @@ pub fn load_base_tape(
 }
 
 /// Applies `transform` to a base tape whose window starts at `window_start_ns` (epoch nanoseconds).
-/// The identity returns the same tape; a shock returns a copy that shares every array but the prices.
+/// The identity returns the same tape; shocks return a copy that shares every array but the prices.
+/// A print at `t` is shifted by the sum of the basis points of the shocks active at `t`
+/// ([`crate::spec::PerpShock::bp_at`]), rounded half to even to a whole tick; a print outside every
+/// shock keeps its price exactly.
 ///
 /// # Errors
-/// Fails if the shock is malformed or would push a price below one tick.
+/// Fails if a shock is malformed or would push a price below one tick.
 pub fn transform_tape(
     base: Arc<ReplayTape>,
     window_start_ns: i64,
     transform: &TapeTransform,
 ) -> Result<Arc<ReplayTape>> {
-    let TapeTransform::Shock { at_ns, bp, duration_ns } = *transform else {
+    let shocks = transform.shocks();
+    if shocks.is_empty() {
         return Ok(base);
-    };
-    if at_ns < 0 {
-        bail!("tape shock: at_ns ({at_ns}) must not be negative");
     }
-    if !bp.is_finite() {
-        bail!("tape shock: bp must be finite");
+    for s in shocks {
+        if s.at_ns < 0 {
+            bail!("tape shock: at_ns ({}) must not be negative", s.at_ns);
+        }
+        if !s.bp.is_finite() {
+            bail!("tape shock: bp must be finite");
+        }
+        if matches!(s.duration_ns, Some(d) if d <= 0) {
+            bail!("tape shock: duration_ns must be positive when given");
+        }
+        if s.ramp_ns < 0 {
+            bail!("tape shock: ramp_ns must not be negative");
+        }
     }
-    if matches!(duration_ns, Some(d) if d <= 0) {
-        bail!("tape shock: duration_ns must be positive when given");
-    }
-    let from = window_start_ns + at_ns;
-    let to = duration_ns.map(|d| from.saturating_add(d));
+    let first = shocks.iter().map(|s| s.at_ns).min().unwrap_or(0);
     let mut prices: Vec<i64> = base.price_ticks.to_vec();
     for (price, &t) in prices.iter_mut().zip(base.t_ns.iter()) {
-        if t < from || to.is_some_and(|end| t >= end) {
+        let rel = t - window_start_ns;
+        if rel < first {
+            continue;
+        }
+        let bp: f64 = shocks.iter().map(|s| s.bp_at(rel)).sum();
+        if bp == 0.0 {
             continue;
         }
         let shifted = *price + (*price as f64 * bp / 10_000.0).round_ties_even() as i64;
@@ -129,6 +142,7 @@ pub fn transform_tape(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::spec::PerpShock;
 
     fn tape() -> Arc<ReplayTape> {
         Arc::new(ReplayTape {
@@ -154,11 +168,7 @@ mod tests {
 
     #[test]
     fn shock_shifts_only_the_prints_inside_its_range() {
-        let shock = TapeTransform::Shock {
-            at_ns: 100,
-            bp: 50.0,
-            duration_ns: Some(200),
-        };
+        let shock = TapeTransform::shock(100, 50.0, Some(200));
         let out = transform_tape(tape(), 1_000, &shock).unwrap();
         // window start 1 000: the shock covers [1 100, 1 300)
         assert_eq!(
@@ -167,11 +177,7 @@ mod tests {
         );
         assert_eq!(&*out.t_ns, &*tape().t_ns);
         assert_eq!(&*out.last_sign, &*tape().last_sign);
-        let permanent = TapeTransform::Shock {
-            at_ns: 200,
-            bp: -100.0,
-            duration_ns: None,
-        };
+        let permanent = TapeTransform::shock(200, -100.0, None);
         let out = transform_tape(tape(), 1_000, &permanent).unwrap();
         assert_eq!(
             &*out.price_ticks,
@@ -181,11 +187,46 @@ mod tests {
 
     #[test]
     fn malformed_shocks_are_rejected() {
-        let bad =
-            |at_ns, bp, duration_ns| transform_tape(tape(), 1_000, &TapeTransform::Shock { at_ns, bp, duration_ns });
+        let bad = |at_ns, bp, duration_ns| transform_tape(tape(), 1_000, &TapeTransform::shock(at_ns, bp, duration_ns));
         assert!(bad(-1, 1.0, None).is_err());
         assert!(bad(0, f64::NAN, None).is_err());
         assert!(bad(0, 1.0, Some(0)).is_err());
         assert!(bad(0, -10_000.0, None).is_err());
+        let ramp = PerpShock {
+            ramp_ns: -1,
+            ..PerpShock::step(0, 1.0, None)
+        };
+        assert!(transform_tape(tape(), 1_000, &TapeTransform::Shocks(vec![ramp])).is_err());
+    }
+
+    #[test]
+    fn ramps_grow_linearly_and_overlapping_shocks_add_up() {
+        // window start 1 000: prints at 0, 100, 200, 300 ns of the window (and one before it)
+        let ramp = PerpShock {
+            at_ns: 0,
+            bp: 100.0,
+            duration_ns: None,
+            ramp_ns: 200,
+        };
+        assert_eq!(ramp.bp_at(-1), 0.0);
+        assert_eq!(ramp.bp_at(0), 0.0);
+        assert_eq!(ramp.bp_at(100), 50.0);
+        assert_eq!(ramp.bp_at(200), 100.0);
+        let out = transform_tape(tape(), 1_000, &TapeTransform::Shocks(vec![ramp])).unwrap();
+        assert_eq!(
+            &*out.price_ticks,
+            &[1_000_000, 1_000_000, 2_010_000, 2_020_000, 3_030_000]
+        );
+        let two = TapeTransform::Shocks(vec![
+            PerpShock::step(100, 10.0, None),
+            PerpShock::step(200, -30.0, Some(100)),
+        ]);
+        let out = transform_tape(tape(), 1_000, &two).unwrap();
+        // 100 ns: +10 bp; 200 ns: +10 - 30 = -20 bp; 300 ns: +10 bp (the second one ended)
+        assert_eq!(
+            &*out.price_ticks,
+            &[1_000_000, 1_000_000, 2_002_000, 1_996_000, 3_003_000]
+        );
+        assert!(TapeTransform::of_shocks(Vec::new()).is_identity());
     }
 }

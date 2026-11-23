@@ -98,6 +98,10 @@ pub struct HubStats {
 struct Inner {
     hello: Bytes,
     hello_value: Value,
+    /// Every `hello` published after the first, with the quantum from which it describes the stream.
+    hellos: Vec<(u64, Bytes)>,
+    /// The first `hello`.
+    first_hello: Bytes,
     tx: broadcast::Sender<Msg>,
     pending: Vec<Msg>,
     /// First quantum of the chunk being collected (`None` before the first key frame).
@@ -153,8 +157,10 @@ impl Hub {
         let (tx, _) = broadcast::channel(opts.capacity.max(1));
         let hub = Hub {
             inner: Mutex::new(Inner {
+                first_hello: hello.clone(),
                 hello,
                 hello_value,
+                hellos: Vec::new(),
                 tx,
                 pending: Vec::new(),
                 chunk_q0: None,
@@ -190,11 +196,43 @@ impl Hub {
         self.lock().hello.clone()
     }
 
-    /// Replaces the `hello` (the session description changed). It is not published by itself.
+    /// Replaces the `hello` without publishing it (the same description with more detail, as the action
+    /// log at the end of a session): it also replaces the last one of the history.
     pub fn set_hello(&self, value: Value, bytes: Bytes) {
         let mut inner = self.lock();
         inner.hello_value = value;
-        inner.hello = bytes;
+        inner.hello = bytes.clone();
+        match inner.hellos.last_mut() {
+            Some(last) => last.1 = bytes,
+            None => inner.first_hello = bytes,
+        }
+    }
+
+    /// Publishes a new `hello` (the description of the session changed: a feed was added or dropped, a
+    /// world was swapped) that describes the stream from quantum `from_q` on: it becomes the `hello` of
+    /// the hub and goes out, and into the recording, as a message.
+    pub fn publish_hello(&self, value: Value, bytes: Bytes, from_q: u64) {
+        {
+            let mut inner = self.lock();
+            inner.hello_value = value;
+            inner.hello = bytes.clone();
+            inner.hellos.push((from_q, bytes.clone()));
+        }
+        self.publish(Msg {
+            bytes,
+            env: Envelope::Hello,
+        });
+    }
+
+    /// The `hello` that describes the stream at quantum `q`: the last one published at or before it.
+    pub fn hello_at(&self, q: u64) -> Bytes {
+        let inner = self.lock();
+        inner
+            .hellos
+            .iter()
+            .rev()
+            .find(|(q0, _)| *q0 <= q)
+            .map_or_else(|| inner.first_hello.clone(), |(_, b)| b.clone())
     }
 
     /// Asks the publisher for a key frame (a client fell behind).
@@ -318,20 +356,34 @@ impl Hub {
     }
 
     /// History from the chunk that holds quantum `from_q` (or everything kept in memory when `from_q`
-    /// lies after the last chunk), and a receiver of the live stream that continues it.
-    pub fn subscribe(&self, from_q: u64) -> (Vec<HistPart>, broadcast::Receiver<Msg>) {
+    /// lies after the last chunk), a receiver of the live stream that continues it, and the `hello` that
+    /// describes the stream where the history starts (later ones come within it).
+    pub fn subscribe(&self, from_q: u64) -> (Vec<HistPart>, broadcast::Receiver<Msg>, Bytes) {
         let inner = self.lock();
         let rx = inner.tx.subscribe();
         let mut parts = Vec::new();
         let pending_q0 = inner.chunk_q0.filter(|_| !inner.pending.is_empty());
+        let mut start_q = inner.stats.end_q;
         if pending_q0.is_none_or(|p0| from_q < p0) {
             let first = inner.rows.iter().rposition(|r| r.q0 <= from_q).unwrap_or(0);
+            if let Some(r) = inner.rows.get(first) {
+                start_q = r.q0;
+            }
             parts.extend(inner.rows.iter().skip(first).copied().map(HistPart::Chunk));
         }
         if !inner.pending.is_empty() {
+            if parts.is_empty() {
+                start_q = pending_q0.unwrap_or(start_q);
+            }
             parts.push(HistPart::Mem(inner.pending.clone()));
         }
-        (parts, rx)
+        let hello = inner
+            .hellos
+            .iter()
+            .rev()
+            .find(|(q0, _)| *q0 <= start_q)
+            .map_or_else(|| inner.first_hello.clone(), |(_, b)| b.clone());
+        (parts, rx, hello)
     }
 
     /// A receiver of the live stream only.

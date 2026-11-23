@@ -13,6 +13,7 @@
 //!   trade tape;
 //! * measure and control the agents through transparent probes ([`probe`]);
 //! * inject orders on behalf of a seat ([`seat`]) and fork the world for a counterfactual;
+//! * change the parameters of the model before the world is built ([`params`]);
 //! * withdraw the liquidity of a fraction of the market makers for a while ([`withdrawal`]).
 //!
 //! Nothing in the simulator crates is modified. A pure world (no seats, no injected action) reproduces
@@ -43,6 +44,7 @@
 pub mod build;
 pub mod config;
 pub mod econ;
+pub mod params;
 pub mod probe;
 pub mod reference;
 pub mod seat;
@@ -58,7 +60,7 @@ pub use probe::{
     CONTROL_PREFIX,
 };
 pub use seat::{ActionRecord, InjectAck, SeatOrder, SeatOrderKind, WorldAction};
-pub use spec::{Overrides, ProbeMode, SeatSpec, TapeTransform, WorldSpec};
+pub use spec::{Overrides, PerpShock, ProbeMode, SeatSpec, TapeTransform, WorldSpec};
 pub use tap::{merge_deltas, FlowCounts, LevelDelta, RefPrint, RejectEv, TapBatch, TapMode, TapTotals, Touch, TradeEv};
 pub use tape::TapeCache;
 pub use withdrawal::Withdrawal;

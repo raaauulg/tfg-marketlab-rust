@@ -19,7 +19,7 @@
 //! `*_provenance` blocks and `SymbolConfig::source_file` are never opened.
 
 use crate::spec::WorldSpec;
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result};
 use marketlab_config::yamlx::load_yaml_file;
 use marketlab_config::{Config, CustomAgentTypes};
 use marketlab_host::ext::{load_ext, Ext, SCHEMA};
@@ -121,10 +121,32 @@ pub fn effective_config_value(spec: &WorldSpec) -> Result<Value> {
     if let Some(base) = base_dir(spec)? {
         absolutize_paths(&mut value, &base);
     }
-    if !spec.overrides.is_identity() {
-        bail!("configuration overrides are not implemented yet");
+    for (id, &v) in &spec.overrides.values {
+        crate::params::patch_config(id, v, &mut value)?;
     }
     Ok(value)
+}
+
+/// Applies the sidecar part of the overrides of `spec` to a loaded sidecar. Without a patch the sidecar is
+/// left exactly as loaded; with one, its document is patched and [`Ext::sha256`] becomes the digest of
+/// the patched document as compact JSON (the file on disk is no longer what is simulated).
+///
+/// # Errors
+/// Fails if a parameter patches a key the sidecar lacks.
+pub fn patch_sidecar(spec: &WorldSpec, ext: &mut Ext) -> Result<()> {
+    let mut patched = false;
+    for (id, &v) in &spec.overrides.values {
+        let d = crate::params::def(id).with_context(|| format!("unknown parameter {id:?}"))?;
+        if matches!(d.target, crate::params::Target::Sidecar | crate::params::Target::Both) {
+            crate::params::patch_sidecar(id, v, &mut ext.doc)?;
+            patched = true;
+        }
+    }
+    if patched {
+        use sha2::{Digest, Sha256};
+        ext.sha256 = hex::encode(Sha256::digest(serde_json::to_vec(&ext.doc)?));
+    }
+    Ok(())
 }
 
 /// Parses and validates an effective configuration value with the reader of the simulator.

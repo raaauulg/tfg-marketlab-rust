@@ -278,7 +278,9 @@ async fn a_client_drives_a_live_session() {
     .await;
     let a = read_until_ack(&mut ws, &mut seen, 4).await;
     assert_eq!(a["ok"], false);
-    assert!(a["reason"].as_str().unwrap().contains("not available yet"));
+    // a shock in the past: refused with the earliest instant it can take
+    assert_eq!(a["code"], "too_late", "{a}");
+    assert!(a["data"]["earliest_ns"].as_i64().unwrap() > 1, "{a}");
     send(
         &mut ws,
         json!({"id": 5, "op": "inject", "action": {"kind": "cancel_all", "seat": 0}}),
@@ -803,6 +805,124 @@ async fn foreign_hosts_and_origins_are_refused_and_a_resubscription_repeats_no_e
     drop(ws);
     let del = format!("/api/sessions/{id}");
     let _ = tokio::task::spawn_blocking(move || http(addr, "DELETE", &del, None, &[])).await;
+    drop(srv);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_laboratory_over_the_wire_twin_three_injections_save_and_verify() {
+    let dir = common::tmp("e2e-lab");
+    settings(&dir, "");
+    let srv = tokio::task::spawn_blocking({
+        let dir = dir.clone();
+        move || serve(&dir, &[])
+    })
+    .await
+    .unwrap();
+    let addr = srv.addr;
+    let call = |method: &'static str, path: String, body: Option<Value>| {
+        tokio::task::spawn_blocking(move || {
+            let (st, _, b) = http(addr, method, &path, body.as_ref(), &[]);
+            (st, json_of(&b))
+        })
+    };
+    // the catalogue and the dry check
+    let (st, meta) = call("GET", "/api/meta".into(), None).await.unwrap();
+    assert_eq!(st, 200);
+    assert!(meta["params"]["sintetico"].as_array().unwrap().len() > 30);
+    assert!(meta["limits"]["inject"]["perp_shock"]["bp_abs"].is_array());
+    let bad = json!({"preset": "sintetico", "overrides": {"mm.gain_fast": 2, "population.arb": 3}});
+    let (st, v) = call("POST", "/api/validate".into(), Some(bad)).await.unwrap();
+    assert_eq!((st, v["ok"].clone()), (200, json!(false)));
+    assert_eq!(v["errors"].as_array().unwrap().len(), 2, "{v}");
+    let bad = json!({"preset": "sintetico", "duration_s": 20, "overrides": {"mm.gain_fast": 2}});
+    let (st, v) = call("POST", "/api/sessions".into(), Some(bad)).await.unwrap();
+    assert_eq!((st, v["code"].clone()), (400, json!("invalid_overrides")), "{v}");
+
+    // a pure session, paused
+    let req = json!({"preset": "sintetico", "duration_s": 20, "warmup_s": 0, "seats": 0, "paused": true,
+                     "overrides": {"mm.d_ticks": 150}});
+    let (st, s) = call("POST", "/api/sessions".into(), Some(req)).await.unwrap();
+    assert_eq!(st, 201, "{s}");
+    let id = s["id"].as_str().unwrap().to_string();
+    let mut ws = connect(addr, &format!("/ws/sessions/{id}")).await;
+    let mut seen = Seen::default();
+    read_for(&mut ws, &mut seen, Duration::from_millis(300)).await;
+    send(&mut ws, json!({"id": 1, "op": "step", "quanta": 20})).await;
+    assert_eq!(read_until_ack(&mut ws, &mut seen, 1).await["ok"], true);
+    send(&mut ws, json!({"id": 2, "op": "fork", "on": true})).await;
+    assert_eq!(read_until_ack(&mut ws, &mut seen, 2).await["ok"], true);
+    // the first order: rebuilt with a seat, swapped, applied to A
+    send(
+        &mut ws,
+        json!({"id": 3, "op": "inject", "action": {"kind": "large_order", "seat": 0, "side": 1, "qty": 300000}}),
+    )
+    .await;
+    assert_eq!(read_until_ack(&mut ws, &mut seen, 3).await["ok"], true);
+    assert!(seen.events.iter().any(|e| e["kind"] == "swap" && e["feed"] == 1));
+    assert!(seen
+        .events
+        .iter()
+        .any(|e| e["kind"] == "status" && e["state"] == "materialising"));
+    let hello = seen.hello.clone().unwrap();
+    assert_eq!(hello["session"]["feeds"].as_array().unwrap().len(), 2);
+    assert_eq!(hello["session"]["spec"]["seats"].as_array().unwrap().len(), 1);
+    send(
+        &mut ws,
+        json!({"id": 4, "op": "inject", "action": {"kind": "perp_shock", "bp": 30, "duration_ns": 5_000_000_000i64}}),
+    )
+    .await;
+    let a = read_until_ack(&mut ws, &mut seen, 4).await;
+    assert_eq!(a["ok"], true, "{a}");
+    send(&mut ws, json!({"id": 5, "op": "inject", "action": {"kind": "liquidity_withdrawal", "fraction": 0.5, "duration_ns": 2_000_000_000i64}})).await;
+    assert_eq!(read_until_ack(&mut ws, &mut seen, 5).await["ok"], true);
+    // a held order, withdrawn; a refusal with its code and data
+    send(&mut ws, json!({"id": 6, "op": "inject", "action": {"kind": "large_order", "seat": 0, "side": -1, "qty": 100000, "at_ns": 15_000_000_000i64}})).await;
+    assert_eq!(read_until_ack(&mut ws, &mut seen, 6).await["ok"], true);
+    send(
+        &mut ws,
+        json!({"id": 7, "op": "unschedule", "at_ns": 15_000_000_000i64, "kind": "large_order"}),
+    )
+    .await;
+    assert_eq!(read_until_ack(&mut ws, &mut seen, 7).await["ok"], true);
+    send(&mut ws, json!({"id": 8, "op": "inject", "action": {"kind": "liquidity_withdrawal", "fraction": 3, "duration_ns": 2_000_000_000i64}})).await;
+    let a = read_until_ack(&mut ws, &mut seen, 8).await;
+    assert_eq!(
+        (a["code"].clone(), a["data"]["field"].clone()),
+        (json!("out_of_range"), json!("fraction")),
+        "{a}"
+    );
+    send(&mut ws, json!({"id": 9, "op": "subscribe", "from_q": 0, "feeds": [1]})).await;
+    assert_eq!(read_until_ack(&mut ws, &mut seen, 9).await["ok"], true);
+    // to the horizon, then saved and replayed from the file
+    send(&mut ws, json!({"id": 10, "op": "speed", "x": 0})).await;
+    send(&mut ws, json!({"id": 11, "op": "play"})).await;
+    let until = Instant::now() + Duration::from_secs(120);
+    while !seen.events.iter().any(|e| e["kind"] == "verify") && Instant::now() < until {
+        read_for(&mut ws, &mut seen, Duration::from_millis(200)).await;
+    }
+    let verify = seen
+        .events
+        .iter()
+        .find(|e| e["kind"] == "verify")
+        .cloned()
+        .expect("finished");
+    assert!(verify["twin"]["log_hash"].is_string(), "{verify}");
+    let (st, saved) = call("POST", format!("/api/sessions/{id}/save"), Some(json!({"name": "lab"})))
+        .await
+        .unwrap();
+    assert_eq!(st, 200, "{saved}");
+    let file = dir.join("library").join(saved["name"].as_str().unwrap());
+    let out = Command::new(env!("CARGO_BIN_EXE_marketlab-dash"))
+        .args(["verify", "--recording"])
+        .arg(&file)
+        .arg("--data")
+        .arg(dir.join("dashboard.toml"))
+        .output()
+        .unwrap();
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(out.status.success(), "{text}{}", String::from_utf8_lossy(&out.stderr));
+    assert_eq!(text.matches(" OK").count(), 7, "{text}");
     drop(srv);
     let _ = std::fs::remove_dir_all(&dir);
 }

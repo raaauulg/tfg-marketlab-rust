@@ -12,6 +12,9 @@ use common::{synthetic, Framing};
 use marketlab_dash::cli::record_engine;
 use marketlab_dash::engine::{Engine, EngineConfig};
 use marketlab_dash::hub::{Hub, HubOptions, Msg};
+use marketlab_dash::refusal::Refused;
+use marketlab_dash::server::{meta_json, ServeOptions};
+use marketlab_dash::settings::Settings;
 use marketlab_dash::wire::{self, Envelope, Frame};
 use serde_json::{json, Map, Value};
 use std::collections::VecDeque;
@@ -97,6 +100,28 @@ fn the_fixtures_are_up_to_date() {
     assert_eq!(slow.q0, 9);
     let ev = wire::encode_value(&wire::event(engine.now_ns(), "verify", verify)).unwrap();
     let ack = wire::encode_value(&wire::ack(&json!(7), false, Some("step needs a paused session"))).unwrap();
+    let refused = Refused::out_of_range(
+        "bp",
+        json!(1),
+        json!(200),
+        "bp must be between 1 and 200 in absolute value",
+    );
+    let ack_refused = wire::encode_value(&wire::refusal_ack(&json!(8), &refused)).unwrap();
+    // the same session with a twin from t = 1 s and half of the market makers withdrawn from A
+    let mut twin = Engine::build(&desc, &common::deps(), EngineConfig::default()).unwrap();
+    for _ in 0..10 {
+        twin.step().unwrap();
+    }
+    twin.fork_twin().unwrap();
+    twin.inject(&json!({"kind": "liquidity_withdrawal", "fraction": 0.5, "duration_ns": 1_000_000_000}))
+        .unwrap();
+    twin.refresh_hello();
+    let hello_twin = wire::encode_value(&twin.hello_with_actions()).unwrap();
+    let twin_frames: Vec<Frame> = twin.step().unwrap().into_iter().chain(twin.flush()).collect();
+    let key_b = twin_frames
+        .iter()
+        .find(|f| f.feed == 1 && f.is_key())
+        .expect("a key frame of B at the fork");
 
     // a recording of the same session (at full speed: one frame per simulated second)
     let tmp = common::tmp("fixtures");
@@ -139,6 +164,9 @@ fn the_fixtures_are_up_to_date() {
         ("frame-slow.msgpack", frame_bytes(slow)),
         ("ev-verify.msgpack", ev),
         ("ack.msgpack", ack),
+        ("ack-refused.msgpack", ack_refused),
+        ("hello-twin.msgpack", hello_twin),
+        ("frame-key-b.msgpack", frame_bytes(key_b)),
     ];
     let mut expected = Map::new();
     expected.insert(
@@ -155,6 +183,25 @@ fn the_fixtures_are_up_to_date() {
     let mut text = serde_json::to_string_pretty(&Value::Object(expected)).unwrap();
     text.push('\n');
     files.push(("expected.json".into(), text.into_bytes()));
+    // `GET /api/meta` of a server with the default settings, when every preset is available here (the
+    // catalogue of each preset is read from its world)
+    let presets = common::presets();
+    if presets.list.iter().all(|p| p.missing.is_none()) {
+        let opts = ServeOptions {
+            addr: "127.0.0.1:8530".parse().unwrap(),
+            web_dir: None,
+            offline: false,
+            max_live: 1,
+            allow_remote: false,
+            debug_api: false,
+            allow_origins: Vec::new(),
+        };
+        let mut meta = serde_json::to_string_pretty(&meta_json(presets, &Settings::default(), &opts)).unwrap();
+        meta.push('\n');
+        files.push(("meta.json".into(), meta.into_bytes()));
+    } else {
+        eprintln!("meta.json not checked: a preset is not available on this machine");
+    }
 
     let update = std::env::var("MLF_UPDATE_FIXTURES").is_ok_and(|v| v == "1");
     let d = dir();

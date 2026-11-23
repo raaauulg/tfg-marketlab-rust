@@ -2,7 +2,8 @@
 //!
 //! | Route | |
 //! |---|---|
-//! | `GET /api/meta` | version, limits, presets |
+//! | `GET /api/meta` | version, limits, presets, parameters |
+//! | `POST /api/validate` | a set of parameter overrides checked against the catalogue and the reader |
 //! | `GET /api/sessions`, `POST /api/sessions`, `DELETE /api/sessions/{id}` | live sessions |
 //! | `POST /api/sessions/{id}/save` | the recording of a session into the library |
 //! | `GET /api/recordings`, `GET /api/recordings/{name}` | the library, downloads with ranges |
@@ -22,8 +23,9 @@
 use crate::engine::{EngineConfig, SECOND_NS, SERVER};
 use crate::hub::{HistPart, HubOptions, Msg};
 use crate::recording;
+use crate::refusal::Refused;
 use crate::session::{self, Op, Options, Session, State as SessionState, MAX_SPEED};
-use crate::settings::{Presets, SessionRequest, Settings};
+use crate::settings::{Presets, SessionRequest, Settings, ValidateRequest};
 use crate::wire::{self, Envelope};
 use anyhow::{bail, Context, Result};
 use axum::body::Body;
@@ -39,7 +41,7 @@ use futures_util::{SinkExt, StreamExt};
 use marketlab_live::{BuildDeps, TapeCache};
 use serde_derive::Deserialize;
 use serde_json::{json, Value};
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::net::SocketAddr;
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicU16, AtomicU64, Ordering};
@@ -201,8 +203,11 @@ fn session_json(s: &Session) -> Value {
     let stats = s.hub().stats();
     let d = s.desc();
     json!({
-        "id": s.id, "name": d.name, "preset": d.preset, "window": d.window, "seed": d.spec.seed,
-        "seats": d.spec.seats.len(), "horizon_ns": d.spec.duration_ns, "warmup_ns": d.warmup_ns,
+        "id": s.id, "name": d.name, "preset": d.preset, "window": d.window,
+        "seed": info.spec.get("seed").cloned().unwrap_or_else(|| Value::from(d.spec.seed)),
+        "seats": info.spec.get("seats").and_then(Value::as_array).map_or(d.spec.seats.len(), Vec::len),
+        "horizon_ns": d.spec.duration_ns, "warmup_ns": d.warmup_ns, "spec": info.spec, "feeds": info.feeds,
+        "rebuild": info.rebuild, "last_rebuild": info.last_rebuild,
         "state": info.state, "now_ns": info.now_ns, "speed": info.speed, "achieved_speed": info.achieved_speed,
         "error": info.error, "verify": info.verify, "clients": s.hub().receivers(),
         "recording": {"state": s.hub().rec_state().name(), "bytes": stats.recorded_bytes, "chunks": stats.chunks},
@@ -211,21 +216,47 @@ fn session_json(s: &Session) -> Value {
     })
 }
 
-async fn meta(State(app): State<Arc<App>>) -> Response {
-    Json(json!({
+/// The body of `GET /api/meta`.
+pub fn meta_json(presets: &Presets, settings: &Settings, opts: &ServeOptions) -> Value {
+    let params: serde_json::Map<String, Value> = presets
+        .list
+        .iter()
+        .filter(|p| p.missing.is_none())
+        .map(|p| (p.id.clone(), crate::params::params_json(&presets.defaults(p))))
+        .collect();
+    json!({
         "server": SERVER,
         "proto": wire::PROTO,
-        "offline": app.opts.offline,
+        "offline": opts.offline,
         "quantum_ns": EngineConfig::default().quantum_ns,
         "limits": {
-            "max_live": app.opts.max_live, "max_speed": MAX_SPEED, "speeds": [1, 2, 5, 10, 20, 0],
+            "max_live": opts.max_live, "max_speed": MAX_SPEED, "speeds": [1, 2, 5, 10, 20, 0],
             "max_step": session::MAX_STEP, "max_seats": crate::settings::MAX_SEATS,
-            "max_session_mib": app.settings.max_session_mib, "history_s": app.settings.history_s,
+            "max_session_mib": settings.max_session_mib, "history_s": settings.history_s,
+            "seat": {"latency_ns": crate::params::SEAT_LATENCY_NS},
+            "inject": crate::params::inject_limits_json(),
         },
-        "presets": app.presets.to_json(),
-        "web": app.opts.web_dir.is_some(),
-    }))
-    .into_response()
+        "presets": presets.to_json(),
+        "params": params,
+        "web": opts.web_dir.is_some(),
+    })
+}
+
+async fn meta(State(app): State<Arc<App>>) -> Response {
+    Json(meta_json(&app.presets, &app.settings, &app.opts)).into_response()
+}
+
+async fn validate(State(app): State<Arc<App>>, body: Option<Json<ValidateRequest>>) -> Response {
+    let req = body.map(|Json(r)| r).unwrap_or_default();
+    let app2 = app.clone();
+    let deps = BuildDeps {
+        tape_cache: Some(app.tape_cache.clone()),
+        ..BuildDeps::default()
+    };
+    match tokio::task::spawn_blocking(move || app2.presets.validate(&req, &deps)).await {
+        Ok(v) => Json(v).into_response(),
+        Err(e) => err(StatusCode::INTERNAL_SERVER_ERROR, e),
+    }
 }
 
 async fn list_sessions(State(app): State<Arc<App>>) -> Response {
@@ -259,8 +290,16 @@ async fn create_session(State(app): State<Arc<App>>, body: Option<Json<SessionRe
     let id = app.new_id();
     let desc = match app.presets.resolve(&req, &id) {
         Ok(d) => d,
-        Err(e) => return err(StatusCode::BAD_REQUEST, format!("{e:#}")),
+        Err(e) => {
+            let r = Refused::of(&e);
+            let mut body = json!({"error": r.reason, "code": r.code});
+            if let Some(d) = r.data {
+                body["data"] = d;
+            }
+            return (StatusCode::BAD_REQUEST, Json(body)).into_response();
+        }
     };
+    let actions = req.actions.clone().unwrap_or_default();
     let speed = req.speed.unwrap_or(1.0);
     if !(speed.is_finite() && (speed == 0.0 || (speed > 0.0 && speed <= MAX_SPEED))) {
         return err(
@@ -285,7 +324,7 @@ async fn create_session(State(app): State<Arc<App>>, body: Option<Json<SessionRe
         tape_cache: Some(app.tape_cache.clone()),
         ..BuildDeps::default()
     };
-    let started = tokio::task::spawn_blocking(move || Session::start(desc, deps, opts)).await;
+    let started = tokio::task::spawn_blocking(move || Session::start_with(desc, actions, deps, opts)).await;
     match started {
         Ok(Ok(s)) => {
             app.sessions().insert(s.id.clone(), s.clone());
@@ -312,7 +351,7 @@ async fn debug_book(State(app): State<Arc<App>>, UrlPath(id): UrlPath<String>) -
     };
     match s.send(Op::Book).await {
         Ok(Ok(v)) => Json(v).into_response(),
-        Ok(Err(e)) => err(StatusCode::CONFLICT, e),
+        Ok(Err(e)) => err(StatusCode::CONFLICT, e.reason),
         Err(_) => err(StatusCode::CONFLICT, "the session ended"),
     }
 }
@@ -563,7 +602,8 @@ fn already_seen(m: &Msg, seen_before_ns: Option<i64>) -> bool {
 /// What the reader of a client hands to its writer.
 enum Outgoing {
     Bytes(Bytes),
-    Resubscribe(u64),
+    /// Restart the stream at a quantum, with the feeds wanted (`None` = every feed).
+    Resubscribe(u64, Option<BTreeSet<u8>>),
 }
 
 /// Continuity of the frames sent to one client, per feed: a frame goes out if it is a key frame or
@@ -608,58 +648,123 @@ impl Continuity {
     }
 }
 
-async fn control(text: &str, s: &Session, out: &mpsc::Sender<Outgoing>) {
+/// Handles one control message of a client. The operation is handed to the session at once, so that
+/// the session sees the messages of a client in order; the `ack` is sent when the session answers, which
+/// for a rebuild comes after the swap, without holding up the next messages.
+fn control(text: &str, s: &Arc<Session>, out: &mpsc::Sender<Outgoing>) {
     let parsed: Option<Value> = serde_json::from_str(text).ok();
     let id = parsed
         .as_ref()
         .and_then(|v| v.get("id"))
         .cloned()
         .unwrap_or(Value::Null);
-    let reply: std::result::Result<Value, String> = match parsed.as_ref().and_then(|v| v.get("op")?.as_str()) {
-        None => Err("malformed control message: expected {id, op, ...}".into()),
-        Some(op) => {
-            let v = parsed.as_ref().expect("parsed");
-            let num = |k: &str| v.get(k).and_then(Value::as_f64);
-            let op = match op {
-                "play" => Ok(Op::Play),
-                "pause" => Ok(Op::Pause),
-                "speed" => num("x").map(Op::Speed).ok_or_else(|| "speed needs `x`".to_string()),
-                "step" => match num("quanta") {
-                    Some(n) if n >= 1.0 && n.fract() == 0.0 && n <= f64::from(u32::MAX) => Ok(Op::Step(n as u32)),
-                    _ => Err("step needs a positive integer `quanta`".to_string()),
-                },
-                "inject" => match v.get("action") {
-                    Some(a) if a.is_object() => Ok(Op::Inject(a.clone())),
-                    _ => Err("inject needs an `action` object".to_string()),
-                },
-                "fork" => Ok(Op::Fork(v.get("on").and_then(Value::as_bool).unwrap_or(true))),
-                "subscribe" => {
-                    let from_q = v.get("from_q").and_then(Value::as_u64).unwrap_or(0);
-                    if let Some(feeds) = v.get("feeds").and_then(Value::as_array) {
-                        if feeds.iter().any(|f| f.as_u64() != Some(0)) {
-                            let _ = send_ack(out, &id, Err("this session has one feed (0)".into())).await;
-                            return;
-                        }
-                    }
-                    let _ = out.send(Outgoing::Resubscribe(from_q)).await;
-                    Err(String::new())
-                }
-                other => Err(format!("unknown op {other:?}")),
-            };
-            match op {
-                Ok(op) => s.send(op).await.unwrap_or_else(|_| Err("the session ended".into())),
-                Err(e) if e.is_empty() => Ok(Value::Null),
-                Err(e) => Err(e),
-            }
-        }
+    let refuse = |r: Refused| {
+        let out = out.clone();
+        let id = id.clone();
+        tokio::spawn(async move { send_ack(&out, &id, Err(r)).await });
     };
-    let _ = send_ack(out, &id, reply).await;
+    let Some(v) = parsed
+        .as_ref()
+        .filter(|v| v.get("op").and_then(Value::as_str).is_some())
+    else {
+        return refuse(Refused::bad("malformed control message: expected {id, op, ...}"));
+    };
+    let op = v["op"].as_str().unwrap_or("");
+    let num = |k: &str| v.get(k).and_then(Value::as_f64);
+    let op = match op {
+        "play" => Ok(Op::Play),
+        "pause" => Ok(Op::Pause),
+        "speed" => num("x").map(Op::Speed).ok_or_else(|| Refused::bad("speed needs `x`")),
+        "step" => match num("quanta") {
+            Some(n) if n >= 1.0 && n.fract() == 0.0 && n <= f64::from(u32::MAX) => Ok(Op::Step(n as u32)),
+            _ => Err(Refused::bad("step needs a positive integer `quanta`")),
+        },
+        "inject" => match v.get("action") {
+            Some(a) if a.is_object() => Ok(Op::Inject(a.clone())),
+            _ => Err(Refused::bad("inject needs an `action` object")),
+        },
+        "fork" => Ok(Op::Fork(v.get("on").and_then(Value::as_bool).unwrap_or(true))),
+        "respec" => {
+            let overrides = match v.get("overrides") {
+                None | Some(Value::Null) => Ok(None),
+                Some(Value::Object(m)) => Ok(Some(m.clone())),
+                Some(_) => Err(Refused::bad(
+                    "`overrides` must be an object of parameter ids and values",
+                )),
+            };
+            let seats = match v.get("seats") {
+                None | Some(Value::Null) => Ok(None),
+                Some(x) => x
+                    .as_u64()
+                    .map(|n| Some(n as usize))
+                    .ok_or_else(|| Refused::bad("`seats` must be a whole number")),
+            };
+            overrides.and_then(|overrides| {
+                seats.map(|seats| Op::Respec {
+                    overrides,
+                    seats,
+                    twin: v.get("twin").and_then(Value::as_bool).unwrap_or(false),
+                })
+            })
+        }
+        "unschedule" => match (
+            v.get("at_ns").and_then(Value::as_i64),
+            v.get("kind").and_then(Value::as_str),
+        ) {
+            (Some(at_ns), Some(kind)) => Ok(Op::Unschedule {
+                at_ns,
+                kind: kind.to_string(),
+            }),
+            _ => Err(Refused::bad("unschedule needs `at_ns` and `kind`")),
+        },
+        "subscribe" => {
+            let from_q = v.get("from_q").and_then(Value::as_u64).unwrap_or(0);
+            let feeds = match v.get("feeds") {
+                None | Some(Value::Null) => Ok(None),
+                Some(Value::Array(fs)) => fs
+                    .iter()
+                    .map(|f| match f.as_u64() {
+                        Some(n @ 0..=1) => Ok(n as u8),
+                        _ => Err(Refused::bad(format!(
+                            "unknown feed {f}: the feeds are 0 and, with a twin, 1"
+                        ))),
+                    })
+                    .collect::<std::result::Result<BTreeSet<u8>, Refused>>()
+                    .map(Some),
+                Some(_) => Err(Refused::bad("`feeds` must be a list of feed ids")),
+            };
+            match feeds {
+                Ok(feeds) => {
+                    let out = out.clone();
+                    let id = id.clone();
+                    tokio::spawn(async move {
+                        let _ = out.send(Outgoing::Resubscribe(from_q, feeds)).await;
+                        send_ack(&out, &id, Ok(Value::Null)).await
+                    });
+                }
+                Err(r) => refuse(r),
+            }
+            return;
+        }
+        other => Err(Refused::bad(format!("unknown op {other:?}"))),
+    };
+    match op {
+        Ok(op) => {
+            let rx = s.send(op);
+            let out = out.clone();
+            tokio::spawn(async move {
+                let reply = rx.await.unwrap_or_else(|_| Err(Refused::bad("the session ended")));
+                send_ack(&out, &id, reply).await
+            });
+        }
+        Err(r) => refuse(r),
+    }
 }
 
-async fn send_ack(out: &mpsc::Sender<Outgoing>, id: &Value, reply: std::result::Result<Value, String>) -> Result<()> {
+async fn send_ack(out: &mpsc::Sender<Outgoing>, id: &Value, reply: session::Reply) -> Result<()> {
     let ack = match &reply {
         Ok(_) => wire::ack(id, true, None),
-        Err(r) => wire::ack(id, false, Some(r)),
+        Err(r) => wire::refusal_ack(id, r),
     };
     let bytes = wire::encode_value(&ack)?;
     out.send(Outgoing::Bytes(Bytes::from(bytes)))
@@ -674,14 +779,15 @@ async fn client(socket: WebSocket, s: Arc<Session>, from_q: u64, mut seen_before
     let reader = tokio::spawn(async move {
         while let Some(Ok(msg)) = stream.next().await {
             match msg {
-                Message::Text(t) => control(t.as_str(), &reader_session, &tx).await,
+                Message::Text(t) => control(t.as_str(), &reader_session, &tx),
                 Message::Close(_) => break,
                 _ => {}
             }
         }
     });
     let hub = s.hub().clone();
-    if sink.send(Message::Binary(hub.hello())).await.is_err() {
+    let (hist, mut rx, hello) = hub.subscribe(from_q);
+    if sink.send(Message::Binary(hello)).await.is_err() {
         reader.abort();
         return;
     }
@@ -692,8 +798,8 @@ async fn client(socket: WebSocket, s: Arc<Session>, from_q: u64, mut seen_before
             return;
         }
     }
-    let (hist, mut rx) = hub.subscribe(from_q);
     let mut parts: VecDeque<HistPart> = hist.into();
+    let mut feeds: Option<BTreeSet<u8>> = None;
     let mut queue: VecDeque<Msg> = VecDeque::new();
     let mut cont = Continuity::default();
     loop {
@@ -721,8 +827,10 @@ async fn client(socket: WebSocket, s: Arc<Session>, from_q: u64, mut seen_before
                     }
                     None
                 }
-                Some(Outgoing::Resubscribe(q)) => {
-                    let (h, r) = hub.subscribe(q);
+                Some(Outgoing::Resubscribe(q, f)) => {
+                    // the client has the description already: the `hello`s within the history follow
+                    let (h, r, _) = hub.subscribe(q);
+                    feeds = f;
                     parts = h.into();
                     queue.clear();
                     rx = r;
@@ -743,6 +851,11 @@ async fn client(socket: WebSocket, s: Arc<Session>, from_q: u64, mut seen_before
             },
         };
         if let Some(m) = send {
+            if let (Envelope::Frame { feed, .. }, Some(fs)) = (&m.env, &feeds) {
+                if !fs.contains(feed) {
+                    continue;
+                }
+            }
             let (ok, want_key) = cont.admit(&m);
             if want_key {
                 hub.request_key();
@@ -809,6 +922,7 @@ pub fn router(app: Arc<App>) -> Router {
     };
     debug
         .route("/api/meta", get(meta))
+        .route("/api/validate", post(validate))
         .route("/api/sessions", get(list_sessions).post(create_session))
         .route("/api/sessions/{id}", axum::routing::delete(delete_session))
         .route("/api/sessions/{id}/save", post(save_session))

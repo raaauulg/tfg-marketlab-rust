@@ -548,6 +548,16 @@ pub fn ack(id: &Value, ok: bool, reason: Option<&str>) -> Value {
     Value::Object(m)
 }
 
+/// An `ack` refusing a control message, with the code and the details of the refusal (protocol §3).
+pub fn refusal_ack(id: &Value, r: &crate::refusal::Refused) -> Value {
+    let mut v = ack(id, false, Some(&r.reason));
+    v["code"] = Value::from(r.code);
+    if let Some(d) = &r.data {
+        v["data"] = d.clone();
+    }
+    v
+}
+
 /// The envelope of a message: its type and, for a frame, feed, quanta and key flag.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Envelope {

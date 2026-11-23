@@ -139,7 +139,7 @@ fn desk_orders_are_applied_logged_and_cancelled() {
     s.call(Op::Step(10)).unwrap();
     let why = s
         .call(Op::Inject(
-            json!({"kind": "large_order", "seat": 0, "side": "buy", "qty": 3, "limit_price": 0}),
+            json!({"kind": "large_order", "seat": 0, "side": "buy", "qty": 3000, "limit_price": 0}),
         ))
         .expect_err("a limit price of 0 ticks is refused");
     assert!(why.contains("limit_price"), "{why}");
@@ -164,16 +164,24 @@ fn desk_orders_are_applied_logged_and_cancelled() {
     s.call(Op::Step(10)).unwrap();
     assert!(s
         .call(Op::Inject(
-            json!({"kind": "large_order", "seat": 3, "side": 1, "qty": 1})
+            json!({"kind": "large_order", "seat": 3, "side": 1, "qty": 1000})
         ))
         .is_err());
     let why = s
         .call(Op::Inject(
-            json!({"kind": "perp_shock", "at_ns": 3_000_000_000i64, "bp": 50}),
+            json!({"kind": "perp_shock", "at_ns": 3_000_000_000i64, "bp": 500}),
         ))
         .unwrap_err();
-    assert!(why.contains("perp_shock"), "{why}");
-    assert!(s.call(Op::Fork(true)).is_err());
+    assert!(why.contains("bp"), "{why}");
+    assert_eq!(why.code, "out_of_range");
+    assert_eq!(why.data.as_ref().unwrap()["field"], "bp");
+    let why = s
+        .call(Op::Unschedule {
+            at_ns: 3_000_000_000,
+            kind: "large_order".into(),
+        })
+        .unwrap_err();
+    assert_eq!(why.code, "not_scheduled");
     s.call(Op::Inject(json!({"kind": "cancel_all", "seat": 0}))).unwrap();
     s.call(Op::Speed(0.0)).unwrap();
     s.call(Op::Play).unwrap();

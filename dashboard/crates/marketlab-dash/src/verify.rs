@@ -1,10 +1,11 @@
-//! `marketlab-dash verify`: the reference worlds against their pinned hashes.
+//! `marketlab-dash verify`: the reference worlds against their pinned hashes, or a recording against
+//! the replay of its specification and action log (`--recording`).
 
 use anyhow::Result;
 use clap::Args;
 use marketlab_live::reference::{self, RealWindowPaths, Reference};
 use marketlab_live::{BuildDeps, ProbeMode, World};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 /// Step of the verification runs, in nanoseconds: the quantum of a live session.
@@ -20,6 +21,46 @@ pub struct VerifyArgs {
     /// Do not run the 600 s window of real data even if its inputs are present.
     #[arg(long)]
     skip_real: bool,
+    /// Instead of the references: rebuild this recording (`.mlrec`) from the specification and the
+    /// action log in its header and compare the hashes it carries (both feeds of a session with a twin).
+    #[arg(long, value_name = "FILE")]
+    recording: Option<PathBuf>,
+    /// Settings file for `--recording` (the presets); without it, the defaults of this machine.
+    #[arg(long)]
+    data: Option<PathBuf>,
+}
+
+/// `--recording`: prints the comparison; returns whether every hash matched.
+fn check_recording(path: &Path, data: Option<&Path>) -> Result<bool> {
+    let settings = marketlab_dash::settings::Settings::load(data)?;
+    let presets = marketlab_dash::settings::Presets::detect(&settings);
+    let deps = BuildDeps {
+        tape_cache: Some(std::sync::Arc::new(marketlab_live::TapeCache::new())),
+        ..BuildDeps::default()
+    };
+    let out = marketlab_dash::rerun::verify_recording(path, &presets, &deps)?;
+    println!(
+        "{}  (replayed to {} s of {} s, {} feed(s), {} action(s), {:.1} s of wall time)",
+        path.display(),
+        out["until_ns"].as_i64().unwrap_or(0) / 1_000_000_000,
+        out["horizon_ns"].as_i64().unwrap_or(0) / 1_000_000_000,
+        out["feeds"],
+        out["actions"],
+        out["wall_s"].as_f64().unwrap_or(0.0)
+    );
+    for r in out["rows"].as_array().into_iter().flatten() {
+        println!(
+            "  feed {} {:<10} recorded {}  obtained {}  {}",
+            r["feed"],
+            r["field"].as_str().unwrap_or(""),
+            r["recorded"],
+            r["obtained"],
+            if r["ok"] == true { "OK" } else { "FAIL" }
+        );
+    }
+    let ok = out["ok"] == true;
+    println!("  => {}", if ok { "OK" } else { "FAIL" });
+    Ok(ok)
 }
 
 /// Runs one reference as a live session would (stepped in quanta, observer drained at every boundary)
@@ -65,6 +106,9 @@ fn check(run: &Reference, probes: bool) -> Result<bool> {
 
 /// Runs every available reference. Returns whether all of them matched.
 pub fn run(repo_root: &Path, args: &VerifyArgs) -> Result<bool> {
+    if let Some(path) = &args.recording {
+        return check_recording(path, args.data.as_deref());
+    }
     let probes = !args.no_probes;
     let mut runs = vec![reference::synthetic_2s(repo_root), reference::default_5s(repo_root)];
     let real = RealWindowPaths::from_env();

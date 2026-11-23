@@ -1,0 +1,165 @@
+//! A recording replayed from what it says reproduces it: the specification and the action log of its
+//! `hello` (and, with a twin, the specification of B and the length of its log), rebuilt from `t = 0`
+//! and compared with the hashes the recording carries (`marketlab-dash verify --recording`).
+//!
+//! A finished session carries its `verify` event: the event-log hash, the economic hash and the event
+//! count at the horizon (`twin` for B). A session saved before its horizon carries the hash of every
+//! slow block: the replay goes to the last one and compares the event-log hash and the event count of
+//! each feed there.
+
+use crate::engine::{Engine, EngineConfig, SessionDesc, Twin, SECOND_NS};
+use crate::recording::Reader;
+use crate::settings::{Presets, SessionRequest};
+use crate::wire::{self, Envelope};
+use anyhow::{bail, Context, Result};
+use marketlab_live::BuildDeps;
+use serde_json::{json, Map, Value};
+use std::path::Path;
+use std::time::Instant;
+
+/// The description a `spec` of a `hello` names (`hello.session.spec`, or `feeds[1].spec`).
+///
+/// # Errors
+/// Fails if the preset is unknown or unavailable here, or the specification is malformed.
+pub fn desc_of(presets: &Presets, spec: &Value, horizon_ns: i64, id: &str) -> Result<SessionDesc> {
+    let preset = spec["preset"].as_str().context("the specification has no preset")?;
+    let mut overrides: Map<String, Value> = spec["overrides"].as_object().cloned().unwrap_or_default();
+    if let Some(seed) = spec["seed"].as_u64() {
+        overrides.insert("seed".into(), Value::from(seed));
+    }
+    let seats = spec["seats"].as_array().map_or(0, Vec::len);
+    let req = SessionRequest {
+        preset: Some(preset.to_string()),
+        duration_s: Some(horizon_ns as f64 / SECOND_NS as f64),
+        warmup_s: Some(0.0),
+        seats: Some(seats),
+        overrides: Some(overrides),
+        probes: Some(spec["probes"].as_bool().unwrap_or(true)),
+        ..SessionRequest::default()
+    };
+    let desc = presets.resolve(&req, id)?;
+    if desc.spec.duration_ns != horizon_ns {
+        bail!(
+            "the horizon {horizon_ns} ns is not a whole number of nanoseconds of the request ({})",
+            desc.spec.duration_ns
+        );
+    }
+    // the seats as recorded (their latency comes from `desk.latency`)
+    if let Some(rec) = spec["seats"].as_array() {
+        for (s, r) in desc.spec.seats.iter().zip(rec) {
+            if r["inbound_ns"].as_i64() != Some(s.inbound_ns) || r["outbound_ns"].as_i64() != Some(s.outbound_ns) {
+                bail!("the seats of the recording do not have the latency of its `desk.latency`");
+            }
+        }
+    }
+    Ok(desc)
+}
+
+/// What a recording says it reproduces, and what it carries to compare with.
+struct Expected {
+    /// The `verify` event, if the session finished.
+    verify: Option<Map<String, Value>>,
+    /// Per feed: boundary of the last slow block, its event-log hash and its event count.
+    last_slow: [Option<(i64, String, u64)>; 2],
+}
+
+fn expected_of(r: &Reader) -> Result<Expected> {
+    let quantum = r.hello()["session"]["quantum_ns"].as_i64().unwrap_or(100_000_000);
+    let mut out = Expected {
+        verify: None,
+        last_slow: [None, None],
+    };
+    for m in r.messages_from(0)? {
+        match wire::peek(&m)? {
+            Envelope::Frame { feed, .. } => {
+                let f = wire::decode_frame(&m)?;
+                if let Some(h) = f.slow.as_ref().and_then(|s| s.hash.as_ref()) {
+                    let end = (f.q0 + u64::from(f.n)) as i64 * quantum;
+                    if let Some(slot) = out.last_slow.get_mut(usize::from(feed)) {
+                        *slot = Some((end, h.log.clone(), h.events));
+                    }
+                }
+            }
+            Envelope::Event => {
+                let v = wire::decode_value(&m)?;
+                if v["kind"] == "verify" {
+                    out.verify = v.as_object().cloned();
+                }
+            }
+            _ => {}
+        }
+    }
+    Ok(out)
+}
+
+/// Replays a recording and compares. Returns `{ok, until_ns, feeds: [{feed, field, recorded, obtained,
+/// ok}], wall_s}`.
+///
+/// # Errors
+/// Fails if the recording cannot be read, names a preset this machine does not have, or its log is
+/// refused.
+pub fn verify_recording(path: &Path, presets: &Presets, deps: &BuildDeps) -> Result<Value> {
+    let began = Instant::now();
+    let r = Reader::open(path)?;
+    let session = &r.hello()["session"];
+    let horizon = session["horizon_ns"].as_i64().context("the recording has no horizon")?;
+    let spec = &session["spec"];
+    let actions: Vec<Value> = spec["actions"].as_array().cloned().unwrap_or_default();
+    let desc = desc_of(presets, spec, horizon, "verify")?;
+    let twin = match session["feeds"].get(1).map(|f| &f["spec"]) {
+        Some(ts) if ts.is_object() => Some(Twin {
+            desc: desc_of(presets, ts, horizon, "verify-twin")?,
+            prefix: ts["actions_prefix"]
+                .as_u64()
+                .context("the twin has no `actions_prefix`")? as usize,
+        }),
+        _ => None,
+    };
+    let exp = expected_of(&r)?;
+    let cfg = EngineConfig::default();
+    let until = match (&exp.verify, &exp.last_slow[0]) {
+        (Some(v), _) if v["finished"] == true => horizon,
+        (_, Some((t, _, _))) => *t,
+        _ => bail!("the recording carries no hash to compare with"),
+    };
+    let engine = Engine::replay(&desc, actions, twin, until, deps, cfg)?;
+    let mut rows = Vec::new();
+    let mut row = |feed: usize, field: &str, recorded: Value, obtained: Value| {
+        let ok = recorded == obtained;
+        rows.push(json!({"feed": feed, "field": field, "recorded": recorded, "obtained": obtained, "ok": ok}));
+    };
+    if let Some(v) = exp.verify.as_ref().filter(|_| until == horizon) {
+        let got = engine.verify_fields()?;
+        for k in ["log_hash", "econ_hash", "events"] {
+            row(0, k, v[k].clone(), got[k].clone());
+        }
+        if let Some(t) = v.get("twin") {
+            let g = got.get("twin").cloned().unwrap_or(Value::Null);
+            for k in ["log_hash", "econ_hash", "events"] {
+                row(1, k, t[k].clone(), g[k].clone());
+            }
+        }
+    } else {
+        let digests = engine.digests()?;
+        for (feed, d) in digests.iter().enumerate() {
+            match &exp.last_slow[feed] {
+                Some((t, log, events)) if *t == until => {
+                    row(
+                        feed,
+                        "log_hash",
+                        Value::from(log.clone()),
+                        Value::from(d.log_hash.clone()),
+                    );
+                    row(feed, "events", Value::from(*events), Value::from(d.events));
+                }
+                _ => {}
+            }
+        }
+    }
+    let ok = !rows.is_empty() && rows.iter().all(|r| r["ok"] == true);
+    Ok(json!({
+        "recording": path.display().to_string(), "ok": ok, "until_ns": until, "horizon_ns": horizon,
+        "feeds": 1 + usize::from(engine.twin().is_some()), "actions": engine.actions().len(),
+        "rows": rows, "wall_s": began.elapsed().as_secs_f64(),
+    }))
+}

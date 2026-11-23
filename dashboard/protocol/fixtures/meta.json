@@ -1,0 +1,4792 @@
+{
+  "server": "marketlab-dash 0.1.0",
+  "proto": 1,
+  "offline": false,
+  "quantum_ns": 100000000,
+  "limits": {
+    "max_live": 1,
+    "max_speed": 20.0,
+    "speeds": [
+      1,
+      2,
+      5,
+      10,
+      20,
+      0
+    ],
+    "max_step": 36000,
+    "max_seats": 4,
+    "max_session_mib": 1024,
+    "history_s": 300,
+    "seat": {
+      "latency_ns": 2000000
+    },
+    "inject": {
+      "large_order": {
+        "qty_base": [
+          0.01,
+          50.0
+        ],
+        "note": "qty is sent in lots: qty_base / lot_size of the feed",
+        "default": {
+          "side": 1,
+          "qty_base": 5.0,
+          "limit_price": null
+        }
+      },
+      "perp_shock": {
+        "bp_abs": [
+          1.0,
+          200.0
+        ],
+        "duration_ns": [
+          1000000000,
+          1800000000000
+        ],
+        "ramp_ns": [
+          0,
+          1800000000000
+        ],
+        "default": {
+          "bp": -20.0,
+          "duration_ns": 60000000000,
+          "ramp_ns": 0
+        }
+      },
+      "liquidity_withdrawal": {
+        "fraction": [
+          0.1,
+          1.0
+        ],
+        "duration_ns": [
+          1000000000,
+          300000000000
+        ],
+        "groups": [
+          "mm",
+          "mmq"
+        ],
+        "default": {
+          "fraction": 0.5,
+          "duration_ns": 10000000000,
+          "groups": [
+            "mm",
+            "mmq"
+          ]
+        }
+      }
+    }
+  },
+  "presets": [
+    {
+      "id": "sintetico",
+      "window": "synthetic",
+      "label": "Synthetic perpetual",
+      "role": "reference model on the synthetic perpetual bundled with the repository",
+      "seed": 1,
+      "duration_s": 3600,
+      "max_duration_s": 3600,
+      "warmup_s": 600,
+      "default": false,
+      "available": true,
+      "missing": null
+    },
+    {
+      "id": "referencia-26sep",
+      "window": "20260926T00Z",
+      "label": "2026-09-26 00:00 UTC",
+      "role": "engine self-test: 600 s, seed 101, hashes pinned by version 1.0",
+      "seed": 101,
+      "duration_s": 600,
+      "max_duration_s": 21600,
+      "warmup_s": 0,
+      "default": false,
+      "available": true,
+      "missing": null
+    },
+    {
+      "id": "ventana-20260921T12Z",
+      "window": "20260921T12Z",
+      "label": "2026-09-21 12:00 UTC",
+      "role": "public reference window, active",
+      "seed": 103,
+      "duration_s": 21600,
+      "max_duration_s": 21600,
+      "warmup_s": 600,
+      "default": true,
+      "available": true,
+      "missing": null
+    },
+    {
+      "id": "ventana-20260923T18Z",
+      "window": "20260923T18Z",
+      "label": "2026-09-23 18:00 UTC",
+      "role": "official window, medium activity",
+      "seed": 108,
+      "duration_s": 21600,
+      "max_duration_s": 21600,
+      "warmup_s": 600,
+      "default": false,
+      "available": true,
+      "missing": null
+    },
+    {
+      "id": "ventana-20260926T06Z",
+      "window": "20260926T06Z",
+      "label": "2026-09-26 06:00 UTC",
+      "role": "official window, weekend, quiet",
+      "seed": 106,
+      "duration_s": 21600,
+      "max_duration_s": 21600,
+      "warmup_s": 600,
+      "default": false,
+      "available": true,
+      "missing": null
+    },
+    {
+      "id": "ventana-20260928T00Z",
+      "window": "20260928T00Z",
+      "label": "2026-09-28 00:00 UTC",
+      "role": "official window, active",
+      "seed": 105,
+      "duration_s": 21600,
+      "max_duration_s": 21600,
+      "warmup_s": 600,
+      "default": false,
+      "available": true,
+      "missing": null
+    },
+    {
+      "id": "ventana-20261016T12Z",
+      "window": "20261016T12Z",
+      "label": "2026-10-16 12:00 UTC",
+      "role": "first out-of-sample day, active",
+      "seed": 7602,
+      "duration_s": 21600,
+      "max_duration_s": 21600,
+      "warmup_s": 600,
+      "default": false,
+      "available": true,
+      "missing": null
+    },
+    {
+      "id": "ventana-20261025T06Z",
+      "window": "20261025T06Z",
+      "label": "2026-10-25 06:00 UTC",
+      "role": "out of sample, weekend, quiet",
+      "seed": 7637,
+      "duration_s": 21600,
+      "max_duration_s": 21600,
+      "warmup_s": 600,
+      "default": false,
+      "available": true,
+      "missing": null
+    },
+    {
+      "id": "ventana-20261102T12Z",
+      "window": "20261102T12Z",
+      "label": "2026-11-02 12:00 UTC",
+      "role": "out of sample, worst tracking",
+      "seed": 7670,
+      "duration_s": 21600,
+      "max_duration_s": 21600,
+      "warmup_s": 600,
+      "default": false,
+      "available": true,
+      "missing": null
+    }
+  ],
+  "params": {
+    "sintetico": [
+      {
+        "id": "seed",
+        "group": "general",
+        "kind": "int",
+        "unit": "",
+        "default": 1,
+        "ui": [
+          0,
+          4294967295
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.zi",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 150,
+        "ui": [
+          50,
+          300
+        ],
+        "calibrated": [
+          150,
+          150
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.qj",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 100,
+        "ui": [
+          30,
+          200
+        ],
+        "calibrated": [
+          100,
+          100
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.noise",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 40,
+        "ui": [
+          10,
+          120
+        ],
+        "calibrated": [
+          40,
+          40
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.mm",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 15,
+        "ui": [
+          5,
+          30
+        ],
+        "calibrated": [
+          15,
+          15
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.mmq",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 9,
+        "ui": [
+          3,
+          18
+        ],
+        "calibrated": [
+          9,
+          9
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.fund",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 10,
+        "ui": [
+          2,
+          30
+        ],
+        "calibrated": [
+          10,
+          10
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.rs",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 10,
+        "ui": [
+          2,
+          30
+        ],
+        "calibrated": [
+          10,
+          10
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.tf",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 30,
+        "ui": [
+          10,
+          60
+        ],
+        "calibrated": [
+          30,
+          30
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.arb",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 1,
+        "ui": [
+          1,
+          1
+        ],
+        "calibrated": [
+          1,
+          1
+        ],
+        "step": 1,
+        "fixed": true,
+        "note": "the event taker is exactly one agent: the code requires count 1"
+      },
+      {
+        "id": "zi.wakeup",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "1/s",
+        "default": 0.2,
+        "ui": [
+          0.1,
+          0.4
+        ],
+        "calibrated": [
+          0.1,
+          0.4
+        ],
+        "step": 0.01
+      },
+      {
+        "id": "qj.wakeup_scale",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "x",
+        "default": 1.0,
+        "ui": [
+          0.5,
+          2.0
+        ],
+        "calibrated": [
+          0.5,
+          2.0
+        ],
+        "step": 0.05
+      },
+      {
+        "id": "noise.wakeup_scale",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "x",
+        "default": 1.0,
+        "ui": [
+          0.5,
+          2.0
+        ],
+        "calibrated": [
+          1.0,
+          1.0
+        ],
+        "step": 0.05
+      },
+      {
+        "id": "zi.p_cancel",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "p",
+        "default": 0.25,
+        "ui": [
+          0.12,
+          0.38
+        ],
+        "calibrated": [
+          0.12,
+          0.38
+        ],
+        "step": 0.01
+      },
+      {
+        "id": "rs.p_start",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "p",
+        "default": 0.04,
+        "ui": [
+          0.015,
+          0.1
+        ],
+        "calibrated": [
+          0.015,
+          0.1
+        ],
+        "step": 0.005
+      },
+      {
+        "id": "tf.m_small_scale",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "x",
+        "default": 1.0,
+        "ui": [
+          0.6,
+          1.4
+        ],
+        "calibrated": [
+          0.6,
+          1.4
+        ],
+        "step": 0.05
+      },
+      {
+        "id": "fund.threshold_scale",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "x",
+        "default": 1.0,
+        "ui": [
+          0.5,
+          1.5
+        ],
+        "calibrated": [
+          0.5,
+          1.5
+        ],
+        "step": 0.05
+      },
+      {
+        "id": "latency.default",
+        "group": "latencies",
+        "kind": "float",
+        "unit": "ms",
+        "default": 2.0,
+        "ui": [
+          0.2,
+          20.0
+        ],
+        "calibrated": [
+          2.0,
+          2.0
+        ],
+        "step": 0.1
+      },
+      {
+        "id": "latency.fast",
+        "group": "latencies",
+        "kind": "float",
+        "unit": "ms",
+        "default": 0.2,
+        "ui": [
+          0.05,
+          5.0
+        ],
+        "calibrated": [
+          0.2,
+          0.2
+        ],
+        "step": 0.01
+      },
+      {
+        "id": "latency.slow",
+        "group": "latencies",
+        "kind": "float",
+        "unit": "ms",
+        "default": 50.0,
+        "ui": [
+          5.0,
+          200.0
+        ],
+        "calibrated": [
+          50.0,
+          50.0
+        ],
+        "step": 1.0
+      },
+      {
+        "id": "latency.tf_lat",
+        "group": "latencies",
+        "kind": "float",
+        "unit": "ms",
+        "default": 0.1,
+        "ui": [
+          0.05,
+          10.0
+        ],
+        "calibrated": [
+          0.1,
+          0.1
+        ],
+        "step": 0.01
+      },
+      {
+        "id": "latency.perp_high",
+        "group": "latencies",
+        "kind": "float",
+        "unit": "ms",
+        "default": 200.0,
+        "ui": [
+          110.0,
+          400.0
+        ],
+        "calibrated": [
+          110.0,
+          250.0
+        ],
+        "step": 5.0
+      },
+      {
+        "id": "mm.d_ticks",
+        "group": "market_makers",
+        "kind": "int",
+        "unit": "ticks",
+        "default": 300,
+        "ui": [
+          120,
+          600
+        ],
+        "calibrated": [
+          120.0,
+          600.0
+        ],
+        "step": 10
+      },
+      {
+        "id": "mm.quote_notional",
+        "group": "market_makers",
+        "kind": "int",
+        "unit": "USDT",
+        "default": 20000,
+        "ui": [
+          8000,
+          30000
+        ],
+        "calibrated": [
+          8000.0,
+          30000.0
+        ],
+        "step": 500
+      },
+      {
+        "id": "mm.gain_fast",
+        "group": "market_makers",
+        "kind": "float",
+        "unit": "",
+        "default": 0.77,
+        "ui": [
+          0.55,
+          0.95
+        ],
+        "calibrated": [
+          0.55,
+          0.95
+        ],
+        "step": 0.01
+      },
+      {
+        "id": "mm.herd_phi",
+        "group": "market_makers",
+        "kind": "float",
+        "unit": "",
+        "default": 0.35,
+        "ui": [
+          0.15,
+          0.6
+        ],
+        "calibrated": [
+          0.15,
+          0.6
+        ],
+        "step": 0.01
+      },
+      {
+        "id": "mm.msg_budget",
+        "group": "market_makers",
+        "kind": "int",
+        "unit": "msg/s",
+        "default": 18,
+        "ui": [
+          5,
+          40
+        ],
+        "calibrated": [
+          18,
+          18
+        ],
+        "step": 1
+      },
+      {
+        "id": "fees.engine.maker",
+        "group": "fees",
+        "kind": "int",
+        "unit": "bp",
+        "default": 10,
+        "ui": [
+          0,
+          20
+        ],
+        "calibrated": [
+          10,
+          10
+        ],
+        "step": 1
+      },
+      {
+        "id": "fees.engine.taker",
+        "group": "fees",
+        "kind": "int",
+        "unit": "bp",
+        "default": 10,
+        "ui": [
+          0,
+          20
+        ],
+        "calibrated": [
+          10,
+          10
+        ],
+        "step": 1
+      },
+      {
+        "id": "fees.engine.mm.maker",
+        "group": "fees",
+        "kind": "float",
+        "unit": "bp",
+        "default": 0.0,
+        "ui": [
+          0.0,
+          20.0
+        ],
+        "calibrated": [
+          0.0,
+          0.0
+        ],
+        "step": 0.1
+      },
+      {
+        "id": "fees.engine.mm.taker",
+        "group": "fees",
+        "kind": "float",
+        "unit": "bp",
+        "default": 10.0,
+        "ui": [
+          10,
+          10
+        ],
+        "calibrated": [
+          10.0,
+          10.0
+        ],
+        "step": 1.0,
+        "fixed": true,
+        "note": "the market makers never take liquidity: their taker fee changes nothing"
+      },
+      {
+        "id": "desk.latency",
+        "group": "desk",
+        "kind": "float",
+        "unit": "ms",
+        "default": 2.0,
+        "ui": [
+          0.1,
+          500.0
+        ],
+        "step": 0.1
+      }
+    ],
+    "referencia-26sep": [
+      {
+        "id": "seed",
+        "group": "general",
+        "kind": "int",
+        "unit": "",
+        "default": 101,
+        "ui": [
+          0,
+          4294967295
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.zi",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 150,
+        "ui": [
+          50,
+          300
+        ],
+        "calibrated": [
+          150,
+          150
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.qj",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 100,
+        "ui": [
+          30,
+          200
+        ],
+        "calibrated": [
+          100,
+          100
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.noise",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 40,
+        "ui": [
+          10,
+          120
+        ],
+        "calibrated": [
+          40,
+          40
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.mm",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 15,
+        "ui": [
+          5,
+          30
+        ],
+        "calibrated": [
+          15,
+          15
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.mmq",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 9,
+        "ui": [
+          3,
+          18
+        ],
+        "calibrated": [
+          9,
+          9
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.fund",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 10,
+        "ui": [
+          2,
+          30
+        ],
+        "calibrated": [
+          10,
+          10
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.rs",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 10,
+        "ui": [
+          2,
+          30
+        ],
+        "calibrated": [
+          10,
+          10
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.tf",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 30,
+        "ui": [
+          10,
+          60
+        ],
+        "calibrated": [
+          30,
+          30
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.arb",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 1,
+        "ui": [
+          1,
+          1
+        ],
+        "calibrated": [
+          1,
+          1
+        ],
+        "step": 1,
+        "fixed": true,
+        "note": "the event taker is exactly one agent: the code requires count 1"
+      },
+      {
+        "id": "zi.wakeup",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "1/s",
+        "default": 0.2,
+        "ui": [
+          0.1,
+          0.4
+        ],
+        "calibrated": [
+          0.1,
+          0.4
+        ],
+        "step": 0.01
+      },
+      {
+        "id": "qj.wakeup_scale",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "x",
+        "default": 1.0,
+        "ui": [
+          0.5,
+          2.0
+        ],
+        "calibrated": [
+          0.5,
+          2.0
+        ],
+        "step": 0.05
+      },
+      {
+        "id": "noise.wakeup_scale",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "x",
+        "default": 1.0,
+        "ui": [
+          0.5,
+          2.0
+        ],
+        "calibrated": [
+          1.0,
+          1.0
+        ],
+        "step": 0.05
+      },
+      {
+        "id": "zi.p_cancel",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "p",
+        "default": 0.25,
+        "ui": [
+          0.12,
+          0.38
+        ],
+        "calibrated": [
+          0.12,
+          0.38
+        ],
+        "step": 0.01
+      },
+      {
+        "id": "rs.p_start",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "p",
+        "default": 0.04,
+        "ui": [
+          0.015,
+          0.1
+        ],
+        "calibrated": [
+          0.015,
+          0.1
+        ],
+        "step": 0.005
+      },
+      {
+        "id": "tf.m_small_scale",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "x",
+        "default": 1.0,
+        "ui": [
+          0.6,
+          1.4
+        ],
+        "calibrated": [
+          0.6,
+          1.4
+        ],
+        "step": 0.05
+      },
+      {
+        "id": "fund.threshold_scale",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "x",
+        "default": 1.0,
+        "ui": [
+          0.5,
+          1.5
+        ],
+        "calibrated": [
+          0.5,
+          1.5
+        ],
+        "step": 0.05
+      },
+      {
+        "id": "latency.default",
+        "group": "latencies",
+        "kind": "float",
+        "unit": "ms",
+        "default": 2.0,
+        "ui": [
+          0.2,
+          20.0
+        ],
+        "calibrated": [
+          2.0,
+          2.0
+        ],
+        "step": 0.1
+      },
+      {
+        "id": "latency.fast",
+        "group": "latencies",
+        "kind": "float",
+        "unit": "ms",
+        "default": 0.2,
+        "ui": [
+          0.05,
+          5.0
+        ],
+        "calibrated": [
+          0.2,
+          0.2
+        ],
+        "step": 0.01
+      },
+      {
+        "id": "latency.slow",
+        "group": "latencies",
+        "kind": "float",
+        "unit": "ms",
+        "default": 50.0,
+        "ui": [
+          5.0,
+          200.0
+        ],
+        "calibrated": [
+          50.0,
+          50.0
+        ],
+        "step": 1.0
+      },
+      {
+        "id": "latency.tf_lat",
+        "group": "latencies",
+        "kind": "float",
+        "unit": "ms",
+        "default": 0.1,
+        "ui": [
+          0.05,
+          10.0
+        ],
+        "calibrated": [
+          0.1,
+          0.1
+        ],
+        "step": 0.01
+      },
+      {
+        "id": "latency.perp_high",
+        "group": "latencies",
+        "kind": "float",
+        "unit": "ms",
+        "default": 200.0,
+        "ui": [
+          110.0,
+          400.0
+        ],
+        "calibrated": [
+          110.0,
+          250.0
+        ],
+        "step": 5.0
+      },
+      {
+        "id": "mm.d_ticks",
+        "group": "market_makers",
+        "kind": "int",
+        "unit": "ticks",
+        "default": 300,
+        "ui": [
+          120,
+          600
+        ],
+        "calibrated": [
+          120.0,
+          600.0
+        ],
+        "step": 10
+      },
+      {
+        "id": "mm.quote_notional",
+        "group": "market_makers",
+        "kind": "int",
+        "unit": "USDT",
+        "default": 20000,
+        "ui": [
+          8000,
+          30000
+        ],
+        "calibrated": [
+          8000.0,
+          30000.0
+        ],
+        "step": 500
+      },
+      {
+        "id": "mm.gain_fast",
+        "group": "market_makers",
+        "kind": "float",
+        "unit": "",
+        "default": 0.77,
+        "ui": [
+          0.55,
+          0.95
+        ],
+        "calibrated": [
+          0.55,
+          0.95
+        ],
+        "step": 0.01
+      },
+      {
+        "id": "mm.herd_phi",
+        "group": "market_makers",
+        "kind": "float",
+        "unit": "",
+        "default": 0.35,
+        "ui": [
+          0.15,
+          0.6
+        ],
+        "calibrated": [
+          0.15,
+          0.6
+        ],
+        "step": 0.01
+      },
+      {
+        "id": "mm.msg_budget",
+        "group": "market_makers",
+        "kind": "int",
+        "unit": "msg/s",
+        "default": 18,
+        "ui": [
+          5,
+          40
+        ],
+        "calibrated": [
+          18,
+          18
+        ],
+        "step": 1
+      },
+      {
+        "id": "fees.engine.maker",
+        "group": "fees",
+        "kind": "int",
+        "unit": "bp",
+        "default": 10,
+        "ui": [
+          0,
+          20
+        ],
+        "calibrated": [
+          10,
+          10
+        ],
+        "step": 1
+      },
+      {
+        "id": "fees.engine.taker",
+        "group": "fees",
+        "kind": "int",
+        "unit": "bp",
+        "default": 10,
+        "ui": [
+          0,
+          20
+        ],
+        "calibrated": [
+          10,
+          10
+        ],
+        "step": 1
+      },
+      {
+        "id": "fees.engine.mm.maker",
+        "group": "fees",
+        "kind": "float",
+        "unit": "bp",
+        "default": 0.0,
+        "ui": [
+          0.0,
+          20.0
+        ],
+        "calibrated": [
+          0.0,
+          0.0
+        ],
+        "step": 0.1
+      },
+      {
+        "id": "fees.engine.mm.taker",
+        "group": "fees",
+        "kind": "float",
+        "unit": "bp",
+        "default": 10.0,
+        "ui": [
+          10,
+          10
+        ],
+        "calibrated": [
+          10.0,
+          10.0
+        ],
+        "step": 1.0,
+        "fixed": true,
+        "note": "the market makers never take liquidity: their taker fee changes nothing"
+      },
+      {
+        "id": "desk.latency",
+        "group": "desk",
+        "kind": "float",
+        "unit": "ms",
+        "default": 2.0,
+        "ui": [
+          0.1,
+          500.0
+        ],
+        "step": 0.1
+      }
+    ],
+    "ventana-20260921T12Z": [
+      {
+        "id": "seed",
+        "group": "general",
+        "kind": "int",
+        "unit": "",
+        "default": 103,
+        "ui": [
+          0,
+          4294967295
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.zi",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 150,
+        "ui": [
+          50,
+          300
+        ],
+        "calibrated": [
+          150,
+          150
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.qj",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 100,
+        "ui": [
+          30,
+          200
+        ],
+        "calibrated": [
+          100,
+          100
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.noise",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 40,
+        "ui": [
+          10,
+          120
+        ],
+        "calibrated": [
+          40,
+          40
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.mm",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 15,
+        "ui": [
+          5,
+          30
+        ],
+        "calibrated": [
+          15,
+          15
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.mmq",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 9,
+        "ui": [
+          3,
+          18
+        ],
+        "calibrated": [
+          9,
+          9
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.fund",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 10,
+        "ui": [
+          2,
+          30
+        ],
+        "calibrated": [
+          10,
+          10
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.rs",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 10,
+        "ui": [
+          2,
+          30
+        ],
+        "calibrated": [
+          10,
+          10
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.tf",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 30,
+        "ui": [
+          10,
+          60
+        ],
+        "calibrated": [
+          30,
+          30
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.arb",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 1,
+        "ui": [
+          1,
+          1
+        ],
+        "calibrated": [
+          1,
+          1
+        ],
+        "step": 1,
+        "fixed": true,
+        "note": "the event taker is exactly one agent: the code requires count 1"
+      },
+      {
+        "id": "zi.wakeup",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "1/s",
+        "default": 0.2,
+        "ui": [
+          0.1,
+          0.4
+        ],
+        "calibrated": [
+          0.1,
+          0.4
+        ],
+        "step": 0.01
+      },
+      {
+        "id": "qj.wakeup_scale",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "x",
+        "default": 1.0,
+        "ui": [
+          0.5,
+          2.0
+        ],
+        "calibrated": [
+          0.5,
+          2.0
+        ],
+        "step": 0.05
+      },
+      {
+        "id": "noise.wakeup_scale",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "x",
+        "default": 1.0,
+        "ui": [
+          0.5,
+          2.0
+        ],
+        "calibrated": [
+          1.0,
+          1.0
+        ],
+        "step": 0.05
+      },
+      {
+        "id": "zi.p_cancel",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "p",
+        "default": 0.25,
+        "ui": [
+          0.12,
+          0.38
+        ],
+        "calibrated": [
+          0.12,
+          0.38
+        ],
+        "step": 0.01
+      },
+      {
+        "id": "rs.p_start",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "p",
+        "default": 0.04,
+        "ui": [
+          0.015,
+          0.1
+        ],
+        "calibrated": [
+          0.015,
+          0.1
+        ],
+        "step": 0.005
+      },
+      {
+        "id": "tf.m_small_scale",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "x",
+        "default": 1.0,
+        "ui": [
+          0.6,
+          1.4
+        ],
+        "calibrated": [
+          0.6,
+          1.4
+        ],
+        "step": 0.05
+      },
+      {
+        "id": "fund.threshold_scale",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "x",
+        "default": 1.0,
+        "ui": [
+          0.5,
+          1.5
+        ],
+        "calibrated": [
+          0.5,
+          1.5
+        ],
+        "step": 0.05
+      },
+      {
+        "id": "latency.default",
+        "group": "latencies",
+        "kind": "float",
+        "unit": "ms",
+        "default": 2.0,
+        "ui": [
+          0.2,
+          20.0
+        ],
+        "calibrated": [
+          2.0,
+          2.0
+        ],
+        "step": 0.1
+      },
+      {
+        "id": "latency.fast",
+        "group": "latencies",
+        "kind": "float",
+        "unit": "ms",
+        "default": 0.2,
+        "ui": [
+          0.05,
+          5.0
+        ],
+        "calibrated": [
+          0.2,
+          0.2
+        ],
+        "step": 0.01
+      },
+      {
+        "id": "latency.slow",
+        "group": "latencies",
+        "kind": "float",
+        "unit": "ms",
+        "default": 50.0,
+        "ui": [
+          5.0,
+          200.0
+        ],
+        "calibrated": [
+          50.0,
+          50.0
+        ],
+        "step": 1.0
+      },
+      {
+        "id": "latency.tf_lat",
+        "group": "latencies",
+        "kind": "float",
+        "unit": "ms",
+        "default": 0.1,
+        "ui": [
+          0.05,
+          10.0
+        ],
+        "calibrated": [
+          0.1,
+          0.1
+        ],
+        "step": 0.01
+      },
+      {
+        "id": "latency.perp_high",
+        "group": "latencies",
+        "kind": "float",
+        "unit": "ms",
+        "default": 200.0,
+        "ui": [
+          110.0,
+          400.0
+        ],
+        "calibrated": [
+          110.0,
+          250.0
+        ],
+        "step": 5.0
+      },
+      {
+        "id": "mm.d_ticks",
+        "group": "market_makers",
+        "kind": "int",
+        "unit": "ticks",
+        "default": 300,
+        "ui": [
+          120,
+          600
+        ],
+        "calibrated": [
+          120.0,
+          600.0
+        ],
+        "step": 10
+      },
+      {
+        "id": "mm.quote_notional",
+        "group": "market_makers",
+        "kind": "int",
+        "unit": "USDT",
+        "default": 20000,
+        "ui": [
+          8000,
+          30000
+        ],
+        "calibrated": [
+          8000.0,
+          30000.0
+        ],
+        "step": 500
+      },
+      {
+        "id": "mm.gain_fast",
+        "group": "market_makers",
+        "kind": "float",
+        "unit": "",
+        "default": 0.77,
+        "ui": [
+          0.55,
+          0.95
+        ],
+        "calibrated": [
+          0.55,
+          0.95
+        ],
+        "step": 0.01
+      },
+      {
+        "id": "mm.herd_phi",
+        "group": "market_makers",
+        "kind": "float",
+        "unit": "",
+        "default": 0.35,
+        "ui": [
+          0.15,
+          0.6
+        ],
+        "calibrated": [
+          0.15,
+          0.6
+        ],
+        "step": 0.01
+      },
+      {
+        "id": "mm.msg_budget",
+        "group": "market_makers",
+        "kind": "int",
+        "unit": "msg/s",
+        "default": 18,
+        "ui": [
+          5,
+          40
+        ],
+        "calibrated": [
+          18,
+          18
+        ],
+        "step": 1
+      },
+      {
+        "id": "fees.engine.maker",
+        "group": "fees",
+        "kind": "int",
+        "unit": "bp",
+        "default": 10,
+        "ui": [
+          0,
+          20
+        ],
+        "calibrated": [
+          10,
+          10
+        ],
+        "step": 1
+      },
+      {
+        "id": "fees.engine.taker",
+        "group": "fees",
+        "kind": "int",
+        "unit": "bp",
+        "default": 10,
+        "ui": [
+          0,
+          20
+        ],
+        "calibrated": [
+          10,
+          10
+        ],
+        "step": 1
+      },
+      {
+        "id": "fees.engine.mm.maker",
+        "group": "fees",
+        "kind": "float",
+        "unit": "bp",
+        "default": 0.0,
+        "ui": [
+          0.0,
+          20.0
+        ],
+        "calibrated": [
+          0.0,
+          0.0
+        ],
+        "step": 0.1
+      },
+      {
+        "id": "fees.engine.mm.taker",
+        "group": "fees",
+        "kind": "float",
+        "unit": "bp",
+        "default": 10.0,
+        "ui": [
+          10,
+          10
+        ],
+        "calibrated": [
+          10.0,
+          10.0
+        ],
+        "step": 1.0,
+        "fixed": true,
+        "note": "the market makers never take liquidity: their taker fee changes nothing"
+      },
+      {
+        "id": "desk.latency",
+        "group": "desk",
+        "kind": "float",
+        "unit": "ms",
+        "default": 2.0,
+        "ui": [
+          0.1,
+          500.0
+        ],
+        "step": 0.1
+      }
+    ],
+    "ventana-20260923T18Z": [
+      {
+        "id": "seed",
+        "group": "general",
+        "kind": "int",
+        "unit": "",
+        "default": 108,
+        "ui": [
+          0,
+          4294967295
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.zi",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 150,
+        "ui": [
+          50,
+          300
+        ],
+        "calibrated": [
+          150,
+          150
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.qj",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 100,
+        "ui": [
+          30,
+          200
+        ],
+        "calibrated": [
+          100,
+          100
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.noise",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 40,
+        "ui": [
+          10,
+          120
+        ],
+        "calibrated": [
+          40,
+          40
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.mm",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 15,
+        "ui": [
+          5,
+          30
+        ],
+        "calibrated": [
+          15,
+          15
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.mmq",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 9,
+        "ui": [
+          3,
+          18
+        ],
+        "calibrated": [
+          9,
+          9
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.fund",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 10,
+        "ui": [
+          2,
+          30
+        ],
+        "calibrated": [
+          10,
+          10
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.rs",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 10,
+        "ui": [
+          2,
+          30
+        ],
+        "calibrated": [
+          10,
+          10
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.tf",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 30,
+        "ui": [
+          10,
+          60
+        ],
+        "calibrated": [
+          30,
+          30
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.arb",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 1,
+        "ui": [
+          1,
+          1
+        ],
+        "calibrated": [
+          1,
+          1
+        ],
+        "step": 1,
+        "fixed": true,
+        "note": "the event taker is exactly one agent: the code requires count 1"
+      },
+      {
+        "id": "zi.wakeup",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "1/s",
+        "default": 0.2,
+        "ui": [
+          0.1,
+          0.4
+        ],
+        "calibrated": [
+          0.1,
+          0.4
+        ],
+        "step": 0.01
+      },
+      {
+        "id": "qj.wakeup_scale",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "x",
+        "default": 1.0,
+        "ui": [
+          0.5,
+          2.0
+        ],
+        "calibrated": [
+          0.5,
+          2.0
+        ],
+        "step": 0.05
+      },
+      {
+        "id": "noise.wakeup_scale",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "x",
+        "default": 1.0,
+        "ui": [
+          0.5,
+          2.0
+        ],
+        "calibrated": [
+          1.0,
+          1.0
+        ],
+        "step": 0.05
+      },
+      {
+        "id": "zi.p_cancel",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "p",
+        "default": 0.25,
+        "ui": [
+          0.12,
+          0.38
+        ],
+        "calibrated": [
+          0.12,
+          0.38
+        ],
+        "step": 0.01
+      },
+      {
+        "id": "rs.p_start",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "p",
+        "default": 0.04,
+        "ui": [
+          0.015,
+          0.1
+        ],
+        "calibrated": [
+          0.015,
+          0.1
+        ],
+        "step": 0.005
+      },
+      {
+        "id": "tf.m_small_scale",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "x",
+        "default": 1.0,
+        "ui": [
+          0.6,
+          1.4
+        ],
+        "calibrated": [
+          0.6,
+          1.4
+        ],
+        "step": 0.05
+      },
+      {
+        "id": "fund.threshold_scale",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "x",
+        "default": 1.0,
+        "ui": [
+          0.5,
+          1.5
+        ],
+        "calibrated": [
+          0.5,
+          1.5
+        ],
+        "step": 0.05
+      },
+      {
+        "id": "latency.default",
+        "group": "latencies",
+        "kind": "float",
+        "unit": "ms",
+        "default": 2.0,
+        "ui": [
+          0.2,
+          20.0
+        ],
+        "calibrated": [
+          2.0,
+          2.0
+        ],
+        "step": 0.1
+      },
+      {
+        "id": "latency.fast",
+        "group": "latencies",
+        "kind": "float",
+        "unit": "ms",
+        "default": 0.2,
+        "ui": [
+          0.05,
+          5.0
+        ],
+        "calibrated": [
+          0.2,
+          0.2
+        ],
+        "step": 0.01
+      },
+      {
+        "id": "latency.slow",
+        "group": "latencies",
+        "kind": "float",
+        "unit": "ms",
+        "default": 50.0,
+        "ui": [
+          5.0,
+          200.0
+        ],
+        "calibrated": [
+          50.0,
+          50.0
+        ],
+        "step": 1.0
+      },
+      {
+        "id": "latency.tf_lat",
+        "group": "latencies",
+        "kind": "float",
+        "unit": "ms",
+        "default": 0.1,
+        "ui": [
+          0.05,
+          10.0
+        ],
+        "calibrated": [
+          0.1,
+          0.1
+        ],
+        "step": 0.01
+      },
+      {
+        "id": "latency.perp_high",
+        "group": "latencies",
+        "kind": "float",
+        "unit": "ms",
+        "default": 200.0,
+        "ui": [
+          110.0,
+          400.0
+        ],
+        "calibrated": [
+          110.0,
+          250.0
+        ],
+        "step": 5.0
+      },
+      {
+        "id": "mm.d_ticks",
+        "group": "market_makers",
+        "kind": "int",
+        "unit": "ticks",
+        "default": 300,
+        "ui": [
+          120,
+          600
+        ],
+        "calibrated": [
+          120.0,
+          600.0
+        ],
+        "step": 10
+      },
+      {
+        "id": "mm.quote_notional",
+        "group": "market_makers",
+        "kind": "int",
+        "unit": "USDT",
+        "default": 20000,
+        "ui": [
+          8000,
+          30000
+        ],
+        "calibrated": [
+          8000.0,
+          30000.0
+        ],
+        "step": 500
+      },
+      {
+        "id": "mm.gain_fast",
+        "group": "market_makers",
+        "kind": "float",
+        "unit": "",
+        "default": 0.77,
+        "ui": [
+          0.55,
+          0.95
+        ],
+        "calibrated": [
+          0.55,
+          0.95
+        ],
+        "step": 0.01
+      },
+      {
+        "id": "mm.herd_phi",
+        "group": "market_makers",
+        "kind": "float",
+        "unit": "",
+        "default": 0.35,
+        "ui": [
+          0.15,
+          0.6
+        ],
+        "calibrated": [
+          0.15,
+          0.6
+        ],
+        "step": 0.01
+      },
+      {
+        "id": "mm.msg_budget",
+        "group": "market_makers",
+        "kind": "int",
+        "unit": "msg/s",
+        "default": 18,
+        "ui": [
+          5,
+          40
+        ],
+        "calibrated": [
+          18,
+          18
+        ],
+        "step": 1
+      },
+      {
+        "id": "fees.engine.maker",
+        "group": "fees",
+        "kind": "int",
+        "unit": "bp",
+        "default": 10,
+        "ui": [
+          0,
+          20
+        ],
+        "calibrated": [
+          10,
+          10
+        ],
+        "step": 1
+      },
+      {
+        "id": "fees.engine.taker",
+        "group": "fees",
+        "kind": "int",
+        "unit": "bp",
+        "default": 10,
+        "ui": [
+          0,
+          20
+        ],
+        "calibrated": [
+          10,
+          10
+        ],
+        "step": 1
+      },
+      {
+        "id": "fees.engine.mm.maker",
+        "group": "fees",
+        "kind": "float",
+        "unit": "bp",
+        "default": 0.0,
+        "ui": [
+          0.0,
+          20.0
+        ],
+        "calibrated": [
+          0.0,
+          0.0
+        ],
+        "step": 0.1
+      },
+      {
+        "id": "fees.engine.mm.taker",
+        "group": "fees",
+        "kind": "float",
+        "unit": "bp",
+        "default": 10.0,
+        "ui": [
+          10,
+          10
+        ],
+        "calibrated": [
+          10.0,
+          10.0
+        ],
+        "step": 1.0,
+        "fixed": true,
+        "note": "the market makers never take liquidity: their taker fee changes nothing"
+      },
+      {
+        "id": "desk.latency",
+        "group": "desk",
+        "kind": "float",
+        "unit": "ms",
+        "default": 2.0,
+        "ui": [
+          0.1,
+          500.0
+        ],
+        "step": 0.1
+      }
+    ],
+    "ventana-20260926T06Z": [
+      {
+        "id": "seed",
+        "group": "general",
+        "kind": "int",
+        "unit": "",
+        "default": 106,
+        "ui": [
+          0,
+          4294967295
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.zi",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 150,
+        "ui": [
+          50,
+          300
+        ],
+        "calibrated": [
+          150,
+          150
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.qj",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 100,
+        "ui": [
+          30,
+          200
+        ],
+        "calibrated": [
+          100,
+          100
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.noise",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 40,
+        "ui": [
+          10,
+          120
+        ],
+        "calibrated": [
+          40,
+          40
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.mm",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 15,
+        "ui": [
+          5,
+          30
+        ],
+        "calibrated": [
+          15,
+          15
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.mmq",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 9,
+        "ui": [
+          3,
+          18
+        ],
+        "calibrated": [
+          9,
+          9
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.fund",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 10,
+        "ui": [
+          2,
+          30
+        ],
+        "calibrated": [
+          10,
+          10
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.rs",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 10,
+        "ui": [
+          2,
+          30
+        ],
+        "calibrated": [
+          10,
+          10
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.tf",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 30,
+        "ui": [
+          10,
+          60
+        ],
+        "calibrated": [
+          30,
+          30
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.arb",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 1,
+        "ui": [
+          1,
+          1
+        ],
+        "calibrated": [
+          1,
+          1
+        ],
+        "step": 1,
+        "fixed": true,
+        "note": "the event taker is exactly one agent: the code requires count 1"
+      },
+      {
+        "id": "zi.wakeup",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "1/s",
+        "default": 0.2,
+        "ui": [
+          0.1,
+          0.4
+        ],
+        "calibrated": [
+          0.1,
+          0.4
+        ],
+        "step": 0.01
+      },
+      {
+        "id": "qj.wakeup_scale",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "x",
+        "default": 1.0,
+        "ui": [
+          0.5,
+          2.0
+        ],
+        "calibrated": [
+          0.5,
+          2.0
+        ],
+        "step": 0.05
+      },
+      {
+        "id": "noise.wakeup_scale",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "x",
+        "default": 1.0,
+        "ui": [
+          0.5,
+          2.0
+        ],
+        "calibrated": [
+          1.0,
+          1.0
+        ],
+        "step": 0.05
+      },
+      {
+        "id": "zi.p_cancel",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "p",
+        "default": 0.25,
+        "ui": [
+          0.12,
+          0.38
+        ],
+        "calibrated": [
+          0.12,
+          0.38
+        ],
+        "step": 0.01
+      },
+      {
+        "id": "rs.p_start",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "p",
+        "default": 0.04,
+        "ui": [
+          0.015,
+          0.1
+        ],
+        "calibrated": [
+          0.015,
+          0.1
+        ],
+        "step": 0.005
+      },
+      {
+        "id": "tf.m_small_scale",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "x",
+        "default": 1.0,
+        "ui": [
+          0.6,
+          1.4
+        ],
+        "calibrated": [
+          0.6,
+          1.4
+        ],
+        "step": 0.05
+      },
+      {
+        "id": "fund.threshold_scale",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "x",
+        "default": 1.0,
+        "ui": [
+          0.5,
+          1.5
+        ],
+        "calibrated": [
+          0.5,
+          1.5
+        ],
+        "step": 0.05
+      },
+      {
+        "id": "latency.default",
+        "group": "latencies",
+        "kind": "float",
+        "unit": "ms",
+        "default": 2.0,
+        "ui": [
+          0.2,
+          20.0
+        ],
+        "calibrated": [
+          2.0,
+          2.0
+        ],
+        "step": 0.1
+      },
+      {
+        "id": "latency.fast",
+        "group": "latencies",
+        "kind": "float",
+        "unit": "ms",
+        "default": 0.2,
+        "ui": [
+          0.05,
+          5.0
+        ],
+        "calibrated": [
+          0.2,
+          0.2
+        ],
+        "step": 0.01
+      },
+      {
+        "id": "latency.slow",
+        "group": "latencies",
+        "kind": "float",
+        "unit": "ms",
+        "default": 50.0,
+        "ui": [
+          5.0,
+          200.0
+        ],
+        "calibrated": [
+          50.0,
+          50.0
+        ],
+        "step": 1.0
+      },
+      {
+        "id": "latency.tf_lat",
+        "group": "latencies",
+        "kind": "float",
+        "unit": "ms",
+        "default": 0.1,
+        "ui": [
+          0.05,
+          10.0
+        ],
+        "calibrated": [
+          0.1,
+          0.1
+        ],
+        "step": 0.01
+      },
+      {
+        "id": "latency.perp_high",
+        "group": "latencies",
+        "kind": "float",
+        "unit": "ms",
+        "default": 200.0,
+        "ui": [
+          110.0,
+          400.0
+        ],
+        "calibrated": [
+          110.0,
+          250.0
+        ],
+        "step": 5.0
+      },
+      {
+        "id": "mm.d_ticks",
+        "group": "market_makers",
+        "kind": "int",
+        "unit": "ticks",
+        "default": 300,
+        "ui": [
+          120,
+          600
+        ],
+        "calibrated": [
+          120.0,
+          600.0
+        ],
+        "step": 10
+      },
+      {
+        "id": "mm.quote_notional",
+        "group": "market_makers",
+        "kind": "int",
+        "unit": "USDT",
+        "default": 20000,
+        "ui": [
+          8000,
+          30000
+        ],
+        "calibrated": [
+          8000.0,
+          30000.0
+        ],
+        "step": 500
+      },
+      {
+        "id": "mm.gain_fast",
+        "group": "market_makers",
+        "kind": "float",
+        "unit": "",
+        "default": 0.77,
+        "ui": [
+          0.55,
+          0.95
+        ],
+        "calibrated": [
+          0.55,
+          0.95
+        ],
+        "step": 0.01
+      },
+      {
+        "id": "mm.herd_phi",
+        "group": "market_makers",
+        "kind": "float",
+        "unit": "",
+        "default": 0.35,
+        "ui": [
+          0.15,
+          0.6
+        ],
+        "calibrated": [
+          0.15,
+          0.6
+        ],
+        "step": 0.01
+      },
+      {
+        "id": "mm.msg_budget",
+        "group": "market_makers",
+        "kind": "int",
+        "unit": "msg/s",
+        "default": 18,
+        "ui": [
+          5,
+          40
+        ],
+        "calibrated": [
+          18,
+          18
+        ],
+        "step": 1
+      },
+      {
+        "id": "fees.engine.maker",
+        "group": "fees",
+        "kind": "int",
+        "unit": "bp",
+        "default": 10,
+        "ui": [
+          0,
+          20
+        ],
+        "calibrated": [
+          10,
+          10
+        ],
+        "step": 1
+      },
+      {
+        "id": "fees.engine.taker",
+        "group": "fees",
+        "kind": "int",
+        "unit": "bp",
+        "default": 10,
+        "ui": [
+          0,
+          20
+        ],
+        "calibrated": [
+          10,
+          10
+        ],
+        "step": 1
+      },
+      {
+        "id": "fees.engine.mm.maker",
+        "group": "fees",
+        "kind": "float",
+        "unit": "bp",
+        "default": 0.0,
+        "ui": [
+          0.0,
+          20.0
+        ],
+        "calibrated": [
+          0.0,
+          0.0
+        ],
+        "step": 0.1
+      },
+      {
+        "id": "fees.engine.mm.taker",
+        "group": "fees",
+        "kind": "float",
+        "unit": "bp",
+        "default": 10.0,
+        "ui": [
+          10,
+          10
+        ],
+        "calibrated": [
+          10.0,
+          10.0
+        ],
+        "step": 1.0,
+        "fixed": true,
+        "note": "the market makers never take liquidity: their taker fee changes nothing"
+      },
+      {
+        "id": "desk.latency",
+        "group": "desk",
+        "kind": "float",
+        "unit": "ms",
+        "default": 2.0,
+        "ui": [
+          0.1,
+          500.0
+        ],
+        "step": 0.1
+      }
+    ],
+    "ventana-20260928T00Z": [
+      {
+        "id": "seed",
+        "group": "general",
+        "kind": "int",
+        "unit": "",
+        "default": 105,
+        "ui": [
+          0,
+          4294967295
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.zi",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 150,
+        "ui": [
+          50,
+          300
+        ],
+        "calibrated": [
+          150,
+          150
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.qj",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 100,
+        "ui": [
+          30,
+          200
+        ],
+        "calibrated": [
+          100,
+          100
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.noise",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 40,
+        "ui": [
+          10,
+          120
+        ],
+        "calibrated": [
+          40,
+          40
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.mm",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 15,
+        "ui": [
+          5,
+          30
+        ],
+        "calibrated": [
+          15,
+          15
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.mmq",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 9,
+        "ui": [
+          3,
+          18
+        ],
+        "calibrated": [
+          9,
+          9
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.fund",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 10,
+        "ui": [
+          2,
+          30
+        ],
+        "calibrated": [
+          10,
+          10
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.rs",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 10,
+        "ui": [
+          2,
+          30
+        ],
+        "calibrated": [
+          10,
+          10
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.tf",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 30,
+        "ui": [
+          10,
+          60
+        ],
+        "calibrated": [
+          30,
+          30
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.arb",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 1,
+        "ui": [
+          1,
+          1
+        ],
+        "calibrated": [
+          1,
+          1
+        ],
+        "step": 1,
+        "fixed": true,
+        "note": "the event taker is exactly one agent: the code requires count 1"
+      },
+      {
+        "id": "zi.wakeup",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "1/s",
+        "default": 0.2,
+        "ui": [
+          0.1,
+          0.4
+        ],
+        "calibrated": [
+          0.1,
+          0.4
+        ],
+        "step": 0.01
+      },
+      {
+        "id": "qj.wakeup_scale",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "x",
+        "default": 1.0,
+        "ui": [
+          0.5,
+          2.0
+        ],
+        "calibrated": [
+          0.5,
+          2.0
+        ],
+        "step": 0.05
+      },
+      {
+        "id": "noise.wakeup_scale",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "x",
+        "default": 1.0,
+        "ui": [
+          0.5,
+          2.0
+        ],
+        "calibrated": [
+          1.0,
+          1.0
+        ],
+        "step": 0.05
+      },
+      {
+        "id": "zi.p_cancel",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "p",
+        "default": 0.25,
+        "ui": [
+          0.12,
+          0.38
+        ],
+        "calibrated": [
+          0.12,
+          0.38
+        ],
+        "step": 0.01
+      },
+      {
+        "id": "rs.p_start",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "p",
+        "default": 0.04,
+        "ui": [
+          0.015,
+          0.1
+        ],
+        "calibrated": [
+          0.015,
+          0.1
+        ],
+        "step": 0.005
+      },
+      {
+        "id": "tf.m_small_scale",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "x",
+        "default": 1.0,
+        "ui": [
+          0.6,
+          1.4
+        ],
+        "calibrated": [
+          0.6,
+          1.4
+        ],
+        "step": 0.05
+      },
+      {
+        "id": "fund.threshold_scale",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "x",
+        "default": 1.0,
+        "ui": [
+          0.5,
+          1.5
+        ],
+        "calibrated": [
+          0.5,
+          1.5
+        ],
+        "step": 0.05
+      },
+      {
+        "id": "latency.default",
+        "group": "latencies",
+        "kind": "float",
+        "unit": "ms",
+        "default": 2.0,
+        "ui": [
+          0.2,
+          20.0
+        ],
+        "calibrated": [
+          2.0,
+          2.0
+        ],
+        "step": 0.1
+      },
+      {
+        "id": "latency.fast",
+        "group": "latencies",
+        "kind": "float",
+        "unit": "ms",
+        "default": 0.2,
+        "ui": [
+          0.05,
+          5.0
+        ],
+        "calibrated": [
+          0.2,
+          0.2
+        ],
+        "step": 0.01
+      },
+      {
+        "id": "latency.slow",
+        "group": "latencies",
+        "kind": "float",
+        "unit": "ms",
+        "default": 50.0,
+        "ui": [
+          5.0,
+          200.0
+        ],
+        "calibrated": [
+          50.0,
+          50.0
+        ],
+        "step": 1.0
+      },
+      {
+        "id": "latency.tf_lat",
+        "group": "latencies",
+        "kind": "float",
+        "unit": "ms",
+        "default": 0.1,
+        "ui": [
+          0.05,
+          10.0
+        ],
+        "calibrated": [
+          0.1,
+          0.1
+        ],
+        "step": 0.01
+      },
+      {
+        "id": "latency.perp_high",
+        "group": "latencies",
+        "kind": "float",
+        "unit": "ms",
+        "default": 200.0,
+        "ui": [
+          110.0,
+          400.0
+        ],
+        "calibrated": [
+          110.0,
+          250.0
+        ],
+        "step": 5.0
+      },
+      {
+        "id": "mm.d_ticks",
+        "group": "market_makers",
+        "kind": "int",
+        "unit": "ticks",
+        "default": 300,
+        "ui": [
+          120,
+          600
+        ],
+        "calibrated": [
+          120.0,
+          600.0
+        ],
+        "step": 10
+      },
+      {
+        "id": "mm.quote_notional",
+        "group": "market_makers",
+        "kind": "int",
+        "unit": "USDT",
+        "default": 20000,
+        "ui": [
+          8000,
+          30000
+        ],
+        "calibrated": [
+          8000.0,
+          30000.0
+        ],
+        "step": 500
+      },
+      {
+        "id": "mm.gain_fast",
+        "group": "market_makers",
+        "kind": "float",
+        "unit": "",
+        "default": 0.77,
+        "ui": [
+          0.55,
+          0.95
+        ],
+        "calibrated": [
+          0.55,
+          0.95
+        ],
+        "step": 0.01
+      },
+      {
+        "id": "mm.herd_phi",
+        "group": "market_makers",
+        "kind": "float",
+        "unit": "",
+        "default": 0.35,
+        "ui": [
+          0.15,
+          0.6
+        ],
+        "calibrated": [
+          0.15,
+          0.6
+        ],
+        "step": 0.01
+      },
+      {
+        "id": "mm.msg_budget",
+        "group": "market_makers",
+        "kind": "int",
+        "unit": "msg/s",
+        "default": 18,
+        "ui": [
+          5,
+          40
+        ],
+        "calibrated": [
+          18,
+          18
+        ],
+        "step": 1
+      },
+      {
+        "id": "fees.engine.maker",
+        "group": "fees",
+        "kind": "int",
+        "unit": "bp",
+        "default": 10,
+        "ui": [
+          0,
+          20
+        ],
+        "calibrated": [
+          10,
+          10
+        ],
+        "step": 1
+      },
+      {
+        "id": "fees.engine.taker",
+        "group": "fees",
+        "kind": "int",
+        "unit": "bp",
+        "default": 10,
+        "ui": [
+          0,
+          20
+        ],
+        "calibrated": [
+          10,
+          10
+        ],
+        "step": 1
+      },
+      {
+        "id": "fees.engine.mm.maker",
+        "group": "fees",
+        "kind": "float",
+        "unit": "bp",
+        "default": 0.0,
+        "ui": [
+          0.0,
+          20.0
+        ],
+        "calibrated": [
+          0.0,
+          0.0
+        ],
+        "step": 0.1
+      },
+      {
+        "id": "fees.engine.mm.taker",
+        "group": "fees",
+        "kind": "float",
+        "unit": "bp",
+        "default": 10.0,
+        "ui": [
+          10,
+          10
+        ],
+        "calibrated": [
+          10.0,
+          10.0
+        ],
+        "step": 1.0,
+        "fixed": true,
+        "note": "the market makers never take liquidity: their taker fee changes nothing"
+      },
+      {
+        "id": "desk.latency",
+        "group": "desk",
+        "kind": "float",
+        "unit": "ms",
+        "default": 2.0,
+        "ui": [
+          0.1,
+          500.0
+        ],
+        "step": 0.1
+      }
+    ],
+    "ventana-20261016T12Z": [
+      {
+        "id": "seed",
+        "group": "general",
+        "kind": "int",
+        "unit": "",
+        "default": 7602,
+        "ui": [
+          0,
+          4294967295
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.zi",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 150,
+        "ui": [
+          50,
+          300
+        ],
+        "calibrated": [
+          150,
+          150
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.qj",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 100,
+        "ui": [
+          30,
+          200
+        ],
+        "calibrated": [
+          100,
+          100
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.noise",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 40,
+        "ui": [
+          10,
+          120
+        ],
+        "calibrated": [
+          40,
+          40
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.mm",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 15,
+        "ui": [
+          5,
+          30
+        ],
+        "calibrated": [
+          15,
+          15
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.mmq",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 9,
+        "ui": [
+          3,
+          18
+        ],
+        "calibrated": [
+          9,
+          9
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.fund",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 10,
+        "ui": [
+          2,
+          30
+        ],
+        "calibrated": [
+          10,
+          10
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.rs",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 10,
+        "ui": [
+          2,
+          30
+        ],
+        "calibrated": [
+          10,
+          10
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.tf",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 30,
+        "ui": [
+          10,
+          60
+        ],
+        "calibrated": [
+          30,
+          30
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.arb",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 1,
+        "ui": [
+          1,
+          1
+        ],
+        "calibrated": [
+          1,
+          1
+        ],
+        "step": 1,
+        "fixed": true,
+        "note": "the event taker is exactly one agent: the code requires count 1"
+      },
+      {
+        "id": "zi.wakeup",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "1/s",
+        "default": 0.2,
+        "ui": [
+          0.1,
+          0.4
+        ],
+        "calibrated": [
+          0.1,
+          0.4
+        ],
+        "step": 0.01
+      },
+      {
+        "id": "qj.wakeup_scale",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "x",
+        "default": 1.0,
+        "ui": [
+          0.5,
+          2.0
+        ],
+        "calibrated": [
+          0.5,
+          2.0
+        ],
+        "step": 0.05
+      },
+      {
+        "id": "noise.wakeup_scale",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "x",
+        "default": 1.0,
+        "ui": [
+          0.5,
+          2.0
+        ],
+        "calibrated": [
+          1.0,
+          1.0
+        ],
+        "step": 0.05
+      },
+      {
+        "id": "zi.p_cancel",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "p",
+        "default": 0.25,
+        "ui": [
+          0.12,
+          0.38
+        ],
+        "calibrated": [
+          0.12,
+          0.38
+        ],
+        "step": 0.01
+      },
+      {
+        "id": "rs.p_start",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "p",
+        "default": 0.04,
+        "ui": [
+          0.015,
+          0.1
+        ],
+        "calibrated": [
+          0.015,
+          0.1
+        ],
+        "step": 0.005
+      },
+      {
+        "id": "tf.m_small_scale",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "x",
+        "default": 1.0,
+        "ui": [
+          0.6,
+          1.4
+        ],
+        "calibrated": [
+          0.6,
+          1.4
+        ],
+        "step": 0.05
+      },
+      {
+        "id": "fund.threshold_scale",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "x",
+        "default": 1.0,
+        "ui": [
+          0.5,
+          1.5
+        ],
+        "calibrated": [
+          0.5,
+          1.5
+        ],
+        "step": 0.05
+      },
+      {
+        "id": "latency.default",
+        "group": "latencies",
+        "kind": "float",
+        "unit": "ms",
+        "default": 2.0,
+        "ui": [
+          0.2,
+          20.0
+        ],
+        "calibrated": [
+          2.0,
+          2.0
+        ],
+        "step": 0.1
+      },
+      {
+        "id": "latency.fast",
+        "group": "latencies",
+        "kind": "float",
+        "unit": "ms",
+        "default": 0.2,
+        "ui": [
+          0.05,
+          5.0
+        ],
+        "calibrated": [
+          0.2,
+          0.2
+        ],
+        "step": 0.01
+      },
+      {
+        "id": "latency.slow",
+        "group": "latencies",
+        "kind": "float",
+        "unit": "ms",
+        "default": 50.0,
+        "ui": [
+          5.0,
+          200.0
+        ],
+        "calibrated": [
+          50.0,
+          50.0
+        ],
+        "step": 1.0
+      },
+      {
+        "id": "latency.tf_lat",
+        "group": "latencies",
+        "kind": "float",
+        "unit": "ms",
+        "default": 0.1,
+        "ui": [
+          0.05,
+          10.0
+        ],
+        "calibrated": [
+          0.1,
+          0.1
+        ],
+        "step": 0.01
+      },
+      {
+        "id": "latency.perp_high",
+        "group": "latencies",
+        "kind": "float",
+        "unit": "ms",
+        "default": 200.0,
+        "ui": [
+          110.0,
+          400.0
+        ],
+        "calibrated": [
+          110.0,
+          250.0
+        ],
+        "step": 5.0
+      },
+      {
+        "id": "mm.d_ticks",
+        "group": "market_makers",
+        "kind": "int",
+        "unit": "ticks",
+        "default": 300,
+        "ui": [
+          120,
+          600
+        ],
+        "calibrated": [
+          120.0,
+          600.0
+        ],
+        "step": 10
+      },
+      {
+        "id": "mm.quote_notional",
+        "group": "market_makers",
+        "kind": "int",
+        "unit": "USDT",
+        "default": 20000,
+        "ui": [
+          8000,
+          30000
+        ],
+        "calibrated": [
+          8000.0,
+          30000.0
+        ],
+        "step": 500
+      },
+      {
+        "id": "mm.gain_fast",
+        "group": "market_makers",
+        "kind": "float",
+        "unit": "",
+        "default": 0.77,
+        "ui": [
+          0.55,
+          0.95
+        ],
+        "calibrated": [
+          0.55,
+          0.95
+        ],
+        "step": 0.01
+      },
+      {
+        "id": "mm.herd_phi",
+        "group": "market_makers",
+        "kind": "float",
+        "unit": "",
+        "default": 0.35,
+        "ui": [
+          0.15,
+          0.6
+        ],
+        "calibrated": [
+          0.15,
+          0.6
+        ],
+        "step": 0.01
+      },
+      {
+        "id": "mm.msg_budget",
+        "group": "market_makers",
+        "kind": "int",
+        "unit": "msg/s",
+        "default": 18,
+        "ui": [
+          5,
+          40
+        ],
+        "calibrated": [
+          18,
+          18
+        ],
+        "step": 1
+      },
+      {
+        "id": "fees.engine.maker",
+        "group": "fees",
+        "kind": "int",
+        "unit": "bp",
+        "default": 10,
+        "ui": [
+          0,
+          20
+        ],
+        "calibrated": [
+          10,
+          10
+        ],
+        "step": 1
+      },
+      {
+        "id": "fees.engine.taker",
+        "group": "fees",
+        "kind": "int",
+        "unit": "bp",
+        "default": 10,
+        "ui": [
+          0,
+          20
+        ],
+        "calibrated": [
+          10,
+          10
+        ],
+        "step": 1
+      },
+      {
+        "id": "fees.engine.mm.maker",
+        "group": "fees",
+        "kind": "float",
+        "unit": "bp",
+        "default": 0.0,
+        "ui": [
+          0.0,
+          20.0
+        ],
+        "calibrated": [
+          0.0,
+          0.0
+        ],
+        "step": 0.1
+      },
+      {
+        "id": "fees.engine.mm.taker",
+        "group": "fees",
+        "kind": "float",
+        "unit": "bp",
+        "default": 10.0,
+        "ui": [
+          10,
+          10
+        ],
+        "calibrated": [
+          10.0,
+          10.0
+        ],
+        "step": 1.0,
+        "fixed": true,
+        "note": "the market makers never take liquidity: their taker fee changes nothing"
+      },
+      {
+        "id": "desk.latency",
+        "group": "desk",
+        "kind": "float",
+        "unit": "ms",
+        "default": 2.0,
+        "ui": [
+          0.1,
+          500.0
+        ],
+        "step": 0.1
+      }
+    ],
+    "ventana-20261025T06Z": [
+      {
+        "id": "seed",
+        "group": "general",
+        "kind": "int",
+        "unit": "",
+        "default": 7637,
+        "ui": [
+          0,
+          4294967295
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.zi",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 150,
+        "ui": [
+          50,
+          300
+        ],
+        "calibrated": [
+          150,
+          150
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.qj",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 100,
+        "ui": [
+          30,
+          200
+        ],
+        "calibrated": [
+          100,
+          100
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.noise",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 40,
+        "ui": [
+          10,
+          120
+        ],
+        "calibrated": [
+          40,
+          40
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.mm",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 15,
+        "ui": [
+          5,
+          30
+        ],
+        "calibrated": [
+          15,
+          15
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.mmq",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 9,
+        "ui": [
+          3,
+          18
+        ],
+        "calibrated": [
+          9,
+          9
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.fund",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 10,
+        "ui": [
+          2,
+          30
+        ],
+        "calibrated": [
+          10,
+          10
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.rs",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 10,
+        "ui": [
+          2,
+          30
+        ],
+        "calibrated": [
+          10,
+          10
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.tf",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 30,
+        "ui": [
+          10,
+          60
+        ],
+        "calibrated": [
+          30,
+          30
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.arb",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 1,
+        "ui": [
+          1,
+          1
+        ],
+        "calibrated": [
+          1,
+          1
+        ],
+        "step": 1,
+        "fixed": true,
+        "note": "the event taker is exactly one agent: the code requires count 1"
+      },
+      {
+        "id": "zi.wakeup",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "1/s",
+        "default": 0.2,
+        "ui": [
+          0.1,
+          0.4
+        ],
+        "calibrated": [
+          0.1,
+          0.4
+        ],
+        "step": 0.01
+      },
+      {
+        "id": "qj.wakeup_scale",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "x",
+        "default": 1.0,
+        "ui": [
+          0.5,
+          2.0
+        ],
+        "calibrated": [
+          0.5,
+          2.0
+        ],
+        "step": 0.05
+      },
+      {
+        "id": "noise.wakeup_scale",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "x",
+        "default": 1.0,
+        "ui": [
+          0.5,
+          2.0
+        ],
+        "calibrated": [
+          1.0,
+          1.0
+        ],
+        "step": 0.05
+      },
+      {
+        "id": "zi.p_cancel",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "p",
+        "default": 0.25,
+        "ui": [
+          0.12,
+          0.38
+        ],
+        "calibrated": [
+          0.12,
+          0.38
+        ],
+        "step": 0.01
+      },
+      {
+        "id": "rs.p_start",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "p",
+        "default": 0.04,
+        "ui": [
+          0.015,
+          0.1
+        ],
+        "calibrated": [
+          0.015,
+          0.1
+        ],
+        "step": 0.005
+      },
+      {
+        "id": "tf.m_small_scale",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "x",
+        "default": 1.0,
+        "ui": [
+          0.6,
+          1.4
+        ],
+        "calibrated": [
+          0.6,
+          1.4
+        ],
+        "step": 0.05
+      },
+      {
+        "id": "fund.threshold_scale",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "x",
+        "default": 1.0,
+        "ui": [
+          0.5,
+          1.5
+        ],
+        "calibrated": [
+          0.5,
+          1.5
+        ],
+        "step": 0.05
+      },
+      {
+        "id": "latency.default",
+        "group": "latencies",
+        "kind": "float",
+        "unit": "ms",
+        "default": 2.0,
+        "ui": [
+          0.2,
+          20.0
+        ],
+        "calibrated": [
+          2.0,
+          2.0
+        ],
+        "step": 0.1
+      },
+      {
+        "id": "latency.fast",
+        "group": "latencies",
+        "kind": "float",
+        "unit": "ms",
+        "default": 0.2,
+        "ui": [
+          0.05,
+          5.0
+        ],
+        "calibrated": [
+          0.2,
+          0.2
+        ],
+        "step": 0.01
+      },
+      {
+        "id": "latency.slow",
+        "group": "latencies",
+        "kind": "float",
+        "unit": "ms",
+        "default": 50.0,
+        "ui": [
+          5.0,
+          200.0
+        ],
+        "calibrated": [
+          50.0,
+          50.0
+        ],
+        "step": 1.0
+      },
+      {
+        "id": "latency.tf_lat",
+        "group": "latencies",
+        "kind": "float",
+        "unit": "ms",
+        "default": 0.1,
+        "ui": [
+          0.05,
+          10.0
+        ],
+        "calibrated": [
+          0.1,
+          0.1
+        ],
+        "step": 0.01
+      },
+      {
+        "id": "latency.perp_high",
+        "group": "latencies",
+        "kind": "float",
+        "unit": "ms",
+        "default": 200.0,
+        "ui": [
+          110.0,
+          400.0
+        ],
+        "calibrated": [
+          110.0,
+          250.0
+        ],
+        "step": 5.0
+      },
+      {
+        "id": "mm.d_ticks",
+        "group": "market_makers",
+        "kind": "int",
+        "unit": "ticks",
+        "default": 300,
+        "ui": [
+          120,
+          600
+        ],
+        "calibrated": [
+          120.0,
+          600.0
+        ],
+        "step": 10
+      },
+      {
+        "id": "mm.quote_notional",
+        "group": "market_makers",
+        "kind": "int",
+        "unit": "USDT",
+        "default": 20000,
+        "ui": [
+          8000,
+          30000
+        ],
+        "calibrated": [
+          8000.0,
+          30000.0
+        ],
+        "step": 500
+      },
+      {
+        "id": "mm.gain_fast",
+        "group": "market_makers",
+        "kind": "float",
+        "unit": "",
+        "default": 0.77,
+        "ui": [
+          0.55,
+          0.95
+        ],
+        "calibrated": [
+          0.55,
+          0.95
+        ],
+        "step": 0.01
+      },
+      {
+        "id": "mm.herd_phi",
+        "group": "market_makers",
+        "kind": "float",
+        "unit": "",
+        "default": 0.35,
+        "ui": [
+          0.15,
+          0.6
+        ],
+        "calibrated": [
+          0.15,
+          0.6
+        ],
+        "step": 0.01
+      },
+      {
+        "id": "mm.msg_budget",
+        "group": "market_makers",
+        "kind": "int",
+        "unit": "msg/s",
+        "default": 18,
+        "ui": [
+          5,
+          40
+        ],
+        "calibrated": [
+          18,
+          18
+        ],
+        "step": 1
+      },
+      {
+        "id": "fees.engine.maker",
+        "group": "fees",
+        "kind": "int",
+        "unit": "bp",
+        "default": 10,
+        "ui": [
+          0,
+          20
+        ],
+        "calibrated": [
+          10,
+          10
+        ],
+        "step": 1
+      },
+      {
+        "id": "fees.engine.taker",
+        "group": "fees",
+        "kind": "int",
+        "unit": "bp",
+        "default": 10,
+        "ui": [
+          0,
+          20
+        ],
+        "calibrated": [
+          10,
+          10
+        ],
+        "step": 1
+      },
+      {
+        "id": "fees.engine.mm.maker",
+        "group": "fees",
+        "kind": "float",
+        "unit": "bp",
+        "default": 0.0,
+        "ui": [
+          0.0,
+          20.0
+        ],
+        "calibrated": [
+          0.0,
+          0.0
+        ],
+        "step": 0.1
+      },
+      {
+        "id": "fees.engine.mm.taker",
+        "group": "fees",
+        "kind": "float",
+        "unit": "bp",
+        "default": 10.0,
+        "ui": [
+          10,
+          10
+        ],
+        "calibrated": [
+          10.0,
+          10.0
+        ],
+        "step": 1.0,
+        "fixed": true,
+        "note": "the market makers never take liquidity: their taker fee changes nothing"
+      },
+      {
+        "id": "desk.latency",
+        "group": "desk",
+        "kind": "float",
+        "unit": "ms",
+        "default": 2.0,
+        "ui": [
+          0.1,
+          500.0
+        ],
+        "step": 0.1
+      }
+    ],
+    "ventana-20261102T12Z": [
+      {
+        "id": "seed",
+        "group": "general",
+        "kind": "int",
+        "unit": "",
+        "default": 7670,
+        "ui": [
+          0,
+          4294967295
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.zi",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 150,
+        "ui": [
+          50,
+          300
+        ],
+        "calibrated": [
+          150,
+          150
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.qj",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 100,
+        "ui": [
+          30,
+          200
+        ],
+        "calibrated": [
+          100,
+          100
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.noise",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 40,
+        "ui": [
+          10,
+          120
+        ],
+        "calibrated": [
+          40,
+          40
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.mm",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 15,
+        "ui": [
+          5,
+          30
+        ],
+        "calibrated": [
+          15,
+          15
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.mmq",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 9,
+        "ui": [
+          3,
+          18
+        ],
+        "calibrated": [
+          9,
+          9
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.fund",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 10,
+        "ui": [
+          2,
+          30
+        ],
+        "calibrated": [
+          10,
+          10
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.rs",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 10,
+        "ui": [
+          2,
+          30
+        ],
+        "calibrated": [
+          10,
+          10
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.tf",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 30,
+        "ui": [
+          10,
+          60
+        ],
+        "calibrated": [
+          30,
+          30
+        ],
+        "step": 1
+      },
+      {
+        "id": "population.arb",
+        "group": "population",
+        "kind": "int",
+        "unit": "agents",
+        "default": 1,
+        "ui": [
+          1,
+          1
+        ],
+        "calibrated": [
+          1,
+          1
+        ],
+        "step": 1,
+        "fixed": true,
+        "note": "the event taker is exactly one agent: the code requires count 1"
+      },
+      {
+        "id": "zi.wakeup",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "1/s",
+        "default": 0.2,
+        "ui": [
+          0.1,
+          0.4
+        ],
+        "calibrated": [
+          0.1,
+          0.4
+        ],
+        "step": 0.01
+      },
+      {
+        "id": "qj.wakeup_scale",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "x",
+        "default": 1.0,
+        "ui": [
+          0.5,
+          2.0
+        ],
+        "calibrated": [
+          0.5,
+          2.0
+        ],
+        "step": 0.05
+      },
+      {
+        "id": "noise.wakeup_scale",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "x",
+        "default": 1.0,
+        "ui": [
+          0.5,
+          2.0
+        ],
+        "calibrated": [
+          1.0,
+          1.0
+        ],
+        "step": 0.05
+      },
+      {
+        "id": "zi.p_cancel",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "p",
+        "default": 0.25,
+        "ui": [
+          0.12,
+          0.38
+        ],
+        "calibrated": [
+          0.12,
+          0.38
+        ],
+        "step": 0.01
+      },
+      {
+        "id": "rs.p_start",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "p",
+        "default": 0.04,
+        "ui": [
+          0.015,
+          0.1
+        ],
+        "calibrated": [
+          0.015,
+          0.1
+        ],
+        "step": 0.005
+      },
+      {
+        "id": "tf.m_small_scale",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "x",
+        "default": 1.0,
+        "ui": [
+          0.6,
+          1.4
+        ],
+        "calibrated": [
+          0.6,
+          1.4
+        ],
+        "step": 0.05
+      },
+      {
+        "id": "fund.threshold_scale",
+        "group": "intensities",
+        "kind": "float",
+        "unit": "x",
+        "default": 1.0,
+        "ui": [
+          0.5,
+          1.5
+        ],
+        "calibrated": [
+          0.5,
+          1.5
+        ],
+        "step": 0.05
+      },
+      {
+        "id": "latency.default",
+        "group": "latencies",
+        "kind": "float",
+        "unit": "ms",
+        "default": 2.0,
+        "ui": [
+          0.2,
+          20.0
+        ],
+        "calibrated": [
+          2.0,
+          2.0
+        ],
+        "step": 0.1
+      },
+      {
+        "id": "latency.fast",
+        "group": "latencies",
+        "kind": "float",
+        "unit": "ms",
+        "default": 0.2,
+        "ui": [
+          0.05,
+          5.0
+        ],
+        "calibrated": [
+          0.2,
+          0.2
+        ],
+        "step": 0.01
+      },
+      {
+        "id": "latency.slow",
+        "group": "latencies",
+        "kind": "float",
+        "unit": "ms",
+        "default": 50.0,
+        "ui": [
+          5.0,
+          200.0
+        ],
+        "calibrated": [
+          50.0,
+          50.0
+        ],
+        "step": 1.0
+      },
+      {
+        "id": "latency.tf_lat",
+        "group": "latencies",
+        "kind": "float",
+        "unit": "ms",
+        "default": 0.1,
+        "ui": [
+          0.05,
+          10.0
+        ],
+        "calibrated": [
+          0.1,
+          0.1
+        ],
+        "step": 0.01
+      },
+      {
+        "id": "latency.perp_high",
+        "group": "latencies",
+        "kind": "float",
+        "unit": "ms",
+        "default": 200.0,
+        "ui": [
+          110.0,
+          400.0
+        ],
+        "calibrated": [
+          110.0,
+          250.0
+        ],
+        "step": 5.0
+      },
+      {
+        "id": "mm.d_ticks",
+        "group": "market_makers",
+        "kind": "int",
+        "unit": "ticks",
+        "default": 300,
+        "ui": [
+          120,
+          600
+        ],
+        "calibrated": [
+          120.0,
+          600.0
+        ],
+        "step": 10
+      },
+      {
+        "id": "mm.quote_notional",
+        "group": "market_makers",
+        "kind": "int",
+        "unit": "USDT",
+        "default": 20000,
+        "ui": [
+          8000,
+          30000
+        ],
+        "calibrated": [
+          8000.0,
+          30000.0
+        ],
+        "step": 500
+      },
+      {
+        "id": "mm.gain_fast",
+        "group": "market_makers",
+        "kind": "float",
+        "unit": "",
+        "default": 0.77,
+        "ui": [
+          0.55,
+          0.95
+        ],
+        "calibrated": [
+          0.55,
+          0.95
+        ],
+        "step": 0.01
+      },
+      {
+        "id": "mm.herd_phi",
+        "group": "market_makers",
+        "kind": "float",
+        "unit": "",
+        "default": 0.35,
+        "ui": [
+          0.15,
+          0.6
+        ],
+        "calibrated": [
+          0.15,
+          0.6
+        ],
+        "step": 0.01
+      },
+      {
+        "id": "mm.msg_budget",
+        "group": "market_makers",
+        "kind": "int",
+        "unit": "msg/s",
+        "default": 18,
+        "ui": [
+          5,
+          40
+        ],
+        "calibrated": [
+          18,
+          18
+        ],
+        "step": 1
+      },
+      {
+        "id": "fees.engine.maker",
+        "group": "fees",
+        "kind": "int",
+        "unit": "bp",
+        "default": 10,
+        "ui": [
+          0,
+          20
+        ],
+        "calibrated": [
+          10,
+          10
+        ],
+        "step": 1
+      },
+      {
+        "id": "fees.engine.taker",
+        "group": "fees",
+        "kind": "int",
+        "unit": "bp",
+        "default": 10,
+        "ui": [
+          0,
+          20
+        ],
+        "calibrated": [
+          10,
+          10
+        ],
+        "step": 1
+      },
+      {
+        "id": "fees.engine.mm.maker",
+        "group": "fees",
+        "kind": "float",
+        "unit": "bp",
+        "default": 0.0,
+        "ui": [
+          0.0,
+          20.0
+        ],
+        "calibrated": [
+          0.0,
+          0.0
+        ],
+        "step": 0.1
+      },
+      {
+        "id": "fees.engine.mm.taker",
+        "group": "fees",
+        "kind": "float",
+        "unit": "bp",
+        "default": 10.0,
+        "ui": [
+          10,
+          10
+        ],
+        "calibrated": [
+          10.0,
+          10.0
+        ],
+        "step": 1.0,
+        "fixed": true,
+        "note": "the market makers never take liquidity: their taker fee changes nothing"
+      },
+      {
+        "id": "desk.latency",
+        "group": "desk",
+        "kind": "float",
+        "unit": "ms",
+        "default": 2.0,
+        "ui": [
+          0.1,
+          500.0
+        ],
+        "step": 0.1
+      }
+    ]
+  },
+  "web": false
+}

@@ -51,7 +51,7 @@ fn the_fees_of_the_accounts_close_with_the_balances_the_trades_and_the_exchange(
                 (-1, book.bid_levels()[0].price - 20)
             };
             e.inject(
-                &serde_json::json!({"kind": "large_order", "seat": 0, "side": side, "qty": 400, "limit_price": limit}),
+                &serde_json::json!({"kind": "large_order", "seat": 0, "side": side, "qty": 4000, "limit_price": limit}),
             )
             .unwrap();
         }

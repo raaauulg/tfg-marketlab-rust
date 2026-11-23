@@ -1,0 +1,141 @@
+//! Why a control message was refused: an English `reason`, a stable `code` the front end translates and,
+//! when useful, `data` (protocol §3, "Refusals").
+
+use serde_json::{json, Value};
+use std::fmt;
+
+/// The codes of the protocol.
+pub mod code {
+    /// A field outside its range: `data: {field, min, max}`.
+    pub const OUT_OF_RANGE: &str = "out_of_range";
+    /// An instant that cannot be reached in time: `data: {earliest_ns}`.
+    pub const TOO_LATE: &str = "too_late";
+    /// The action needs a session with probes.
+    pub const NEEDS_PROBES: &str = "needs_probes";
+    /// The action needs a desk seat.
+    pub const NEEDS_SEAT: &str = "needs_seat";
+    /// A rebuild is running.
+    pub const BUSY: &str = "busy";
+    /// A set of overrides with errors: `data: {errors}` as `/api/validate`.
+    pub const INVALID_OVERRIDES: &str = "invalid_overrides";
+    /// Nothing held for that instant and kind.
+    pub const NOT_SCHEDULED: &str = "not_scheduled";
+    /// The seat does not exist.
+    pub const UNKNOWN_SEAT: &str = "unknown_seat";
+    /// The order is not open.
+    pub const UNKNOWN_ORDER: &str = "unknown_order";
+    /// Anything else: a malformed message, a session that cannot do it now.
+    pub const BAD_REQUEST: &str = "bad_request";
+}
+
+/// A refusal. See the module documentation.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Refused {
+    /// Stable code ([`code`]).
+    pub code: &'static str,
+    /// English text.
+    pub reason: String,
+    /// Details for the code, if any.
+    pub data: Option<Value>,
+}
+
+impl Refused {
+    /// A refusal with a code and details.
+    pub fn new(code: &'static str, reason: impl Into<String>, data: Option<Value>) -> Refused {
+        Refused {
+            code,
+            reason: reason.into(),
+            data,
+        }
+    }
+
+    /// A refusal without a more precise code.
+    pub fn bad(reason: impl Into<String>) -> Refused {
+        Refused::new(code::BAD_REQUEST, reason, None)
+    }
+
+    /// The refusal an error carries (the outermost one of its chain), with the whole chain as the
+    /// reason; `bad_request` when it carries none.
+    pub fn of(e: &anyhow::Error) -> Refused {
+        let found = e.chain().find_map(|c| c.downcast_ref::<Refused>());
+        let reason = format!("{e:#}");
+        match found {
+            Some(r) => Refused {
+                code: r.code,
+                reason,
+                data: r.data.clone(),
+            },
+            None => Refused::bad(reason),
+        }
+    }
+
+    /// `out_of_range` for `field` and its bounds (`Null` for an open end).
+    pub fn out_of_range(field: &str, min: Value, max: Value, reason: impl Into<String>) -> Refused {
+        Refused::new(
+            code::OUT_OF_RANGE,
+            reason,
+            Some(json!({"field": field, "min": min, "max": max})),
+        )
+    }
+}
+
+impl fmt::Display for Refused {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.reason)
+    }
+}
+
+impl std::error::Error for Refused {}
+
+impl std::ops::Deref for Refused {
+    type Target = str;
+    fn deref(&self) -> &str {
+        &self.reason
+    }
+}
+
+impl From<String> for Refused {
+    fn from(reason: String) -> Refused {
+        Refused::bad(reason)
+    }
+}
+
+impl From<&str> for Refused {
+    fn from(reason: &str) -> Refused {
+        Refused::bad(reason)
+    }
+}
+
+/// Returns early with a [`Refused`] wrapped in an `anyhow::Error`.
+#[macro_export]
+macro_rules! refuse {
+    ($r:expr) => {
+        return Err(anyhow::Error::new($r))
+    };
+}
+
+/// Like `ensure!`, with a [`Refused`].
+#[macro_export]
+macro_rules! require {
+    ($cond:expr, $r:expr) => {
+        if !$cond {
+            return Err(anyhow::Error::new($r));
+        }
+    };
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use anyhow::Context;
+
+    #[test]
+    fn the_code_survives_context() {
+        let e: anyhow::Result<()> = Err(anyhow::Error::new(Refused::new(code::BUSY, "a rebuild runs", None)));
+        let e = e.context("respec").unwrap_err();
+        let r = Refused::of(&e);
+        assert_eq!(r.code, code::BUSY);
+        assert!(r.contains("respec") && r.contains("a rebuild runs"));
+        assert_eq!(Refused::of(&anyhow::anyhow!("x")).code, code::BAD_REQUEST);
+    }
+}

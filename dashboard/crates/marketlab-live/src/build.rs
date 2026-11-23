@@ -24,10 +24,10 @@
 //! replicated is everything that only feeds the run directory: the manifest, the samples, the parquet
 //! writers and the profiling marks.
 
-use crate::config::{effective_config_value, load_sidecar, parse_config, resolve_path};
+use crate::config::{effective_config_value, load_sidecar, parse_config, patch_sidecar, resolve_path};
 use crate::probe::{ProbeBoard, ProbeFactory, ProbeHandle};
 use crate::seat::host_seats;
-use crate::spec::{ProbeMode, TapeTransform, WorldSpec};
+use crate::spec::{ProbeMode, WorldSpec};
 use crate::tap::{LiveTap, TapMode};
 use crate::tape::{load_base_tape, transform_tape, TapeCache};
 use anyhow::{bail, Context, Result};
@@ -240,7 +240,7 @@ fn load_inputs(spec: &WorldSpec, deps: &BuildDeps, factory: &dyn AgentFactory) -
         // called for its checks (V(0) must exist), like the runner does before building anything
         replay_extra = replay_manifest(&base, rc, start.ticks, tape_load_s)?;
         replay = Some(transform_tape(base, rc.window_start_ns(), &spec.tape)?);
-    } else if spec.tape != TapeTransform::Identity {
+    } else if !spec.tape.is_identity() {
         bail!(
             "a tape transformation needs fundamental.process: replay, got {:?}",
             config.fundamental.process()
@@ -485,10 +485,19 @@ struct WorldFactory {
 fn make_factory(spec: &WorldSpec) -> Result<WorldFactory> {
     let mut factory = factory_with(AgentRegistry::new());
     let mut sidecar_sha256 = None;
+    if spec.base_sidecar.is_none() {
+        if let Some(id) = spec.overrides.values.keys().find(|id| {
+            crate::params::def(id)
+                .is_some_and(|d| matches!(d.target, crate::params::Target::Sidecar | crate::params::Target::Both))
+        }) {
+            bail!("parameter {id} patches the behaviour sidecar, and this world has none");
+        }
+    }
     if let Some(sidecar) = &spec.base_sidecar {
         let mut behaviours = ExtRegistry::new();
         marketlab_c99h1::register(&mut behaviours)?;
-        let ext = load_sidecar(&resolve_path(spec, sidecar)?)?;
+        let mut ext = load_sidecar(&resolve_path(spec, sidecar)?)?;
+        patch_sidecar(spec, &mut ext)?;
         sidecar_sha256 = Some(ext.sha256.clone());
         factory = Box::new(ExtFactory::new(factory, ext, behaviours)?);
     }

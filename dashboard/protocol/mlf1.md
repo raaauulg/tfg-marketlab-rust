@@ -50,7 +50,9 @@ Feed = { feed: 0, label, source: "sim" | "real",
          ref_base_ticks?,                                     # basis subtracted from reference prints to get V; see below
          caps: { interactive, groups, order_counts, l3, accounts, reference, hashes },
          groups: [ { g: 0, name: "zi", kind, count, first_agent, latency: {inbound, outbound} }, ... ],
-         window: { label, t0_abs_ns? } }
+         window: { label, t0_abs_ns? },
+         since_q?,                                            # live sessions: see §3.1
+         spec? }                                              # feed 1 only: what reproduces B (§3.2)
 ```
 
 `ref_base_ticks` is the constant the model subtracts from the reference (perpetual) price to obtain its
@@ -228,7 +230,8 @@ The pair (specification, action log) reproduces the session: `POST /api/sessions
 - **`at_ns`** of `large_order` and `liquidity_withdrawal`: absent = the next boundary; later = the server holds
   the action and applies it at the first boundary at or after `at_ns` (it is recorded then). A held action can be
   withdrawn with `{ op: "unschedule", at_ns, kind }` while it has not been applied; a `perp_shock` already built
-  into the world cannot (the `ack` says so).
+  into the world cannot (the `ack` says so: `code: "not_scheduled"`, `data: { built: true }`). A held action is
+  answered at once with `ack` `ok: true`; its `action` event comes when it is applied (or refused then).
 - Validation: every field is checked (ranges of `/api/meta` `limits.inject`); a refusal says which field and why.
 - **Refusals** (`ack` and the `action` event with `ok: false`) carry, besides `reason` (English text), a stable
   `code` and, when useful, `data`: `out_of_range` (`field`, `min`, `max`), `too_late` (`earliest_ns`),
@@ -245,7 +248,16 @@ the new specification and the session's action log, in a second thread, up to th
 reached (about 25 times faster than real time); meanwhile the session keeps running or paused as it was, and
 the server sends `status` with `state: "materialising"` and `progress`. When the new world has caught up it
 becomes feed `0`, the server sends `swap`, a new `hello` and a key frame. With `twin: true` the world it
-replaces stays as feed `1` (the base, B; §3.2). Overrides are validated first (as `POST /api/validate`); an
+replaces stays as feed `1` (the base, B; §3.2).
+
+**History across a swap.** The stream keeps what was published: the frames before a swap are those of the world
+it replaced, and `subscribe { from_q }` replays them. A rebuild for a seat (the first `large_order`) or a
+`perp_shock` checks that the market of the new world is the same as the old one up to the swap, so the history
+before it is also the history of the new world. After a `respec` it is not: each feed carries `since_q`, the
+first quantum whose frames are of the world of that feed. Before `since_q`, the frames of feed `0` are of the
+world the `respec` replaced, and feed `1` (B) was feed `0`: a client that shows B before its `since_q` takes
+feed `0` (after a `fork`, B is A until the fork; after `respec` with `twin: true`, B *is* the replaced world).
+A recording keeps the same stream; `spec` and the action log reproduce each world from `t = 0`. Overrides are validated first (as `POST /api/validate`); an
 invalid set is refused with the errors of every field and nothing is rebuilt. A `respec` while another rebuild
 runs is refused.
 
