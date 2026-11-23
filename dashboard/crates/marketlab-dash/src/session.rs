@@ -12,10 +12,15 @@
 //!   at the horizon: flush, `verify` event with the hashes, status `finished`
 //! ```
 //!
-//! A panic inside the engine ends that session with an `error` event; the process goes on.
+//! A panic inside the engine, or while the thread handles a control message, ends that session with an
+//! `error` event; the process goes on.
+//!
+//! While paced, every frame carries `due_ms`: the wall-clock instant (ms since the Unix epoch) at which
+//! the end of its last quantum was due, so that a client on the same machine can tell how late what it
+//! shows is (protocol §2.2).
 
 use crate::engine::{Engine, EngineConfig, SessionDesc, SECOND_NS};
-use crate::hub::{Hub, HubOptions, Msg};
+use crate::hub::{Hub, HubOptions, Msg, Snapshot};
 use crate::wire::{self, Envelope, Frame};
 use anyhow::{anyhow, bail, Context, Result};
 use bytes::Bytes;
@@ -27,7 +32,7 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tokio::sync::oneshot;
 
 /// Fastest paced speed.
@@ -56,12 +61,20 @@ pub enum Op {
     Inject(Value),
     /// Keep or drop the counterfactual twin.
     Fork(bool),
-    /// Save the recording so far as `path`.
-    Save(PathBuf),
+    /// Hand over what a saved recording needs ([`SavePoint`]); the file is written off the thread.
+    Save(mpsc::SyncSender<SavePoint>),
     /// The book of the kernel at the current boundary (see [`Engine::book_snapshot`]; test routes).
     Book,
     /// End the thread.
     Stop,
+}
+
+/// What the simulation thread hands over for a save: the `hello` with the action log so far and the
+/// state of the recording at the same boundary.
+#[derive(Debug)]
+pub struct SavePoint {
+    hello: Value,
+    snapshot: Snapshot,
 }
 
 /// Outcome of a control message: `Ok` with optional details, or the reason it was refused.
@@ -297,20 +310,27 @@ impl Session {
             .unwrap_or_else(|_| Err("the session ended".to_string()))
     }
 
-    /// Saves the recording so far as `path`. A running session writes it from its own thread (with
-    /// the action log in the header); a finished one from here.
+    /// Saves the recording so far as `path`. A running session hands over, from its own thread, the
+    /// `hello` with the action log and the state of its recording at the current boundary; the file is
+    /// written here, copying the chunks in blocks, while the simulation goes on. A finished session is
+    /// saved from here alone.
     ///
     /// # Errors
     /// Fails if the recording cannot be written.
     pub fn save_blocking(&self, path: &Path) -> Result<Value> {
-        match self.call(Op::Save(path.to_path_buf())) {
-            Ok(v) => Ok(v),
+        let (tx, rx) = mpsc::sync_channel(1);
+        let (hello, snapshot) = match self.call(Op::Save(tx)) {
+            Ok(_) => match rx.try_recv() {
+                Ok(SavePoint { hello, snapshot }) => (hello, snapshot),
+                Err(_) => bail!("the session did not hand over its recording"),
+            },
             Err(e) if e.starts_with("the session is no longer running") || e == "the session ended" => {
-                let size = self.hub.save(path, &self.final_hello(), Map::new())?;
-                Ok(json!({"bytes": size}))
+                (self.final_hello(), self.hub.snapshot())
             }
-            Err(e) => Err(anyhow!(e)),
-        }
+            Err(e) => return Err(anyhow!(e)),
+        };
+        let size = self.hub.save_snapshot(snapshot, path, &hello, Map::new())?;
+        Ok(json!({"bytes": size}))
     }
 
     fn final_hello(&self) -> Value {
@@ -413,15 +433,22 @@ impl Runner {
         self.engine.as_ref().map_or(0, Engine::now_ns)
     }
 
-    fn publish_frame(&mut self, f: &Frame) {
-        if self.keep_pace && self.state == State::Running && self.speed > 0.0 {
+    fn publish_frame(&mut self, mut f: Frame) {
+        if self.state == State::Running && self.speed > 0.0 {
             let end_ns = ((f.q0 + u64::from(f.n)) as i64 * self.quantum_ns).min(self.horizon_ns);
             let lag = self.lag_ms(end_ns);
-            let mut p = lock(&self.pace);
-            p.lags_ms.push(lag);
-            p.quanta.push(f.n);
+            // the wall-clock instant the end of the frame was due: now, minus how late it is
+            let now_ms = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map_or(0.0, |d| d.as_secs_f64() * 1e3);
+            f.due_ms = Some((now_ms - lag).round());
+            if self.keep_pace {
+                let mut p = lock(&self.pace);
+                p.lags_ms.push(lag);
+                p.quanta.push(f.n);
+            }
         }
-        match wire::encode_frame(f) {
+        match wire::encode_frame(&f) {
             Ok(bytes) => {
                 let env = Envelope::Frame {
                     feed: f.feed,
@@ -465,7 +492,7 @@ impl Runner {
             }
         };
         m.insert("state".into(), Value::from(name));
-        // not in the protocol's list: the pacing factor, for the transport controls
+        // the pacing factor, for the transport controls (protocol §2.3)
         m.insert("speed".into(), Value::from(self.speed));
         if let Some((k, v)) = extra {
             m.insert(k.into(), v);
@@ -491,7 +518,7 @@ impl Runner {
             .as_mut()
             .and_then(|e| catch_unwind(AssertUnwindSafe(|| e.flush())).ok().flatten());
         if let Some(f) = frame {
-            self.publish_frame(&f);
+            self.publish_frame(f);
         }
         if let Some(e) = self.engine.take() {
             // a world that panicked may panic again on drop
@@ -515,7 +542,7 @@ impl Runner {
         }
         match catch_unwind(AssertUnwindSafe(|| engine.step())) {
             Ok(Ok(frames)) => {
-                for f in &frames {
+                for f in frames {
                     self.publish_frame(f);
                 }
                 true
@@ -534,7 +561,7 @@ impl Runner {
     fn flush(&mut self) {
         let frame = self.engine.as_mut().and_then(Engine::flush);
         if let Some(f) = frame {
-            self.publish_frame(&f);
+            self.publish_frame(f);
         }
     }
 
@@ -575,8 +602,18 @@ impl Runner {
         self.engine = None;
     }
 
+    /// Applies a control message under `catch_unwind`: a panic ends the session as one in a step does.
     fn handle(&mut self, cmd: Command) {
-        let out = self.apply(cmd.op);
+        let out = match catch_unwind(AssertUnwindSafe(|| self.apply(cmd.op))) {
+            Ok(out) => out,
+            Err(p) => {
+                let message = format!("a control message panicked: {}", panic_text(&*p));
+                if self.state != State::Failed {
+                    self.fail(message.clone());
+                }
+                Err(message)
+            }
+        };
         if let Some(r) = cmd.reply {
             let _ = r.send(out);
         }
@@ -589,14 +626,16 @@ impl Runner {
                 self.stop = true;
                 Ok(Value::Null)
             }
-            Op::Save(path) => {
+            Op::Save(out) => {
                 let hello = match &self.engine {
                     Some(e) => e.hello_with_actions(),
                     None => wire::decode_value(&self.hub.hello()).map_err(|e| format!("{e:#}"))?,
                 };
                 self.flush();
-                let size = self.hub.save(&path, &hello, Map::new()).map_err(|e| format!("{e:#}"))?;
-                Ok(json!({"bytes": size}))
+                let snapshot = self.hub.snapshot();
+                out.try_send(SavePoint { hello, snapshot })
+                    .map_err(|_| "the save was given up".to_string())?;
+                Ok(Value::Null)
             }
             Op::Book => match &self.engine {
                 Some(e) => e.book_snapshot().map_err(|e| format!("{e:#}")),

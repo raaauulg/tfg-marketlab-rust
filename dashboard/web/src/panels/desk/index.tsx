@@ -1,16 +1,16 @@
 import { useMemo, useRef, useState, type ReactElement } from "react";
-import { FEE_SCHEDULE_IDS, FEE_SCHEDULES, type FeeScheduleId } from "../../core/agents";
+import { FEE_SCHEDULES, type FeeScheduleId } from "../../core/agents";
 import { useApp } from "../../app/appState";
 import type { FeedStore } from "../../core/store";
 import { useI18n, type Formatters, type Translate } from "../../i18n";
 import { Button, Field, Segmented, Select } from "../../ui";
 import { formatDuration, signed, usePoll } from "../flow-by-agent/common";
-import { feeKey, useFeeChoice } from "../inventory-pnl/feeChoice";
+import { effectiveSchedule, feeKey, scheduleOptions, useFeeChoice } from "../inventory-pnl/feeChoice";
 import { trackerOf } from "../inventory-pnl/tracker";
 import { useFeedStore } from "../shared/context";
 import { PanelFrame } from "../shared/PanelFrame";
 import type { PanelPlugin } from "../types";
-import { deskFigures, openOrders, seatLatency, type OpenOrder } from "./deskData";
+import { deskFigures, openOrders, seatLatency, seatModelFee, type OpenOrder } from "./deskData";
 import "./desk.css";
 
 /**
@@ -91,7 +91,7 @@ function DeskPanel(): ReactElement {
   const hello = useApp((state) => state.hello);
   const capabilities = useApp((state) => state.capabilities);
   const session = useApp((state) => state.session);
-  const schedule = useFeeChoice((state) => state.schedule);
+  const chosen = useFeeChoice((state) => state.schedule);
   const setSchedule = useFeeChoice((state) => state.setSchedule);
   const [seatIndex, setSeatIndex] = useState(0);
   const [message, setMessage] = useState<string | null>(null);
@@ -104,14 +104,20 @@ function DeskPanel(): ReactElement {
   const seats = agents?.desk.seats ?? [];
   const seatCount = Math.max(specSeats.length, seats.length);
   const seat = seats[Math.min(seatIndex, seats.length - 1)] ?? null;
+  const modelFees = usePoll(() => agents?.accounts.hasFee ?? false, 500);
+  const schedule = effectiveSchedule(chosen, modelFees);
 
   const view = useMemo(() => {
     if (!tracker || seatCount === 0) return null;
     const midOffset = store.touch.mid.last();
     const midAbsolute = store.feed.price_base + midOffset;
-    const figures = deskFigures(seat, tracker, FEE_SCHEDULES[schedule], midAbsolute);
+    const seatAt = seat ? Number(seat.seat) : seatIndex;
+    const seatNumber = Number.isInteger(seatAt) ? seatAt : seatIndex;
+    const { tick_size: tick, lot_size: lot } = store.feed;
+    const modelFee = agents ? seatModelFee(agents, seatNumber, tick, lot, midAbsolute * tick) : Number.NaN;
+    const figures = deskFigures(seat, tracker, FEE_SCHEDULES[schedule], midAbsolute, modelFee);
     return { figures, orders: openOrders(seat), fills: tracker.fills.slice(-RECENT_FILLS).reverse(), midKnown: midOffset === midOffset };
-  }, [tracker, seatCount, seat, schedule, version, store]);
+  }, [tracker, seatCount, seat, seatIndex, schedule, version, store, agents]);
 
   const interactive = store.feed.caps?.interactive === true && capabilities.inject && typeof session?.source.inject === "function";
   const seatId = seat ? Number(seat.seat) : seatIndex;
@@ -165,7 +171,7 @@ function DeskPanel(): ReactElement {
               <Select<FeeScheduleId>
                 label={t("agents.fee")}
                 value={schedule}
-                options={FEE_SCHEDULE_IDS.map((id) => ({ value: id, label: t(feeKey(id)) }))}
+                options={scheduleOptions(modelFees).map((id) => ({ value: id, label: t(feeKey(id)) }))}
                 onChange={setSchedule}
               />
             </Field>
@@ -179,11 +185,11 @@ function DeskPanel(): ReactElement {
         <div className="ml-ag-desk" data-testid="desk-seat">
           <div className="ml-ag-desk__figures">
             <Figure label={t("agents.desk.position")} value={signed(fmt, store.qtyOf(view.figures.position), 3)} unit={t("unit.base")} />
-            <Figure label={t("agents.desk.pnlTotal")} value={view.midKnown ? quote(view.figures.total) : "–"} unit={t("unit.quote")} />
+            <Figure label={t("agents.desk.pnlTotal")} value={view.midKnown && Number.isFinite(view.figures.total) ? quote(view.figures.total) : "–"} unit={t("unit.quote")} />
             <Line label={t("agents.desk.averagePrice")} value={Number.isFinite(view.figures.averagePrice) ? fmt.fixed(store.priceOf(view.figures.averagePrice), 2) : "–"} />
             <Line label={t("agents.desk.byPrice")} value={view.midKnown ? quote(view.figures.byPrice) : "–"} />
             <Line label={t("agents.desk.latency")} value={latencyText} />
-            <Line label={t("agents.desk.fees")} value={quote(-view.figures.fees)} />
+            <Line label={t("agents.desk.fees")} value={Number.isFinite(view.figures.fees) ? quote(-view.figures.fees) : "–"} />
           </div>
           <div className="ml-ag-desk__table">
             <div className="ml-ag-desk__orders-head" role="row">

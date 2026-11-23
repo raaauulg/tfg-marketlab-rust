@@ -9,7 +9,9 @@
 // It also plays the agents of the model, in name only: the nine groups with their real sizes, order messages
 // per group at the rates measured on the simulator, per-agent balances that move with the trades, latency
 // samples drawn from the configured profiles and an owner for the liquidity near the mid. None of it comes
-// from a strategy; it gives the agent panels data of the right shape and size.
+// from a strategy; it gives the agent panels data of the right shape and size. The fees are charged as the
+// model charges them: inside the balances, the buyer in the base asset and the seller in the quote, at the
+// rate of the group (10 bp, the market makers 0 bp as makers), and sent per agent in `acct.feeq` / `feeb`.
 
 import {
   EMPTY_PRICE,
@@ -60,7 +62,14 @@ interface GroupSpec {
   inbound: LatencyProfile;
   /** Exchange → agent (reports, market data and the perpetual's prints reaching the agent). */
   outbound: LatencyProfile;
+  /** Fee rates of the model for the group as maker and as taker, in bp (`fees` of `configs/c99h1/c99h1.yaml`). */
+  fees?: { makerBp: number; takerBp: number };
 }
+
+/** Fee rates of a group without its own (`fees.maker_bps` / `taker_bps` of the model's configuration). */
+const DEFAULT_FEES = { makerBp: 10, takerBp: 10 };
+/** The market makers of the model pay nothing as makers. */
+const MAKER_FEES = { makerBp: 0, takerBp: 10 };
 
 const MS = 1e6;
 const DEFAULT_LATENCY: LatencyProfile = { median: 2 * MS, sigma: 0.4 };
@@ -75,8 +84,8 @@ const GROUPS: readonly GroupSpec[] = [
   { name: "zi", kind: "ZeroIntelligenceAgent", count: 150, rates: [19.55, 13.1, 0, 0.18], inbound: DEFAULT_LATENCY, outbound: DEFAULT_LATENCY },
   { name: "qj", kind: "ZeroIntelligenceAgent", count: 100, rates: [41.27, 25.93, 61.69, 0.42], inbound: DEFAULT_LATENCY, outbound: DEFAULT_LATENCY },
   { name: "noise", kind: "NoiseTrader", count: 40, rates: [1.3, 0, 0, 0], inbound: SLOW_LATENCY, outbound: SLOW_LATENCY },
-  { name: "mm", kind: "MarketMaker", count: 15, rates: [15.24, 0, 148.18, 14.19], inbound: FAST_LATENCY, outbound: FAST_LATENCY },
-  { name: "mmq", kind: "MarketMaker", count: 9, rates: [9.46, 0, 94.95, 8.83], inbound: FAST_LATENCY, outbound: FAST_LATENCY },
+  { name: "mm", kind: "MarketMaker", count: 15, rates: [15.24, 0, 148.18, 14.19], inbound: FAST_LATENCY, outbound: FAST_LATENCY, fees: MAKER_FEES },
+  { name: "mmq", kind: "MarketMaker", count: 9, rates: [9.46, 0, 94.95, 8.83], inbound: FAST_LATENCY, outbound: FAST_LATENCY, fees: MAKER_FEES },
   { name: "fund", kind: "Fundamentalist", count: 10, rates: [2.48, 0, 0, 0], inbound: PERCEPTION_LATENCY, outbound: DEFAULT_LATENCY },
   { name: "rs", kind: "Fundamentalist", count: 10, rates: [0.93, 0, 0, 0], inbound: FAST_LATENCY, outbound: DELAYED_LATENCY },
   { name: "tf", kind: "NoiseTrader", count: 30, rates: [2.65, 0, 0, 0], inbound: TF_LATENCY, outbound: TF_LATENCY },
@@ -204,13 +213,15 @@ export class SyntheticMarket {
   /** A third one for the latency samples: how the quanta are packed into frames decides when it is used. */
   private readonly latencyRng: Rng;
   /**
-   * Per-agent balances and cumulative maker and taker notional, in asset units as the protocol sends them
-   * (quote and notional in USDT, base in BTC).
+   * Per-agent balances, cumulative maker and taker notional and cumulative fees per asset, in asset units as the
+   * protocol sends them (quote, notional and quote fees in USDT, base and base fees in BTC).
    */
   private readonly quote = new Float64Array(AGENTS);
   private readonly base = new Float64Array(AGENTS).fill(START_BASE);
   private readonly makerNotional = new Float64Array(AGENTS);
   private readonly takerNotional = new Float64Array(AGENTS);
+  private readonly feeQuote = new Float64Array(AGENTS);
+  private readonly feeBase = new Float64Array(AGENTS);
   /** Order messages since the last low-cadence block, `[group * 4 + kind]`, to size the latency samples. */
   private readonly sinceSlow = new Float64Array(GROUPS.length * 4);
   private eventsAtSlow = 0;
@@ -406,6 +417,8 @@ export class SyntheticMarket {
         base: this.base.slice(),
         mkr: this.makerNotional.slice(),
         tkr: this.takerNotional.slice(),
+        feeq: this.feeQuote.slice(),
+        feeb: this.feeBase.slice(),
       },
       lat: this.latencySamples(),
       own: this.owners(),
@@ -609,17 +622,31 @@ export class SyntheticMarket {
     else asks.set(bids.best + 1, this.levelSize(1));
   }
 
-  /** Moves the balances of one agent of each group for a trade: the taker bought when `sign` is +1. */
+  /**
+   * Moves the balances of one agent of each group for a trade (the taker bought when `sign` is +1) and charges
+   * the fees as the model does: the buyer pays on the base it receives, the seller on the quote it receives,
+   * each at the rate of its group for its role.
+   */
   private settle(takerGroup: number, makerGroup: number, sign: number, price: number, qty: number): void {
     const rng = this.agentRng;
     const taker = FIRST_AGENT[takerGroup] + rng.int(GROUPS[takerGroup].count);
     const maker = FIRST_AGENT[makerGroup] + rng.int(GROUPS[makerGroup].count);
     const base = qty * LOT_SIZE;
-    const notional = (this.options.priceBase + price) * TICK_SIZE * base;
-    this.base[taker] += sign * base;
-    this.quote[taker] -= sign * notional;
-    this.base[maker] -= sign * base;
-    this.quote[maker] += sign * notional;
+    const unit = (this.options.priceBase + price) * TICK_SIZE;
+    const notional = unit * base;
+    const [buyer, seller] = sign > 0 ? [taker, maker] : [maker, taker];
+    const takerFees = GROUPS[takerGroup].fees ?? DEFAULT_FEES;
+    const makerFees = GROUPS[makerGroup].fees ?? DEFAULT_FEES;
+    const buyerRate = (sign > 0 ? takerFees.takerBp : makerFees.makerBp) / 1e4;
+    const sellerRate = (sign > 0 ? makerFees.makerBp : takerFees.takerBp) / 1e4;
+    const baseFee = base * buyerRate;
+    const quoteFee = notional * sellerRate;
+    this.base[buyer] += base - baseFee;
+    this.quote[buyer] -= notional;
+    this.base[seller] -= base;
+    this.quote[seller] += notional - quoteFee;
+    this.feeBase[buyer] += baseFee;
+    this.feeQuote[seller] += quoteFee;
     this.takerNotional[taker] += notional;
     this.makerNotional[maker] += notional;
   }

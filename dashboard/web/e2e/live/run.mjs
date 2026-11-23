@@ -4,15 +4,24 @@
 //   source tools/env.sh
 //   heavy cargo build --release --offline -p marketlab-dash          # the server
 //   (cd repo/dashboard/web && heavy npx vite build --outDir $DASH_HOME/tmp/dist-integ --emptyOutDir)
-//   node repo/dashboard/web/e2e/live/run.mjs [--shots <dir>] [--port 8510] [--bin <server>] [--dist <dir>]
-//                                            [--require-badge] [--strict-overflow] [--log]
+//   node repo/dashboard/web/e2e/live/run.mjs [--shots <dir>] [--port 8510] [--static-port 8511] [--bin <server>]
+//                                            [--dist <dir>] [--require-badge] [--strict-overflow] [--skip-reference]
+//                                            [--log]
 //
-// What it does, in about a minute and a half (it fails past three):
+// What it does, in about two minutes (it fails past four):
+//   0. the reference session (`referencia-26sep`, the 600 s window of version 1.0) in the page: live at 1x and
+//      at 10x with the keyboard shortcuts, pause, a step with «.» and longer steps, with the book of the page and
+//      the ladder as painted compared with the kernel's at every paused quantum (see 2). Without the inputs of
+//      the window on this machine it fails, unless `--skip-reference`. It runs after 3, in a page of its own
+//      (on a loaded machine with software WebGL, a page opened right after another one closed could not keep
+//      up at 1x for a few seconds);
 //   1. a `sintetico` session in the page: hello, the history of the warm-up and the live stream; 1x and 10x
 //      with the keyboard shortcuts (achieved speed measured on the page); pause; step; a dropped WebSocket that
 //      reconnects and resumes where it was, without emptying the store; play again; save the session;
 //   2. at several paused quanta, the book the page rebuilt from the frames is compared, level by level and on
-//      every level, with the book of the kernel (`GET /api/sessions/{id}/debug/book`, `serve --debug-api`);
+//      every level, with the book of the kernel (`GET /api/sessions/{id}/debug/book`, `serve --debug-api`); so
+//      is what the ladder painted, read from the register of canvas text (`?labels=1`): every quantity and
+//      running total it shows, bucket by bucket, and the best bid and ask;
 //   3. a pure `sintetico` session of 2 s: the `verify` event reaches the page and matches version 1.0
 //      (log hash 89128788…, economic hash 31ca2f2a…); with `--require-badge` the page must also say so
 //      («idéntico a la v1.0»);
@@ -24,14 +33,15 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { launchBrowser, parseArgs } from "../browser.mjs";
 import { auditOverflow, formatOverflow } from "../overflow.mjs";
-import { api, compareBooks, DASH_HOME, DEFAULTS, openPage, pageBook, pageState, scratch, startServer, startStatic, until } from "./lib.mjs";
+import { api, compareBooks, compareLadder, DASH_HOME, DEFAULTS, openPage, pageBook, paintedLadder, pageState, scratch, startServer, startStatic, until } from "./lib.mjs";
 
 const args = parseArgs(process.argv.slice(2));
 const shots = resolve(String(args.shots ?? join(DASH_HOME, "shots", "h1-integracion")));
 const port = Number(args.port ?? DEFAULTS.port);
+const staticPort = Number(args["static-port"] ?? DEFAULTS.staticPort);
 const bin = String(args.bin ?? DEFAULTS.bin);
 const dist = resolve(String(args.dist ?? DEFAULTS.dist));
-const BUDGET_MS = 180_000;
+const BUDGET_MS = 240_000;
 const EXPECTED = { log: "89128788", econ: "31ca2f2a" };
 
 const started = Date.now();
@@ -73,13 +83,78 @@ async function press(page, key) {
   await page.keyboard.press(key);
 }
 
-/** Compares the page's book with the kernel's at the quantum the paused session is at. */
+/**
+ * Compares the page's book with the kernel's at the quantum the paused session is at, and the ladder as painted
+ * (it is painted at the next animation frame: a few tries are allowed).
+ */
 async function bookMatches(page, origin, id, label) {
   const kernel = (await api(origin, "GET", `/api/sessions/${id}/debug/book`)).body;
   await until(async () => (await pageState(page)).lastQ === kernel.q, 10_000, `the page at quantum ${kernel.q}`);
   const front = await pageBook(page);
   const diff = compareBooks(front, kernel);
-  return check(`book at q ${kernel.q} (${label}) equals the kernel's`, diff === null, diff ?? `${front.bids.length} bid and ${front.asks.length} ask levels`);
+  const ok = check(`book at q ${kernel.q} (${label}) equals the kernel's`, diff === null, diff ?? `${front.bids.length} bid and ${front.asks.length} ask levels`);
+  let painted = null;
+  let ladderDiff = "not read";
+  for (let attempt = 0; attempt < 8 && ladderDiff !== null; attempt++) {
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(undefined)))));
+    painted = await paintedLadder(page);
+    ladderDiff = compareLadder(painted, kernel);
+    if (ladderDiff !== null) await new Promise((done) => setTimeout(done, 100));
+  }
+  const rows = painted ? painted.rows.filter((row) => row.bid !== undefined || row.ask !== undefined).length : 0;
+  check(
+    `ladder at q ${kernel.q} (${label}) as painted equals the kernel's book`,
+    ladderDiff === null,
+    `${ladderDiff ?? `${rows} rows with quantities`}; labels from «${painted?.source ?? "?"}»`,
+  );
+  return ok && ladderDiff === null;
+}
+
+/** Steps a paused live session and waits for the server's answer (the kernel has moved when it comes). */
+async function stepAndWait(page, quanta) {
+  const ack = await page.evaluate((n) => window.__mlLive.source.command("step", { quanta: n }), quanta);
+  check(`step of ${quanta} accepted`, ack.ok === true, ack.reason ?? "");
+}
+
+/** Live at 1x and 10x, pause and steps, with the book and the ladder checked, on a session already created. */
+async function liveChecks(context, origin, id, name) {
+  const { page, errors } = await openPage(context, `${origin}/?source=live&session=${id}&e2e=1&lang=es&labels=1`);
+  await until(async () => {
+    const state = await pageState(page);
+    return state && state.helloId === id && state.lastQ > 20 && state.status === "playing" && state.warming === null;
+  }, 120_000, `${name}: hello and the live stream`);
+  const speed1 = await achievedSpeed(page, 3000);
+  check(`${name} 1x: the page follows the wall clock`, speed1 > 0.7 && speed1 < 1.3, `${speed1.toFixed(2)}x`);
+  await shot(page, `00-${name}-1x`);
+  for (let i = 0; i < 3; i++) {
+    await press(page, "+");
+    await new Promise((done) => setTimeout(done, 150));
+  }
+  await until(async () => (await pageState(page)).speed === 10, 10_000, "speed 10");
+  await new Promise((done) => setTimeout(done, 500));
+  const speed10 = await achievedSpeed(page, 4000);
+  check(`${name} 10x: the page shows ten simulated seconds per second`, speed10 > 7 && speed10 < 12, `${speed10.toFixed(2)}x`);
+  await shot(page, `00-${name}-10x`);
+  await press(page, " ");
+  await until(async () => (await pageState(page)).status === "paused", 10_000, "paused");
+  const serverPaused = await until(async () => (await api(origin, "GET", "/api/sessions")).body.find((s) => s.id === id)?.state === "paused", 5_000, "the server paused");
+  const a = await pageState(page);
+  await new Promise((done) => setTimeout(done, 1000));
+  const b = await pageState(page);
+  check(`${name} pause: the session stops on both ends`, Boolean(serverPaused) && a.lastQ === b.lastQ, `q ${a.lastQ} → ${b.lastQ}`);
+  await bookMatches(page, origin, id, `${name}, paused`);
+  const before = (await pageState(page)).lastQ;
+  await press(page, ".");
+  await until(async () => (await pageState(page)).lastQ === before + 1, 10_000, "one step");
+  check(`${name} step: «.» advances one quantum`, true, `q ${before} → ${before + 1}`);
+  await bookMatches(page, origin, id, `${name}, after one step`);
+  for (const quanta of [7, 49]) {
+    await stepAndWait(page, quanta);
+    await bookMatches(page, origin, id, `${name}, after a step of ${quanta}`);
+  }
+  await shot(page, `00-${name}-paso`);
+  check(`no page errors (${name})`, errors.length === 0, errors.slice(0, 3).join(" | "));
+  await page.close();
 }
 
 const work = scratch("integ-e2e");
@@ -160,7 +235,7 @@ try {
   check("step: «.» advances one quantum", true, `q ${before} → ${before + 1}`);
   await bookMatches(page, origin, id, "after one step");
   for (const quanta of [7, 49, 123]) {
-    await page.evaluate((n) => window.__mlLive.source.step(n), quanta);
+    await stepAndWait(page, quanta);
     await bookMatches(page, origin, id, `after a step of ${quanta}`);
   }
   await shot(page, "04-paso");
@@ -177,7 +252,7 @@ try {
   check("reconnection: the page resumes paused, with its store", state.baseQ === kept.baseQ && state.lastQ === kept.lastQ, `baseQ ${state.baseQ}, lastQ ${kept.lastQ} → ${state.lastQ}`);
   const url = await page.evaluate(() => window.__mlLive.source.url);
   check("reconnection: it asks for the stream from where it was", url.includes(`from_q=${kept.lastQ + 1}`), url);
-  await page.evaluate(() => window.__mlLive.source.step(10));
+  await stepAndWait(page, 10);
   await bookMatches(page, origin, id, "after the reconnection");
   await press(page, " ");
   await until(async () => (await pageState(page)).status === "playing", 10_000, "playing again");
@@ -260,10 +335,27 @@ try {
   await second.page.close();
   await api(origin, "DELETE", `/api/sessions/${pure.body.id}`);
 
+  // ---- 0. the reference session (after the synthetic ones: see the header) -------------------------------
+  if (args["skip-reference"]) console.log("note the reference session is skipped (--skip-reference)");
+  else if (!check("meta lists referencia-26sep as available", presets["referencia-26sep"]?.available === true, presets["referencia-26sep"]?.missing ?? "")) {
+    // nothing to run
+  } else {
+    const reference = await api(origin, "POST", "/api/sessions", { preset: "referencia-26sep", duration_s: 600, speed: 1, name: "integ-h1-referencia" });
+    check("POST /api/sessions creates the reference session", reference.status === 201, `${reference.status} ${reference.body?.error ?? reference.body?.id}`);
+    if (reference.status === 201) {
+      try {
+        await liveChecks(context, origin, reference.body.id, "referencia");
+      } finally {
+        check("DELETE closes the reference session", (await api(origin, "DELETE", `/api/sessions/${reference.body.id}`)).status === 204);
+      }
+    }
+    console.log(`     reference session done (${elapsed()})`);
+  }
+
   // ---- 4. the recording without the server ----------------------------------------------------------------
   await server.stop();
   server = null;
-  files = await startStatic([dist, staticDir]);
+  files = await startStatic([dist, staticDir], staticPort);
   const offline = await openPage(context, `${files.origin}/?source=recording&rec=/rec/integ-h1.mlrec&lang=es&labels=1`);
   const clock = () => offline.page.locator('[data-testid="clock"]:visible').first().innerText();
   const c0 = await until(async () => {

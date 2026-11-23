@@ -75,7 +75,12 @@ fn http(
     let mut s = TcpStream::connect(addr).unwrap();
     s.set_read_timeout(Some(Duration::from_secs(60))).unwrap();
     let payload = body.map(|b| b.to_string()).unwrap_or_default();
-    let mut req = format!("{method} {path} HTTP/1.1\r\nHost: {addr}\r\nConnection: close\r\n");
+    let mut req = format!("{method} {path} HTTP/1.1\r\n");
+    // a `Host` among the headers replaces the server's own
+    if !headers.iter().any(|(k, _)| k.eq_ignore_ascii_case("host")) {
+        req.push_str(&format!("Host: {addr}\r\n"));
+    }
+    req.push_str("Connection: close\r\n");
     for (k, v) in headers {
         req.push_str(&format!("{k}: {v}\r\n"));
     }
@@ -636,6 +641,165 @@ async fn the_debug_route_gives_the_kernel_book_and_a_client_starts_with_the_stat
         assert_eq!(bids, levels(&kernel["bids"]), "bids at q {}", kernel["q"]);
         assert_eq!(asks, levels(&kernel["asks"]), "asks at q {}", kernel["q"]);
     }
+    drop(ws);
+    let del = format!("/api/sessions/{id}");
+    let _ = tokio::task::spawn_blocking(move || http(addr, "DELETE", &del, None, &[])).await;
+    drop(srv);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn foreign_hosts_and_origins_are_refused_and_a_resubscription_repeats_no_event() {
+    use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+    let dir = common::tmp("e2e-origin");
+    settings(&dir, "");
+    let srv = tokio::task::spawn_blocking({
+        let dir = dir.clone();
+        move || serve(&dir, &[])
+    })
+    .await
+    .unwrap();
+    let addr = srv.addr;
+    let port = addr.port();
+    let ask = |method: &'static str, path: &'static str, body: Option<Value>, headers: Vec<(String, String)>| {
+        tokio::task::spawn_blocking(move || {
+            let h: Vec<(&str, &str)> = headers.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
+            http(addr, method, path, body.as_ref(), &h).0
+        })
+    };
+    let h = |k: &str, v: String| vec![(k.to_string(), v)];
+
+    // Host: only this server on a loopback name
+    assert_eq!(ask("GET", "/api/meta", None, vec![]).await.unwrap(), 200);
+    for host in [
+        format!("localhost:{port}"),
+        format!("[::1]:{port}"),
+        format!("LOCALHOST:{port}"),
+    ] {
+        assert_eq!(
+            ask("GET", "/api/meta", None, h("Host", host.clone())).await.unwrap(),
+            200,
+            "{host}"
+        );
+    }
+    for host in [
+        "attacker.example".to_string(),
+        format!("attacker.example:{port}"),
+        format!("127.0.0.1:{}", port.wrapping_add(1)),
+        "127.0.0.1".to_string(),
+    ] {
+        assert_eq!(
+            ask("GET", "/api/meta", None, h("Host", host.clone())).await.unwrap(),
+            403,
+            "{host}"
+        );
+        assert_eq!(
+            ask("GET", "/", None, h("Host", host.clone())).await.unwrap(),
+            403,
+            "{host}"
+        );
+    }
+    // Origin: when there is one, the server's own
+    let evil = h("Origin", "http://evil.example".into());
+    assert_eq!(ask("GET", "/api/meta", None, evil.clone()).await.unwrap(), 403);
+    assert_eq!(
+        ask("GET", "/api/sessions", None, h("Origin", "null".into()))
+            .await
+            .unwrap(),
+        403
+    );
+    let req = json!({"preset": "sintetico", "duration_s": 60, "warmup_s": 3, "paused": true});
+    assert_eq!(
+        ask("POST", "/api/sessions", Some(req.clone()), evil.clone())
+            .await
+            .unwrap(),
+        403
+    );
+    assert_eq!(
+        ask("GET", "/api/meta", None, h("Origin", format!("http://{addr}")))
+            .await
+            .unwrap(),
+        200
+    );
+    // a POST that is not JSON, as a cross-site form would send it
+    let form = vec![
+        ("Content-Type".to_string(), "text/plain".to_string()),
+        ("Content-Length".to_string(), "0".to_string()),
+    ];
+    assert_eq!(ask("POST", "/api/sessions", None, form).await.unwrap(), 415);
+    assert_eq!(
+        ask("GET", "/api/sessions", None, vec![]).await.unwrap(),
+        200,
+        "nothing was created"
+    );
+    let (st, _, body) = tokio::task::spawn_blocking({
+        let req = req.clone();
+        move || {
+            http(
+                addr,
+                "POST",
+                "/api/sessions",
+                Some(&req),
+                &[("Origin", &format!("http://{addr}"))],
+            )
+        }
+    })
+    .await
+    .unwrap();
+    assert_eq!(st, 201, "{}", String::from_utf8_lossy(&body));
+    let id = json_of(&body)["id"].as_str().unwrap().to_string();
+    let list = move || http(addr, "GET", "/api/sessions", None, &[]);
+    let until = Instant::now() + Duration::from_secs(60);
+    while json_of(&tokio::task::spawn_blocking(list).await.unwrap().2)[0]["state"] != "paused" {
+        assert!(Instant::now() < until, "the warm-up ends");
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+
+    // the WebSocket: a foreign Origin or Host gets 403 at the handshake
+    let url = format!("ws://{addr}/ws/sessions/{id}");
+    for (k, v) in [
+        ("Origin", "http://evil.example".to_string()),
+        ("Host", "attacker.example".to_string()),
+    ] {
+        let mut request = url.as_str().into_client_request().unwrap();
+        request.headers_mut().insert(k, v.parse().unwrap());
+        match tokio_tungstenite::connect_async(request).await {
+            Err(tokio_tungstenite::tungstenite::Error::Http(r)) => assert_eq!(r.status(), 403, "{k}: {v}"),
+            other => panic!("{k}: {v}: the handshake went through ({:?})", other.map(|_| ())),
+        }
+    }
+    let mut request = url.as_str().into_client_request().unwrap();
+    request
+        .headers_mut()
+        .insert("Origin", format!("http://{addr}").parse().unwrap());
+    let (mut ws, _) = tokio_tungstenite::connect_async(request).await.unwrap();
+
+    // a refused action, three quanta, and a resubscription from where the client is: the action event
+    // comes once
+    let mut seen = Seen::default();
+    read_for(&mut ws, &mut seen, Duration::from_millis(800)).await;
+    send(
+        &mut ws,
+        json!({"id": 1, "op": "inject", "action": {"kind": "large_order", "seat": 9, "side": 1, "qty": 5}}),
+    )
+    .await;
+    assert_eq!(read_until_ack(&mut ws, &mut seen, 1).await["ok"], false);
+    send(&mut ws, json!({"id": 2, "op": "step", "quanta": 3})).await;
+    assert_eq!(read_until_ack(&mut ws, &mut seen, 2).await["ok"], true);
+    read_for(&mut ws, &mut seen, Duration::from_millis(500)).await;
+    let actions = |seen: &Seen| seen.events.iter().filter(|e| e["kind"] == "action").count();
+    assert_eq!(actions(&seen), 1);
+    let statuses = seen.events.iter().filter(|e| e["kind"] == "status").count();
+    let frames = seen.frames.len();
+    send(&mut ws, json!({"id": 3, "op": "subscribe", "from_q": seen.end_q()})).await;
+    read_for(&mut ws, &mut seen, Duration::from_millis(1000)).await;
+    assert!(seen.frames.len() > frames, "the history from the chunk comes again");
+    assert_eq!(actions(&seen), 1, "the action event is not repeated");
+    assert_eq!(
+        seen.events.iter().filter(|e| e["kind"] == "status").count(),
+        statuses,
+        "nor the status events before the resubscription"
+    );
     drop(ws);
     let del = format!("/api/sessions/{id}");
     let _ = tokio::task::spawn_blocking(move || http(addr, "DELETE", &del, None, &[])).await;

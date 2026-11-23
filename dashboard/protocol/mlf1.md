@@ -1,6 +1,6 @@
 # MarketLab feed protocol, version 1 (`mlf/1`)
 
-Status: draft 3. The server (`marketlab-dash`) and the front end (`web/`) both implement this document. The
+Status: draft 4. The server (`marketlab-dash`) and the front end (`web/`) both implement this document. The
 same messages are sent over the WebSocket and stored in a recording, so a recording plays back in the browser
 without a server.
 
@@ -16,8 +16,16 @@ without a server.
   `_f64` (exact integers up to 2^53). Prices use `_i32`, as an offset from `price_base` of the feed.
 - **Feeds.** A session carries one or more feeds (for example the simulated market and its counterfactual, or a
   real tape and its simulation). Every data message names its feed by a small integer id.
-- **Absolute dates and price levels** appear only in the session description (`hello`), never in the data
-  messages. A view that hides dates and rescales prices only has to rewrite `hello`.
+- **Absolute dates and price levels** appear only in the session description (`hello`), never in the market
+  data. The one exception is the own desk: the prices of its orders and fills (`seats[].open[].price`,
+  `seats[].reports[].price`, §2.2) and the `limit_price` of its orders (§3, and the action log in
+  `hello.session.spec.actions`) are absolute ticks. A view that hides dates and rescales prices rewrites `hello`
+  and, when the session has seats, those fields.
+
+  *Decision (draft 4).* The desk's prices stay absolute in `mlf/1`: a person types an order at a price, the
+  action log that reproduces a session (and every recording already saved) stores it that way, and the desk
+  panels show those prices as they are. Offsets from `price_base` for them would be a new optional field next
+  to each one (`price_off`), added when a client that must not see absolute prices (an external agent) needs it.
 
 ## 2. Server → client
 
@@ -66,7 +74,8 @@ elements; every event array carries the quantum offset `k` (0 ≤ k < n) of each
           pb_i32, pa_i32, fl_u8 },                           # touch just before the trade (-2^31 = empty side); flags: 1 own seat, 2 injected
   ref:  { ts_f64, p_i32, s_i8 },                             # prints of this feed's reference (perpetual); price offset from price_base
   flow: { k_u16, g_u8, kind_u8, c_u32 },                     # order messages by group and kind, see below
-  slow: { ... }                                              # optional, see below
+  slow: { ... },                                            # optional, see below
+  due_ms?                                                    # wall-clock instant the frame was due, see below
 }
 ```
 
@@ -80,6 +89,13 @@ elements; every event array carries the quantum offset `k` (0 ≤ k < n) of each
 - **Continuity.** Frames of a feed are contiguous: `q0` of a frame equals `q0 + n` of the previous one. A client
   that receives a frame that is neither contiguous nor a key frame discards it and waits for the next key frame.
 - Trades are never merged or sampled.
+- **`due_ms`** (optional, a float: milliseconds since the Unix epoch). Only on the frames of a live session paced
+  against the wall clock: the instant at which the end of the frame (the end of quantum `q0 + n − 1`) was due on
+  screen. Absent during the warm-up, in steps, when the session runs as fast as possible and in `record`. A client
+  on the same machine as the server shares its clock and computes, when it paints, `now − due_ms` of the last
+  frame it applied: how late what is on screen is (transport, decoding, queueing and the wait for the paint
+  included). A client on another machine cannot (its clock differs); the front end reports the figure as not
+  measurable when frames arrive before they were due. A recording keeps the field as the session sent it.
 - **Group ids.** `tg` / `mg` (and `g` in `flow`, `lat`, `own`) are the group ids of `hello`, plus three reserved
   values: `253` the own desk (any seat), `254` the initial liquidity seeded by the exchange (not an agent), `255`
   unknown (a feed without groups, such as a real tape).
@@ -101,6 +117,9 @@ slow: { acct: { quote_f64, base_f64, mkr_f64, tkr_f64, feeq_f64, feeb_f64 }, # b
         hash: { log, events },                               # running log hash and event count
         perf: { speed, lag_ms, events_per_s },               # achieved speed, lag behind the pacing target
         seats: [ { seat, pos_f64, cash_f64, open: [...], reports: [...] } ] }
+
+open    = [ { order_id, cid, side, price?, remaining } ]          # open orders of the seat now
+reports = [ { ts, order_id, cid, status, qty, price?, remaining, reason? } ]   # since the previous slow block
 ```
 
 - **`acct`.** Row `i` is the agent with id `i` (units: asset units, not ticks or lots); ids are dense from `0` (the groups of `hello` cover them with
@@ -119,6 +138,18 @@ slow: { acct: { quote_f64, base_f64, mkr_f64, tkr_f64, feeq_f64, feeb_f64 }, # b
   rests there, so the rows of a level add up to its quantity.
 - **`hash`.** `log` is the running log hash as 64 lowercase hex characters; `events` the number of events
   dispatched so far (an integer below 2^53).
+- **`perf`.** `speed`: simulated seconds per wall second achieved over the last wall second (0 when the session is
+  not paced); `lag_ms`: how far the simulation is behind its pacing target, in wall milliseconds, never negative
+  (it does not include transport or painting: see `due_ms` for that); `events_per_s`: events logged per simulated
+  second since the previous block. These depend on the wall clock, so they differ between two runs of the same
+  session.
+- **`seats`.** One entry per desk seat, absent without seats. `pos_f64` (one element): the seat's position in
+  lots, relative to the start; `cash_f64` (one element): its cash in tick·lot units (price in ticks times
+  quantity in lots), relative to the start. These are not the units of `acct` (asset units). `open`: `order_id` of
+  the exchange (what `cancel` takes), `cid` the desk's own id (`desk-<seat>-<n>`), `side` `+1`/`-1`, `price` the
+  limit in **absolute ticks** (absent for a market order), `remaining` in lots. `reports`: `ts` exchange time in ns,
+  `status` (`ACCEPTED`, `PARTIALLY_FILLED`, `FILLED`, `CANCELED`, `REJECTED`, …), `qty` filled by this report in
+  lots, `price` of the fill in **absolute ticks**, `remaining` in lots, `reason` when rejected.
 
 ### 2.3 `ev` — session event
 
@@ -130,11 +161,22 @@ slow: { acct: { quote_f64, base_f64, mkr_f64, tkr_f64, feeq_f64, feeb_f64 }, # b
 
 | `kind` | Fields |
 |---|---|
-| `status` | `state`: `"warming"`, `"running"`, `"paused"`, `"finished"` or `"materialising"`; `progress?` in [0, 1] |
-| `action` | `action` (the action record as accepted or refused), `ok`, `reason?` (when `ok` is false), `q` (boundary quantum at which it was applied) |
+| `status` | `state`: `"warming"`, `"running"`, `"paused"`, `"finished"` or `"materialising"`; `progress?` in [0, 1]; `speed` (the pacing factor, `0` = as fast as possible) |
+| `action` | `action` (the action record, see below), `ok`, `reason?` (when `ok` is false), `q` (boundary quantum at which it was applied) |
 | `swap` | `feed`, `reason` (the visible world was replaced; a key frame follows) |
-| `verify` | `log_hash`, `econ_hash`, `events`, `reference?` (name of the reference run), `match?` |
+| `verify` | `log_hash`, `econ_hash`, `events`, `horizon_ns` (the horizon of the session), `finished` (whether the world reached it), `reference?` (name of the reference run), `expected?` (`{log_hash, econ_hash, events}` pinned for it), `match?` |
 | `error` | `message` |
+
+`ts` is the boundary at which the event was published, in ns. Events and frames go out in time order, with one
+exception: right after every `hello` the server sends the state of the session now (a `status`, or the `error`
+of a failed session), stamped now, before the history (§5).
+
+**Action record.** An accepted action is recorded as `{ boundary_ns, at_ns, action, cid?, order_ids? }`:
+`boundary_ns` the boundary at which it was applied (`at_ns` the same, for actions that take effect later),
+`action` the control message's `action` as sent, `cid` the desk's id of a `large_order`, `order_ids` the exchange
+ids a `cancel` or `cancel_all` reached. A refused action is reported as `{ action }` with `ok: false` and
+`reason`. The accepted records, in order, are the session's action log (`hello.session.spec.actions` of a saved
+recording).
 
 ### 2.4 `ack`
 
@@ -151,12 +193,12 @@ Control messages are JSON text frames: `{ id, op, ... }`.
 | `step` | `quanta` | Advance a paused session by that many quanta. |
 | `inject` | `action` | See below. |
 | `fork` | `on` | Keep or drop the counterfactual twin. |
-| `subscribe` | `feeds`, `from_q` | Choose feeds and ask for history from a quantum index. |
+| `subscribe` | `feeds`, `from_q` | Choose feeds and ask for the stream again from a quantum index (§5). |
 
 Actions follow the names of the strategy protocol of the ranking study:
 
 ```
-{ kind: "large_order", seat, side, qty, limit_price? }
+{ kind: "large_order", seat, side, qty, limit_price? }              # qty in lots; limit_price in absolute ticks
 { kind: "cancel", seat, order_id } | { kind: "cancel_all", seat }   # order_id as reported in `seats.open`
 { kind: "perp_shock", at_ns, bp, duration_ns?, ramp_ns? }
 { kind: "liquidity_withdrawal", at_ns?, groups, fraction, duration_ns }
@@ -169,10 +211,54 @@ The pair (specification, action log) reproduces the session.
 
 ```
 magic "MLREC1\n"
-u32 header_len, header (JSON): { proto, hello: <the hello message as JSON>, index: [ [q0, offset, length], ... ], stats }
+u32 header_len, header (JSON): { proto, hello: <the hello message as JSON>, index: [ [q0, offset, length], ... ],
+                                 stats, end_q?, end_qs? }
 chunks: each chunk is a gzip member holding consecutive messages, each prefixed by a u32 length
 ```
 
-A chunk covers about 10 s of simulated time and starts with a key frame, so playback can start at any chunk.
-The header is written last; a recording in progress keeps it in a side file. `stats` carries, per series, the
-quantiles needed for relative alert thresholds.
+- Every `u32` is little-endian.
+- `offset` and `length` are bytes of the compressed chunk; `offset` counts from the first byte after the header.
+- `q0` is the first quantum of the key frame that opens the chunk; `end_q` is one past the last quantum of the
+  recording, and `end_qs` the same for every chunk (in the order of `index`). A reader without them takes the end
+  from the last chunk.
+- `hello` is the session description at the end of the recording; a saved live session carries its action log
+  in `hello.session.spec.actions`.
+- `stats` is meant to carry, per series, the quantiles needed for relative alert thresholds; the server writes it
+  empty (`{}`) for now.
+
+A chunk covers about 10 s of simulated time. The first frame of every chunk is a key frame, so playback can start
+at any chunk. The first chunk may begin with events stamped before its key frame (the first `status` events of a
+session); a reader applies them in order. Frames before the first key frame of a session are not recorded. The
+header is written last: a recording in progress keeps it in a side file (`header.json`, with `in_progress: true`)
+next to the chunks (`chunks.bin`).
+
+## 5. Transport
+
+The server (`marketlab-dash serve`) listens on a loopback address only (`127.0.0.1:8501` by default; reach it from
+another machine through an SSH tunnel).
+
+**HTTP.** `GET /api/meta` (version, limits, presets), `GET|POST /api/sessions`, `DELETE /api/sessions/{id}`,
+`POST /api/sessions/{id}/save`, `GET /api/recordings`, `GET /api/recordings/{name}` (single `bytes=` ranges), and
+the files of the front end. Every request, the WebSocket included, is refused with `403` unless its `Host` is
+`127.0.0.1:<port>`, `localhost:<port>` or `[::1]:<port>` (the port the server listens on) and its `Origin`, when
+there is one, is the server's own (`http://` and that `Host`; `serve --allow-origin <origin>` adds one, for a
+development server of the front end). A `POST` without `Content-Type: application/json` gets `415`; with nothing
+to say, its body is `{}`.
+
+**WebSocket** `GET /ws/sessions/{id}` (`404` for a session that does not exist). Binary messages from the server
+are the messages of §2; text messages from the client are the control messages of §3. On connection the server
+sends `hello`, the state now (§2.3), then the history and the live stream with nothing lost or repeated in
+between. Two query parameters choose where the history starts:
+
+- `history_s=<s>`: that many simulated seconds before the end of what was published (the server's `history_s`
+  setting when absent);
+- `from_q=<q>` (wins over `history_s`): a client that reconnects names one past the last quantum it received. The
+  stream restarts at the key frame of the recorded chunk that holds `q` (the client drops the quanta it already
+  has), and the events stamped before `q · quantum_ns` are left out: the client has them. An event stamped exactly
+  at that boundary may come again; the client recognises it (same bytes, same stamp).
+
+`subscribe` does the same on an open connection (`from_q` as above; `feeds` must name feed `0`, the only one of
+a live session for now) and is answered with `ack`. A client that falls behind by more than the server's queue
+(`client_queue` messages) loses messages: the server stops sending it ordinary frames and sends it the next key
+frame of the live stream; the client, seeing a gap before that key frame, asks with `subscribe` for the stream
+from its last quantum, so it keeps its history.

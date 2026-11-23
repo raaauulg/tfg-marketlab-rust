@@ -3,19 +3,26 @@
 //
 //   node repo/dashboard/web/e2e/live/lag.mjs [--preset referencia-26sep] [--duration-s 1800] [--seconds 120]
 //                                            [--speeds 1,10] [--seed N] [--shots <dir>] [--out <json>] [--port 8510]
+//                                            [--max-p99-ms 250] [--stall-ms 250]
 //
-// One session, paused after its warm-up; for each speed the page sets the speed, notes the simulated time on
-// screen (s0) and the wall time just before it sends `play` (w0), and from then on, at every animation frame in
-// which the simulated clock of the page moved, records
+// One session, paused after its warm-up; for each speed the page sets the speed and sends `play`, and from then
+// on, at EVERY animation frame, records
 //
-//   shown lag = (now − w0) − (shown simulated time − s0) / speed
+//   end-to-end lag = now − due instant of the last frame applied   (`FeedSession.endToEndLagMs`)
 //
-// that is, how long after its due instant a simulated instant appears on the page (the server re-anchors its
-// pacing when it takes `play`, a little after w0, so the figure errs on the high side). The same figure is also
-// taken when the page applies each quantum to its store (`onQuantum`), before it is painted: the difference
-// between the two is the wait for the next animation frame. It also records the lag the server reports in
-// `slow.perf.lag_ms` (pacing target against its own clock), once per simulated second, and the animation
-// frames per second the page managed.
+// where the due instant is the wall-clock time at which the server's pacing wanted the end of that frame shown
+// (`due_ms` of the frame, protocol §2.2; server and browser run on this machine and share the clock). It is the
+// figure the session bar shows as lag: transport, decoding, the queue of the page and the wait for the paint are
+// all in it, and it keeps growing while the screen is frozen, so a freeze shows in it. The run fails when, at
+// 1x, its p99 passes `--max-p99-ms` (250 ms by default), or when there is no figure at all.
+//
+// It also records, for reference: the gaps between two animation frames longer than `--stall-ms` (freezes of the
+// painting, 250 ms by default); the same lag weighted by wall time («on screen»: between two paints the screen
+// keeps showing the last one, so the lag of what is on screen keeps growing until the next paint; sampled every
+// 10 ms of wall time, it counts a freeze for as long as it lasts); the older figure of this script, «shown lag» = (now − w0) − (shown simulated
+// time − s0) / speed, taken only when the simulated clock of the page moved; the same figure when the page
+// applies each quantum (`onQuantum`); the lag the server reports in `slow.perf.lag_ms` (its pacing against its
+// target, once per simulated second); and the animation frames per second the page managed.
 // Quantiles p50, p95, p99 and the maximum go to stdout (and to `--out` as JSON).
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -27,8 +34,24 @@ const preset = String(args.preset ?? "referencia-26sep");
 const seconds = Number(args.seconds ?? 120);
 const speeds = String(args.speeds ?? "1,10").split(",").map(Number);
 const durationS = Number(args["duration-s"] ?? 1800);
+const maxP99Ms = Number(args["max-p99-ms"] ?? 250);
+const stallMs = Number(args["stall-ms"] ?? 250);
 const shots = resolve(String(args.shots ?? join(DASH_HOME, "shots", "h1-integracion")));
 mkdirSync(shots, { recursive: true });
+
+/**
+ * The lag of what is on screen every 10 ms of wall time, from the paints `[wall ms, lag ms | null]`: between two
+ * paints the screen keeps the first one, whose lag grows with the wall clock.
+ */
+function onScreen(paints) {
+  const out = [];
+  for (let i = 0; i + 1 < paints.length; i++) {
+    const [t, lag] = paints[i];
+    if (lag === null) continue;
+    for (let dt = 0; t + dt < paints[i + 1][0]; dt += 10) out.push(lag + dt);
+  }
+  return out;
+}
 
 const work = scratch("integ-lag");
 let server = null;
@@ -54,11 +77,11 @@ try {
     await until(async () => (await pageState(page)).speed === speed, 10_000, `speed ${speed}`);
     await new Promise((done) => setTimeout(done, 1000));
     // Start the sampler and the pacing in the same task of the page.
-    await page.evaluate((x) => {
+    await page.evaluate(([x, stallMs]) => {
       const { source, sink } = window.__mlLive;
       const store = sink.store();
       const s0 = store.timeNs;
-      const samples = { shown: [], applied: [], server: [], frames: 0, s0, x, first: null, last: null, stop: null };
+      const samples = { e2e: [], paints: [], unmeasurable: 0, stalls: [], shown: [], applied: [], server: [], frames: 0, s0, x, first: null, last: null, stop: null };
       window.__lagSamples = samples;
       let lastTime = s0;
       let lastSlow = store.slow;
@@ -67,11 +90,18 @@ try {
         samples.applied.push(performance.now() - w0 - (info.endNs - s0) / x / 1e6);
       });
       source.play();
+      let lastPaint = null;
       const tick = () => {
         if (window.__lagSamples !== samples) return;
         samples.frames++;
         const current = sink.store();
         const now = performance.now();
+        if (lastPaint !== null && now - lastPaint > stallMs) samples.stalls.push(now - lastPaint);
+        lastPaint = now;
+        const lag = sink.endToEndLag();
+        if (lag.kind === "ms") samples.e2e.push(lag.ms);
+        else if (lag.kind === "unmeasurable") samples.unmeasurable++;
+        samples.paints.push([now, lag.kind === "ms" ? lag.ms : null]);
         if (current.timeNs !== lastTime) {
           lastTime = current.timeNs;
           samples.shown.push(now - w0 - (current.timeNs - s0) / x / 1e6);
@@ -86,7 +116,7 @@ try {
         requestAnimationFrame(tick);
       };
       requestAnimationFrame(tick);
-    }, speed);
+    }, [speed, stallMs]);
     await new Promise((done) => setTimeout(done, seconds * 1000));
     const samples = await page.evaluate(() => {
       const s = window.__lagSamples;
@@ -106,6 +136,10 @@ try {
       simS: samples.last ? (samples.last.sim - samples.s0) / 1e9 : 0,
       achieved,
       paintsPerSecond: samples.frames / seconds,
+      e2e: quantiles(samples.e2e),
+      onScreen: quantiles(onScreen(samples.paints)),
+      unmeasurable: samples.unmeasurable,
+      stalls: { count: samples.stalls.length, maxMs: samples.stalls.length ? Math.max(...samples.stalls) : 0, totalMs: samples.stalls.reduce((a, b) => a + b, 0) },
       shown: quantiles(samples.shown),
       applied: quantiles(samples.applied),
       server: quantiles(samples.server),
@@ -113,9 +147,18 @@ try {
     out.cases.push(result);
     const fmt = (q) => `n ${q.n}, p50 ${q.p50?.toFixed(1)}, p95 ${q.p95?.toFixed(1)}, p99 ${q.p99?.toFixed(1)}, max ${q.max?.toFixed(1)} ms`;
     console.log(`${label}: ${result.simS.toFixed(1)} s simulated in ${seconds} s (achieved ${achieved.toFixed(2)}x), ${result.paintsPerSecond.toFixed(1)} animation frames/s`);
+    console.log(`  end-to-end lag (shown in the bar): ${fmt(result.e2e)}${result.unmeasurable ? `; not measurable in ${result.unmeasurable} paints` : ""}`);
+    console.log(`  end-to-end lag on screen (every 10 ms of wall time): ${fmt(result.onScreen)}`);
+    console.log(`  paint stalls > ${stallMs} ms: ${result.stalls.count} (longest ${result.stalls.maxMs.toFixed(0)} ms, ${result.stalls.totalMs.toFixed(0)} ms in all)`);
     console.log(`  shown lag:   ${fmt(result.shown)}`);
     console.log(`  applied lag: ${fmt(result.applied)}`);
     console.log(`  server lag: ${fmt(result.server)}`);
+    if (speed === 1) {
+      const ok = result.e2e.n > 0 && result.e2e.p99 <= maxP99Ms;
+      result.criterion = { maxP99Ms, ok };
+      console.log(`${ok ? "ok  " : "FAIL"} 1x: end-to-end lag p99 ${result.e2e.n > 0 ? `${result.e2e.p99.toFixed(1)} ms` : "not measured"} (limit ${maxP99Ms} ms)`);
+      if (!ok) code = 1;
+    }
   }
   out.pageErrors = errors;
   if (errors.length) console.log(`page errors: ${errors.slice(0, 3).join(" | ")}`);

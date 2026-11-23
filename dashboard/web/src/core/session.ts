@@ -3,6 +3,14 @@
 // Messages are applied as they arrive while they are cheap. When many arrive at once (history on connection,
 // a jump in a recording, a frame of hundreds of quanta) they are queued and applied in slices, so the main
 // thread is never held for more than a few milliseconds at a stretch and the interface keeps painting.
+//
+// End-to-end lag. A paced live session stamps every frame with the wall-clock instant its end was due
+// (`due_ms`, protocol §2.2). The session keeps the stamp of the last frame applied to its store, and
+// `endToEndLagMs()`, called when the page paints, gives «now − due»: how late what is on screen is, transport,
+// decoding, the queue and the wait for the paint included. Server and browser read the same clock only when
+// they run on the same machine; a frame decoded before it was due (beyond a small tolerance) says the clocks
+// differ, and the figure is then reported as not measurable. (A browser clock ahead of the server's cannot be
+// told from a real lag this way: the figure then reads high.)
 
 import { decodeMessage, type FeedDescription, type HelloMessage, type ServerMessage } from "./protocol";
 import type { FeedSink, FeedSource, SourceStatus } from "./sources";
@@ -39,6 +47,8 @@ export interface SessionOptions {
   sliceMs: number;
   /** Clock, in ms. */
   now: () => number;
+  /** Wall clock, in ms since the Unix epoch (the clock of `due_ms`). */
+  wallNow: () => number;
   /** Runs a function in a later task of the event loop. */
   defer: (run: () => void) => void;
   /** Runs a function when the current task is over. */
@@ -47,6 +57,18 @@ export interface SessionOptions {
 
 /** Quanta of a long frame applied between two looks at the clock. */
 const QUANTA_PER_CHECK = 8;
+/** A frame that arrives more than this before it was due says that server and browser clocks differ, in ms. */
+const CLOCK_TOLERANCE_MS = 250;
+/** Frames that must arrive in time again before a lag that was not measurable is reported again. */
+const CLOCK_RECOVERY_FRAMES = 50;
+
+/** The end-to-end lag of what is on screen (see the top of the file). */
+export type EndToEndLag =
+  | { kind: "ms"; ms: number }
+  /** The server and the browser do not share a clock. */
+  | { kind: "unmeasurable" }
+  /** Nothing paced is on screen (paused, stepped, a recording, the warm-up, a source without stamps). */
+  | { kind: "none" };
 
 function defaultDefer(): (run: () => void) => void {
   // A message channel posts a task without the 4 ms clamp of nested timers; outside a page a timer is fine.
@@ -112,6 +134,11 @@ export class FeedSession implements FeedSink {
   /** When the current task started applying messages; -1 between tasks. */
   private taskStart = -1;
   private closed = false;
+  /** `due_ms` of the frame being applied, and of the last frame applied (null: it had none). */
+  private dueInProgress: number | null = null;
+  private shownDueMs: number | null = null;
+  /** Frames in a row that arrived in time since one arrived too early for the clocks to agree. */
+  private framesInTime = CLOCK_RECOVERY_FRAMES;
 
   constructor(source: FeedSource, storeOptions: Partial<FeedStoreOptions> = {}, options: Partial<SessionOptions> = {}) {
     this.source = source;
@@ -119,6 +146,7 @@ export class FeedSession implements FeedSink {
     this.options = {
       sliceMs: options.sliceMs ?? 8,
       now: options.now ?? (() => performance.now()),
+      wallNow: options.wallNow ?? (() => Date.now()),
       defer: options.defer ?? defaultDefer(),
       afterTask: options.afterTask ?? ((run) => queueMicrotask(run)),
     };
@@ -139,6 +167,22 @@ export class FeedSession implements FeedSink {
 
   get sourceStatus(): SourceStatus {
     return this.source.status;
+  }
+
+  /**
+   * How late what is on screen is, «now − due» for the last frame applied, in ms (call it when painting). See
+   * the top of the file.
+   */
+  endToEndLag(wallNowMs: number = this.options.wallNow()): EndToEndLag {
+    if (this.shownDueMs === null || this.source.status !== "playing") return { kind: "none" };
+    if (this.framesInTime < CLOCK_RECOVERY_FRAMES) return { kind: "unmeasurable" };
+    return { kind: "ms", ms: Math.max(0, wallNowMs - this.shownDueMs) };
+  }
+
+  /** The figure of `endToEndLag` in ms, or null when there is none to show. */
+  endToEndLagMs(wallNowMs?: number): number | null {
+    const lag = this.endToEndLag(wallNowMs);
+    return lag.kind === "ms" ? lag.ms : null;
   }
 
   /** The store of a feed; the first feed of the session by default. */
@@ -207,6 +251,7 @@ export class FeedSession implements FeedSink {
     this.head = 0;
     this.backlogPeak = 0;
     this.inProgress = null;
+    this.shownDueMs = null;
     for (const store of this.stores.values()) store.restart();
     this.onDiscontinuity?.();
     this.onChange?.();
@@ -283,6 +328,13 @@ export class FeedSession implements FeedSink {
       sample.applyMs = 0;
       totals.frames++;
       totals.quanta += message.n;
+      const due = typeof message.due_ms === "number" && Number.isFinite(message.due_ms) ? message.due_ms : null;
+      if (due !== null) {
+        // Taken before it was due: the two clocks differ.
+        if (this.options.wallNow() - due < -CLOCK_TOLERANCE_MS) this.framesInTime = 0;
+        else if (this.framesInTime < CLOCK_RECOVERY_FRAMES) this.framesInTime++;
+      }
+      this.dueInProgress = due;
       this.inProgress = store;
       this.advance(deadline, t1);
       return;
@@ -310,6 +362,7 @@ export class FeedSession implements FeedSink {
       if (!done && t >= deadline) return;
     }
     this.inProgress = null;
+    this.shownDueMs = this.dueInProgress;
     this.onSample?.(this.sample);
   }
 

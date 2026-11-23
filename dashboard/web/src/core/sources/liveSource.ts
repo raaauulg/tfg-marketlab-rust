@@ -20,6 +20,16 @@
 //     `progress`, 0 to 1). The server adds the pacing factor (`speed`), which becomes the source's speed, and
 //     sends the current status right after every `hello`;
 //   - an `ack` that arrives as a JSON text frame instead of MessagePack is accepted too;
+//   - a key frame that leaves a gap after what was received (the server dropped frames for a client that fell
+//     behind) is not taken at once: the source asks for the stream from its last quantum (`subscribe`), and
+//     the server resends it from the recorded chunk that holds that quantum, so the store keeps its history.
+//     Only if a key frame with a gap comes again from the same point is it taken, and the store starts over;
+//   - events are not repeated: after a reconnection or a `subscribe`, an event stamped before the last event
+//     received, or at the same instant and identical to one received then, is dropped (the server already
+//     leaves out the events of the history older than `from_q`; at the boundary itself it cannot tell);
+//   - a connection refused at the handshake (it never opened) asks `GET /api/sessions` whether the session
+//     still exists. If the server answers that it does not, the source stops in `error` with `gone` set
+//     instead of trying again forever; if the server does not answer, it keeps trying;
 //   - with `?e2e=1` in the address of the page, the source and its sink are put on `window.__mlLive` for the
 //     end-to-end tests (`web/e2e/live/`), which read the book the page rebuilt.
 
@@ -62,6 +72,8 @@ export interface LiveSourceOptions {
   ackTimeoutMs: number;
   /** Simulated seconds of history asked for on the first connection; the server's default when absent. */
   historyS?: number;
+  /** `fetch`, to ask the server whether the session still exists after a refused connection. */
+  fetch?: (url: string) => Promise<{ ok: boolean; json(): Promise<unknown> }>;
 }
 
 /** Pacing factors offered for a live session; 0 asks for "as fast as possible". */
@@ -95,6 +107,13 @@ function underTest(): boolean {
   }
 }
 
+const LATIN1 = new TextDecoder("latin1");
+
+/** The bytes of a message as text, one character per byte, to compare messages. */
+function latin1(bytes: Uint8Array): string {
+  return LATIN1.decode(bytes);
+}
+
 function asBytes(data: unknown): Uint8Array | null {
   if (data instanceof Uint8Array) return data;
   if (data instanceof ArrayBuffer) return new Uint8Array(data);
@@ -123,6 +142,10 @@ export class LiveSource implements FeedSource {
   /** Frames dropped because they did not continue the stream, and key frames asked for. */
   droppedFrames = 0;
   keyRequests = 0;
+  /** Events dropped because they repeated what was received before a reconnection or a `subscribe`. */
+  repeatedEvents = 0;
+  /** The server says the session does not exist (any more): the source stopped trying. */
+  gone = false;
 
   private readonly options: LiveSourceOptions;
   private sink: FeedSink | null = null;
@@ -135,6 +158,16 @@ export class LiveSource implements FeedSource {
   private readonly ends = new Map<number, number>();
   /** Feeds whose stream broke and that wait for a key frame. */
   private readonly awaitingKey = new Set<number>();
+  /** Per feed: the end from which the stream was last asked for again (a gap from there is not asked twice). */
+  private readonly askedFrom = new Map<number, number>();
+  /** Stamp of the latest event received, and the events received at that stamp (their bytes as text). */
+  private lastEventTs = Number.NEGATIVE_INFINITY;
+  private eventsAtLast = new Set<string>();
+  /** What the stream asked for again may repeat: events before this stamp, and these at it. */
+  private repeatBeforeTs = Number.NEGATIVE_INFINITY;
+  private repeatAt = new Set<string>();
+  /** Whether the current connection is past its first status event (the server's state on connection). */
+  private connectionStatusSeen = true;
 
   constructor(sessionId: string, options: Partial<LiveSourceOptions> = {}) {
     this.sessionId = sessionId;
@@ -145,6 +178,7 @@ export class LiveSource implements FeedSource {
       reconnect: options.reconnect ?? { initialMs: 500, factor: 2, maxMs: 10_000 },
       ackTimeoutMs: options.ackTimeoutMs ?? 10_000,
       historyS: options.historyS,
+      fetch: options.fetch ?? (typeof fetch === "function" ? (url) => fetch(url, { headers: { Accept: "application/json" } }) : undefined),
     };
   }
 
@@ -212,6 +246,7 @@ export class LiveSource implements FeedSource {
 
   /** Chooses the feeds and asks for their history from a quantum (the server answers with a key frame). */
   subscribe(feeds: number[], fromQ: number): Promise<AckMessage> {
+    this.expectRepeats();
     return this.command("subscribe", { feeds, from_q: fromQ });
   }
 
@@ -247,7 +282,16 @@ export class LiveSource implements FeedSource {
     }
     socket.binaryType = "arraybuffer";
     this.socket = socket;
-    socket.onmessage = (event) => this.receive(event.data);
+    if (this.ends.size > 0) this.expectRepeats();
+    this.connectionStatusSeen = false;
+    let opened = false;
+    socket.onopen = () => {
+      opened = true;
+    };
+    socket.onmessage = (event) => {
+      opened = true;
+      this.receive(event.data);
+    };
     socket.onerror = () => {
       // A close event follows; that is where the reconnection is decided.
     };
@@ -257,8 +301,45 @@ export class LiveSource implements FeedSource {
       this.failPending("disconnected");
       if (this.closed) return;
       this.error = `connection lost${event?.code ? ` (${event.code}${event.reason ? `: ${event.reason}` : ""})` : ""}`;
-      this.scheduleReconnect();
+      if (opened) this.scheduleReconnect();
+      else void this.reconnectUnlessGone();
     };
+  }
+
+  /** After a connection refused at the handshake: gives up if the server says the session does not exist. */
+  private async reconnectUnlessGone(): Promise<void> {
+    const exists = await this.sessionExists();
+    if (this.closed || this.socket !== null || this.reconnectTimer !== null) return;
+    if (exists === false) {
+      this.gone = true;
+      this.error = `the session ${this.sessionId} does not exist on the server (it was closed, or the server restarted)`;
+      this.setStatus("error");
+      return;
+    }
+    this.scheduleReconnect();
+  }
+
+  /** Whether `GET /api/sessions` lists the session; null when the server cannot be asked. */
+  private async sessionExists(): Promise<boolean | null> {
+    const fetchLike = this.options.fetch;
+    if (!fetchLike) return null;
+    try {
+      const base = this.options.baseUrl ?? (typeof window !== "undefined" ? window.location.origin : "http://127.0.0.1:8501");
+      const response = await fetchLike(new URL("/api/sessions", base).href);
+      if (!response.ok) return null;
+      const body = (await response.json()) as unknown;
+      const list = Array.isArray(body) ? body : body && typeof body === "object" ? (body as { sessions?: unknown }).sessions : null;
+      if (!Array.isArray(list)) return null;
+      return list.some((session) => session && typeof session === "object" && (session as { id?: unknown }).id === this.sessionId);
+    } catch {
+      return null;
+    }
+  }
+
+  /** The stream is about to be sent again from an earlier point: what was received may come twice. */
+  private expectRepeats(): void {
+    this.repeatBeforeTs = this.lastEventTs;
+    this.repeatAt = new Set(this.eventsAtLast);
   }
 
   private scheduleReconnect(): void {
@@ -293,13 +374,21 @@ export class LiveSource implements FeedSource {
       case "hello":
         this.receiveHello(bytes);
         return;
-      case "ack":
-        this.receiveAck(decodeMessage(bytes) as AckMessage);
+      case "ack": {
+        let ack: AckMessage;
+        try {
+          ack = decodeMessage(bytes) as AckMessage;
+        } catch {
+          // Let the session count and report what cannot be read.
+          sink.message(bytes);
+          return;
+        }
+        this.receiveAck(ack);
         sink.message(bytes);
         return;
+      }
       case "ev":
-        this.receiveEvent(bytes);
-        sink.message(bytes);
+        if (this.receiveEvent(bytes)) sink.message(bytes);
         return;
       default:
         sink.message(bytes);
@@ -318,6 +407,17 @@ export class LiveSource implements FeedSource {
   /** Whether a frame continues the stream of its feed (see the rules at the top). */
   private accept(feed: number, q0: number, n: number, key: boolean): boolean {
     const end = this.ends.get(feed);
+    if (key && end !== undefined && q0 > end && this.askedFrom.get(feed) !== end) {
+      // A gap: ask for the stream from where it stopped before giving up the history.
+      this.droppedFrames++;
+      this.awaitingKey.add(feed);
+      this.requestKeyFrame();
+      return false;
+    }
+    if (key && end !== undefined && q0 + n <= end && !this.awaitingKey.has(feed)) {
+      // An old key frame (history asked for again, arriving after the stream had already restarted).
+      return false;
+    }
     if (key) {
       this.awaitingKey.delete(feed);
       this.ends.set(feed, end === undefined || q0 > end ? q0 + n : Math.max(end, q0 + n));
@@ -352,6 +452,7 @@ export class LiveSource implements FeedSource {
   /** Asks the server to restart the stream with a key frame, from the last quantum received. */
   private requestKeyFrame(): void {
     this.keyRequests++;
+    for (const feed of this.feedIds()) this.askedFrom.set(feed, this.ends.get(feed) ?? 0);
     void this.subscribe(this.feedIds(), this.resumeQ());
   }
 
@@ -375,7 +476,11 @@ export class LiveSource implements FeedSource {
     if (reconnected) {
       // The connection asked for the stream from the last quantum received (`from_q`); frames until the key
       // frame that restarts it are not trusted.
-      for (const feed of hello.session.feeds) this.awaitingKey.add(feed.feed);
+      for (const feed of hello.session.feeds) {
+        this.awaitingKey.add(feed.feed);
+        // `from_q` already asked for the stream from there: a gap after it cannot be filled.
+        this.askedFrom.set(feed.feed, this.ends.get(feed.feed) ?? 0);
+      }
     }
     if (this.status === "connecting" || this.status === "idle" || this.status === "error") this.setStatus("playing");
   }
@@ -389,23 +494,40 @@ export class LiveSource implements FeedSource {
     pending.resolve(ack);
   }
 
-  private receiveEvent(bytes: Uint8Array): void {
+  /** Follows an event; returns false when it repeats one already received (and is to be dropped). */
+  private receiveEvent(bytes: Uint8Array): boolean {
     let event: EventMessage;
     try {
       event = decodeMessage(bytes) as EventMessage;
     } catch {
-      return;
+      // Let the session count and report what cannot be read.
+      return true;
+    }
+    const ts = typeof event.ts === "number" ? event.ts : Number.NaN;
+    // The first status of a connection is the server's state now, stamped now, ahead of the history.
+    const connectionStatus = !this.connectionStatusSeen && event.kind === "status";
+    if (event.kind === "status") this.connectionStatusSeen = true;
+    if (!connectionStatus && Number.isFinite(ts)) {
+      const key = latin1(bytes);
+      if (ts < this.repeatBeforeTs || (ts === this.repeatBeforeTs && this.repeatAt.has(key))) {
+        this.repeatedEvents++;
+        return false;
+      }
+      if (ts > this.lastEventTs) {
+        this.lastEventTs = ts;
+        this.eventsAtLast = new Set([key]);
+      } else if (ts === this.lastEventTs) this.eventsAtLast.add(key);
     }
     if (event.kind === "verify") {
       this.verify = event;
-      return;
+      return true;
     }
     if (event.kind === "error") {
       this.error = typeof event.message === "string" ? event.message : typeof event.reason === "string" ? event.reason : "session error";
       this.setStatus("error");
-      return;
+      return true;
     }
-    if (event.kind !== "status") return;
+    if (event.kind !== "status") return true;
     const state = typeof event.state === "string" ? event.state : typeof event.status === "string" ? event.status : "";
     const progress = typeof event.progress === "number" ? event.progress : 0;
     this.materialising = state === "materialising" ? progress : null;
@@ -415,6 +537,7 @@ export class LiveSource implements FeedSource {
     else if (state === "paused") this.setStatus("paused");
     else if (state === "finished") this.setStatus("finished");
     else this.sink?.status(this.status);
+    return true;
   }
 
   private failPending(reason: string): void {

@@ -41,6 +41,10 @@ pub struct ServeArgs {
     /// Also serve the test routes (the book of the kernel of a session, for the end-to-end tests).
     #[arg(long)]
     pub debug_api: bool,
+    /// Another origin allowed to call the server and open its WebSockets, as `http://127.0.0.1:8502`
+    /// (the development server of the front end); repeatable. Only the server's own by default.
+    #[arg(long = "allow-origin", value_name = "ORIGIN")]
+    pub allow_origins: Vec<String>,
 }
 
 /// `serve`.
@@ -70,6 +74,7 @@ pub fn serve(args: &ServeArgs) -> Result<()> {
             max_live: args.max_live.max(1),
             allow_remote: args.allow_remote,
             debug_api: args.debug_api,
+            allow_origins: args.allow_origins.clone(),
         },
     )
 }
@@ -314,7 +319,13 @@ pub fn pace(args: &PaceArgs) -> Result<Value> {
     };
     let id = format!("s-pace-{}", std::process::id());
     let desc = presets.resolve(&req, &id)?;
-    let dir = std::env::temp_dir().join(&id);
+    // a name nobody can guess, created here and not before: a directory planted in the shared
+    // temporary directory (or a link with that name) makes the run fail instead of writing through it
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.subsec_nanos());
+    let dir = std::env::temp_dir().join(format!("marketlab-pace-{}-{nanos:08x}", std::process::id()));
+    std::fs::create_dir(&dir).with_context(|| format!("creating {}", dir.display()))?;
     let opts = Options {
         engine: EngineConfig::default(),
         hub: HubOptions::default(),

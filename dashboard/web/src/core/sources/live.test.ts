@@ -82,10 +82,23 @@ class Sink implements FeedSink {
 
 const ACK_TIMEOUT = 10_000;
 
+/** Lets the promises that are ready run (the check of `GET /api/sessions` after a refused connection). */
+async function settle(): Promise<void> {
+  for (let i = 0; i < 5; i++) await new Promise((resolve) => setTimeout(resolve, 0));
+}
+
 function setup() {
   const sockets: FakeSocket[] = [];
   const timers = new ManualTimers();
+  /** What `GET /api/sessions` answers; `null`: the server does not answer. */
+  const server: { sessions: Array<{ id: string }> | null; asked: string[] } = { sessions: [{ id: "s1" }], asked: [] };
   const source = new LiveSource("s1", {
+    fetch: async (url) => {
+      server.asked.push(url);
+      if (server.sessions === null) throw new Error("no server");
+      const sessions = server.sessions;
+      return { ok: true, json: async () => sessions };
+    },
     baseUrl: "http://127.0.0.1:8501",
     socket: (url) => {
       const socket = new FakeSocket(url);
@@ -101,7 +114,7 @@ function setup() {
   const frames = Array.from({ length: 120 }, () => market.nextFrame(1));
   const hello: HelloMessage = { ...market.hello(), session: { ...market.hello().session, kind: "live" } };
   hello.session.feeds[0].caps.interactive = true;
-  return { source, sink, sockets, timers, frames, hello, last: () => sockets[sockets.length - 1] };
+  return { source, sink, sockets, timers, frames, hello, server, last: () => sockets[sockets.length - 1] };
 }
 
 describe("LiveSource", () => {
@@ -247,8 +260,9 @@ describe("LiveSource", () => {
     const reconnecting = (ms: number) => ms !== ACK_TIMEOUT;
     expect(timers.fire(reconnecting)).toEqual([500]);
     expect(sockets.length).toBe(2);
-    // The second attempt fails too: the wait doubles.
+    // The second attempt fails too, at the handshake: the session still exists, and the wait doubles.
     last().drop();
+    await settle();
     expect(timers.fire(reconnecting)).toEqual([1000]);
     expect(sockets.length).toBe(3);
     last().accept();
@@ -278,5 +292,106 @@ describe("LiveSource", () => {
     expect(timers.waiting.size).toBe(0);
     expect(sockets.length).toBe(1);
     expect(source.status).toBe("idle");
+  });
+
+  it("stops with a clear error when the server says the session does not exist", async () => {
+    const { source, sockets, timers, last, frames, hello, server } = setup();
+    last().accept();
+    last().push(hello);
+    for (let q = 0; q < 5; q++) last().push(frames[q]);
+    last().drop();
+    const reconnecting = (ms: number) => ms !== ACK_TIMEOUT;
+    expect(timers.fire(reconnecting)).toEqual([500]);
+    // Refused at the handshake while the server cannot be asked: it keeps trying.
+    server.sessions = null;
+    last().drop();
+    await settle();
+    expect(source.status).toBe("connecting");
+    expect(timers.fire(reconnecting)).toEqual([1000]);
+    // Refused again, and the server no longer lists the session: it stops.
+    server.sessions = [{ id: "s2" }];
+    last().drop();
+    await settle();
+    expect(server.asked.at(-1)).toBe("http://127.0.0.1:8501/api/sessions");
+    expect(source.gone).toBe(true);
+    expect(source.status).toBe("error");
+    expect(source.error).toMatch(/does not exist/);
+    expect(timers.fire(reconnecting)).toEqual([]);
+    expect(sockets.length).toBe(3);
+  });
+
+  it("asks for the stream again instead of taking a key frame after a gap", () => {
+    const { source, sink, last, frames, hello } = setup();
+    last().accept();
+    last().push(hello);
+    for (let q = 0; q < 10; q++) last().push(frames[q]);
+    // The server dropped frames for this client and sends a key frame of the live stream (quantum 50).
+    expect(frames[50].book?.key).toBe(true);
+    last().push(frames[50]);
+    last().push(frames[51]);
+    expect(sink.frameStarts().at(-1)).toBe(9);
+    expect(last().sent.filter((message) => message.op === "subscribe")).toEqual([{ id: 1, op: "subscribe", feeds: [0], from_q: 10 }]);
+    // The answer: the recorded chunk again from its key frame (quantum 0), then the stream goes on.
+    last().push({ ...frames[0] });
+    for (let q = 1; q < 53; q++) last().push(frames[q]);
+    // (the frames it already has are dropped quietly; the store would skip them too)
+    expect(sink.frameStarts().slice(10, 12)).toEqual([0, 10]);
+    expect(sink.frameStarts().at(-1)).toBe(52);
+    expect(source.keyRequests).toBe(1);
+    // A key frame with a gap from the same point again is taken: the server could not fill it.
+    const again = setup();
+    again.last().accept();
+    again.last().push(again.hello);
+    for (let q = 0; q < 10; q++) again.last().push(again.frames[q]);
+    again.last().push(again.frames[50]);
+    again.last().push(again.frames[100]);
+    expect(again.frames[100].book?.key).toBe(true);
+    expect(again.sink.frameStarts().at(-1)).toBe(100);
+    expect(again.source.keyRequests).toBe(1);
+  });
+
+  it("does not pass on the events a reconnection or a subscribe sends again", async () => {
+    const { source, sink, timers, last, frames, hello } = setup();
+    const events = () => sink.messages.map((bytes) => peekMessage(bytes)).filter((envelope) => envelope.t === "ev").length;
+    const action = (ts: number, q: number): EventMessage => ({ t: "ev", ts, kind: "action", ok: false, q, reason: "no seat", action: { kind: "large_order" } });
+    last().accept();
+    last().push(hello);
+    last().push({ t: "ev", ts: 3e9, kind: "status", state: "running" });
+    for (let q = 0; q < 30; q++) last().push(frames[q]);
+    last().push(action(1e9, 10));
+    last().push(action(2e9, 20));
+    last().push(action(3e9, 30));
+    expect(events()).toBe(4);
+    last().drop();
+    expect(timers.fire((ms) => ms !== ACK_TIMEOUT)).toEqual([500]);
+    last().accept();
+    last().push(hello);
+    // The state now, then the history from the chunk: what was received is dropped, what is new goes on.
+    last().push({ t: "ev", ts: 3e9, kind: "status", state: "running" });
+    last().push(action(2e9, 20));
+    last().push(action(3e9, 30));
+    last().push(action(3e9, 31));
+    last().push(action(4e9, 40));
+    expect(events()).toBe(4 + 3);
+    expect(source.repeatedEvents).toBe(2);
+    // A subscribe resends the same way.
+    void source.subscribe([0], 30);
+    last().push(action(3e9, 31));
+    last().push(action(4e9, 40));
+    last().push(action(5e9, 50));
+    expect(events()).toBe(4 + 3 + 1);
+    expect(source.repeatedEvents).toBe(4);
+    await settle();
+  });
+
+  it("passes on an ack it cannot read instead of throwing", () => {
+    const { sink, last, hello } = setup();
+    last().accept();
+    last().push(hello);
+    // An ack without its fields: the envelope says ack, the decoder refuses it.
+    const bytes = encodeMessage({ t: "ack" } as unknown as ServerMessage);
+    expect(peekMessage(bytes).t).toBe("ack");
+    expect(() => last().onmessage?.({ data: bytes.slice().buffer })).not.toThrow();
+    expect(sink.messages.length).toBe(2);
   });
 });

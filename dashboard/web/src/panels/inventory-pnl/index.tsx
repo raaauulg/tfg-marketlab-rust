@@ -1,5 +1,5 @@
 import { Fragment, useMemo, useRef, useState, type ReactElement } from "react";
-import { FEE_SCHEDULE_IDS, FEE_SCHEDULES, type FeeScheduleId } from "../../core/agents";
+import { FEE_SCHEDULES, type FeeScheduleId } from "../../core/agents";
 import { useApp } from "../../app/appState";
 import type { FeedStore } from "../../core/store";
 import { useI18n, type Formatters, type Translate } from "../../i18n";
@@ -8,8 +8,8 @@ import { FamilyMark, ownerKey, signed, usePoll } from "../flow-by-agent/common";
 import { useFeedStore } from "../shared/context";
 import { PanelFrame } from "../shared/PanelFrame";
 import type { PanelPlugin } from "../types";
-import { feeKey, useFeeChoice } from "./feeChoice";
-import { agentRows, extent, pnlTable, type PnlRow, type PnlTable } from "./pnl";
+import { effectiveSchedule, feeKey, scheduleOptions, useFeeChoice } from "./feeChoice";
+import { agentRows, booksClose, extent, pnlTable, type PnlRow, type PnlTable } from "./pnl";
 import { trackerOf } from "./tracker";
 import "./inventory.css";
 
@@ -22,15 +22,6 @@ follow(useApp.getState().store);
 useApp.subscribe((state) => follow(state.store));
 
 /** A bar that grows left (negative) or right (positive) from a zero line in the middle of its cell. */
-/**
- * Whether the books close: with every account followed from the start, the inventories add up to zero and the
- * P&L to minus the fees (what one side gains the other loses). Rounding of the account blocks is allowed for.
- */
-function booksClose(table: { inventory: number; pnl: number; fees: number }): boolean {
-  const tolerance = 1e-6 * Math.max(1, Math.abs(table.fees));
-  return Math.abs(table.inventory) < 1e-6 && Math.abs(table.pnl + table.fees) <= tolerance;
-}
-
 function DivergentBar({ value, max }: { value: number; max: number }): ReactElement {
   const share = Number.isFinite(value) && max > 0 ? Math.min(1, Math.abs(value) / max) : 0;
   const half = share * 50;
@@ -128,8 +119,7 @@ function Row({
   );
 }
 
-function AgentList({ store, group, t, fmt }: { store: FeedStore; group: string; t: Translate; fmt: Formatters }): ReactElement {
-  const schedule = useFeeChoice((state) => state.schedule);
+function AgentList({ store, group, schedule, t, fmt }: { store: FeedStore; group: string; schedule: FeeScheduleId; t: Translate; fmt: Formatters }): ReactElement {
   const rows = usePoll(() => {
     const agents = store.agents;
     const found = agents?.group(group);
@@ -160,11 +150,13 @@ function InventoryPnlPanel(): ReactElement {
   const store = useFeedStore();
   const { t, fmt } = useI18n();
   const bodyRef = useRef<HTMLDivElement | null>(null);
-  const schedule = useFeeChoice((state) => state.schedule);
+  const chosen = useFeeChoice((state) => state.schedule);
   const setSchedule = useFeeChoice((state) => state.setSchedule);
   const [open, setOpen] = useState<string | null>(null);
   // A new schedule recomputes the table at once; new data is looked for twice a second.
   const version = usePoll(() => versionOf(store), 500);
+  const modelFees = usePoll(() => store.agents?.accounts.hasFee ?? false, 500);
+  const schedule = effectiveSchedule(chosen, modelFees);
   const table = useMemo(() => readTable(store, schedule), [store, schedule, version]);
 
   const rows = table?.rows ?? [];
@@ -183,12 +175,16 @@ function InventoryPnlPanel(): ReactElement {
       inventory: signed(fmt, table.inventory, 3),
       pnl: signed(fmt, table.pnl, 2),
       fees: fmt.fixed(table.fees, 2),
+      schedule: t(feeKey(schedule)),
     };
-    if (!table.seededKnown) {
+    if (!table.modelFees) {
+      status = t("agents.pnl.footerNoFee", sums);
+      short = t("agents.pnl.footerNoFeeShort", sums);
+    } else if (!table.seededKnown) {
       status = t("agents.pnl.footerPartial", sums);
       short = t("agents.pnl.footerPartialShort", sums);
     } else if (booksClose(table)) {
-      status = t("agents.pnl.footer", sums);
+      status = t(schedule === "model" ? "agents.pnl.footerModel" : "agents.pnl.footer", sums);
       short = t("agents.pnl.footerShort", sums);
     } else {
       status = t("agents.pnl.footerOpen", sums);
@@ -213,7 +209,7 @@ function InventoryPnlPanel(): ReactElement {
           <Select<FeeScheduleId>
             label={t("agents.fee")}
             value={schedule}
-            options={FEE_SCHEDULE_IDS.map((id) => ({ value: id, label: t(feeKey(id)) }))}
+            options={scheduleOptions(modelFees).map((id) => ({ value: id, label: t(feeKey(id)) }))}
             onChange={setSchedule}
             testId="pnl-fee"
           />
@@ -257,7 +253,7 @@ function InventoryPnlPanel(): ReactElement {
                 expanded={open === row.key}
                 onToggle={() => setOpen((current) => (current === row.key ? null : row.key))}
               />
-              {open === row.key && <AgentList store={store} group={row.name} t={t} fmt={fmt} />}
+              {open === row.key && <AgentList store={store} group={row.name} schedule={schedule} t={t} fmt={fmt} />}
             </Fragment>
           ))}
           {seeded && (

@@ -21,7 +21,7 @@ import {
 import { MirrorRing } from "../store/ring";
 import type { TradeRing } from "../store/trades";
 import { FAMILIES, familyIndex, familyOfGroup, type FamilyId, type FamilyIndex } from "./families";
-import { feesOn, type FeeSchedule } from "./fees";
+import { feesUnder, repricing, type FeeSchedule } from "./fees";
 
 /**
  * Every per-group array of this store has one slot per group of the feed (slot = group id) and, after them,
@@ -290,6 +290,9 @@ export class TakerVolume {
  * since the first block the store received (the baseline), summed over the agents of the group, in asset
  * units (see the top of the file).
  */
+/** Sums kept per group in `AccountSeries`: base, quote, maker and taker notional, the model's fees in each asset. */
+const SUMS = 6;
+
 export class AccountSeries {
   readonly groups: readonly AgentGroup[];
   /** End of the frame the block came with, in seconds of session time. */
@@ -303,8 +306,19 @@ export class AccountSeries {
   /** Per group id: maker and taker notional, in quote units. */
   readonly makerNotional: readonly MirrorRing[];
   readonly takerNotional: readonly MirrorRing[];
+  /**
+   * Per group id: fees the simulator charged in the quote asset (quote units) and in the base asset (base units);
+   * NaN in blocks without them. Valued at the mid of their block they are the model's fees in quote units.
+   */
+  readonly feeQuote: readonly MirrorRing[];
+  readonly feeBase: readonly MirrorRing[];
   /** The per-agent columns of the latest block. */
   latest: NonNullable<SlowBlock["acct"]> | null = null;
+  /**
+   * Whether the blocks carry the model's fees (`acct.feeq` / `feeb`), as far as the latest one tells. Without them only
+   * the "model" schedule can be read: the balances as they are.
+   */
+  hasFee = false;
   private baseline: Float64Array | null = null;
   private readonly sums: Float64Array;
 
@@ -317,7 +331,9 @@ export class AccountSeries {
     this.cash = rings();
     this.makerNotional = rings();
     this.takerNotional = rings();
-    this.sums = new Float64Array(groupIds * 4);
+    this.feeQuote = rings();
+    this.feeBase = rings();
+    this.sums = new Float64Array(groupIds * SUMS);
   }
 
   /** Blocks received so far (also the index of the next one). */
@@ -331,7 +347,7 @@ export class AccountSeries {
   }
 
   get byteLength(): number {
-    return this.t.byteLength * (2 + this.inventory.length * 4);
+    return this.t.byteLength * (2 + this.inventory.length * SUMS);
   }
 
   /** Takes in one block; `midPrice` is the mid in quote units per base unit. */
@@ -339,41 +355,55 @@ export class AccountSeries {
     const sums = this.sums;
     sums.fill(0);
     const agents = acct.quote.length;
+    const withFee = acct.feeq !== undefined && acct.feeb !== undefined && acct.feeq.length === agents && acct.feeb.length === agents;
     for (const group of this.groups) {
       const to = Math.min(agents, group.firstAgent + group.count);
       let quote = 0;
       let base = 0;
       let maker = 0;
       let taker = 0;
+      let paidQuote = 0;
+      let paidBase = 0;
       for (let agent = group.firstAgent; agent < to; agent++) {
         quote += acct.quote[agent];
         base += acct.base[agent];
         maker += acct.mkr[agent];
         taker += acct.tkr[agent];
+        if (withFee) {
+          paidQuote += acct.feeq![agent];
+          paidBase += acct.feeb![agent];
+        }
       }
-      const at = group.g * 4;
+      const at = group.g * SUMS;
       sums[at] += base;
       sums[at + 1] += quote;
       sums[at + 2] += maker;
       sums[at + 3] += taker;
+      sums[at + 4] += withFee ? paidQuote : Number.NaN;
+      sums[at + 5] += withFee ? paidBase : Number.NaN;
     }
     if (!this.baseline) this.baseline = sums.slice();
     const baseline = this.baseline;
     this.t.push(tSeconds);
     this.mid.push(midPrice);
     for (let g = 0; g < this.inventory.length; g++) {
-      const at = g * 4;
+      const at = g * SUMS;
       this.inventory[g].push(sums[at] - baseline[at]);
       this.cash[g].push(sums[at + 1] - baseline[at + 1]);
       this.makerNotional[g].push(sums[at + 2] - baseline[at + 2]);
       this.takerNotional[g].push(sums[at + 3] - baseline[at + 3]);
+      this.feeQuote[g].push(sums[at + 4] - baseline[at + 4]);
+      this.feeBase[g].push(sums[at + 5] - baseline[at + 5]);
     }
     this.latest = acct;
+    this.hasFee = withFee;
   }
 
   /**
    * Profit and loss of a selection of groups at block `index`, in quote units: the money that came in plus the
-   * inventory marked at the mid, minus the fees of the schedule on the maker and taker notional.
+   * inventory marked at the mid (the balances, which already paid the model's fees); under an accounting
+   * schedule, plus the model's fees (those in base marked at the same mid) and minus the schedule's on the maker
+   * and taker notional: `quote + feeq + (base + feeb)·mid − S(maker, taker)`, from the baseline.
    */
   pnl(selection: GroupSelection, index: number, schedule: FeeSchedule): number {
     if (index < this.first || index >= this.total) return Number.NaN;
@@ -382,8 +412,8 @@ export class AccountSeries {
     for (const g of this.select(selection)) {
       total +=
         this.cash[g].at(index) +
-        this.inventory[g].at(index) * mid -
-        feesOn(schedule, this.makerNotional[g].at(index), this.takerNotional[g].at(index));
+        this.inventory[g].at(index) * mid +
+        repricing(schedule, this.makerNotional[g].at(index), this.takerNotional[g].at(index), this.modelFeeAt(g, index, mid));
     }
     return total;
   }
@@ -407,22 +437,42 @@ export class AccountSeries {
     return out;
   }
 
-  /** Fees a selection of groups has paid up to block `index` under a schedule, in quote units. */
+  /**
+   * Fees a selection of groups has paid up to block `index` under a schedule, in quote units: the model's own
+   * for "model", those in base valued at the mid of the block (NaN in blocks without them), the schedule's
+   * otherwise.
+   */
   feesAt(selection: GroupSelection, index: number, schedule: FeeSchedule): number {
     if (index < this.first || index >= this.total) return Number.NaN;
     let total = 0;
-    for (const g of this.select(selection)) total += feesOn(schedule, this.makerNotional[g].at(index), this.takerNotional[g].at(index));
+    for (const g of this.select(selection)) {
+      total += feesUnder(schedule, this.makerNotional[g].at(index), this.takerNotional[g].at(index), this.modelFeeAt(g, index, this.mid.at(index)));
+    }
     return total;
   }
 
   clear(): void {
     this.baseline = null;
     this.latest = null;
+    this.hasFee = false;
     this.t.clear();
     this.mid.clear();
-    for (const rings of [this.inventory, this.cash, this.makerNotional, this.takerNotional]) {
+    for (const rings of [this.inventory, this.cash, this.makerNotional, this.takerNotional, this.feeQuote, this.feeBase]) {
       for (const ring of rings) ring.clear();
     }
+  }
+
+  /** The model's fees of group `g` at block `index`, in quote units: those in base valued at `mid`. */
+  private modelFeeAt(g: number, index: number, mid: number): number {
+    return this.feeQuote[g].at(index) + this.feeBase[g].at(index) * mid;
+  }
+
+  /** Base the simulator kept as fees from a selection of groups up to block `index`, in base units. */
+  feeBaseAt(selection: GroupSelection, index: number): number {
+    if (index < this.first || index >= this.total) return Number.NaN;
+    let total = 0;
+    for (const g of this.select(selection)) total += this.feeBase[g].at(index);
+    return total;
   }
 
   private select(selection: GroupSelection): readonly number[] {

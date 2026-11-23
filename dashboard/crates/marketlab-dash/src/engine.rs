@@ -10,7 +10,7 @@
 
 use crate::framer::{Framer, Layout};
 use crate::wire::{
-    self, Acct, Frame, HashInfo, Lat, Own, Perf, SeatOpen, SeatReport, SeatSlow, Slow, LAT_INBOUND, LAT_OUTBOUND,
+    self, Acct, Frame, HashInfo, Lat, Own, Perf, SeatOpen, SeatReport, SeatSlow, Slow, LAT_TO_AGENT, LAT_TO_EXCHANGE,
 };
 use anyhow::{anyhow, bail, ensure, Context, Result};
 use marketlab_core::types::{OrderStatus, Side, TimeInForce};
@@ -566,11 +566,33 @@ impl Engine {
         }
     }
 
+    /// Cumulative fees of every agent `0..n` in the quote and in the base asset, in raw units of the exchange,
+    /// from the observer's running totals per agent and asset.
+    fn fees_by_agent(&self, n: usize) -> (Vec<i64>, Vec<i64>) {
+        let (mut quote, mut base) = (vec![0i64; n], vec![0i64; n]);
+        let Some(totals) = self.world.tap_totals() else {
+            return (quote, base);
+        };
+        let params = self.world.exchange().params();
+        for ((agent, asset), &units) in &totals.fees_by_agent {
+            let Some(i) = usize::try_from(*agent).ok().filter(|&i| i < n) else {
+                continue;
+            };
+            if **asset == *params.quote_asset {
+                quote[i] += units;
+            } else if **asset == *params.base_asset {
+                base[i] += units;
+            }
+        }
+        (quote, base)
+    }
+
     fn slow_block(&mut self) -> Result<Slow> {
         let meta = self.world.meta();
         let n_total = meta.n_agents + self.layout.n_seats;
         // balances and notional per agent (seats follow the population)
         let mut acct = Acct::default();
+        let (fee_quote, fee_base) = self.fees_by_agent(n_total);
         for id in 0..n_total {
             let b = self.world.balances(id as i64);
             // quote units -> tick·lot -> quote asset; base units -> lots -> base asset
@@ -581,6 +603,11 @@ impl Engine {
             wire::push(&mut acct.base_f64, base);
             wire::push(&mut acct.mkr_f64, self.maker_notional[id] / per_quote);
             wire::push(&mut acct.tkr_f64, self.taker_notional[id] / per_quote);
+            wire::push(&mut acct.feeq_f64, fee_quote[id] as f64 / (self.qupn * per_quote));
+            wire::push(
+                &mut acct.feeb_f64,
+                fee_base[id] as f64 / (self.bupl * self.lots_per_base),
+            );
         }
         // latency samples since the previous block, by group and direction
         let mut cur = vec![[0u64; HIST_BINS]; self.layout.n_groups * 2];
@@ -611,7 +638,10 @@ impl Engine {
                 let c = now[b].saturating_sub(prev[b]);
                 if c > 0 {
                     wire::push(&mut lat.g_u8, (slot / 2) as u8);
-                    wire::push(&mut lat.dir_u8, if slot % 2 == 0 { LAT_INBOUND } else { LAT_OUTBOUND });
+                    wire::push(
+                        &mut lat.dir_u8,
+                        if slot % 2 == 0 { LAT_TO_AGENT } else { LAT_TO_EXCHANGE },
+                    );
                     wire::push(&mut lat.bin_u8, b as u8);
                     wire::push(&mut lat.c_u32, u32::try_from(c).unwrap_or(u32::MAX));
                 }

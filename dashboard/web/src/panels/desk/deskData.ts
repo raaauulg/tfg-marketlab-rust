@@ -1,7 +1,11 @@
 // The numbers of the own desk panel, in wire units: what a seat holds and what it is worth, from the seat
 // reports of the server and the desk fills of the tracker.
+//
+// The seat report is the server's account of the seat, so it has already paid the fees the simulator charged;
+// the fills of the tape have paid none. Under the schedule "model" the P&L is that of the account; under an
+// accounting schedule the model's fee is given back and the schedule's taken (see `core/agents/fees.ts`).
 
-import { feesOn, type FeeSchedule, type SeatState } from "../../core/agents";
+import { feesOn, type AgentStore, type FeeSchedule, type SeatState } from "../../core/agents";
 import type { AgentTracker } from "../inventory-pnl/tracker";
 
 export interface OpenOrder {
@@ -34,9 +38,12 @@ export interface DeskFigures {
   position: number;
   /** Cash since the start, in tick·lot. */
   cash: number;
-  /** P&L before fees: cash plus the position marked at the mid, in tick·lot. */
+  /** Cash plus the position marked at the mid, in tick·lot (after the model's fees with a seat report). */
   byPrice: number;
-  /** Fees of the schedule on the desk's maker and taker notional, in tick·lot (positive = paid). */
+  /**
+   * Fees under the schedule, in tick·lot (positive = paid): the model's own for "model" (NaN when the source does
+   * not send them), the schedule's on the desk's maker and taker notional otherwise.
+   */
   fees: number;
   /** P&L after fees, in tick·lot. */
   total: number;
@@ -46,15 +53,42 @@ export interface DeskFigures {
 
 /**
  * Figures of the desk. Position and cash come from the seat report when there is one (the server's own
- * account of the seat), else from the fills the tracker saw; fees and the average price come from the fills.
+ * account of the seat, after the model's fees), else from the fills the tracker saw (before any fee); the
+ * schedule's fees and the average price come from the fills. `modelFee` is the model's cumulative fee of the
+ * seat in tick·lot (`seatModelFee`), NaN when unknown.
  */
-export function deskFigures(seat: SeatState | null, tracker: AgentTracker, schedule: FeeSchedule, midAbsolute: number): DeskFigures {
+export function deskFigures(seat: SeatState | null, tracker: AgentTracker, schedule: FeeSchedule, midAbsolute: number, modelFee = Number.NaN): DeskFigures {
   const desk = tracker.desk;
-  const position = seat && Number.isFinite(seat.position) ? seat.position : desk.lots;
-  const cash = seat && Number.isFinite(seat.cash) ? seat.cash : desk.cash;
+  const reported = seat !== null && Number.isFinite(seat.position) && Number.isFinite(seat.cash);
+  const position = reported ? seat.position : desk.lots;
+  const cash = reported ? seat.cash : desk.cash;
   const byPrice = cash + position * midAbsolute;
-  const fees = feesOn(schedule, desk.makerNotional, desk.takerNotional);
-  return { position, cash, byPrice, fees, total: byPrice - fees, averagePrice: desk.position.lots === 0 ? Number.NaN : desk.position.price };
+  let fees: number;
+  let total: number;
+  if (schedule.model) {
+    fees = modelFee;
+    // The account already paid them; the fills did not.
+    total = reported ? byPrice : byPrice - modelFee;
+  } else {
+    fees = feesOn(schedule, desk.makerNotional, desk.takerNotional);
+    total = (reported ? byPrice + modelFee : byPrice) - fees;
+  }
+  return { position, cash, byPrice, fees, total, averagePrice: desk.position.lots === 0 ? Number.NaN : desk.position.price };
+}
+
+/**
+ * The model's cumulative fees of a seat, in tick·lot, from the latest account block (the seats follow the
+ * population in the accounts): those in quote plus those in base valued at `midPrice` (quote units per base
+ * unit). NaN when the source does not send fees or has no account row for the seat.
+ */
+export function seatModelFee(agents: AgentStore, seatIndex: number, tickSize: number, lotSize: number, midPrice: number): number {
+  const latest = agents.accounts.latest;
+  const feeq = latest?.feeq;
+  const feeb = latest?.feeb;
+  if (!feeq || !feeb) return Number.NaN;
+  const population = agents.groups.reduce((max, group) => Math.max(max, group.firstAgent + group.count), 0);
+  const at = population + seatIndex;
+  return at < feeq.length && at < feeb.length ? (feeq[at] + feeb[at] * midPrice) / (tickSize * lotSize) : Number.NaN;
 }
 
 /** Declared latency of a seat from the session description (`spec.seats`), in ns; NaN where not given. */

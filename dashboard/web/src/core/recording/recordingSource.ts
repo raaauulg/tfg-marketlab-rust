@@ -66,6 +66,11 @@ export class RecordingSource implements FeedSource {
   private playheadQ = 0;
   /** End of the last frame delivered, in quanta. */
   private deliveredQ = 0;
+  /**
+   * Target of the last step, in quanta. While paused, a frame that starts before it is delivered whole even if it
+   * ends after it: a step always delivers at least one frame, however many quanta the frames hold.
+   */
+  private stepQ = 0;
 
   constructor(input: RecordingInput, options: Partial<RecordingSourceOptions> = {}) {
     this.options = {
@@ -150,17 +155,24 @@ export class RecordingSource implements FeedSource {
 
   step(quanta: number): void {
     if (this.status !== "paused") return;
-    this.playheadQ = Math.max(this.playheadQ, this.deliveredQ + Math.max(1, Math.floor(quanta)));
+    // Counted from what was delivered: with frames of several quanta the playhead may lie inside the next frame.
+    this.playheadQ = Math.max(this.playheadQ, this.deliveredQ) + Math.max(1, Math.floor(quanta));
+    this.stepQ = this.playheadQ;
     this.pump();
   }
 
-  /** Moves the playback to `tNs`: from the chunk that holds it, starting with its key frame. */
-  seek(tNs: number): void {
+  /**
+   * Moves the playback to `tNs`: from the chunk that holds it, starting with its key frame. With `prerollNs`
+   * the delivery starts at the chunk that holds `tNs − prerollNs`, so the history the charts show before the
+   * new instant is filled at once (the visible window after a jump).
+   */
+  seek(tNs: number, prerollNs = 0): void {
     const reader = this.reader;
     if (!reader || !this.sink) return;
     const q = Math.max(reader.firstQ, Math.min(reader.endQ, Math.floor(tNs / reader.quantumNs)));
+    const fromQ = Math.max(reader.firstQ, q - Math.max(0, Math.round(prerollNs / reader.quantumNs)));
     if (this.status === "finished") this.status = "paused";
-    this.jump(q, true);
+    this.jump(q, true, fromQ);
     if (this.status === "playing") this.startTimer();
     this.sink.status(this.status);
   }
@@ -178,18 +190,19 @@ export class RecordingSource implements FeedSource {
     this.pump();
   }
 
-  /** Restarts the playback at quantum `q`. */
-  private jump(q: number, discontinuous: boolean): void {
+  /** Restarts the playback at quantum `q`, delivering at once what lies between the chunk of `fromQ` and `q`. */
+  private jump(q: number, discontinuous: boolean, fromQ = q): void {
     const reader = this.reader!;
     this.generation++;
     this.queue = [];
     this.head = 0;
     this.loading = false;
-    const chunk = reader.chunkOf(q);
+    const chunk = reader.chunkOf(Math.min(q, fromQ));
     this.nextChunk = chunk;
     const from = reader.chunks[chunk]?.q0 ?? q;
     this.deliveredQ = from;
     this.playheadQ = q;
+    this.stepQ = 0;
     this.backfill = q > from ? { fromQ: from, toQ: q } : null;
     if (discontinuous) this.sink?.discontinuity();
     this.load();
@@ -207,8 +220,12 @@ export class RecordingSource implements FeedSource {
       if (envelope.t === "f") {
         const end = envelope.q0 + envelope.n;
         if (end > this.playheadQ + 1e-9) {
-          waiting = true;
-          break;
+          if (this.status !== "paused" || envelope.q0 >= this.stepQ - 1e-9) {
+            waiting = true;
+            break;
+          }
+          // A step that ends inside this frame: the whole frame is delivered and the playhead moves to its end.
+          this.playheadQ = end;
         }
         this.deliveredQ = Math.max(this.deliveredQ, end);
       }
@@ -251,8 +268,13 @@ export class RecordingSource implements FeedSource {
       (messages) => {
         if (generation !== this.generation) return;
         this.loading = false;
-        for (const bytes of messages) this.queue.push({ bytes, envelope: peekMessage(bytes) });
-        this.pump();
+        try {
+          for (const bytes of messages) this.queue.push({ bytes, envelope: peekMessage(bytes) });
+          this.pump();
+        } catch (error) {
+          // A message that cannot be read stops the playback with its reason, instead of leaving it "playing".
+          this.fail(error);
+        }
       },
       (error: unknown) => {
         if (generation === this.generation) this.fail(error);

@@ -62,8 +62,11 @@ export interface FeedSource {
   pause(): void;
   setSpeed(x: number): void;
   step(quanta: number): void;
-  /** Jumps to an instant of the session, in ns. Only when `capabilities.seek`. */
-  seek?(tNs: number): void;
+  /**
+   * Jumps to an instant of the session, in ns. Only when `capabilities.seek`. `prerollNs`: history to deliver at
+   * once before `tNs` (the visible window of the charts).
+   */
+  seek?(tNs: number, prerollNs?: number): void;
   /** Applies an action to the session (see the protocol, §3). Only when `capabilities.inject`. */
   inject?(action: Record<string, unknown>): Promise<AckMessage>;
   /** Keeps or drops the counterfactual twin. Only when `capabilities.inject`. */

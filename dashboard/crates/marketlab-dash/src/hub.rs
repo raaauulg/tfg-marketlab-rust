@@ -110,6 +110,16 @@ struct Inner {
     stats: HubStats,
 }
 
+/// The state of the recording at one instant, for a save that runs off the simulation thread.
+#[derive(Debug)]
+pub struct Snapshot {
+    rows: Vec<ChunkRow>,
+    pending: Vec<Msg>,
+    q0: Option<u64>,
+    pending_end_q: u64,
+    data_len: u64,
+}
+
 /// What a joining client gets before the live stream.
 #[derive(Debug)]
 pub enum HistPart {
@@ -349,40 +359,63 @@ impl Hub {
             .collect()
     }
 
+    /// What a saved recording needs, taken at once under the lock: the chunks written so far (by their
+    /// length in the chunk file, which may grow afterwards) and the messages not yet in a chunk. Cheap:
+    /// the messages are shared, not copied.
+    pub fn snapshot(&self) -> Snapshot {
+        let inner = self.lock();
+        Snapshot {
+            rows: inner.rows.clone(),
+            pending: inner.pending.clone(),
+            q0: inner.chunk_q0,
+            pending_end_q: inner.pending_end_q,
+            data_len: inner.data_len,
+        }
+    }
+
     /// Writes what was recorded so far, plus the messages not yet in a chunk, as the recording `out`,
     /// with `hello` in its header. Returns the size of the file.
     ///
     /// # Errors
     /// Fails if the chunk file cannot be read or `out` cannot be written.
     pub fn save(&self, out: &Path, hello: &Value, extra: Map<String, Value>) -> Result<u64> {
-        let (mut rows, pending, q0, pending_end_q, data_len) = {
-            let inner = self.lock();
-            (
-                inner.rows.clone(),
-                inner.pending.clone(),
-                inner.chunk_q0,
-                inner.pending_end_q,
-                inner.data_len,
-            )
-        };
-        let mut data = vec![0u8; data_len as usize];
-        if data_len > 0 {
-            let mut f = File::open(self.dir.join(DATA_FILE))?;
-            f.read_exact(&mut data)?;
-        }
+        self.save_snapshot(self.snapshot(), out, hello, extra)
+    }
+
+    /// Writes a [`Snapshot`] as the recording `out` (see [`Hub::save`]). It does not take the lock: the
+    /// simulation goes on while the chunk file is copied, in blocks, into the recording.
+    ///
+    /// # Errors
+    /// Fails if the chunk file cannot be read or `out` cannot be written.
+    pub fn save_snapshot(&self, snap: Snapshot, out: &Path, hello: &Value, extra: Map<String, Value>) -> Result<u64> {
+        let Snapshot {
+            mut rows,
+            pending,
+            q0,
+            pending_end_q,
+            data_len,
+        } = snap;
+        let mut tail = Vec::new();
         if !pending.is_empty() {
             // a session that failed before its first key frame still keeps its events
-            let q0 = q0.unwrap_or(0);
-            let gz = recording::encode_chunk(pending.iter().map(|m| &m.bytes[..]))?;
+            tail = recording::encode_chunk(pending.iter().map(|m| &m.bytes[..]))?;
             rows.push(ChunkRow {
-                q0,
+                q0: q0.unwrap_or(0),
                 offset: data_len,
-                length: gz.len() as u64,
+                length: tail.len() as u64,
                 end_q: pending_end_q,
             });
-            data.extend_from_slice(&gz);
         }
         let head = recording::header(hello, &rows, extra);
-        recording::write_file(out, &head, &[&data])
+        let data = self.dir.join(DATA_FILE);
+        recording::write_file_with(out, &head, |w| {
+            if data_len > 0 {
+                let f = File::open(&data).with_context(|| format!("opening {}", data.display()))?;
+                let copied = std::io::copy(&mut f.take(data_len), w)?;
+                anyhow::ensure!(copied == data_len, "{} is shorter than its index", data.display());
+            }
+            w.write_all(&tail)?;
+            Ok(data_len + tail.len() as u64)
+        })
     }
 }

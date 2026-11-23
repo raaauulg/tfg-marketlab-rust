@@ -1,4 +1,4 @@
-//! The `marketlab-dash` command line (see `dashboard/README.md`).
+//! The `marketlab-dash` command line. What the server sends and accepts is described in `protocol/mlf1.md`.
 //!
 //! ```text
 //! marketlab-dash verify     # run the reference worlds and compare their hashes with the pinned ones
@@ -53,12 +53,29 @@ fn built_repo_root() -> PathBuf {
     root.canonicalize().unwrap_or(root)
 }
 
+/// `verify` and `measure` take the inputs of the real reference window from the environment
+/// (`MARKETLAB_LIVE_REF_*`); they pass through the same guard as the inputs of a session (the data roots
+/// of the default settings, the sealed prefixes and dates) before anything reads them.
+fn guard_reference_env() -> anyhow::Result<()> {
+    use anyhow::Context;
+    use marketlab_live::reference::{REAL_BASE_DIR_ENV, REAL_CONFIG_ENV, REAL_REPLAY_DIR_ENV};
+    let guard = marketlab_dash::settings::Settings::load(None)?.guard();
+    for var in [REAL_CONFIG_ENV, REAL_BASE_DIR_ENV, REAL_REPLAY_DIR_ENV] {
+        if let Some(value) = std::env::var_os(var).filter(|v| !v.is_empty()) {
+            guard
+                .check_path(std::path::Path::new(&value))
+                .with_context(|| format!("${var} is refused"))?;
+        }
+    }
+    Ok(())
+}
+
 fn main() -> ExitCode {
     let cli = Cli::parse();
     let repo_root = cli.repo_root.unwrap_or_else(built_repo_root);
     let outcome = match cli.cmd {
-        Cmd::Verify(args) => verify::run(&repo_root, &args),
-        Cmd::Measure(args) => measure::run(&repo_root, &args).map(|()| true),
+        Cmd::Verify(args) => guard_reference_env().and_then(|()| verify::run(&repo_root, &args)),
+        Cmd::Measure(args) => guard_reference_env().and_then(|()| measure::run(&repo_root, &args).map(|()| true)),
         Cmd::Serve(args) => cli::serve(&args).map(|()| true),
         Cmd::Record(args) => cli::record(&args).map(|v| {
             println!("{}", serde_json::to_string_pretty(&v).unwrap_or_default());

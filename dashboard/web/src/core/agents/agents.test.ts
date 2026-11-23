@@ -21,6 +21,7 @@ import {
   AgentStore,
   DeskState,
   FAMILIES,
+  FEE_SCHEDULE_IDS,
   FEE_SCHEDULES,
   familyOfGroup,
   familyToken,
@@ -162,16 +163,25 @@ describe("AccountSeries", () => {
   it("turns the balances into inventory and profit and loss per group, under each fee schedule", () => {
     const description = feed([["mm", 2], ["zi", 1]]);
     const series = new AccountSeries(groupsOf(description), 2, 8);
-    const block = (quote: number[], base: number[], mkr: number[], tkr: number[]): NonNullable<SlowBlock["acct"]> => ({
+    const block = (
+      quote: number[],
+      base: number[],
+      mkr: number[],
+      tkr: number[],
+      fee?: { q: number[]; b: number[] },
+    ): NonNullable<SlowBlock["acct"]> => ({
       quote: Float64Array.from(quote),
       base: Float64Array.from(base),
       mkr: Float64Array.from(mkr),
       tkr: Float64Array.from(tkr),
+      ...(fee ? { feeq: Float64Array.from(fee.q), feeb: Float64Array.from(fee.b) } : {}),
     });
+    const none = { q: [0, 0, 0], b: [0, 0, 0] };
     // Baseline: whatever the agents start with.
-    series.push(block([1000, 2000, 500], [10, 20, 30], [0, 0, 0], [0, 0, 0]), 1, 100);
-    // The two market makers sold 3 lots at 101 to the zi agent, as makers.
-    series.push(block([1101, 2202, 197], [9, 18, 33], [101, 202, 0], [0, 0, 303]), 2, 102);
+    series.push(block([1000, 2000, 500], [10, 20, 30], [0, 0, 0], [0, 0, 0], none), 1, 100);
+    // The two market makers sold 3 lots at 101 to the zi agent, as makers; the simulator charged no fee.
+    series.push(block([1101, 2202, 197], [9, 18, 33], [101, 202, 0], [0, 0, 303], none), 2, 102);
+    expect(series.hasFee).toBe(true);
     expect(series.total).toBe(2);
     expect([...series.t.tail(2)]).toEqual([1, 2]);
     expect(series.inventoryAt(0, 0)).toBe(0);
@@ -189,11 +199,41 @@ describe("AccountSeries", () => {
     expect([...series.pnlSeries(0, FEE_SCHEDULES.zero, 0, 2)]).toEqual([0, -3]);
     expect([...series.inventorySeries(1, 0, 2)]).toEqual([0, 3]);
     expect(series.pnl(0, 5, FEE_SCHEDULES.zero)).toBeNaN();
+    // The model's schedule reads the balances as they are; its fees are those the simulator charged (none).
+    expect(series.pnl(0, 1, FEE_SCHEDULES.model)).toBe(303 - 3 * 102);
+    expect(series.feesAt(-1, 1, FEE_SCHEDULES.model)).toBe(0);
+    // A third block where the simulator charged 0.3 to the makers (inside their quote) and 0.01 base to zi:
+    // the model's P&L pays them, an accounting schedule gives them back and takes its own. The base fee is
+    // valued at the mid of the block, 102.
+    series.push(
+      block([1101 - 0.1, 2202 - 0.2, 197], [9, 18, 33 - 0.01], [101, 202, 0], [0, 0, 303], { q: [0.1, 0.2, 0], b: [0, 0, 0.01] }),
+      3,
+      102,
+    );
+    expect(series.feesAt(0, 2, FEE_SCHEDULES.model)).toBeCloseTo(0.3, 12);
+    expect(series.feesAt(1, 2, FEE_SCHEDULES.model)).toBeCloseTo(1.02, 12);
+    expect(series.feeBaseAt(-1, 2)).toBeCloseTo(0.01, 12);
+    // Over the whole market: the inventories lack the base kept, the P&L the fees of the schedule, exactly.
+    expect(series.inventoryAt(-1, 2)).toBeCloseTo(-0.01, 12);
+    for (const id of FEE_SCHEDULE_IDS) {
+      const schedule = FEE_SCHEDULES[id];
+      expect(series.pnl(-1, 2, schedule) + series.feesAt(-1, 2, schedule), id).toBeCloseTo(0, 9);
+    }
+    expect(series.pnl(0, 2, FEE_SCHEDULES.model)).toBeCloseTo(303 - 3 * 102 - 0.3, 9);
+    expect(series.pnl(1, 2, FEE_SCHEDULES.model)).toBeCloseTo(-303 + 3 * 102 - 0.01 * 102, 9);
+    expect(series.pnl(0, 2, FEE_SCHEDULES.retail)).toBeCloseTo(-3 - 0.303, 9);
+    expect(series.pnl(1, 2, FEE_SCHEDULES.zero)).toBeCloseTo(3 - 0.01 * 102 + 1.02, 9);
     series.clear();
+    expect(series.hasFee).toBe(false);
     expect(series.total).toBe(0);
     // After a clear the next block is the new baseline.
     series.push(block([1, 1, 1], [5, 5, 5], [0, 0, 0], [0, 0, 0]), 9, 100);
     expect(series.inventoryAt(0, 0)).toBe(0);
+    // Without the model's fees only the model's schedule can be read.
+    expect(series.hasFee).toBe(false);
+    expect(series.pnl(0, 0, FEE_SCHEDULES.model)).toBe(0);
+    expect(series.feesAt(0, 0, FEE_SCHEDULES.model)).toBeNaN();
+    expect(series.pnl(0, 0, FEE_SCHEDULES.retail)).toBeNaN();
   });
 });
 
@@ -364,13 +404,19 @@ describe("AgentStore fed by a FeedStore", () => {
     expect(agents.accounts.t.at(last)).toBe(40);
     // Asset units: the mid in USDT per BTC, the inventory in BTC, the money in USDT.
     expect(agents.accounts.mid.at(last)).toBeCloseTo((store.feed.price_base + store.touch.mid.last()) * store.feed.tick_size, 6);
-    // Trades only move inventory and money between groups: summed over all of them, nothing is created.
-    expect(agents.accounts.inventoryAt(-1, last)).toBeCloseTo(0, 9);
-    expect(Math.abs(agents.accounts.pnl(-1, last, FEE_SCHEDULES.zero))).toBeLessThan(1e-3);
-    // With fees, the market as a whole loses exactly the fees.
-    const fees = agents.accounts.feesAt(-1, last, FEE_SCHEDULES.retail);
-    expect(fees).toBeGreaterThan(0);
-    expect(agents.accounts.pnl(-1, last, FEE_SCHEDULES.retail)).toBeCloseTo(-fees, 3);
+    // Trades only move inventory and money between groups: summed over all of them, nothing is created but
+    // the fees the exchange keeps (in base from the buyers, at most 10 bp of what they bought).
+    expect(agents.accounts.hasFee).toBe(true);
+    const basePaid = -agents.accounts.inventoryAt(-1, last);
+    expect(basePaid).toBeGreaterThan(0);
+    expect(basePaid).toBeLessThan(1e-3 * lots * store.feed.lot_size);
+    expect(agents.accounts.feeBaseAt(-1, last)).toBeCloseTo(basePaid, 10);
+    // Under every schedule the market as a whole loses exactly the fees of the schedule.
+    for (const id of FEE_SCHEDULE_IDS) {
+      const schedule = FEE_SCHEDULES[id];
+      expect(agents.accounts.pnl(-1, last, schedule) + agents.accounts.feesAt(-1, last, schedule), id).toBeCloseTo(0, 6);
+    }
+    expect(agents.accounts.feesAt(-1, last, FEE_SCHEDULES.retail)).toBeGreaterThan(0);
     expect(agents.accounts.inventoryAt(agents.group("mm")!.g, last)).not.toBe(0);
 
     expect(agents.latency.count(agents.group("zi")!.g, LATENCY_TO_AGENT)).toBeGreaterThan(100);

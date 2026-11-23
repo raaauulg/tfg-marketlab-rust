@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { encodeMessage, peekMessage, type EventMessage } from "../protocol";
 import { SyntheticMarket, type FeedSink, type SourceStatus } from "../sources";
 import { bufferSource, RecordingError, RecordingReader, RecordingSource, RecordingWriter, urlSource } from ".";
+import { gzip } from "./format";
 
 /** Messages of a synthetic session: `quanta` frames of one quantum, with an event every 7 s. */
 function session(seed: number, quanta: number, from = 0): { hello: ReturnType<SyntheticMarket["hello"]>; messages: Uint8Array[] } {
@@ -240,6 +241,81 @@ describe("RecordingSource", () => {
     expect(peekMessage(sink.frames()[0]).q0).toBe(0);
   });
 
+  it("seeks with a preroll: the history before the instant is delivered at once", async () => {
+    const { file, messages } = await record(7, 300);
+    const frames = messages.filter((message) => peekMessage(message).t === "f");
+    const clock = manualSource(file);
+    const sink = new CollectingSink();
+    clock.source.open(sink);
+    await until(() => clock.source.status === "paused", "the recording to open");
+    clock.source.seek(25.05e9, 10e9); // quantum 250; the preroll reaches quantum 150, in the chunk that starts at 100
+    expect(clock.source.backfill).toEqual({ fromQ: 100, toQ: 250 });
+    await until(() => clock.source.backfill === null, "the fill to finish");
+    const delivered = sink.frames();
+    expect(peekMessage(delivered[0]).q0).toBe(100);
+    expect(peekMessage(delivered[0]).key).toBe(true);
+    expect(sink.lastEnd()).toBe(250);
+    expect(delivered.every((frame, i) => same(frame, frames[100 + i]))).toBe(true);
+  });
+
+  it("steps one frame at a time when the frames hold several quanta", async () => {
+    // Frames of ten quanta, as a session run faster than 1× or `record` writes them.
+    const market = new SyntheticMarket({ seed: 9 });
+    const writer = new RecordingWriter(market.hello());
+    const ends: number[] = [];
+    while (ends.length === 0 || ends[ends.length - 1] < 300) {
+      const frame = market.nextFrame(10);
+      ends.push(frame.q0 + frame.n);
+      writer.add(encodeMessage(frame));
+    }
+    const clock = manualSource(await writer.finish({}));
+    const sink = new CollectingSink();
+    clock.source.open(sink);
+    await until(() => clock.source.status === "paused", "the recording to open");
+    for (let i = 0; i < 5; i++) {
+      clock.source.step(1);
+      await until(() => sink.frames().length === i + 1, `step ${i + 1}`);
+      expect(sink.lastEnd()).toBe(ends[i]);
+      expect(clock.source.positionNs).toBe(ends[i] * 1e8);
+    }
+    // A step of 25 quanta delivers the frames it reaches, the last one whole.
+    clock.source.step(25);
+    await until(() => sink.lastEnd() >= ends[4] + 25, "a step of 25 quanta");
+    expect(sink.lastEnd()).toBe(ends.find((end) => end >= ends[4] + 25));
+  });
+
+  it("steps through the recordings the server wrote (`protocol/fixtures/`)", async () => {
+    const fs = (await import(/* @vite-ignore */ ["node", "fs"].join(":"))) as {
+      existsSync(path: string): boolean;
+      readFileSync(path: string): Uint8Array;
+    };
+    const path = new URL("../../../../protocol/fixtures/synthetic-2s-seed1.mlrec", import.meta.url).pathname;
+    if (!fs.existsSync(path)) return;
+    const file = new Uint8Array(fs.readFileSync(path));
+    const reader = await RecordingReader.open(bufferSource(file));
+    const ends: number[] = [];
+    let widest = 0;
+    for (let i = 0; i < reader.chunks.length; i++) {
+      for (const message of await reader.chunk(i)) {
+        const envelope = peekMessage(message);
+        if (envelope.t !== "f") continue;
+        ends.push(envelope.q0 + envelope.n);
+        widest = Math.max(widest, envelope.n);
+      }
+    }
+    expect(widest).toBeGreaterThan(1);
+    const clock = manualSource(file);
+    const sink = new CollectingSink();
+    clock.source.open(sink);
+    await until(() => clock.source.status === "paused", "the recording to open");
+    const steps = Math.min(5, ends.length);
+    for (let i = 0; i < steps; i++) {
+      clock.source.step(1);
+      await until(() => sink.frames().length === i + 1, `step ${i + 1}`);
+      expect(clock.source.positionNs).toBe(ends[i] * reader.quantumNs);
+    }
+  });
+
   it("finishes at the end of the recording and plays again from the start", async () => {
     const { file } = await record(8, 120);
     const clock = manualSource(file, false);
@@ -256,6 +332,35 @@ describe("RecordingSource", () => {
     clock.source.play();
     expect(sink.discontinuities).toBe(1);
     expect(clock.source.status).toBe("playing");
+  });
+
+  it("stops with an error at a message it cannot read", async () => {
+    // A recording of one chunk whose last message is not a map (it has no envelope to read): the writer
+    // refuses such a message, so the chunk is put together by hand.
+    const { file } = await record(10, 20);
+    const reader = await RecordingReader.open(bufferSource(file));
+    const messages = [...(await reader.chunk(0)), new Uint8Array([0x93, 1, 2, 3])];
+    const plain = new Uint8Array(messages.reduce((n, m) => n + 4 + m.length, 0));
+    let at = 0;
+    for (const m of messages) {
+      new DataView(plain.buffer).setUint32(at, m.length, true);
+      plain.set(m, at + 4);
+      at += 4 + m.length;
+    }
+    const chunk = await gzip(plain);
+    const header = { ...reader.header, index: [[0, 0, chunk.length]] };
+    const head = new TextEncoder().encode(JSON.stringify(header));
+    const broken = new Uint8Array(11 + head.length + chunk.length);
+    broken.set(file.subarray(0, 7));
+    new DataView(broken.buffer).setUint32(7, head.length, true);
+    broken.set(head, 11);
+    broken.set(chunk, 11 + head.length);
+    const clock = manualSource(broken, false);
+    const sink = new CollectingSink();
+    clock.source.open(sink);
+    await until(() => clock.source.status === "error", "the error");
+    expect(clock.source.error).toBeTruthy();
+    expect(clock.timerRunning).toBe(false);
   });
 
   it("reports a file it cannot read", async () => {

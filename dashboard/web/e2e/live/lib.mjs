@@ -10,12 +10,15 @@ import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 export const DASH_HOME = process.env.DASH_HOME ?? resolve(here, "..", "..", "..", "..", "..");
 
-/** Default locations: the release binary of the workspace and the front end built for these tests. */
+/**
+ * Default locations: the release binary of the workspace and the front end built for these tests; the ports of
+ * the server and of the plain file server (`--port` / `--static-port`, or `DASH_E2E_PORT` / `DASH_E2E_STATIC_PORT`).
+ */
 export const DEFAULTS = {
   bin: join(process.env.CARGO_TARGET_DIR ?? join(DASH_HOME, "target"), "release", "marketlab-dash"),
   dist: join(DASH_HOME, "tmp", "dist-integ"),
-  port: 8510,
-  staticPort: 8511,
+  port: Number(process.env.DASH_E2E_PORT ?? 8510),
+  staticPort: Number(process.env.DASH_E2E_STATIC_PORT ?? 8511),
 };
 
 /** A fresh scratch directory under `tmp/` of the dashboard, removed by `cleanup()`. */
@@ -173,6 +176,7 @@ export function pageState(page) {
       timeNs: store ? store.timeNs : 0,
       staleLevels: store ? store.book.staleLevels : 0,
       lagMs: store?.slow?.perf?.lag_ms ?? null,
+      e2eLagMs: sink.endToEndLagMs?.() ?? null,
       hash: store?.slow?.hash?.log ?? null,
       totals: { ...sink.totals },
     };
@@ -207,6 +211,132 @@ export function compareBooks(front, kernel) {
       if (a[i][0] !== b[i][0] || a[i][1] !== b[i][1]) return `${name}[${i}]: page ${a[i]} vs kernel ${b[i]}`;
     }
   }
+  return null;
+}
+
+/**
+ * What the price ladder painted, from the register of canvas text (`panels/shared/canvasLabels.ts`, on with
+ * `?labels=1`). The ladder registers one entry per visible row under `ladder.rows`, with the texts it painted:
+ * «bid|ask<TAB>price<TAB>quantity<TAB>running total» (a field is empty when that text was not painted). Without
+ * those entries (an older ladder) every text it painted (`ladder`) is read instead: rows are told apart by their
+ * top edge; in a row, the price is the text nearest to the middle of the canvas, the bid quantity and its running
+ * total are on its left (the total at the outer edge), the ask ones on its right. Returns `{ source, lang, feed,
+ * q, rows: [{ price, bid?, bidCum?, ask?, askCum? }] }` with every figure as painted (human units).
+ */
+export async function paintedLadder(page) {
+  const raw = await page.evaluate(() => {
+    const all = (window.__mlCanvasLabels?.() ?? []).filter((label) => label.panel === "panel-ladder");
+    const source = all.some((label) => label.source === "ladder.rows") ? "ladder.rows" : "ladder";
+    const store = window.__mlLive?.sink?.store?.();
+    return {
+      source,
+      lang: document.documentElement.lang || "es",
+      labels: all.filter((label) => label.source === source),
+      feed: store ? { tick: store.feed.tick_size, lot: store.feed.lot_size, base: store.feed.price_base } : null,
+      q: store ? store.lastQ : -1,
+    };
+  });
+  const number = (text) => {
+    let t = String(text).replace(/[\s\u00a0\u202f]/g, "").replace(/\u2212/g, "-");
+    t = raw.lang.startsWith("es") ? t.replace(/\./g, "").replace(",", ".") : t.replace(/,/g, "");
+    return /^-?\d+(\.\d+)?$/.test(t) ? Number(t) : NaN;
+  };
+  if (raw.source === "ladder.rows") {
+    const rows = [];
+    for (const label of raw.labels) {
+      const [side, price, qty, cum] = String(label.text).split("\t");
+      const name = side === "bid" ? "bid" : side === "ask" ? "ask" : null;
+      if (!name) continue;
+      const row = { top: Math.round(label.top), side: name, price: number(price ?? "") };
+      if (qty) row[name] = number(qty);
+      if (cum) row[`${name}Cum`] = number(cum);
+      rows.push(row);
+    }
+    return { source: raw.source, lang: raw.lang, feed: raw.feed, q: raw.q, rows };
+  }
+  const byRow = new Map();
+  for (const label of raw.labels) {
+    const value = number(label.text);
+    if (!Number.isFinite(value)) continue;
+    const key = Math.round(label.top);
+    if (!byRow.has(key)) byRow.set(key, []);
+    byRow.get(key).push({ ...label, value, centre: label.left + label.width / 2 });
+  }
+  const rows = [];
+  for (const [top, labels] of [...byRow].sort((a, b) => a[0] - b[0])) {
+    const middle = (labels[0].clip.left + labels[0].clip.right) / 2;
+    const price = labels.reduce((best, label) => (Math.abs(label.centre - middle) < Math.abs(best.centre - middle) ? label : best));
+    const row = { top, price: price.value };
+    for (const label of labels) {
+      if (label === price) continue;
+      if (label.centre < price.left) {
+        // left of the price: the bid side; its running total sits against the left edge
+        const outer = label.left - label.clip.left < price.left - (label.left + label.width);
+        row[outer ? "bidCum" : "bid"] = label.value;
+      } else if (label.centre > price.left + price.width) {
+        const outer = label.clip.right - (label.left + label.width) < label.left - (price.left + price.width);
+        row[outer ? "askCum" : "ask"] = label.value;
+      }
+    }
+    rows.push(row);
+  }
+  return { source: raw.source, lang: raw.lang, feed: raw.feed, q: raw.q, rows };
+}
+
+/**
+ * Compares the ladder as painted with the book of the kernel (`GET …/debug/book`): every painted quantity and
+ * running total, bucket by bucket (the grouping is read from the painted prices), and the best bid and ask.
+ * Returns `null` when they agree, else a description of the first difference.
+ */
+export function compareLadder(painted, kernel) {
+  const { feed, rows } = painted;
+  if (!feed) return "the page has no store";
+  if (painted.q !== kernel.q) return `the page is at quantum ${painted.q}, the kernel at ${kernel.q}`;
+  const priced = rows.filter((row) => Number.isFinite(row.price));
+  const withQty = priced.filter((row) => row.bid !== undefined || row.ask !== undefined);
+  if (!withQty.some((row) => row.bid !== undefined) || !withQty.some((row) => row.ask !== undefined)) {
+    return `no painted bid or ask row with a quantity (${withQty.length} rows; labels from «${painted.source}»)`;
+  }
+  const offsets = [...new Set(priced.map((row) => Math.round(row.price / feed.tick) - feed.base))].sort((a, b) => a - b);
+  let group = Infinity;
+  for (let i = 1; i < offsets.length; i++) group = Math.min(group, offsets[i] - offsets[i - 1]);
+  if (!Number.isFinite(group) || group < 1) group = 1;
+  // The painted figures have three decimals of the base unit.
+  const close = (shown, lots) => Math.abs(shown - lots * feed.lot) <= 0.0005 + 1e-9;
+  const sum = (levels, keep) => levels.reduce((total, [p, q]) => (keep(p) ? total + q : total), 0);
+  let bestBid = -Infinity;
+  let bestAsk = Infinity;
+  // A painted row without a quantity is a bucket the kernel has no orders in.
+  for (const row of priced) {
+    if (row.bid !== undefined || row.ask !== undefined || row.bidCum !== undefined || row.askCum !== undefined) continue;
+    const o = Math.round(row.price / feed.tick) - feed.base;
+    const lots = sum(kernel.bids, (p) => p >= o && p < o + group) + sum(kernel.asks, (p) => p <= o && p > o - group);
+    if (row.side === "bid" && sum(kernel.bids, (p) => p >= o && p < o + group) > 0) return `bid row ${row.price}: painted empty, kernel ${lots * feed.lot}`;
+    if (row.side === "ask" && sum(kernel.asks, (p) => p <= o && p > o - group) > 0) return `ask row ${row.price}: painted empty, kernel ${lots * feed.lot}`;
+  }
+  for (const row of withQty) {
+    const o = Math.round(row.price / feed.tick) - feed.base;
+    if (row.bid !== undefined) {
+      bestBid = Math.max(bestBid, o);
+      const lots = sum(kernel.bids, (p) => p >= o && p < o + group);
+      if (!close(row.bid, lots)) return `bid row ${row.price}: painted ${row.bid}, kernel ${lots * feed.lot}`;
+      if (row.bidCum !== undefined && !close(row.bidCum, sum(kernel.bids, (p) => p >= o))) {
+        return `bid row ${row.price}: painted total ${row.bidCum}, kernel ${sum(kernel.bids, (p) => p >= o) * feed.lot}`;
+      }
+    }
+    if (row.ask !== undefined) {
+      bestAsk = Math.min(bestAsk, o);
+      const lots = sum(kernel.asks, (p) => p <= o && p > o - group);
+      if (!close(row.ask, lots)) return `ask row ${row.price}: painted ${row.ask}, kernel ${lots * feed.lot}`;
+      if (row.askCum !== undefined && !close(row.askCum, sum(kernel.asks, (p) => p <= o))) {
+        return `ask row ${row.price}: painted total ${row.askCum}, kernel ${sum(kernel.asks, (p) => p <= o) * feed.lot}`;
+      }
+    }
+  }
+  const kernelBestBid = kernel.bids.length ? Math.floor(kernel.bids[0][0] / group) * group : null;
+  const kernelBestAsk = kernel.asks.length ? Math.ceil(kernel.asks[0][0] / group) * group : null;
+  if (kernelBestBid !== null && bestBid !== kernelBestBid) return `best bid painted at offset ${bestBid}, kernel ${kernelBestBid}`;
+  if (kernelBestAsk !== null && bestAsk !== kernelBestAsk) return `best ask painted at offset ${bestAsk}, kernel ${kernelBestAsk}`;
   return null;
 }
 

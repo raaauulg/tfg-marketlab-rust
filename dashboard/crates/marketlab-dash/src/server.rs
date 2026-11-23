@@ -11,6 +11,13 @@
 //!
 //! Anything else is a file of the front end (`--web`), with `index.html` for the routes of the
 //! single-page application.
+//!
+//! Every request, the WebSocket included, must name the server in `Host` as `127.0.0.1:<port>`,
+//! `localhost:<port>` or `[::1]:<port>`, and an `Origin`, when there is one, must be the server's own
+//! (or one given with `--allow-origin`); anything else gets 403. That keeps a page of another site
+//! open in the same browser, or a name rebound to 127.0.0.1, from driving or reading the server. A
+//! `POST` must say `Content-Type: application/json` (415 otherwise), so it cannot be sent by a plain
+//! cross-site form either.
 
 use crate::engine::{EngineConfig, SECOND_NS, SERVER};
 use crate::hub::{HistPart, HubOptions, Msg};
@@ -21,8 +28,9 @@ use crate::wire::{self, Envelope};
 use anyhow::{bail, Context, Result};
 use axum::body::Body;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
-use axum::extract::{Path as UrlPath, Query, State};
-use axum::http::{header, HeaderMap, HeaderValue, StatusCode, Uri};
+use axum::extract::{Path as UrlPath, Query, Request, State};
+use axum::http::{header, HeaderMap, HeaderValue, Method, StatusCode, Uri};
+use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
@@ -34,7 +42,7 @@ use serde_json::{json, Value};
 use std::collections::{BTreeMap, VecDeque};
 use std::net::SocketAddr;
 use std::path::{Component, Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU16, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use tokio::sync::broadcast::error::RecvError;
 use tokio::sync::mpsc;
@@ -54,6 +62,9 @@ pub struct ServeOptions {
     pub allow_remote: bool,
     /// Also serve the test routes (`GET /api/sessions/{id}/debug/book`).
     pub debug_api: bool,
+    /// Origins besides the server's own that may send requests and open WebSockets (a development
+    /// server of the front end on another port), as `http://127.0.0.1:8502`.
+    pub allow_origins: Vec<String>,
 }
 
 /// The state shared by every handler.
@@ -65,11 +76,14 @@ pub struct App {
     creating: tokio::sync::Mutex<()>,
     tape_cache: Arc<TapeCache>,
     counter: AtomicU64,
+    /// The port the server listens on (0 until it is bound): the one `Host` must name.
+    port: AtomicU16,
 }
 
 impl App {
     /// The state of a server.
     pub fn new(settings: Settings, opts: ServeOptions) -> App {
+        let port = opts.addr.port();
         App {
             presets: Presets::detect(&settings),
             settings,
@@ -78,7 +92,13 @@ impl App {
             creating: tokio::sync::Mutex::new(()),
             tape_cache: Arc::new(TapeCache::new()),
             counter: AtomicU64::new(0),
+            port: AtomicU16::new(port),
         }
+    }
+
+    /// Records the port the server was bound to (the address may have asked for port 0).
+    pub fn set_port(&self, port: u16) {
+        self.port.store(port, Ordering::Relaxed);
     }
 
     fn sessions(&self) -> std::sync::MutexGuard<'_, BTreeMap<String, Arc<Session>>> {
@@ -108,6 +128,72 @@ impl App {
 
 fn err(status: StatusCode, message: impl std::fmt::Display) -> Response {
     (status, Json(json!({"error": message.to_string()}))).into_response()
+}
+
+/// Whether `host` (the value of a `Host` header) names this server on a loopback address.
+fn loopback_host(host: &str, port: u16) -> bool {
+    let host = host.trim().to_ascii_lowercase();
+    let name = match host.rsplit_once(':') {
+        Some((name, p)) if !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()) => {
+            // port 0: not bound yet (a router built by hand in a test), any port goes
+            if port != 0 && p != port.to_string() {
+                return false;
+            }
+            name
+        }
+        // no port: the default one of `http`
+        _ if port != 0 && port != 80 => return false,
+        _ => host.as_str(),
+    };
+    matches!(name, "127.0.0.1" | "localhost" | "[::1]")
+}
+
+/// The checks of `Host`, `Origin` and `Content-Type` described in the module documentation.
+fn refusal(app: &App, method: &Method, headers: &HeaderMap) -> Option<Response> {
+    let host = headers.get(header::HOST).and_then(|v| v.to_str().ok()).unwrap_or("");
+    if !app.opts.allow_remote && !loopback_host(host, app.port.load(Ordering::Relaxed)) {
+        return Some(err(
+            StatusCode::FORBIDDEN,
+            format!("the Host header must name this server on 127.0.0.1, localhost or [::1], not {host:?}"),
+        ));
+    }
+    if let Some(origin) = headers.get(header::ORIGIN) {
+        let origin = origin.to_str().unwrap_or("").trim().to_ascii_lowercase();
+        let own = format!("http://{}", host.trim().to_ascii_lowercase());
+        let allowed = origin == own
+            || app
+                .opts
+                .allow_origins
+                .iter()
+                .any(|o| o.trim_end_matches('/').eq_ignore_ascii_case(&origin));
+        if !allowed {
+            return Some(err(
+                StatusCode::FORBIDDEN,
+                format!("requests from the origin {origin:?} are not accepted (only {own:?})"),
+            ));
+        }
+    }
+    if method == Method::POST {
+        let json = headers
+            .get(header::CONTENT_TYPE)
+            .and_then(|v| v.to_str().ok())
+            .and_then(|v| v.split(';').next())
+            .is_some_and(|v| v.trim().eq_ignore_ascii_case("application/json"));
+        if !json {
+            return Some(err(
+                StatusCode::UNSUPPORTED_MEDIA_TYPE,
+                "a POST must send Content-Type: application/json (an empty object when there is nothing to say)",
+            ));
+        }
+    }
+    None
+}
+
+async fn check_request(State(app): State<Arc<App>>, request: Request, next: Next) -> Response {
+    match refusal(&app, request.method(), request.headers()) {
+        Some(r) => r,
+        None => next.run(request).await,
+    }
 }
 
 fn session_json(s: &Session) -> Value {
@@ -446,7 +532,32 @@ async fn ws_session(
     let from_q = q
         .from_q
         .unwrap_or_else(|| s.hub().stats().end_q.saturating_sub(history_q.max(0) as u64));
-    ws.on_upgrade(move |socket| client(socket, s, from_q))
+    // a client that names `from_q` already has what comes before it, events included
+    let seen_before_ns = q.from_q.map(|fq| boundary_ns(fq, quantum));
+    ws.on_upgrade(move |socket| client(socket, s, from_q, seen_before_ns, quantum))
+}
+
+/// Start of quantum `q` in ns (saturating).
+fn boundary_ns(q: u64, quantum_ns: i64) -> i64 {
+    i64::try_from(q)
+        .ok()
+        .and_then(|q| q.checked_mul(quantum_ns))
+        .unwrap_or(i64::MAX)
+}
+
+/// Whether `m` is an event the client already has: one of the history older than `seen_before_ns`. The
+/// stream is in time order, so a client that received the frames up to a boundary received every event
+/// stamped before it; an event stamped at the boundary itself may have come after the last frame it got,
+/// and goes out again.
+fn already_seen(m: &Msg, seen_before_ns: Option<i64>) -> bool {
+    let Some(before) = seen_before_ns else { return false };
+    if !matches!(m.env, Envelope::Event) {
+        return false;
+    }
+    wire::decode_value(&m.bytes)
+        .ok()
+        .and_then(|v| v.get("ts").and_then(Value::as_f64))
+        .is_some_and(|ts| ts < before as f64)
 }
 
 /// What the reader of a client hands to its writer.
@@ -556,7 +667,7 @@ async fn send_ack(out: &mpsc::Sender<Outgoing>, id: &Value, reply: std::result::
         .map_err(|_| anyhow::anyhow!("client gone"))
 }
 
-async fn client(socket: WebSocket, s: Arc<Session>, from_q: u64) {
+async fn client(socket: WebSocket, s: Arc<Session>, from_q: u64, mut seen_before_ns: Option<i64>, quantum_ns: i64) {
     let (mut sink, mut stream) = socket.split();
     let (tx, mut ctl) = mpsc::channel::<Outgoing>(64);
     let reader_session = s.clone();
@@ -616,10 +727,11 @@ async fn client(socket: WebSocket, s: Arc<Session>, from_q: u64) {
                     queue.clear();
                     rx = r;
                     cont = Continuity::default();
+                    seen_before_ns = Some(boundary_ns(q, quantum_ns));
                     None
                 }
             },
-            m = async { queue.pop_front() }, if !queue.is_empty() => m,
+            m = async { queue.pop_front() }, if !queue.is_empty() => m.filter(|m| !already_seen(m, seen_before_ns)),
             r = rx.recv(), if queue.is_empty() && parts.is_empty() => match r {
                 Ok(m) => Some(m),
                 Err(RecvError::Lagged(_)) => {
@@ -704,6 +816,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/recordings/{name}", get(get_recording))
         .route("/ws/sessions/{id}", get(ws_session))
         .fallback(static_file)
+        .layer(middleware::from_fn_with_state(app.clone(), check_request))
         .with_state(app)
 }
 
@@ -763,6 +876,7 @@ pub fn serve(settings: Settings, opts: ServeOptions) -> Result<()> {
         socket.bind(opts.addr).with_context(|| format!("binding {}", opts.addr))?;
         let listener = socket.listen(256)?;
         let local = listener.local_addr()?;
+        app2.set_port(local.port());
         println!("listening on http://{local}");
         use std::io::Write;
         let _ = std::io::stdout().flush();

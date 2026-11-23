@@ -139,14 +139,26 @@ describe("SyntheticMarket", () => {
     const priceBase = hello.session.feeds[0].price_base;
     let blocks = 0;
     let notional = 0;
-    let quoteSum = Number.NaN;
-    let baseSum = Number.NaN;
+    // The fees as the model charges them: the buyer in base, the seller in quote; 10 bp, the market makers
+    // (groups 3 and 4) 0 bp as makers.
+    let baseFees = 0;
+    let quoteFees = 0;
+    const rate = (group: number, maker: boolean) => (maker && (group === 3 || group === 4) ? 0 : 10) / 1e4;
     const sum = (values: Float64Array) => values.reduce((a, b) => a + b, 0);
     for (let q = 0; q < 600; q++) {
       const frame = market.nextFrame(1);
       const tr = frame.tr!;
       // Asset units: notional in USDT (tick 0.01, lot 1e-5 BTC).
-      for (let i = 0; i < tr.ts.length; i++) notional += (priceBase + tr.p[i]) * 0.01 * tr.q[i] * 1e-5;
+      for (let i = 0; i < tr.ts.length; i++) {
+        const price = (priceBase + tr.p[i]) * 0.01;
+        const base = tr.q[i] * 1e-5;
+        notional += price * base;
+        const buyerIsTaker = tr.a[i] > 0;
+        const baseFee = base * rate(buyerIsTaker ? tr.tg[i] : tr.mg[i], !buyerIsTaker);
+        const quoteFee = price * base * rate(buyerIsTaker ? tr.mg[i] : tr.tg[i], buyerIsTaker);
+        baseFees += baseFee;
+        quoteFees += quoteFee;
+      }
       if ((q + 1) % 10 !== 0) {
         expect(frame.slow).toBeUndefined();
         continue;
@@ -155,14 +167,17 @@ describe("SyntheticMarket", () => {
       const slow = frame.slow!;
       const acct = slow.acct!;
       expect(acct.quote.length).toBe(365);
-      // Trades only move balances between agents.
-      if (blocks === 1) {
-        quoteSum = sum(acct.quote);
-        baseSum = sum(acct.base);
-      }
-      expect(sum(acct.base)).toBeCloseTo(baseSum, 6);
-      expect(baseSum).toBeCloseTo(365 * 10, 6);
-      expect(Math.abs(sum(acct.quote) - quoteSum)).toBeLessThan(1e-6 * quoteSum);
+      expect(acct.feeq!.length).toBe(365);
+      expect(acct.feeb!.length).toBe(365);
+      // Trades only move balances between agents, but for the fees the exchange keeps.
+      const quoteStart = 365 * 10 * priceBase * 0.01;
+      expect(sum(acct.base)).toBeCloseTo(365 * 10 - baseFees, 6);
+      expect(Math.abs(sum(acct.quote) - (quoteStart - quoteFees))).toBeLessThan(1e-9 * quoteStart);
+      // ... which the accounts carry per asset: the quote kept from the sellers, the base from the buyers.
+      expect(sum(acct.feeq!)).toBeCloseTo(quoteFees, 6);
+      expect(sum(acct.feeb!)).toBeCloseTo(baseFees, 12);
+      expect(baseFees).toBeGreaterThan(0);
+      expect(quoteFees).toBeGreaterThan(0);
       expect(sum(acct.mkr)).toBeCloseTo(notional, 4);
       expect(sum(acct.tkr)).toBeCloseTo(notional, 4);
       expect(slow.hash!.log).toMatch(/^[0-9a-f]{64}$/);

@@ -131,6 +131,36 @@ pub fn write_file(path: &Path, header: &Value, chunks: &[&[u8]]) -> Result<u64> 
     Ok(size)
 }
 
+/// Writes a recording like [`write_file`], with the chunk bytes produced by `body` (which returns how many
+/// it wrote): a long recording is copied in blocks instead of being held in memory.
+///
+/// # Errors
+/// Fails on any I/O error, or if `body` fails.
+pub fn write_file_with(path: &Path, header: &Value, body: impl FnOnce(&mut dyn Write) -> Result<u64>) -> Result<u64> {
+    let head = serde_json::to_vec(header)?;
+    let tmp = path.with_extension("mlrec.tmp");
+    let outcome = (|| -> Result<u64> {
+        let file = std::fs::File::create(&tmp).with_context(|| format!("creating {}", tmp.display()))?;
+        let mut f = std::io::BufWriter::with_capacity(256 * 1024, file);
+        f.write_all(MAGIC)?;
+        f.write_all(&u32::try_from(head.len())?.to_le_bytes())?;
+        f.write_all(&head)?;
+        let size = (PREAMBLE + head.len()) as u64 + body(&mut f)?;
+        f.into_inner().map_err(|e| e.into_error())?.sync_all()?;
+        Ok(size)
+    })();
+    match outcome {
+        Ok(size) => {
+            std::fs::rename(&tmp, path).with_context(|| format!("renaming {} into place", tmp.display()))?;
+            Ok(size)
+        }
+        Err(e) => {
+            let _ = std::fs::remove_file(&tmp);
+            Err(e)
+        }
+    }
+}
+
 /// Parses the preamble and the header of a recording. Returns the header and where the chunks start.
 ///
 /// # Errors

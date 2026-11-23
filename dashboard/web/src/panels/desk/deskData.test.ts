@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { FEE_SCHEDULES, type SeatState } from "../../core/agents";
 import { GROUP_OWN_DESK } from "../../core/protocol";
-import { testFeed, testFrame, testStore } from "../flow-by-agent/testing";
+import { acct, testFeed, testFrame, testStore } from "../flow-by-agent/testing";
 import { trackerOf } from "../inventory-pnl/tracker";
-import { deskFigures, openOrders, seatLatency } from "./deskData";
+import { deskFigures, openOrders, seatLatency, seatModelFee } from "./deskData";
 
 function seat(partial: Partial<SeatState>): SeatState {
   return { seat: "0", position: Number.NaN, cash: Number.NaN, open: [], reports: [], ...partial };
@@ -54,6 +54,38 @@ describe("own desk", () => {
     expect(reported.position).toBe(5);
     expect(reported.byPrice).toBe(-5000 + 5 * 1001);
     expect(reported.fees).toBe(0);
+  });
+
+  it("reads the seat report after the model's fees and re-prices them under another schedule", () => {
+    const store = testStore(testFeed([["zi", 1]]));
+    const tracker = trackerOf(store);
+    store.applyFrame(testFrame(0, 10, { trades: [{ k: 1, p: 2, q: 10, a: 1, tg: GROUP_OWN_DESK, mg: 0 }] }), 0);
+    const mid = 1001;
+    // The server's account of the seat already paid the model's 10 bp in base: 0.01 lots, 10.01 tick·lot at
+    // the mid.
+    const account = seat({ position: 9.99, cash: -10_020 });
+    const model = deskFigures(account, tracker, FEE_SCHEDULES.model, mid, 10.01);
+    expect(model.fees).toBeCloseTo(10.01, 9);
+    expect(model.total).toBeCloseTo(-10_020 + 9.99 * 1001, 9);
+    const vip9 = deskFigures(account, tracker, FEE_SCHEDULES.vip9, mid, 10.01);
+    expect(vip9.fees).toBeCloseTo((2.3 * 10_020) / 1e4, 9);
+    expect(vip9.total).toBeCloseTo(-10_020 + 10 * 1001 - (2.3 * 10_020) / 1e4, 9);
+    // From the fills (before any fee) the model's fee is taken; unknown, the total is unknown too.
+    const fills = deskFigures(null, tracker, FEE_SCHEDULES.model, mid, 10.01);
+    expect(fills.total).toBeCloseTo(-10_020 + 9.99 * 1001, 9);
+    expect(deskFigures(null, tracker, FEE_SCHEDULES.model, mid).total).toBeNaN();
+  });
+
+  it("values the model's fees of a seat at the mid: those in quote as they are, those in base at the mid", () => {
+    // zi (agent 0) and one seat (agent 1), which paid 0.5 tick·lot in quote and 0.01 lots in base.
+    const store = testStore(testFeed([["zi", 1]]));
+    const block = { ...acct([1, 1], [1, 1], [0, 0], [0, 0]), feeq: Float64Array.from([0, 0.5e-7]), feeb: Float64Array.from([0, 1e-7]) };
+    store.applyFrame(testFrame(0, 10, { slow: { acct: block } }), 0);
+    expect(seatModelFee(store.agents!, 0, 0.01, 1e-5, 1001 * 0.01)).toBeCloseTo(0.5 + 0.01 * 1001, 9);
+    expect(seatModelFee(store.agents!, 1, 0.01, 1e-5, 1001 * 0.01)).toBeNaN();
+    const without = testStore(testFeed([["zi", 1]]));
+    without.applyFrame(testFrame(0, 10, { slow: { acct: acct([1, 1], [1, 1], [0, 0], [0, 0]) } }), 0);
+    expect(seatModelFee(without.agents!, 0, 0.01, 1e-5, 10)).toBeNaN();
   });
 
   it("reads the declared latency of a seat from the session description", () => {

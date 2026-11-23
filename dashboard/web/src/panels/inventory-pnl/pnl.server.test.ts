@@ -2,11 +2,14 @@
 // server from real sessions of the model. The group rows are recomputed by hand from the raw account columns
 // (`slow.acct`, asset units). The accounts and the tape (lots and tick·lot) are two independent records of the
 // same trades, and the table adds both (the groups from the accounts, the initial liquidity from the tape), so
-// a mistake of units would leave a gap of the size of the traded volume. What is left instead is what the
-// simulator itself charged: the model's exchange takes its fees from the balances (the buyer pays in the base
-// asset, the seller in the quote; 0 to 10 bp by group in `configs/c99h1/c99h1.yaml`), so with the zero schedule
-// the table adds up to minus those fees, between 0 and 10 bp of what the groups bought and sold; with any other
-// schedule, to that minus the schedule's own fees.
+// a mistake of units would leave a gap of the size of the traded volume.
+//
+// The model's exchange takes its fees from the balances (the buyer pays in the base asset, the seller in the
+// quote; 0 to 10 bp by group in `configs/c99h1/c99h1.yaml`), and the server sends each agent's cumulative fees
+// per asset (`acct.feeq`, `acct.feeb`). The tape gives those fees a second time, group by group: what the trades
+// moved minus what the balances moved. With them the books close to the cent under every schedule, with no
+// remainder: the inventories add up to minus the base taken as fees, and the P&L to minus the fees of the
+// schedule (under "model", the quote taken plus the base taken valued at the mid).
 // Without the directory the tests are skipped.
 
 import { describe, expect, it } from "vitest";
@@ -16,7 +19,7 @@ import { decodeMessage } from "../../core/protocol";
 import { bufferSource } from "../../core/recording/bytes";
 import { RecordingReader } from "../../core/recording/reader";
 import { FeedStore } from "../../core/store";
-import { pnlTable } from "./pnl";
+import { booksClose, pnlTable } from "./pnl";
 import { trackerOf } from "./tracker";
 
 interface FileSystem {
@@ -33,14 +36,19 @@ type Acct = NonNullable<SlowBlock["acct"]>;
 
 /** Highest fee rate of the model (10 bp). */
 const MAX_RATE = 10 / 1e4;
+/** One cent, in quote units. */
+const CENT = 0.01;
 
-interface Volume {
-  /** Base bought and quote received by the groups (the agents, not the initial liquidity or the desk), in asset units. */
-  baseBought: number;
-  quoteReceived: number;
+/** What the tape says a group did, in asset units: base and cash moved, and base bought. */
+interface Flow {
+  base: number;
+  cash: number;
+  bought: number;
 }
 
-async function replay(name: string): Promise<{ store: FeedStore; first: Acct; last: Acct; seededTrades: number; volume: Volume }> {
+const noFlow = (): Flow => ({ base: 0, cash: 0, bought: 0 });
+
+async function replay(name: string): Promise<{ store: FeedStore; first: Acct; last: Acct; seededTrades: number; flows: Map<number, Flow> }> {
   const reader = await RecordingReader.open(bufferSource(new Uint8Array(fs.readFileSync(DIRECTORY + name))));
   const feed = reader.hello.session.feeds[0];
   const store = new FeedStore(feed, reader.quantumNs, { historyQuanta: 1 << 16, depth: false });
@@ -48,8 +56,16 @@ async function replay(name: string): Promise<{ store: FeedStore; first: Acct; la
   let first: Acct | null = null;
   let last: Acct | null = null;
   let seededTrades = 0;
-  const volume: Volume = { baseBought: 0, quoteReceived: 0 };
-  const isAgent = (g: number) => g < 253;
+  // Per group: the flows since the first account block, and those still pending the next block.
+  const flows = new Map<number, Flow>();
+  let pending = new Map<number, Flow>();
+  const add = (into: Map<number, Flow>, g: number, base: number, cash: number) => {
+    const flow = into.get(g) ?? noFlow();
+    flow.base += base;
+    flow.cash += cash;
+    if (base > 0) flow.bought += base;
+    into.set(g, flow);
+  };
   for (let index = 0; index < reader.chunks.length; index++) {
     for (const bytes of await reader.chunk(index)) {
       const message = decodeMessage(bytes);
@@ -61,71 +77,119 @@ async function replay(name: string): Promise<{ store: FeedStore; first: Acct; la
         for (let i = 0; i < tr.q.length; i++) {
           if (tr.mg[i] === 254) seededTrades++;
           const base = tr.q[i] * feed.lot_size;
-          const quote = (feed.price_base + tr.p[i]) * feed.tick_size * base;
+          const price = (feed.price_base + tr.p[i]) * feed.tick_size;
           const [buyer, seller] = tr.a[i] > 0 ? [tr.tg[i], tr.mg[i]] : [tr.mg[i], tr.tg[i]];
-          if (isAgent(buyer)) volume.baseBought += base;
-          if (isAgent(seller)) volume.quoteReceived += quote;
+          add(pending, buyer, base, -base * price);
+          add(pending, seller, -base, base * price);
         }
       }
       const acct = frame.slow?.acct;
       if (acct) {
+        // The trades of a frame happened before its account block.
+        if (first) {
+          for (const [g, flow] of pending) {
+            const total = flows.get(g) ?? noFlow();
+            total.base += flow.base;
+            total.cash += flow.cash;
+            total.bought += flow.bought;
+            flows.set(g, total);
+          }
+        }
+        pending = new Map();
         first ??= acct;
         last = acct;
       }
     }
   }
   if (!first || !last) throw new Error(`${name} has no account block`);
-  return { store, first, last, seededTrades, volume };
+  return { store, first, last, seededTrades, flows };
 }
 
 describe.skipIf(recordings.length === 0)("P&L against the server's accounts", () => {
   for (const name of recordings) {
-    it(`closes the books of ${name} up to the simulator's own fees, in asset units`, async () => {
-      const { store, first, last, seededTrades, volume } = await replay(name);
+    it(`closes the books of ${name} to the cent under every schedule, with no remainder`, async () => {
+      const { store, first, last, seededTrades, flows } = await replay(name);
       const agents = store.agents!;
       const tracker = trackerOf(store);
       expect(tracker.complete).toBe(true);
+      expect(agents.accounts.hasFee).toBe(true);
+      expect(first.feeq).toBeDefined();
+      expect(first.feeb).toBeDefined();
       const mid = agents.accounts.mid.last();
       // The mid is a price in USDT per BTC (tens of thousands), not a tick count (millions).
       expect(mid).toBeGreaterThan(1_000);
       expect(mid).toBeLessThan(1_000_000);
+
+      // Each group by hand from the raw columns, and its fees a second time from the tape.
+      interface Group {
+        name: string;
+        inventory: number;
+        cash: number;
+        maker: number;
+        taker: number;
+        feeq: number;
+        feeb: number;
+      }
+      const groups: Group[] = [];
+      let quoteFees = 0;
+      let baseFees = 0;
+      for (const group of agents.groups) {
+        const sums: Group = { name: group.name, inventory: 0, cash: 0, maker: 0, taker: 0, feeq: 0, feeb: 0 };
+        for (let agent = group.firstAgent; agent < group.firstAgent + group.count; agent++) {
+          sums.inventory += last.base[agent] - first.base[agent];
+          sums.cash += last.quote[agent] - first.quote[agent];
+          sums.maker += last.mkr[agent] - first.mkr[agent];
+          sums.taker += last.tkr[agent] - first.tkr[agent];
+          sums.feeq += last.feeq![agent] - first.feeq![agent];
+          sums.feeb += last.feeb![agent] - first.feeb![agent];
+        }
+        groups.push(sums);
+        const flow = flows.get(group.g) ?? noFlow();
+        // What the trades moved minus what the balances moved: the fees, in quote and in base, which the
+        // server sends as they are.
+        const quoteFee = flow.cash - sums.cash;
+        const baseFee = flow.base - sums.inventory;
+        expect(baseFee, group.name).toBeLessThanOrEqual(MAX_RATE * flow.bought + 1e-12);
+        expect(Math.abs(sums.feeq - quoteFee), group.name).toBeLessThan(1e-6);
+        expect(Math.abs(sums.feeb - baseFee), group.name).toBeLessThan(1e-12);
+        quoteFees += sums.feeq;
+        baseFees += sums.feeb;
+      }
+      expect(quoteFees).toBeGreaterThan(0);
+      expect(baseFees).toBeGreaterThan(0);
+
+      let largest = 0;
       for (const id of FEE_SCHEDULE_IDS) {
         const schedule = FEE_SCHEDULES[id];
         const table = pnlTable(agents, tracker, schedule);
         expect(table.seededKnown).toBe(true);
-        // Each group, by hand from the raw columns of the first and the last block.
-        for (const group of agents.groups) {
-          let inventory = 0;
-          let cash = 0;
-          let maker = 0;
-          let taker = 0;
-          for (let agent = group.firstAgent; agent < group.firstAgent + group.count; agent++) {
-            inventory += last.base[agent] - first.base[agent];
-            cash += last.quote[agent] - first.quote[agent];
-            maker += last.mkr[agent] - first.mkr[agent];
-            taker += last.tkr[agent] - first.tkr[agent];
-          }
+        expect(table.modelFees).toBe(true);
+        for (const group of groups) {
           const row = table.rows.find((candidate) => candidate.key === group.name)!;
-          const fees = feesOn(schedule, maker, taker);
-          expect(row.inventory).toBeCloseTo(inventory, 9);
-          expect(row.fees).toBeCloseTo(fees, 6);
-          expect(row.pnl, `${id} ${group.name}`).toBeCloseTo(cash + inventory * mid - fees, 6);
+          const model = group.feeq + group.feeb * mid;
+          const fees = schedule.model ? model : feesOn(schedule, group.maker, group.taker);
+          expect(row.inventory).toBeCloseTo(group.inventory, 9);
+          expect(row.fees, `${id} ${group.name}`).toBeCloseTo(fees, 6);
+          // quote + feeq + (base + feeb)·mid − S, from the first block (under "model", the balances as they are).
+          expect(row.pnl, `${id} ${group.name}`).toBeCloseTo(group.cash + group.inventory * mid + model - fees, 6);
         }
-        // The accounts of the groups and the tape of the initial liquidity add up, but for the fees the
-        // simulator took: in base from the buyers, in quote (part of the cash) from the sellers.
-        const baseFees = -table.inventory;
-        expect(baseFees, id).toBeGreaterThanOrEqual(-1e-12);
-        expect(baseFees, id).toBeLessThanOrEqual(MAX_RATE * volume.baseBought + 1e-12);
-        const charged = -(table.pnl + table.fees);
-        expect(charged, id).toBeGreaterThanOrEqual(baseFees * mid - 1e-6);
-        expect(charged, id).toBeLessThanOrEqual(MAX_RATE * (volume.baseBought * mid + volume.quoteReceived) + 1e-6);
-        // The same total under every schedule: the schedules only add their own fees.
-        const zero = pnlTable(agents, tracker, FEE_SCHEDULES.zero);
-        expect(table.pnl + table.fees, id).toBeCloseTo(zero.pnl, 6);
+        // The inventories lack exactly the base the exchange took from the groups, and the P&L exactly the fees
+        // of the schedule: no remainder, to the cent.
+        expect(table.inventory, id).toBeCloseTo(-baseFees, 12);
+        expect(table.feeBase, id).toBeCloseTo(baseFees, 12);
+        expect(Math.abs(table.pnl + table.fees), id).toBeLessThan(CENT / 100);
+        largest = Math.max(largest, Math.abs(table.pnl + table.fees));
+        expect(booksClose(table), id).toBe(true);
       }
+      // Under "model" the market loses the quote taken plus the base taken valued at the mid.
+      const model = pnlTable(agents, tracker, FEE_SCHEDULES.model);
+      expect(Math.abs(model.pnl + quoteFees + baseFees * mid)).toBeLessThan(CENT / 100);
+      expect(Math.abs(model.fees - (quoteFees + baseFees * mid))).toBeLessThan(CENT / 100);
+
       const retail = pnlTable(agents, tracker, FEE_SCHEDULES.retail);
       expect(retail.fees).toBeGreaterThan(0);
       if (seededTrades > 0) expect(retail.rows.find((row) => row.kind === "seeded")!.inventory).not.toBe(0);
+      if (env.MLF_REPORT) console.log(JSON.stringify({ name, quoteFees, baseFees, mid, pnl: model.pnl, largest }));
     });
   }
 });

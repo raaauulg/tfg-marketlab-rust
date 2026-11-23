@@ -195,10 +195,12 @@ export interface SeatBlock {
 /** Low-cadence block, attached to a frame about once per simulated second. */
 export interface SlowBlock {
   /**
-   * Per agent (index = agent id), in asset units: balances of the quote (USDT) and of the base asset (BTC), and
-   * cumulative maker / taker notional in quote units. (The seats below keep lots and tick·lot.)
+   * Per agent (index = agent id), in asset units: balances of the quote (USDT) and of the base asset (BTC),
+   * cumulative maker / taker notional in quote units and, optionally, the cumulative fees the agent paid to the
+   * exchange in the quote asset (`feeq`, quote units) and in the base asset (`feeb`, base units); a rebate is
+   * negative. The balances already include those fees. (The seats below keep lots and tick·lot.)
    */
-  acct?: { quote: Float64Array; base: Float64Array; mkr: Float64Array; tkr: Float64Array };
+  acct?: { quote: Float64Array; base: Float64Array; mkr: Float64Array; tkr: Float64Array; feeq?: Float64Array; feeb?: Float64Array };
   /** Latency samples since the previous block: group, direction, bin (see `latencyBin`) and count. */
   lat?: { g: Uint8Array; dir: Uint8Array; bin: Uint8Array; c: Uint32Array };
   /** Who owns the liquidity near the mid: side, price, group and quantity. */
@@ -220,6 +222,8 @@ export interface FrameMessage {
   ref?: RefBlock;
   flow?: FlowBlock;
   slow?: SlowBlock;
+  /** Wall-clock instant, in ms since the Unix epoch, at which the end of the frame was due (paced live only). */
+  due_ms?: number;
 }
 
 export interface EventMessage {

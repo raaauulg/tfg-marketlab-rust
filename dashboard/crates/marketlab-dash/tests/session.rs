@@ -295,3 +295,44 @@ fn a_warm_up_runs_fast_and_reports_progress() {
     assert!(progress.contains(&1.0));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn paced_frames_say_when_they_were_due() {
+    let dir = tmp("due");
+    let mut desc = synthetic(30.0, 1, 0);
+    desc.warmup_ns = 2_000_000_000;
+    let s = start(&desc, options(&dir.join("s"), 1.0, false));
+    let mut rx = s.hub().receiver();
+    let unix_ms = || {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs_f64()
+            * 1e3
+    };
+    let began = std::time::Instant::now();
+    let (mut warm, mut paced) = (0, Vec::new());
+    while began.elapsed() < Duration::from_millis(2500) {
+        let Ok(m) = rx.try_recv() else {
+            std::thread::sleep(Duration::from_millis(2));
+            continue;
+        };
+        if !matches!(m.env, Envelope::Frame { .. }) {
+            continue;
+        }
+        let f = wire::decode_frame(&m.bytes).unwrap();
+        match f.due_ms {
+            None => {
+                assert!(f.q0 + u64::from(f.n) <= 20, "only the warm-up is not paced: {}", f.q0);
+                warm += 1;
+            }
+            Some(due) => paced.push(unix_ms() - due),
+        }
+    }
+    s.close();
+    assert!(warm > 0, "the warm-up was received");
+    assert!(paced.len() > 3, "paced frames: {}", paced.len());
+    // received after it was due, and not long after (a loaded machine may add some)
+    assert!(paced.iter().all(|&late| (-5.0..1500.0).contains(&late)), "{paced:?}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

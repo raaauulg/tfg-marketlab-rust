@@ -33,6 +33,10 @@ export interface AccountBaseline {
   base: Float64Array;
   mkr: Float64Array;
   tkr: Float64Array;
+  /** The model's cumulative fees in the quote asset (quote units); null when the source does not send them. */
+  feeq: Float64Array | null;
+  /** The model's cumulative fees in the base asset (base units); null when the source does not send them. */
+  feeb: Float64Array | null;
 }
 
 /** A position and its average entry price under the average-cost rule. */
@@ -70,10 +74,17 @@ export class AgentTracker {
   complete: boolean;
   /** Initial liquidity: lots and cash (tick·lot) gained since the baseline, and the lots it traded. */
   seeded = { lots: 0, cash: 0, traded: 0 };
+  /**
+   * The same at the latest account block: the table adds it to the accounts of that block, so the tape (which
+   * runs a quantum ahead of every block, the accounts come once a second) and the accounts cover the same trades.
+   */
+  seededAtBlock = { lots: 0, cash: 0, traded: 0 };
   /** Own desk since the store started: position and cash from the fills, maker and taker notional. */
   desk = { lots: 0, cash: 0, makerNotional: 0, takerNotional: 0, fills: 0, position: { lots: 0, price: Number.NaN } as AverageCost };
   /** The same desk counted from the baseline, like the groups of the table. */
   deskSinceBaseline = { lots: 0, cash: 0, makerNotional: 0, takerNotional: 0, fills: 0 };
+  /** `deskSinceBaseline` at the latest account block (see `seededAtBlock`). */
+  deskAtBlock = { lots: 0, cash: 0, makerNotional: 0, takerNotional: 0, fills: 0 };
   /** The latest fills of the desk, oldest first. */
   readonly fills: DeskFill[] = [];
   /** Bumped whenever something above changed. */
@@ -137,8 +148,20 @@ export class AgentTracker {
       }
     }
     const acct = info.slow?.acct;
+    if (acct && this.baseline !== null) {
+      this.seededAtBlock = { ...this.seeded };
+      this.deskAtBlock = { ...this.deskSinceBaseline };
+      changed = true;
+    }
     if (acct && this.baseline === null) {
-      this.baseline = { quote: acct.quote.slice(), base: acct.base.slice(), mkr: acct.mkr.slice(), tkr: acct.tkr.slice() };
+      this.baseline = {
+        quote: acct.quote.slice(),
+        base: acct.base.slice(),
+        mkr: acct.mkr.slice(),
+        tkr: acct.tkr.slice(),
+        feeq: acct.feeq && acct.feeb ? acct.feeq.slice() : null,
+        feeb: acct.feeq && acct.feeb ? acct.feeb.slice() : null,
+      };
       changed = true;
     }
     if (changed) this.version++;
@@ -148,6 +171,8 @@ export class AgentTracker {
     this.baseline = null;
     this.complete = complete;
     this.seeded = { lots: 0, cash: 0, traded: 0 };
+    this.seededAtBlock = { lots: 0, cash: 0, traded: 0 };
+    this.deskAtBlock = { lots: 0, cash: 0, makerNotional: 0, takerNotional: 0, fills: 0 };
     this.desk = { lots: 0, cash: 0, makerNotional: 0, takerNotional: 0, fills: 0, position: { lots: 0, price: Number.NaN } };
     this.deskSinceBaseline = { lots: 0, cash: 0, makerNotional: 0, takerNotional: 0, fills: 0 };
     this.fills.length = 0;

@@ -42,10 +42,10 @@ pub const FLOW_AMEND: u8 = 2;
 /// `flow` kind of a rejection.
 pub const FLOW_REJECT: u8 = 3;
 
-/// `lat` direction: market data and reports reaching the agent.
-pub const LAT_INBOUND: u8 = 0;
-/// `lat` direction: requests reaching the exchange.
-pub const LAT_OUTBOUND: u8 = 1;
+/// `lat` direction: market data and reports reaching the agent (the probe's *outbound* latency).
+pub const LAT_TO_AGENT: u8 = 0;
+/// `lat` direction: requests reaching the exchange (the probe's *inbound* latency).
+pub const LAT_TO_EXCHANGE: u8 = 1;
 
 // ---- columns ------------------------------------------------------------------------------------
 
@@ -233,7 +233,7 @@ pub struct Flow {
     pub c_u32: Bin,
 }
 
-/// Per agent (index = agent id): balances and cumulative maker / taker notional.
+/// Per agent (index = agent id): balances, cumulative maker / taker notional and cumulative fees.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Acct {
     /// Quote asset (free + locked), in units of the quote asset.
@@ -244,6 +244,14 @@ pub struct Acct {
     pub mkr_f64: Bin,
     /// Cumulative notional traded as taker, in units of the quote asset.
     pub tkr_f64: Bin,
+    /// Cumulative fees paid to the exchange in the quote asset, in units of the quote asset (a rebate is
+    /// negative). The balances already include them. Absent in recordings written before the column existed.
+    #[serde(default)]
+    pub feeq_f64: Bin,
+    /// Cumulative fees paid to the exchange in the base asset, in units of the base asset (a rebate is
+    /// negative). The balances already include them. Absent in recordings written before the column existed.
+    #[serde(default)]
+    pub feeb_f64: Bin,
 }
 
 /// Latency samples since the previous slow block.
@@ -251,7 +259,7 @@ pub struct Acct {
 pub struct Lat {
     /// Group.
     pub g_u8: Bin,
-    /// Direction ([`LAT_INBOUND`], [`LAT_OUTBOUND`]).
+    /// Direction ([`LAT_TO_AGENT`], [`LAT_TO_EXCHANGE`]).
     pub dir_u8: Bin,
     /// Half-octave bin of the probes' histograms.
     pub bin_u8: Bin,
@@ -399,6 +407,10 @@ pub struct Frame {
     /// Low-cadence block.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub slow: Option<Slow>,
+    /// Wall-clock instant, in ms since the Unix epoch, at which the end of the last quantum was due
+    /// (only while a live session is paced; set by the session, not by the framer).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub due_ms: Option<f64>,
 }
 
 impl Frame {

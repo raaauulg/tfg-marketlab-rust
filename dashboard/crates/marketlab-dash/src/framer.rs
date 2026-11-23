@@ -400,6 +400,7 @@ impl Framer {
             refs: some(&o.refs.ts_f64).then_some(o.refs),
             flow: some(&o.flow.k_u16).then_some(o.flow),
             slow: o.slow,
+            due_ms: None,
         })
     }
 }

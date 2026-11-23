@@ -1,5 +1,5 @@
 export { FAMILIES, familyIndex, familyOfGroup, familyToken, type FamilyId, type FamilyIndex } from "./families";
-export { FEE_SCHEDULE_IDS, FEE_SCHEDULES, feesOn, type FeeSchedule, type FeeScheduleId } from "./fees";
+export { DEFAULT_FEE_SCHEDULE, FEE_SCHEDULE_IDS, FEE_SCHEDULES, feesOn, feesUnder, repricing, type FeeSchedule, type FeeScheduleId } from "./fees";
 export {
   AccountSeries,
   AgentStore,

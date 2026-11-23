@@ -70,7 +70,10 @@ function checkFrame(raw: Raw): FrameMessage {
   requireColumns(raw.flow, "flow", ["k", "g", "kind", "c"]);
   if (raw.slow !== undefined) {
     if (!isMap(raw.slow)) throw new ProtocolError("frame.slow is not a map");
-    requireColumns(raw.slow.acct, "slow.acct", ["quote", "base", "mkr", "tkr"]);
+    const agents = requireColumns(raw.slow.acct, "slow.acct", ["quote", "base", "mkr", "tkr"]);
+    // Optional, and together: recordings written before the columns existed have no `feeq` / `feeb`.
+    const acct = raw.slow.acct;
+    if (acct !== undefined && (acct.feeq !== undefined || acct.feeb !== undefined)) requireColumns(acct, "slow.acct", ["feeq", "feeb"], agents);
     requireColumns(raw.slow.lat, "slow.lat", ["g", "dir", "bin", "c"]);
     requireColumns(raw.slow.own, "slow.own", ["s", "p", "g", "q"]);
   }

@@ -313,3 +313,37 @@ describe("FeedSession: history applied in slices", () => {
     expect(session.store()!.nextQ).toBe(1);
   });
 });
+
+describe("FeedSession: end-to-end lag", () => {
+  it("gives «now − due» of the last frame applied, nothing without stamps, and spots clocks that differ", () => {
+    let wall = 1_700_000_000_000;
+    const source = new ManualSource();
+    const session = new FeedSession(source, { depth: false }, { sliceMs: Infinity, wallNow: () => wall });
+    session.open();
+    const market = new SyntheticMarket({ seed: 3 });
+    source.send(market.hello());
+    source.status = "playing";
+    // Frames without `due_ms` (a recording, the warm-up, a step): nothing to show.
+    source.send(market.nextFrame(1));
+    expect(session.endToEndLag()).toEqual({ kind: "none" });
+    // Paced frames: the figure grows while nothing new is applied, and starts again with the next frame.
+    source.send({ ...market.nextFrame(1), due_ms: wall - 20 });
+    expect(session.endToEndLagMs()).toBe(20);
+    wall += 130;
+    expect(session.endToEndLagMs()).toBe(150);
+    source.send({ ...market.nextFrame(1), due_ms: wall - 5 });
+    expect(session.endToEndLagMs()).toBe(5);
+    // Paused: nothing.
+    source.status = "paused";
+    expect(session.endToEndLag().kind).toBe("none");
+    source.status = "playing";
+    // A frame that arrives a second before it was due: the clocks differ, the lag is not measurable…
+    source.send({ ...market.nextFrame(1), due_ms: wall + 1000 });
+    expect(session.endToEndLag()).toEqual({ kind: "unmeasurable" });
+    for (let i = 0; i < 49; i++) source.send({ ...market.nextFrame(1), due_ms: wall - 10 });
+    expect(session.endToEndLag()).toEqual({ kind: "unmeasurable" });
+    // …until enough frames in a row arrive in time again.
+    source.send({ ...market.nextFrame(1), due_ms: wall - 10 });
+    expect(session.endToEndLag()).toEqual({ kind: "ms", ms: 10 });
+  });
+});
