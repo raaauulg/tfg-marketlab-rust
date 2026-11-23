@@ -1,4 +1,4 @@
-// HTTP client of the dashboard server (`refs/diseno-servidor.md`, §4).
+// HTTP client of the dashboard server (transport in `protocol/mlf1.md`, §5).
 //
 // The page also runs without a server (the synthetic source, a recording opened from a file), so no call
 // throws: every one resolves with `{ ok: true, data }` or with `{ ok: false, error }`, and `available()` tells
