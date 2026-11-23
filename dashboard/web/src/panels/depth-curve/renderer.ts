@@ -1,5 +1,6 @@
 // Cumulative depth on both sides of the mid, as two step areas on a 2D canvas.
 
+import { setCanvasLabels, type CanvasLabel } from "../shared/canvasLabels";
 import { bisector, ticks as niceTicks } from "d3-array";
 import { scaleLinear } from "d3-scale";
 import { area, curveStepAfter, line } from "d3-shape";
@@ -22,7 +23,7 @@ export class DepthCurveRenderer implements PanelRenderer {
   readonly id = "depth-curve";
 
   private readonly store: FeedStore;
-  private readonly theme: Theme;
+  private theme: Theme;
   private readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
   private t: Translate;
@@ -70,6 +71,11 @@ export class DepthCurveRenderer implements PanelRenderer {
     this.height = height;
     this.dpr = dpr;
     sizeCanvas(this.canvas, width, height, dpr);
+    this.dirty = true;
+  }
+
+  setTheme(theme: Theme): void {
+    this.theme = theme;
     this.dirty = true;
   }
 
@@ -209,18 +215,35 @@ export class DepthCurveRenderer implements PanelRenderer {
     ctx.stroke();
     const decimals = Math.max(0, Math.round(-Math.log10(store.feed.tick_size)));
     ctx.textBaseline = "middle";
-    ctx.fillStyle = theme.ink2;
-    ctx.textAlign = "center";
-    ctx.fillText(fmt.fixed(store.priceOf(mid), decimals), x(mid), plotBottom + AXIS_BOTTOM / 2);
-    ctx.fillStyle = theme.ink3;
+    // The labels of the horizontal axis in order of importance (the mid, the edges, half-way); one that would
+    // touch a label already placed is left out, so a narrow panel keeps the mid and the edges.
     const reachBp = (reach / midAbsolute) * 1e4;
     const unit = this.t("unit.bp");
-    for (const fraction of [-1, -0.5, 0.5, 1]) {
-      const xx = x(mid + reach * fraction);
-      ctx.textAlign = fraction === -1 ? "left" : fraction === 1 ? "right" : "center";
+    const axisLabels: Array<{ text: string; at: number; align: CanvasTextAlign; colour: string }> = [
+      { text: fmt.fixed(store.priceOf(mid), decimals), at: x(mid), align: "center", colour: theme.ink2 },
+    ];
+    for (const fraction of [-1, 1, -0.5, 0.5]) {
       const sign = fraction < 0 ? "−" : "+";
-      ctx.fillText(`${sign}${fmt.compact(Math.abs(reachBp * fraction), 2)} ${unit}`, xx, plotBottom + AXIS_BOTTOM / 2);
+      axisLabels.push({
+        text: `${sign}${fmt.compact(Math.abs(reachBp * fraction), 2)} ${unit}`,
+        at: x(mid + reach * fraction),
+        align: fraction === -1 ? "left" : fraction === 1 ? "right" : "center",
+        colour: theme.ink3,
+      });
     }
+    const placed: CanvasLabel[] = [];
+    const yLabel = plotBottom + AXIS_BOTTOM / 2;
+    for (const label of axisLabels) {
+      const w = ctx.measureText(label.text).width;
+      const left = label.align === "left" ? label.at : label.align === "right" ? label.at - w : label.at - w / 2;
+      const clear = placed.every((other) => left + w + theme.space3 <= other.x || other.x + other.width + theme.space3 <= left);
+      if (!clear || left < 0 || left + w > width) continue;
+      ctx.fillStyle = label.colour;
+      ctx.textAlign = label.align;
+      ctx.fillText(label.text, label.at, yLabel);
+      placed.push({ text: label.text, x: left, y: yLabel - theme.rowHeight / 2, width: w, height: theme.rowHeight });
+    }
+    setCanvasLabels(this.canvas, "depth-curve.axis", placed);
 
     if (this.pointerX !== null) this.drawReadout(x.invert(this.pointerX), mid, x, y, PAD_TOP, plotBottom, decimals);
   }

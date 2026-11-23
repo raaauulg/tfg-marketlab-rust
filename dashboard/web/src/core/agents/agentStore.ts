@@ -7,8 +7,11 @@
 // which `FeedStore.quoteOf` turns into quote units.
 
 import {
+  GROUP_OWN_DESK,
+  GROUP_SEEDED,
   LATENCY_BINS,
   latencyBinFloorNs,
+  RESERVED_GROUPS,
   type FeedDescription,
   type SeatBlock,
   type SlowBlock,
@@ -17,6 +20,27 @@ import { MirrorRing } from "../store/ring";
 import type { TradeRing } from "../store/trades";
 import { FAMILIES, familyIndex, familyOfGroup, type FamilyId, type FamilyIndex } from "./families";
 import { feesOn, type FeeSchedule } from "./fees";
+
+/**
+ * Every per-group array of this store has one slot per group of the feed (slot = group id) and, after them,
+ * one slot per reserved group id (own desk, seeded liquidity, unknown; see `RESERVED_GROUPS`). Methods take
+ * wire group ids, reserved ones included; `groupSlot` does the mapping.
+ */
+export const RESERVED_SLOTS = RESERVED_GROUPS.length;
+
+/** Slot of a wire group id in arrays of `groupIds + RESERVED_SLOTS` slots, or -1 for an id the feed lacks. */
+export function groupSlot(g: number, groupIds: number): number {
+  if (g >= 0 && g < groupIds) return g;
+  const reserved = g - GROUP_OWN_DESK;
+  return reserved >= 0 && reserved < RESERVED_SLOTS ? groupIds + reserved : -1;
+}
+
+/** Wire group id of a slot (the inverse of `groupSlot`). */
+export function slotGroupId(slot: number, groupIds: number): number {
+  return slot < groupIds ? slot : RESERVED_GROUPS[slot - groupIds];
+}
+
+const NO_GROUP_ID: number = RESERVED_GROUPS[RESERVED_SLOTS - 1];
 
 /** Kinds of order message (`flow.kind`). */
 export const FLOW_KIND_COUNT = 4;
@@ -76,7 +100,7 @@ export class FlowRing {
   constructor(capacity: number, groups: number) {
     this.capacity = capacity;
     this.groups = groups;
-    this.stride = groups * FLOW_KIND_COUNT;
+    this.stride = (groups + RESERVED_SLOTS) * FLOW_KIND_COUNT;
     this.data = new Uint16Array(capacity * this.stride);
   }
 
@@ -92,22 +116,26 @@ export class FlowRing {
   push(quantum: AgentQuantum): void {
     const base = (this.total % this.capacity) * this.stride;
     const data = this.data;
-    for (let g = 0; g < this.groups; g++) {
+    const slots = this.groups + RESERVED_SLOTS;
+    for (let slot = 0; slot < slots; slot++) {
+      const g = slotGroupId(slot, this.groups);
       for (let kind = 0; kind < FLOW_KIND_COUNT; kind++) {
         const count = quantum.flowCount(g, kind);
-        data[base + g * FLOW_KIND_COUNT + kind] = count > 65_535 ? 65_535 : count;
+        data[base + slot * FLOW_KIND_COUNT + kind] = count > 65_535 ? 65_535 : count;
       }
     }
     this.total++;
   }
 
-  /** Messages of one kind in one quantum; group -1 sums all groups, kind -1 all kinds. */
+  /** Messages of one kind in one quantum; group -1 sums all groups (reserved ones too), kind -1 all kinds. */
   at(index: number, group: number, kind: number): number {
     if (index < this.first || index >= this.total) return 0;
     const base = (index % this.capacity) * this.stride;
     const data = this.data;
-    const g0 = group < 0 ? 0 : group;
-    const g1 = group < 0 ? this.groups : Math.min(this.groups, group + 1);
+    const slot = group < 0 ? 0 : groupSlot(group, this.groups);
+    if (slot < 0) return 0;
+    const g0 = slot;
+    const g1 = group < 0 ? this.groups + RESERVED_SLOTS : slot + 1;
     const k0 = kind < 0 ? 0 : kind;
     const k1 = kind < 0 ? FLOW_KIND_COUNT : Math.min(FLOW_KIND_COUNT, kind + 1);
     let sum = 0;
@@ -137,29 +165,36 @@ export class FlowRing {
   }
 }
 
-/** Aggressor volume by taker group and the taker × maker matrix, from the group ids of the trades. */
+/**
+ * Aggressor volume by taker group and the taker × maker matrix, from the group ids of the trades. Arrays are
+ * indexed by slot (`groupSlot`): the groups of the feed, then the own desk, the seeded liquidity and unknown.
+ */
 export class TakerVolume {
   readonly capacity: number;
+  /** Groups of the feed. */
   readonly groups: number;
+  /** Slots of every per-group array: the groups and the reserved ids. */
+  readonly slots: number;
   /** Quanta written so far (same index as `FlowRing`). */
   total = 0;
-  /** Lots bought and sold as taker since the store started, `[group * 2 + (0 buy | 1 sell)]`. */
+  /** Lots bought and sold as taker since the store started, `[slot * 2 + (0 buy | 1 sell)]`. */
   readonly cumulative: Float64Array;
-  /** Lots traded since the store started, `[taker * groups + maker]`. */
+  /** Lots traded since the store started, `[takerSlot * slots + makerSlot]`. */
   readonly matrix: Float64Array;
   /** Number of trades behind each cell of `matrix`. */
   readonly matrixTrades: Float64Array;
-  /** Lots of the trades that named no group of this feed. */
+  /** Lots of the trades whose taker is unknown (group 255) or not a group of this feed. */
   unattributed = 0;
   private readonly perQuantum: Float32Array;
 
   constructor(capacity: number, groups: number) {
     this.capacity = capacity;
     this.groups = groups;
-    this.cumulative = new Float64Array(groups * 2);
-    this.matrix = new Float64Array(groups * groups);
-    this.matrixTrades = new Float64Array(groups * groups);
-    this.perQuantum = new Float32Array(capacity * groups * 2);
+    const slots = (this.slots = groups + RESERVED_SLOTS);
+    this.cumulative = new Float64Array(slots * 2);
+    this.matrix = new Float64Array(slots * slots);
+    this.matrixTrades = new Float64Array(slots * slots);
+    this.perQuantum = new Float32Array(capacity * slots * 2);
   }
 
   get first(): number {
@@ -172,26 +207,24 @@ export class TakerVolume {
 
   /** Adds the trades `[from, to)` of the ring as one quantum. */
   push(trades: TradeRing, from: number, to: number): void {
-    const groups = this.groups;
-    const base = (this.total % this.capacity) * groups * 2;
+    const { groups, slots } = this;
+    const base = (this.total % this.capacity) * slots * 2;
     const row = this.perQuantum;
-    row.fill(0, base, base + groups * 2);
+    row.fill(0, base, base + slots * 2);
     const mask = trades.mask;
     for (let seq = from; seq < to; seq++) {
-      const slot = seq & mask;
-      const qty = trades.q[slot];
-      const taker = trades.tg[slot];
-      const maker = trades.mg[slot];
-      if (taker >= groups) {
-        this.unattributed += qty;
-        continue;
-      }
-      const side = trades.a[slot] > 0 ? 0 : 1;
+      const at = seq & mask;
+      const qty = trades.q[at];
+      const taker = groupSlot(trades.tg[at], groups);
+      const maker = groupSlot(trades.mg[at], groups);
+      if (taker < 0 || trades.tg[at] === NO_GROUP_ID) this.unattributed += qty;
+      if (taker < 0) continue;
+      const side = trades.a[at] > 0 ? 0 : 1;
       row[base + taker * 2 + side] += qty;
       this.cumulative[taker * 2 + side] += qty;
-      if (maker < groups) {
-        this.matrix[taker * groups + maker] += qty;
-        this.matrixTrades[taker * groups + maker]++;
+      if (maker >= 0) {
+        this.matrix[taker * slots + maker] += qty;
+        this.matrixTrades[taker * slots + maker]++;
       }
     }
     this.total++;
@@ -199,8 +232,9 @@ export class TakerVolume {
 
   /** Lots bought (`side` +1) or sold (-1) as taker by a group in one quantum; `side` 0 gives both. */
   at(index: number, group: number, side: number): number {
-    if (index < this.first || index >= this.total || group < 0 || group >= this.groups) return 0;
-    const base = (index % this.capacity) * this.groups * 2 + group * 2;
+    const slot = groupSlot(group, this.groups);
+    if (index < this.first || index >= this.total || slot < 0) return 0;
+    const base = (index % this.capacity) * this.slots * 2 + slot * 2;
     if (side > 0) return this.perQuantum[base];
     if (side < 0) return this.perQuantum[base + 1];
     return this.perQuantum[base] + this.perQuantum[base + 1];
@@ -221,18 +255,18 @@ export class TakerVolume {
 
   /**
    * The taker × maker matrix of the trades stamped in `[fromNs, toNs)`, in lots, read from the trade ring
-   * (so it is limited to the trades the ring still holds). `out` is `[taker * groups + maker]`.
+   * (so it is limited to the trades the ring still holds). `out` is `[takerSlot * slots + makerSlot]`.
    */
-  matrixBetween(trades: TradeRing, fromNs: number, toNs: number, out: Float64Array = new Float64Array(this.groups * this.groups)): Float64Array {
+  matrixBetween(trades: TradeRing, fromNs: number, toNs: number, out: Float64Array = new Float64Array(this.slots * this.slots)): Float64Array {
     out.fill(0);
-    const groups = this.groups;
+    const { groups, slots } = this;
     const mask = trades.mask;
     for (let seq = trades.lowerBound(fromNs); seq < trades.count; seq++) {
-      const slot = seq & mask;
-      if (trades.ts[slot] >= toNs) break;
-      const taker = trades.tg[slot];
-      const maker = trades.mg[slot];
-      if (taker < groups && maker < groups) out[taker * groups + maker] += trades.q[slot];
+      const at = seq & mask;
+      if (trades.ts[at] >= toNs) break;
+      const taker = groupSlot(trades.tg[at], groups);
+      const maker = groupSlot(trades.mg[at], groups);
+      if (taker >= 0 && maker >= 0) out[taker * slots + maker] += trades.q[at];
     }
     return out;
   }
@@ -405,7 +439,7 @@ export class LatencyHistograms {
 
   constructor(groups: number, windowBlocks: number) {
     this.groups = groups;
-    this.all = new Float64Array(groups * LATENCY_DIRECTIONS * LATENCY_BINS);
+    this.all = new Float64Array((groups + RESERVED_SLOTS) * LATENCY_DIRECTIONS * LATENCY_BINS);
     this.recent = new Float64Array(this.all.length);
     this.window = new Array<NonNullable<SlowBlock["lat"]> | null>(Math.max(1, windowBlocks)).fill(null);
   }
@@ -429,8 +463,9 @@ export class LatencyHistograms {
   /** The 96 bins of a group and direction (a view: do not write into it). */
   histogram(group: number, direction: number, window: LatencyWindow = "all"): Float64Array {
     const source = window === "all" ? this.all : this.recent;
-    if (group < 0 || group >= this.groups || direction < 0 || direction >= LATENCY_DIRECTIONS) return source.subarray(0, 0);
-    const at = (group * LATENCY_DIRECTIONS + direction) * LATENCY_BINS;
+    const slot = groupSlot(group, this.groups);
+    if (slot < 0 || direction < 0 || direction >= LATENCY_DIRECTIONS) return source.subarray(0, 0);
+    const at = (slot * LATENCY_DIRECTIONS + direction) * LATENCY_BINS;
     return source.subarray(at, at + LATENCY_BINS);
   }
 
@@ -475,20 +510,30 @@ export class LatencyHistograms {
   private apply(lat: NonNullable<SlowBlock["lat"]>, into: Float64Array, sign: number): number {
     let dropped = 0;
     for (let i = 0; i < lat.c.length; i++) {
-      const g = lat.g[i];
+      const slot = groupSlot(lat.g[i], this.groups);
       const dir = lat.dir[i];
       const bin = lat.bin[i];
-      if (g >= this.groups || dir >= LATENCY_DIRECTIONS || bin >= LATENCY_BINS) {
+      if (slot < 0 || dir >= LATENCY_DIRECTIONS || bin >= LATENCY_BINS) {
         dropped += lat.c[i];
         continue;
       }
-      into[(g * LATENCY_DIRECTIONS + dir) * LATENCY_BINS + bin] += sign * lat.c[i];
+      into[(slot * LATENCY_DIRECTIONS + dir) * LATENCY_BINS + bin] += sign * lat.c[i];
     }
     return dropped;
   }
 }
 
-/** Who owns the liquidity of the levels near the mid, as of the latest low-cadence block. */
+/** Slot of `familiesAt` for liquidity of no family: a group outside the model, or an unknown group (255). */
+export const OWNER_SLOT_OTHER = FAMILIES.length;
+/** Slot of `familiesAt` for the initial liquidity seeded by the exchange (group 254). */
+export const OWNER_SLOT_SEEDED = FAMILIES.length + 1;
+/** Slots `familiesAt` writes: the families, then "other", then the seeded liquidity. */
+export const OWNER_SLOTS = FAMILIES.length + 2;
+
+/**
+ * Who owns the resting liquidity of the levels near the touch (the 20 best levels of each side), as of the
+ * latest low-cadence block. The own desk (group 253) counts as the family "own".
+ */
 export class LiquidityOwners {
   readonly groups: readonly AgentGroup[];
   /** Bumped with every block. */
@@ -496,6 +541,8 @@ export class LiquidityOwners {
   /** End of the frame the latest block came with, in ns; -1 before the first one. */
   atNs = -1;
   private readonly groupIds: number;
+  /** Slots per level: the groups of the feed, then the reserved ids. */
+  private readonly stride: number;
   private readonly familyOf: Int8Array;
   private readonly rows = new Map<number, number>();
   private matrix: Float64Array;
@@ -504,9 +551,13 @@ export class LiquidityOwners {
   constructor(groups: readonly AgentGroup[], groupIds: number) {
     this.groups = groups;
     this.groupIds = groupIds;
-    this.familyOf = new Int8Array(groupIds).fill(-1);
-    for (const group of groups) this.familyOf[group.g] = group.familyIndex;
-    this.matrix = new Float64Array(64 * groupIds);
+    this.stride = groupIds + RESERVED_SLOTS;
+    // Owner slot of each group slot: its family, "other", or the seeded liquidity.
+    this.familyOf = new Int8Array(this.stride).fill(OWNER_SLOT_OTHER);
+    for (const group of groups) this.familyOf[group.g] = group.familyIndex < 0 ? OWNER_SLOT_OTHER : group.familyIndex;
+    this.familyOf[groupSlot(GROUP_OWN_DESK, groupIds)] = FAMILIES.indexOf("own");
+    this.familyOf[groupSlot(GROUP_SEEDED, groupIds)] = OWNER_SLOT_SEEDED;
+    this.matrix = new Float64Array(64 * this.stride);
   }
 
   /** Number of levels the latest block reported. */
@@ -515,54 +566,57 @@ export class LiquidityOwners {
   }
 
   set(own: NonNullable<SlowBlock["own"]>, atNs: number): void {
-    const groupIds = this.groupIds;
+    const stride = this.stride;
     this.rows.clear();
     this.levels = 0;
     for (let i = 0; i < own.q.length; i++) {
-      const g = own.g[i];
-      if (g >= groupIds) continue;
+      const slot = groupSlot(own.g[i], this.groupIds);
+      if (slot < 0) continue;
       const key = LiquidityOwners.key(own.s[i], own.p[i]);
       let row = this.rows.get(key);
       if (row === undefined) {
         row = this.levels++;
         this.rows.set(key, row);
-        if (this.levels * groupIds > this.matrix.length) {
+        if (this.levels * stride > this.matrix.length) {
           const grown = new Float64Array(this.matrix.length * 2);
           grown.set(this.matrix);
           this.matrix = grown;
         }
-        this.matrix.fill(0, row * groupIds, (row + 1) * groupIds);
+        this.matrix.fill(0, row * stride, (row + 1) * stride);
       }
-      this.matrix[row * groupIds + g] += own.q[i];
+      this.matrix[row * stride + slot] += own.q[i];
     }
     this.atNs = atNs;
     this.version++;
   }
 
-  /** Lots of each group at a level, into `out` (`[group id]`); false when the level was not reported. */
+  /**
+   * Lots of each group at a level, into `out` by slot (`groupSlot`: the group ids of the feed, then the own
+   * desk, the seeded liquidity and unknown); false when the level was not reported.
+   */
   groupsAt(side: number, price: number, out: Float64Array): boolean {
     const row = this.rows.get(LiquidityOwners.key(side, price));
     if (row === undefined) return false;
-    const groupIds = this.groupIds;
-    for (let g = 0; g < groupIds && g < out.length; g++) out[g] = this.matrix[row * groupIds + g];
+    const stride = this.stride;
+    for (let slot = 0; slot < stride && slot < out.length; slot++) out[slot] = this.matrix[row * stride + slot];
     return true;
   }
 
   /**
-   * Lots of each family at a level, into `out`: one slot per family in the order of `FAMILIES`, then one for
-   * the groups without a family. False when the level was not reported.
+   * Lots of each family at a level, into `out` (`OWNER_SLOTS` long): one slot per family in the order of
+   * `FAMILIES`, then `OWNER_SLOT_OTHER` (no family, or unknown), then `OWNER_SLOT_SEEDED` (the initial
+   * liquidity of the exchange). False when the level was not reported.
    */
   familiesAt(side: number, price: number, out: Float64Array): boolean {
     const row = this.rows.get(LiquidityOwners.key(side, price));
     if (row === undefined) return false;
     out.fill(0);
-    const groupIds = this.groupIds;
-    const other = FAMILIES.length;
-    for (let g = 0; g < groupIds; g++) {
-      const qty = this.matrix[row * groupIds + g];
+    const stride = this.stride;
+    for (let slot = 0; slot < stride; slot++) {
+      const qty = this.matrix[row * stride + slot];
       if (qty === 0) continue;
-      const family = this.familyOf[g];
-      out[family < 0 ? other : family] += qty;
+      const at = this.familyOf[slot];
+      if (at < out.length) out[at] += qty;
     }
     return true;
   }

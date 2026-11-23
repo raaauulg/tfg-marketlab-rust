@@ -1,0 +1,87 @@
+// The minimal source picker: the synthetic market (by seed), a recording (by URL or from a file) or a live
+// session of the server (by id). The same choices can be made in the address (see `sources.ts`).
+
+import { Popover } from "radix-ui";
+import { useRef, useState, type ReactElement } from "react";
+import { useI18n } from "../i18n";
+import { Button, ChevronIcon, TextField, readTheme } from "../ui";
+import { useApp } from "./appState";
+import { createSource, rememberChoice, type SourceChoice } from "./sources";
+
+export function SourcePicker(): ReactElement {
+  const { t } = useI18n();
+  const hello = useApp((state) => state.hello);
+  const kind = useApp((state) => state.kind);
+  const [open, setOpen] = useState(false);
+  const [seed, setSeed] = useState(String(hello?.session.spec.seed ?? 1));
+  const [url, setUrl] = useState("");
+  const [sessionId, setSessionId] = useState("");
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const choose = async (choice: SourceChoice): Promise<void> => {
+    setOpen(false);
+    rememberChoice(choice);
+    useApp.getState().start(await createSource(choice));
+  };
+
+  const kindKey = kind === "live" ? "source.live" : kind === "recording" ? "source.recording" : "source.synthetic";
+  const feed = hello?.session.feeds[0];
+  const seedValue = hello?.session.spec.seed;
+  const summary = [feed?.symbol, t(kindKey), kind === "synthetic" && seedValue !== undefined ? t("source.seed", { seed: seedValue }) : hello?.session.name]
+    .filter((part) => part)
+    .join(" · ");
+  const seedNumber = Math.max(0, Math.floor(Number(seed)));
+
+  return (
+    <Popover.Root open={open} onOpenChange={setOpen}>
+      <Popover.Trigger asChild>
+        <button type="button" className="ml-sessionbar__source" aria-label={t("source.pickerHelp")} title={t("source.pickerHelp")} data-testid="source-picker">
+          <span className="ml-sessionbar__label">{t("source.picker")}</span>
+          <span className="ml-sessionbar__value">{summary}</span>
+          <ChevronIcon />
+        </button>
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content className="ml-popover ml-picker" side="bottom" align="start" sideOffset={readTheme().space2} collisionPadding={readTheme().space4}>
+          <p className="ml-popover__heading">{t("source.pick.synthetic")}</p>
+          <div className="ml-picker__row">
+            <TextField label={t("source.seedLabel")} value={seed} onChange={setSeed} width="sm" type="number" onSubmit={() => void choose({ kind: "synthetic", seed: seedNumber, quantumMs: 100, speed: 1, prefillSeconds: 0, startPaused: false })} testId="picker-seed" />
+            <Button label={t("source.open")} onClick={() => void choose({ kind: "synthetic", seed: seedNumber, quantumMs: 100, speed: 1, prefillSeconds: 0, startPaused: false })}>
+              {t("source.open")}
+            </Button>
+          </div>
+          <p className="ml-popover__heading">{t("source.pick.recording")}</p>
+          <div className="ml-picker__row">
+            <TextField label={t("source.url")} placeholder={t("source.url")} value={url} onChange={setUrl} width="lg" type="url" onSubmit={() => url && void choose({ kind: "recording", url, speed: 1, startPaused: false })} testId="picker-url" />
+            <Button label={t("source.open")} disabled={!url} onClick={() => void choose({ kind: "recording", url, speed: 1, startPaused: false })}>
+              {t("source.open")}
+            </Button>
+          </div>
+          <div className="ml-picker__row">
+            <Button label={t("source.file")} onClick={() => fileRef.current?.click()}>
+              {t("source.file")}
+            </Button>
+            <input
+              ref={fileRef}
+              type="file"
+              accept=".mlrec"
+              hidden
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (file) void choose({ kind: "recording", file, speed: 1, startPaused: false });
+                event.target.value = "";
+              }}
+            />
+          </div>
+          <p className="ml-popover__heading">{t("source.pick.live")}</p>
+          <div className="ml-picker__row">
+            <TextField label={t("source.sessionId")} placeholder={t("source.sessionId")} value={sessionId} onChange={setSessionId} width="md" onSubmit={() => sessionId && void choose({ kind: "live", sessionId })} testId="picker-session" />
+            <Button label={t("source.connect")} disabled={!sessionId} onClick={() => void choose({ kind: "live", sessionId })}>
+              {t("source.connect")}
+            </Button>
+          </div>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
+  );
+}

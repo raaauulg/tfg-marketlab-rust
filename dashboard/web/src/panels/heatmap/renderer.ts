@@ -4,9 +4,12 @@
 // it into a ring texture, one row per quantum, and a fragment shader does the rest. Drifting prices and price
 // zoom never rewrite the texture: every row carries its own centre and several price resolutions.
 
+import { marksInWindow, useMarks } from "../../core/marks";
 import { DEPTH_LN_MAX, DEPTH_META_STRIDE, dequantizeDepth, type FeedStore } from "../../core/store";
 import type { Formatters, Translate } from "../../i18n";
 import { buildRampLut, canvasFont, hexToRgb, readTheme, type Theme } from "../../ui";
+import { setCanvasLabels } from "../shared/canvasLabels";
+import { drawTimeMarks, topLegendInset, watchMarks } from "../shared/marks";
 import { createCanvas, drawValueBox, forceRaster, niceStep, renderFlags, sizeCanvas, type PanelRenderer } from "../shared/renderer";
 import { DEPTH_FRAGMENT, FULLSCREEN_VERTEX, TRADE_FRAGMENT, TRADE_VERTEX } from "./shaders";
 
@@ -89,7 +92,7 @@ export class HeatmapRenderer implements PanelRenderer {
   readonly available: boolean;
 
   private readonly store: FeedStore;
-  private readonly theme: Theme;
+  private theme: Theme;
   private readonly callbacks: HeatmapCallbacks;
   private t: Translate;
   private fmt: Formatters;
@@ -127,6 +130,7 @@ export class HeatmapRenderer implements PanelRenderer {
   private dirty = true;
   private lastFrame = 0;
   private pointer: { x: number; y: number } | null = null;
+  private readonly stopMarks: () => void;
   private drag: { y: number; center: number } | null = null;
 
   constructor(container: HTMLElement, store: FeedStore, t: Translate, fmt: Formatters, callbacks: HeatmapCallbacks) {
@@ -150,6 +154,7 @@ export class HeatmapRenderer implements PanelRenderer {
     this.overlay.addEventListener("pointerup", this.onPointerUp);
     this.overlay.addEventListener("pointerleave", this.onPointerLeave);
     this.overlay.addEventListener("dblclick", this.onDoubleClick);
+    this.stopMarks = watchMarks(() => (this.dirty = true));
   }
 
   setI18n(t: Translate, fmt: Formatters): void {
@@ -194,7 +199,27 @@ export class HeatmapRenderer implements PanelRenderer {
     this.dirty = true;
   }
 
+  setTheme(theme: Theme): void {
+    this.theme = theme;
+    const state = this.state;
+    if (state) {
+      state.gl.activeTexture(state.gl.TEXTURE2);
+      state.gl.bindTexture(state.gl.TEXTURE_2D, state.lutTexture);
+      this.uploadLut(state.gl);
+    }
+    this.dirty = true;
+  }
+
+  /** Writes the two colour ramps into the bound lookup texture. */
+  private uploadLut(gl: WebGL2RenderingContext): void {
+    const lut = new Uint8Array(256 * 2 * 4);
+    lut.set(buildRampLut(this.theme.surface1, this.theme.heatBid), 0);
+    lut.set(buildRampLut(this.theme.surface1, this.theme.heatAsk), 256 * 4);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 256, 2, gl.RGBA, gl.UNSIGNED_BYTE, lut);
+  }
+
   dispose(): void {
+    this.stopMarks();
     this.glCanvas.removeEventListener("webglcontextlost", this.onContextLost);
     this.glCanvas.removeEventListener("webglcontextrestored", this.onContextRestored);
     this.state?.gl.getExtension("WEBGL_lose_context")?.loseContext();
@@ -299,11 +324,8 @@ export class HeatmapRenderer implements PanelRenderer {
       const metaTexture = texture(1);
       gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, 1, capacity);
       const lutTexture = texture(2);
-      const lut = new Uint8Array(256 * 2 * 4);
-      lut.set(buildRampLut(this.theme.surface1, this.theme.heatBid), 0);
-      lut.set(buildRampLut(this.theme.surface1, this.theme.heatAsk), 256 * 4);
       gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, 256, 2);
-      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 256, 2, gl.RGBA, gl.UNSIGNED_BYTE, lut);
+      this.uploadLut(gl);
 
       const tradeVao = gl.createVertexArray();
       const cornerBuffer = gl.createBuffer();
@@ -600,8 +622,47 @@ export class HeatmapRenderer implements PanelRenderer {
         }
         ctx.stroke();
       }
+
+      // The perpetual: a dotted line in the secondary ink, through the last print of every quantum. Over the
+      // heat every dot sits on a disc of the plot surface, so the line reads on any colour.
+      if (store.feed.caps?.reference !== false && store.refs.count > 0) {
+        const dot = theme.lineWidth * 1.5;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.setLineDash([theme.dotDash, theme.dotGap + dot]);
+        ctx.beginPath();
+        let pen = false;
+        for (let j = first; j < total; j += stride) {
+          const value = touch.ref.at(j);
+          if (value !== value) {
+            pen = false;
+            continue;
+          }
+          const x = plotW - (total - j - 0.5) * pxPerQuantum;
+          const y = this.priceToY(value + 0.5);
+          if (pen) ctx.lineTo(x, y);
+          else ctx.moveTo(x, y);
+          pen = true;
+        }
+        ctx.strokeStyle = theme.surface1;
+        ctx.lineWidth = dot + 2 * theme.hairline;
+        ctx.stroke();
+        ctx.strokeStyle = theme.seriesReference;
+        ctx.lineWidth = dot;
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.lineCap = "butt";
+      }
       ctx.restore();
     }
+
+    // Time marks of the session over the plot.
+    const headNs = store.timeNs;
+    const spanNs = this.spanQuanta * store.quantumNs;
+    const marks = marksInWindow(useMarks.getState().marks, headNs - spanNs, headNs, store.feed.feed);
+    // Span labels go above the colour scale, which sits in the bottom left corner.
+    const scaleInset = this.store.depth ? this.scaleHeight() + theme.space4 : 0;
+    drawTimeMarks(ctx, theme, marks, (ns) => plotW - ((headNs - ns) / spanNs) * plotW, { left: 0, top: 0, width: plotW, height: plotH }, this.t, 1, scaleInset, topLegendInset(this.overlay));
 
     // Axes.
     ctx.fillStyle = theme.surface1;
@@ -667,6 +728,12 @@ export class HeatmapRenderer implements PanelRenderer {
    * The colour scale: both ramps and the quantities at their ends (per price bucket of the resolution in
    * use, in base units).
    */
+  /** Height of the box of the colour scale. */
+  private scaleHeight(): number {
+    const theme = this.theme;
+    return 2 * theme.space2 + theme.hairline + theme.rowHeight + 2 * theme.space2;
+  }
+
   private drawScale(ctx: CanvasRenderingContext2D, plotH: number): void {
     const theme = this.theme;
     const fmt = this.fmt;
@@ -674,7 +741,7 @@ export class HeatmapRenderer implements PanelRenderer {
     const pad = theme.space2;
     const bar = theme.space2;
     const w = theme.axisWidth * 2;
-    const h = 2 * bar + theme.hairline + theme.rowHeight + 2 * pad;
+    const h = this.scaleHeight();
     const x = theme.space4;
     const y = plotH - theme.space4 - h;
     ctx.fillStyle = theme.scrim;
@@ -695,6 +762,7 @@ export class HeatmapRenderer implements PanelRenderer {
       unit: this.t("unit.base"),
     });
     ctx.fillText(text, x + pad, y + h - pad - theme.rowHeight / 2);
+    setCanvasLabels(this.overlay, "heatmap.scale", [{ text, x: x + pad, y: y + h - pad - theme.rowHeight, width: ctx.measureText(text).width, height: theme.rowHeight }]);
   }
 
   /** Quantity resting at (quantum, price), read back from the history with the shader's own rule. */

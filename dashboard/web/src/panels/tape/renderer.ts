@@ -25,7 +25,7 @@ export class TapeRenderer implements PanelRenderer {
   readonly id = "tape";
 
   private readonly store: FeedStore;
-  private readonly theme: Theme;
+  private theme: Theme;
   private readonly callbacks: TapeCallbacks;
   private readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
@@ -78,6 +78,11 @@ export class TapeRenderer implements PanelRenderer {
     this.height = height;
     this.dpr = dpr;
     sizeCanvas(this.canvas, width, height, dpr);
+    this.dirty = true;
+  }
+
+  setTheme(theme: Theme): void {
+    this.theme = theme;
     this.dirty = true;
   }
 

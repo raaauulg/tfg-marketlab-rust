@@ -3,9 +3,12 @@
 // Rows are price buckets of the chosen grouping, highest price on top. Bids are grouped downwards and asks
 // upwards, as usual, so a grouped price never looks better than the orders behind it.
 
+import { OWNER_SLOT_SEEDED, OWNER_SLOTS } from "../../core/agents";
+import { FAMILIES } from "../../core/agents/families";
 import type { FeedStore } from "../../core/store";
 import type { Formatters } from "../../i18n";
 import { canvasFont, readTheme, type Theme } from "../../ui";
+import { setCanvasLabels, type CanvasLabel } from "../shared/canvasLabels";
 import { createCanvas, forceRaster, renderFlags, sizeCanvas, type PanelRenderer } from "../shared/renderer";
 
 /** Share of the width taken by each column: cumulative bid, bid, price, ask, cumulative ask. */
@@ -14,6 +17,9 @@ const COLUMNS = [0.2, 0.19, 0.22, 0.19, 0.2];
 const CENTRE_BAND = [0.3, 0.7];
 /** How fast the bar scales follow the visible maximum (share of the gap closed per frame). */
 const SCALE_EASING = 0.2;
+
+/** How the quantity bars are coloured: by side of the book, or by the family that owns the liquidity. */
+export type LadderColouring = "side" | "owner";
 
 export interface LadderLabels {
   cumBid: string;
@@ -32,7 +38,7 @@ export class LadderRenderer implements PanelRenderer {
   readonly id = "ladder";
 
   private readonly store: FeedStore;
-  private readonly theme: Theme;
+  private theme: Theme;
   private readonly callbacks: LadderCallbacks;
   private readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
@@ -57,6 +63,12 @@ export class LadderRenderer implements PanelRenderer {
   private bidFlash = new Float32Array(0);
   private askFlash = new Float32Array(0);
   private barScale = 0;
+  private colouring: LadderColouring = "side";
+  /** Per row and owner slot, lots of the reported owners (`OWNER_SLOTS` per row), and lots reported per row. */
+  private bidOwners = new Float64Array(0);
+  private askOwners = new Float64Array(0);
+  private readonly ownerScratch = new Float64Array(OWNER_SLOTS);
+  private seenOwners = -1;
   private cumScale = 0;
 
   private seenVersion = -1;
@@ -95,6 +107,12 @@ export class LadderRenderer implements PanelRenderer {
     this.dirty = true;
   }
 
+  /** Colours the bars by side, or by the family that owns the liquidity (needs the `own` block of the feed). */
+  setColouring(colouring: LadderColouring): void {
+    this.colouring = colouring;
+    this.dirty = true;
+  }
+
   setCentered(centered: boolean): void {
     this.centered = centered;
     if (centered) this.placed = false;
@@ -115,8 +133,15 @@ export class LadderRenderer implements PanelRenderer {
       this.askCum = new Float64Array(rows);
       this.bidFlash = new Float32Array(rows);
       this.askFlash = new Float32Array(rows);
+      this.bidOwners = new Float64Array(rows * OWNER_SLOTS);
+      this.askOwners = new Float64Array(rows * OWNER_SLOTS);
       this.placed = false;
     }
+    this.dirty = true;
+  }
+
+  setTheme(theme: Theme): void {
+    this.theme = theme;
     this.dirty = true;
   }
 
@@ -127,8 +152,10 @@ export class LadderRenderer implements PanelRenderer {
   frame(now: number): boolean {
     const store = this.store;
     if (this.rows === 0 || this.width < 2) return false;
-    if (store.version === this.seenVersion && !this.dirty && !this.flashing) return false;
+    const owners = store.agents?.owners.version ?? -1;
+    if (store.version === this.seenVersion && owners === this.seenOwners && !this.dirty && !this.flashing) return false;
     this.seenVersion = store.version;
+    this.seenOwners = owners;
     this.dirty = false;
     this.layoutRows();
     this.collect(now);
@@ -167,6 +194,11 @@ export class LadderRenderer implements PanelRenderer {
     askCum.fill(0);
     bidFlash.fill(0);
     askFlash.fill(0);
+    const owners = this.colouring === "owner" ? (this.store.agents?.owners ?? null) : null;
+    const scratch = this.ownerScratch;
+    const { bidOwners, askOwners } = this;
+    bidOwners.fill(0);
+    askOwners.fill(0);
 
     // Bids from the best downwards; a bucket holds the prices in [bucket, bucket + 1) * group.
     let cum = 0;
@@ -179,6 +211,9 @@ export class LadderRenderer implements PanelRenderer {
       if (row >= 0) {
         bidQty[row] += bids.qtys[i];
         bidCum[row] = cum;
+        if (owners?.familiesAt(1, bids.prices[i], scratch)) {
+          for (let slot = 0; slot < OWNER_SLOTS; slot++) bidOwners[row * OWNER_SLOTS + slot] += scratch[slot];
+        }
         if (bidQty[row] > maxQty) maxQty = bidQty[row];
         maxCum = Math.max(maxCum, cum);
       }
@@ -193,6 +228,9 @@ export class LadderRenderer implements PanelRenderer {
       if (row < rows) {
         askQty[row] += asks.qtys[i];
         askCum[row] = cum;
+        if (owners?.familiesAt(-1, asks.prices[i], scratch)) {
+          for (let slot = 0; slot < OWNER_SLOTS; slot++) askOwners[row * OWNER_SLOTS + slot] += scratch[slot];
+        }
         if (askQty[row] > maxQty) maxQty = askQty[row];
         askMaxCum = Math.max(askMaxCum, cum);
       }
@@ -263,14 +301,26 @@ export class LadderRenderer implements PanelRenderer {
     ctx.textBaseline = "middle";
     ctx.fillStyle = theme.ink3;
     const labels = this.labels;
-    ctx.textAlign = "right";
-    ctx.fillText(labels.cumBid, x1 - pad, HEADER_HEIGHT / 2);
-    ctx.fillText(labels.bid, x2 - pad, HEADER_HEIGHT / 2);
-    ctx.textAlign = "center";
-    ctx.fillText(labels.price, (x2 + x3) / 2, HEADER_HEIGHT / 2);
-    ctx.textAlign = "left";
-    ctx.fillText(labels.ask, x3 + pad, HEADER_HEIGHT / 2);
-    ctx.fillText(labels.cumAsk, x4 + pad, HEADER_HEIGHT / 2);
+    const painted: CanvasLabel[] = [];
+    // A heading that does not fit its column drops its unit; one that still does not fit is left out.
+    const heading = (text: string, from: number, to: number, align: CanvasTextAlign): void => {
+      const room = to - from - 2 * pad;
+      let shown = text;
+      if (ctx.measureText(shown).width > room) shown = text.replace(/\s*\([^)]*\)$/, "");
+      const w = ctx.measureText(shown).width;
+      if (w > room) return;
+      const x = align === "right" ? to - pad : align === "left" ? from + pad : (from + to) / 2;
+      ctx.textAlign = align;
+      ctx.fillText(shown, x, HEADER_HEIGHT / 2);
+      const left = align === "right" ? x - w : align === "left" ? x : x - w / 2;
+      painted.push({ text: shown, x: left, y: 0, width: w, height: HEADER_HEIGHT });
+    };
+    heading(labels.cumBid, x0, x1, "right");
+    heading(labels.bid, x1, x2, "right");
+    heading(labels.price, x2, x3, "center");
+    heading(labels.ask, x3, x4, "left");
+    heading(labels.cumAsk, x4, x5, "left");
+    setCanvasLabels(this.canvas, "ladder.header", painted);
 
     // Price column background.
     ctx.fillStyle = theme.surface2;
@@ -296,9 +346,11 @@ export class LadderRenderer implements PanelRenderer {
         ctx.fillRect(x2 - w, y, w, barHeight);
       }
       if (bidQty[row] > 0) {
-        ctx.fillStyle = theme.sideBidBar;
         const w = Math.max(1, Math.min(1, bidQty[row] / barScale) * (x2 - x1));
-        ctx.fillRect(x2 - w, y, w, barHeight);
+        if (!this.drawOwners(this.bidOwners, row, x2, -w, y, barHeight)) {
+          ctx.fillStyle = theme.sideBidBar;
+          ctx.fillRect(x2 - w, y, w, barHeight);
+        }
       }
       const aCum = Math.abs(askCum[row]);
       if (aCum > 0) {
@@ -306,8 +358,11 @@ export class LadderRenderer implements PanelRenderer {
         ctx.fillRect(x3, y, Math.min(1, aCum / cumScale) * askHalf, barHeight);
       }
       if (askQty[row] > 0) {
-        ctx.fillStyle = theme.sideAskBar;
-        ctx.fillRect(x3, y, Math.max(1, Math.min(1, askQty[row] / barScale) * (x4 - x3)), barHeight);
+        const w = Math.max(1, Math.min(1, askQty[row] / barScale) * (x4 - x3));
+        if (!this.drawOwners(this.askOwners, row, x3, w, y, barHeight)) {
+          ctx.fillStyle = theme.sideAskBar;
+          ctx.fillRect(x3, y, w, barHeight);
+        }
       }
       if (bidFlash[row] > 0) {
         ctx.globalAlpha = bidFlash[row];
@@ -360,6 +415,37 @@ export class LadderRenderer implements PanelRenderer {
         ctx.fillText(fmt.fixed(askCum[row] * lot, 3), x4 + pad, y);
       }
     }
+  }
+
+  /**
+   * Splits a quantity bar into one segment per owning family, in the fixed order of the families from the
+   * price outwards, with a gap of surface between segments. `width` is negative for a bar that grows to the
+   * left. Returns false when the row has no reported owners (the bar keeps the colour of its side).
+   */
+  private drawOwners(owners: Float64Array, row: number, from: number, width: number, y: number, height: number): boolean {
+    if (this.colouring !== "owner") return false;
+    let total = 0;
+    for (let slot = 0; slot < OWNER_SLOTS; slot++) total += owners[row * OWNER_SLOTS + slot];
+    if (total <= 0) return false;
+    const ctx = this.ctx;
+    const theme = this.theme;
+    const gap = theme.space1;
+    const direction = Math.sign(width);
+    const length = Math.abs(width);
+    let at = 0;
+    for (let slot = 0; slot < OWNER_SLOTS; slot++) {
+      const share = owners[row * OWNER_SLOTS + slot] / total;
+      if (share <= 0) continue;
+      const segment = share * length;
+      const drawn = at > 0 ? Math.max(0, segment - gap) : segment;
+      if (drawn >= 0.5) {
+        ctx.fillStyle = slot < FAMILIES.length ? theme.familyBars[slot] : slot === OWNER_SLOT_SEEDED ? theme.ownerSeededBar : theme.ownerOtherBar;
+        const start = at > 0 ? at + gap : at;
+        ctx.fillRect(direction > 0 ? from + start : from - start - drawn, y, drawn, height);
+      }
+      at += segment;
+    }
+    return true;
   }
 
   private readonly onWheel = (event: WheelEvent): void => {

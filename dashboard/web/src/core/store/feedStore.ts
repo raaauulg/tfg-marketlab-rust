@@ -162,7 +162,8 @@ interface FrameCursor {
 }
 
 export class FeedStore {
-  readonly feed: FeedDescription;
+  /** Description of the feed; replaced when the session describes the same feed again (see `describe`). */
+  feed: FeedDescription;
   readonly quantumNs: number;
   readonly options: FeedStoreOptions;
   readonly book = new Book();
@@ -182,6 +183,8 @@ export class FeedStore {
   version = 0;
   /** Frames ignored because they did not follow the previous one and carried no key frame. */
   droppedFrames = 0;
+  /** Frames ignored because the store already held every quantum they carried. */
+  duplicateFrames = 0;
   /** Latest low-cadence block. */
   slow: SlowBlock | null = null;
   /** Order messages seen so far, by kind (submit, cancel, amend, reject). */
@@ -306,12 +309,21 @@ export class FeedStore {
     const cursor = this.cursor;
     if (cursor.frame) throw new Error("the previous frame is still being applied");
     const key = frame.book?.key === true;
+    let skip = 0;
     if (frame.q0 !== this.nextQ) {
-      if (!key) {
+      if (this.nextQ >= 0 && frame.q0 < this.nextQ && frame.q0 >= this.baseQ) {
+        // The frame repeats quanta the store already holds (history resent after a reconnection).
+        if (frame.q0 + frame.n <= this.nextQ) {
+          this.duplicateFrames++;
+          return false;
+        }
+        skip = this.nextQ - frame.q0;
+      } else if (!key) {
         this.droppedFrames++;
         return false;
+      } else {
+        this.reset(frame.q0);
       }
-      this.reset(frame.q0);
     }
     cursor.frame = frame;
     cursor.k = 0;
@@ -319,8 +331,45 @@ export class FeedStore {
     cursor.ti = 0;
     cursor.ri = 0;
     cursor.fi = 0;
-    if (key) this.book.beginKeyFrame();
+    if (skip > 0) this.skipQuanta(frame, skip, key);
+    else if (key) this.book.beginKeyFrame();
     return true;
+  }
+
+  /**
+   * Passes over the first `skip` quanta of a frame, which the store already holds: nothing is appended to the
+   * series and no listener is called. A key frame still rebuilds the book from its rows (it is the authority
+   * on the book); an ordinary frame leaves the book alone, since its rows only repeat what was applied.
+   */
+  private skipQuanta(frame: FrameMessage, skip: number, key: boolean): void {
+    const cursor = this.cursor;
+    const endNs = (frame.q0 + skip) * this.quantumNs;
+    const levels = frame.book;
+    if (levels) {
+      const rows = levels.k.length;
+      const book = this.book;
+      // Changes replayed here are not news: they are stamped far in the past so no panel flashes them.
+      const never = Number.NEGATIVE_INFINITY;
+      if (key) book.beginKeyFrame();
+      let li = 0;
+      while (li < rows && levels.k[li] === 0) {
+        if (key) book.apply(levels.s[li], levels.p[li], levels.q[li], never);
+        li++;
+      }
+      if (key) book.endKeyFrame(never);
+      while (li < rows && levels.k[li] < skip) {
+        if (key) book.apply(levels.s[li], levels.p[li], levels.q[li], never);
+        li++;
+      }
+      cursor.li = li;
+    }
+    const trades = frame.tr;
+    if (trades) while (cursor.ti < trades.ts.length && trades.ts[cursor.ti] < endNs) cursor.ti++;
+    const refs = frame.ref;
+    if (refs) while (cursor.ri < refs.ts.length && refs.ts[cursor.ri] < endNs) cursor.ri++;
+    const flow = frame.flow;
+    if (flow) while (cursor.fi < flow.k.length && flow.k[cursor.fi] < skip) cursor.fi++;
+    cursor.k = skip;
   }
 
   /**
@@ -478,6 +527,24 @@ export class FeedStore {
     if (to < n) return false;
     cursor.frame = null;
     return true;
+  }
+
+  /**
+   * Takes a new description of the same feed (the session said hello again). The units must be the same: a
+   * feed with another tick, lot or price base is another store.
+   */
+  describe(feed: FeedDescription): void {
+    this.feed = feed;
+  }
+
+  /**
+   * Forgets everything, as before the first frame: the next key frame starts the store wherever it is. Used
+   * when the source jumps (a seek in a recording).
+   */
+  restart(): void {
+    this.cursor.frame = null;
+    this.reset(0);
+    this.nextQ = -1;
   }
 
   /** Bytes held by the typed arrays of the store. */

@@ -57,6 +57,7 @@ function HeatmapPanel(): ReactElement {
           { shape: "line", colour: "bid-strong", label: t("panel.heatmap.legend.bestBid") },
           { shape: "line", colour: "ask-strong", label: t("panel.heatmap.legend.bestAsk") },
           { shape: "line", colour: "ink", label: t("panel.heatmap.legend.mid") },
+          ...(store.feed.caps?.reference !== false ? [{ shape: "line" as const, colour: "dotted" as const, label: t("panel.heatmap.legend.ref") }] : []),
         ]}
       />
     </PanelFrame>

@@ -1,0 +1,193 @@
+{
+  "id": "libro-protagonista",
+  "version": 1,
+  "dockview": {
+    "grid": {
+      "root": {
+        "type": "branch",
+        "data": [
+          {
+            "type": "branch",
+            "data": [
+              {
+                "type": "branch",
+                "data": [
+                  {
+                    "type": "leaf",
+                    "data": {
+                      "views": [
+                        "heatmap"
+                      ],
+                      "activeView": "heatmap",
+                      "id": "heatmap"
+                    },
+                    "size": 640
+                  },
+                  {
+                    "type": "leaf",
+                    "data": {
+                      "views": [
+                        "ladder"
+                      ],
+                      "activeView": "ladder",
+                      "id": "ladder"
+                    },
+                    "size": 440
+                  },
+                  {
+                    "type": "leaf",
+                    "data": {
+                      "views": [
+                        "depth-curve"
+                      ],
+                      "activeView": "depth-curve",
+                      "id": "depth-curve"
+                    },
+                    "size": 320
+                  }
+                ],
+                "size": 700
+              },
+              {
+                "type": "leaf",
+                "data": {
+                  "views": [
+                    "spread",
+                    "alerts",
+                    "study-mid-v",
+                    "study-ofi",
+                    "study-depth",
+                    "study-volatility"
+                  ],
+                  "activeView": "spread",
+                  "id": "spread"
+                },
+                "size": 300
+              }
+            ],
+            "size": 1400
+          },
+          {
+            "type": "branch",
+            "data": [
+              {
+                "type": "leaf",
+                "data": {
+                  "views": [
+                    "tape"
+                  ],
+                  "activeView": "tape",
+                  "id": "tape"
+                },
+                "size": 330
+              },
+              {
+                "type": "leaf",
+                "data": {
+                  "views": [
+                    "studies-strip",
+                    "study-vpin",
+                    "study-book-imbalance",
+                    "study-ti",
+                    "study-resilience",
+                    "study-order-trade-ratio"
+                  ],
+                  "activeView": "studies-strip",
+                  "id": "studies-strip"
+                },
+                "size": 380
+              },
+              {
+                "type": "leaf",
+                "data": {
+                  "views": [
+                    "price"
+                  ],
+                  "activeView": "price",
+                  "id": "price"
+                },
+                "size": 290
+              }
+            ],
+            "size": 520
+          }
+        ],
+        "size": 1000
+      },
+      "width": 1920,
+      "height": 1000,
+      "orientation": "HORIZONTAL"
+    },
+    "panels": {
+      "heatmap": {
+        "id": "heatmap",
+        "contentComponent": "heatmap"
+      },
+      "ladder": {
+        "id": "ladder",
+        "contentComponent": "ladder"
+      },
+      "depth-curve": {
+        "id": "depth-curve",
+        "contentComponent": "depth-curve"
+      },
+      "spread": {
+        "id": "spread",
+        "contentComponent": "spread"
+      },
+      "alerts": {
+        "id": "alerts",
+        "contentComponent": "alerts"
+      },
+      "study-mid-v": {
+        "id": "study-mid-v",
+        "contentComponent": "study-mid-v"
+      },
+      "study-ofi": {
+        "id": "study-ofi",
+        "contentComponent": "study-ofi"
+      },
+      "study-depth": {
+        "id": "study-depth",
+        "contentComponent": "study-depth"
+      },
+      "study-volatility": {
+        "id": "study-volatility",
+        "contentComponent": "study-volatility"
+      },
+      "tape": {
+        "id": "tape",
+        "contentComponent": "tape"
+      },
+      "studies-strip": {
+        "id": "studies-strip",
+        "contentComponent": "studies-strip"
+      },
+      "study-vpin": {
+        "id": "study-vpin",
+        "contentComponent": "study-vpin"
+      },
+      "study-book-imbalance": {
+        "id": "study-book-imbalance",
+        "contentComponent": "study-book-imbalance"
+      },
+      "study-ti": {
+        "id": "study-ti",
+        "contentComponent": "study-ti"
+      },
+      "study-resilience": {
+        "id": "study-resilience",
+        "contentComponent": "study-resilience"
+      },
+      "study-order-trade-ratio": {
+        "id": "study-order-trade-ratio",
+        "contentComponent": "study-order-trade-ratio"
+      },
+      "price": {
+        "id": "price",
+        "contentComponent": "price"
+      }
+    },
+    "activeGroup": "ladder"
+  }
+}

@@ -13,6 +13,7 @@
 
 import {
   EMPTY_PRICE,
+  GROUP_SEEDED,
   PROTO_VERSION,
   latencyBin,
   type FeedGroup,
@@ -84,9 +85,13 @@ const TAKER_GROUPS = [0, 0, 0, 1, 1, 2, 5, 6, 7, 7, 8];
 const MAKER_GROUPS = [3, 3, 3, 4, 4, 0, 1];
 /** Groups that own the liquidity at a level, by how far it is from the touch. */
 const OWNERS_NEAR = [3, 3, 4, 1];
-const OWNERS_FAR = [0, 0, 1, 3];
-/** Levels of each side, counted from the touch, whose owners are reported. */
-const OWN_LEVELS = 24;
+const OWNERS_FAR = [0, 0, 1, 3, GROUP_SEEDED];
+/** Levels of each side, counted from the touch, whose owners are reported (the protocol says 20). */
+const OWN_LEVELS = 20;
+/** Long-run basis of the reference over the fair value, in ticks (`ref_base_ticks` of the feed). */
+const BASIS_TICKS = 12;
+/** Lanes of the running hash: eight 32-bit lanes give the 64 hex characters of `slow.hash.log`. */
+const HASH_LANES = 8;
 /** Latency samples drawn per group and direction for one low-cadence block, at most. */
 const MAX_LATENCY_SAMPLES = 48;
 /** Starting balance of every agent: quote in tick·lot units, base in lots. */
@@ -181,10 +186,10 @@ export class SyntheticMarket {
   private q = 0;
   /** Latent fair value, in tick offsets. */
   private fair = 0.5;
-  private basis = 12;
+  private basis = BASIS_TICKS;
   private lastSign = 1;
   private events = 0;
-  private hash = 0x811c9dc5;
+  private readonly hash = Uint32Array.from({ length: HASH_LANES }, (_, lane) => (0x811c9dc5 ^ Math.imul(lane, 0x9e3779b9)) >>> 0);
   /** What the low-cadence block says about pacing; the source that paces the market keeps it up to date. */
   readonly perf = { speed: 1, lagMs: 0 };
 
@@ -246,6 +251,8 @@ export class SyntheticMarket {
             tick_size: 0.01,
             lot_size: 0.00001,
             price_base: this.options.priceBase,
+            // The reference prints are the fair value plus a basis that reverts to 12 ticks.
+            ref_base_ticks: BASIS_TICKS,
             caps: {
               interactive: false,
               groups: true,
@@ -318,7 +325,9 @@ export class SyntheticMarket {
       l1ba[k] = ba === ba ? ba : EMPTY_PRICE;
       l1bq[k] = bb === bb ? this.bids.qty.get(bb)! : 0;
       l1aq[k] = ba === ba ? this.asks.qty.get(ba)! : 0;
-      this.hash = Math.imul(this.hash ^ (l1bb[k] + changed), 0x01000193) >>> 0;
+      for (let lane = 0; lane < HASH_LANES; lane++) {
+        this.hash[lane] = Math.imul(this.hash[lane] ^ (l1bb[k] + changed + lane * l1ba[k]), 0x01000193 + 2 * lane);
+      }
 
       // Order messages by group and kind, at the rates of the model; busier quanta send more of them.
       const activity = (0.4 + (0.6 * changed) / 35) * (quantumNs / 1e9);
@@ -391,7 +400,7 @@ export class SyntheticMarket {
       },
       lat: this.latencySamples(),
       own: this.owners(),
-      hash: { log: this.hash.toString(16).padStart(8, "0"), events: this.events },
+      hash: { log: Array.from(this.hash, (lane) => lane.toString(16).padStart(8, "0")).join(""), events: this.events },
       perf: { speed: this.perf.speed, lag_ms: this.perf.lagMs, events_per_s: Math.round(eventsPerSecond) },
     };
     this.sinceSlow.fill(0);
@@ -551,7 +560,7 @@ export class SyntheticMarket {
     if (rng.chance(0.985)) this.closeSpread();
 
     // 5. Reference prints: the fair value plus a slowly moving basis.
-    this.basis += -0.02 * (this.basis - 12) + 1.5 * rng.normal() * Math.sqrt(scale);
+    this.basis += -0.02 * (this.basis - BASIS_TICKS) + 1.5 * rng.normal() * Math.sqrt(scale);
     const prints = rng.poisson(15 * dt);
     if (prints > 0) {
       const times: number[] = [];
@@ -628,8 +637,8 @@ export class SyntheticMarket {
       const maker = MAKER_GROUPS[rng.int(MAKER_GROUPS.length)];
       tr.tg.push(taker);
       tr.mg.push(maker);
-      tr.pb.push(bids.best);
-      tr.pa.push(asks.best);
+      tr.pb.push(bids.best === bids.best ? bids.best : EMPTY_PRICE);
+      tr.pa.push(asks.best === asks.best ? asks.best : EMPTY_PRICE);
       this.settle(taker, maker, sign, price, fill);
       book.set(price, resting - fill);
       remaining -= fill;

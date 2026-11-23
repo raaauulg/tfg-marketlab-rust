@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 // Checks that the typeface bundled with the application covers the characters the interface needs.
 //
-//   node e2e/glyphs.mjs [--chars "…"] [--shot <png> --url http://127.0.0.1:8502] [--font <woff2>]
+//   node e2e/glyphs.mjs [--chars "…"] [--dist <dir>] [--shot <png> --url http://127.0.0.1:8502] [--font <woff2>]
 //
 // For every character it reads the character maps of the bundled font files (`dist/assets/*.woff2`) and the
 // `unicode-range` of each `@font-face` in the built stylesheet, and reports the subset that would serve it. A
 // character no subset serves falls back to whatever typeface the reader's system has. With --shot it also
 // renders a specimen in the application's typeface, to look at, and asks the browser which typeface it used
 // for every character. With --font it checks one font file instead of the build (to evaluate a candidate).
+// --dist names the build to check (default `dist/` next to this directory).
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,7 +20,9 @@ const NAMES = { "̂": "U+0302 (combining circumflex, as in θ̂)", " ": "U+202
 
 const args = parseArgs(process.argv.slice(2));
 const chars = typeof args.chars === "string" ? [...args.chars] : DEFAULT_CHARS;
-const assets = resolve(dirname(fileURLToPath(import.meta.url)), "..", "dist", "assets");
+const assets = typeof args.dist === "string"
+  ? resolve(String(args.dist), "assets")
+  : resolve(dirname(fileURLToPath(import.meta.url)), "..", "dist", "assets");
 
 /** Code points mapped by the `cmap` table of a WOFF2 file. */
 function codePoints(file) {

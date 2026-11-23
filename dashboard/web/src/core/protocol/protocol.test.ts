@@ -8,8 +8,10 @@ import {
   LATENCY_BINS,
   latencyBin,
   latencyBinFloorNs,
+  peekMessage,
   ProtocolError,
   type FrameMessage,
+  type HelloMessage,
 } from "./index";
 
 function sampleFrame(): FrameMessage {
@@ -103,6 +105,18 @@ describe("mlf/1 codec", () => {
     expect(() => decodeMessage(pack({ t: "hello", proto: 2, server: "x", session: {} }))).toThrow(ProtocolError);
   });
 
+  it("reads the optional basis of the reference, and drops one that is not a number", () => {
+    const hello = new SyntheticMarket({ seed: 1 }).hello();
+    expect(hello.session.feeds[0].ref_base_ticks).toBe(12);
+    const decoded = decodeMessage(encodeMessage(hello)) as HelloMessage;
+    expect(decoded.session.feeds[0].ref_base_ticks).toBe(12);
+    const odd = structuredClone(hello);
+    (odd.session.feeds[0] as unknown as Record<string, unknown>).ref_base_ticks = "12";
+    expect((decodeMessage(encodeMessage(odd)) as HelloMessage).session.feeds[0].ref_base_ticks).toBeUndefined();
+    delete odd.session.feeds[0].ref_base_ticks;
+    expect("ref_base_ticks" in (decodeMessage(encodeMessage(odd)) as HelloMessage).session.feeds[0]).toBe(false);
+  });
+
   it("round-trips the hello and the frames of the synthetic market", () => {
     const market = new SyntheticMarket({ seed: 7 });
     const hello = market.hello();
@@ -136,5 +150,46 @@ describe("latency bins", () => {
       if (bin > 1) expect(latencyBin(floor * 0.9999)).toBe(bin - 1);
     }
     for (let exponent = 0; exponent < 47; exponent++) expect(latencyBin(2 ** exponent)).toBe(1 + 2 * exponent);
+  });
+});
+
+describe("peekMessage", () => {
+  it("reads the envelope of a frame without decoding its columns", () => {
+    const frame = sampleFrame();
+    expect(peekMessage(encodeMessage(frame))).toEqual({ t: "f", feed: 0, q0: 41, n: 2, key: true });
+    frame.book!.key = false;
+    frame.q0 = 70_000;
+    frame.n = 300;
+    expect(peekMessage(encodeMessage(frame))).toEqual({ t: "f", feed: 0, q0: 70_000, n: 300, key: false });
+    delete frame.book;
+    expect(peekMessage(encodeMessage(frame)).key).toBe(false);
+  });
+
+  it("agrees with the decoder on every message of the synthetic market, whatever the order of the keys", () => {
+    const market = new SyntheticMarket({ seed: 31 });
+    expect(peekMessage(encodeMessage(market.hello()))).toEqual({ t: "hello", feed: -1, q0: -1, n: -1, key: false });
+    for (let i = 0; i < 120; i++) {
+      const frame = market.nextFrame(i % 4 === 0 ? 13 : 1);
+      const envelope = peekMessage(encodeMessage(frame));
+      expect(envelope).toEqual({ t: "f", feed: frame.feed, q0: frame.q0, n: frame.n, key: frame.book!.key });
+    }
+    // Keys in another order, with values of every size class before them.
+    const shuffled = pack({
+      slow: { seats: [{ seat: 1, open: [] }], hash: { log: "x".repeat(300), events: 2 ** 40 }, x: null, y: -5, z: 1.5 },
+      book: { k_u16: new Uint8Array(70_000), key: true },
+      n: 2,
+      q0: 2 ** 33,
+      t: "f",
+      feed: 3,
+    });
+    expect(peekMessage(shuffled)).toEqual({ t: "f", feed: 3, q0: 2 ** 33, n: 2, key: true });
+    expect(peekMessage(pack({ t: "ev", ts: 5, kind: "status" }))).toMatchObject({ t: "ev", feed: -1 });
+    expect(peekMessage(pack({ t: "ack", id: 7, ok: true }))).toMatchObject({ t: "ack" });
+  });
+
+  it("rejects what is not a message", () => {
+    expect(() => peekMessage(pack([1, 2]))).toThrow(ProtocolError);
+    expect(() => peekMessage(pack({ feed: 1 }))).toThrow(ProtocolError);
+    expect(() => peekMessage(encodeMessage(sampleFrame()).subarray(0, 40))).toThrow(ProtocolError);
   });
 });

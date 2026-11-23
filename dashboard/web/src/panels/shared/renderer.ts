@@ -7,6 +7,8 @@ import { canvasFont, type Theme } from "../../ui";
 export interface PanelRenderer extends RenderTask {
   /** New size of the container, in CSS pixels, and the device pixel ratio. */
   resize(width: number, height: number, dpr: number): void;
+  /** The design tokens changed while the page was open: take the new ones and repaint. */
+  setTheme?(theme: Theme): void;
   dispose(): void;
 }
 

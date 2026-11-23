@@ -63,9 +63,11 @@ const nextFrame = () =>
 /** A source whose frames are pushed by the benchmark itself. */
 class BenchSource implements FeedSource {
   readonly kind = "synthetic";
-  readonly capabilities: SourceCapabilities = { pause: false, step: false, speeds: [1] };
+  readonly capabilities: SourceCapabilities = { pause: false, step: false, speeds: [1], seek: false, inject: false };
   status: SourceStatus = "idle";
   speed = 1;
+  readonly error = null;
+  readonly backfill = null;
   sink: FeedSink | null = null;
   readonly market: SyntheticMarket;
 

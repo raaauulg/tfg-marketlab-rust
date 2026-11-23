@@ -12,8 +12,17 @@ export const EMPTY_PRICE = -2147483648;
 /** Sides and aggressors: +1 buy / bid, -1 sell / ask. */
 export type Side = 1 | -1;
 
-/** Group id used when a feed has no agent groups. */
+/**
+ * Reserved group ids (protocol, draft 3): besides the groups of `hello`, `tg` / `mg` and the `g` of `flow`,
+ * `lat` and `own` may name the own desk (any seat), the initial liquidity seeded by the exchange (not an
+ * agent), or an unknown group (a feed without groups, such as a real tape).
+ */
+export const GROUP_OWN_DESK = 253;
+export const GROUP_SEEDED = 254;
+/** Group id used when a feed has no agent groups, or the group is not known. */
 export const NO_GROUP = 255;
+/** The reserved group ids, in order. */
+export const RESERVED_GROUPS = [GROUP_OWN_DESK, GROUP_SEEDED, NO_GROUP] as const;
 
 /** Trade flags. */
 export const TRADE_FLAG_OWN_SEAT = 1;
@@ -55,6 +64,14 @@ export interface FeedDescription {
   lot_size: number;
   /** Absolute price, in ticks, that the `_i32` price offsets are relative to. */
   price_base: number;
+  /**
+   * Basis the model subtracts from the reference (perpetual) price to obtain its fundamental value,
+   * V = ref − base, in ticks. Absent when the feed has no reference or the basis is not defined.
+   */
+  ref_base_ticks?: number;
+  /** Names of the assets ("BTC", "USDT"), when the source gives them. */
+  base?: string;
+  quote?: string;
   caps: FeedCaps;
   groups: FeedGroup[];
   window: { label: string; t0_abs_ns?: number };
@@ -226,3 +243,14 @@ export type ControlMessage =
 export class ProtocolError extends Error {
   override name = "ProtocolError";
 }
+
+/**
+ * Actions of `inject` (protocol §3), named as in the strategy protocol of the ranking study. `order_id` of a
+ * cancel is the id the order has in `seats.open` (draft 3; earlier drafts said `cid`).
+ */
+export type InjectAction =
+  | { kind: "large_order"; seat: number; side: 1 | -1; qty: number; limit_price?: number }
+  | { kind: "cancel"; seat: number; order_id: number | string }
+  | { kind: "cancel_all"; seat: number }
+  | { kind: "perp_shock"; at_ns: number; bp: number; duration_ns?: number; ramp_ns?: number }
+  | { kind: "liquidity_withdrawal"; at_ns?: number; groups: number[]; fraction: number; duration_ns: number };

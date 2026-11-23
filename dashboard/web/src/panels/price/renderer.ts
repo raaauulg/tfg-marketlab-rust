@@ -3,11 +3,13 @@
 // uPlot draws the axes, the two lines, the cursor and the legend; the candles are painted by a hook of ours on
 // uPlot's canvas, between the grid and the lines.
 
+import { marksInWindow, useMarks } from "../../core/marks";
 import type { CandleIntervalS, FeedStore } from "../../core/store";
 import type { Formatters, Translate } from "../../i18n";
 import { readTheme, type Theme } from "../../ui";
+import { drawTimeMarks, topLegendInset, watchMarks } from "../shared/marks";
 import { renderFlags, type PanelRenderer } from "../shared/renderer";
-import { chartPadding, cursor, streamData, timeAxis, uPlot, valueAxis } from "../shared/uplot";
+import { axisLabelRegistry, chartPadding, cursor, idleLegend, streamData, timeAxis, uPlot, valueAxis } from "../shared/uplot";
 
 /** Index of the series in the aligned data. */
 const OPEN = 1;
@@ -21,7 +23,7 @@ export class PriceChartRenderer implements PanelRenderer {
   readonly id = "price";
 
   private readonly store: FeedStore;
-  private readonly theme: Theme;
+  private theme: Theme;
   private readonly host: HTMLDivElement;
   private chart: uPlot | null = null;
   private t: Translate;
@@ -33,6 +35,7 @@ export class PriceChartRenderer implements PanelRenderer {
   private height = 0;
   private seenVersion = -1;
   private dirty = true;
+  private readonly stopMarks: () => void;
 
   constructor(container: HTMLElement, store: FeedStore, t: Translate, fmt: Formatters) {
     this.store = store;
@@ -42,6 +45,7 @@ export class PriceChartRenderer implements PanelRenderer {
     this.host = document.createElement("div");
     this.host.className = "ml-chart";
     container.appendChild(this.host);
+    this.stopMarks = watchMarks(() => (this.dirty = true));
   }
 
   setI18n(t: Translate, fmt: Formatters): void {
@@ -69,7 +73,13 @@ export class PriceChartRenderer implements PanelRenderer {
     this.dirty = true;
   }
 
+  setTheme(theme: Theme): void {
+    this.theme = theme;
+    this.rebuild();
+  }
+
   dispose(): void {
+    this.stopMarks();
     this.chart?.destroy();
     this.chart = null;
     this.host.remove();
@@ -88,10 +98,12 @@ export class PriceChartRenderer implements PanelRenderer {
     const t = candles.t.tail(count);
     const seconds = candles.intervalNs / 1e9;
     const last = t[t.length - 1];
+    // While there are fewer candles than room, the window starts at the first one (not before the session).
+    const xMin = t.length < count ? t[0] : last + seconds - count * seconds;
     streamData(
       chart,
       [t, candles.open.tail(count), candles.high.tail(count), candles.low.tail(count), candles.close.tail(count), candles.mid.tail(count), candles.ref.tail(count)],
-      last + seconds - count * seconds,
+      xMin,
       last + seconds,
     );
     if (renderFlags.forceFinish) chart.ctx.getImageData(0, 0, 1, 1);
@@ -125,7 +137,7 @@ export class PriceChartRenderer implements PanelRenderer {
           hidden(t("panel.price.series.close")),
           {
             label: t("panel.price.series.mid"),
-            stroke: theme.ink2,
+            stroke: theme.seriesMid,
             width: theme.lineWidth,
             points: { show: false },
             value: (_u, value) => (value === null ? "–" : fmt.fixed(store.priceOf(value), decimals + 1)),
@@ -134,6 +146,9 @@ export class PriceChartRenderer implements PanelRenderer {
             label: t("panel.price.series.ref"),
             stroke: theme.seriesReference,
             width: theme.lineWidth,
+            // Dotted: the texture tells the perpetual from the mid as well as the ink does.
+            dash: [theme.dotDash * (devicePixelRatio || 1), (theme.dotGap + theme.lineWidth) * (devicePixelRatio || 1)],
+            cap: "round",
             points: { show: false },
             value: (_u, value) => price(value),
           },
@@ -141,12 +156,14 @@ export class PriceChartRenderer implements PanelRenderer {
         axes: [timeAxis(theme, fmt.axisTime), valueAxis(theme, (offset) => fmt.fixed(store.priceOf(offset), decimals))],
         cursor: cursor(theme),
         legend: { show: true, live: true },
+        plugins: [idleLegend(), axisLabelRegistry()],
         hooks: {
           drawSeries: [
             (chart, seriesIndex) => {
               if (seriesIndex === CLOSE) this.drawCandles(chart);
             },
           ],
+          draw: [(chart) => this.drawMarks(chart)],
         },
       },
       [[], [], [], [], [], [], []],
@@ -192,5 +209,16 @@ export class PriceChartRenderer implements PanelRenderer {
       }
     }
     ctx.restore();
+  }
+
+  /** The time marks of the session (warm-up, injections, alerts) over the plot. */
+  private drawMarks(chart: uPlot): void {
+    const scale = chart.scales.x;
+    if (scale.min == null || scale.max == null) return;
+    const marks = marksInWindow(useMarks.getState().marks, scale.min * 1e9, scale.max * 1e9, this.store.feed.feed);
+    const { left, top, width, height } = chart.bbox;
+    const dpr = devicePixelRatio || 1;
+    const inset = Math.max(0, topLegendInset(chart.over) - top / dpr);
+    drawTimeMarks(chart.ctx, this.theme, marks, (ns) => chart.valToPos(ns / 1e9, "x", true), { left, top, width, height }, this.t, dpr, 0, inset);
   }
 }

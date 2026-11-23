@@ -1,0 +1,383 @@
+// A live session of the server as a feed source: a WebSocket to `/ws/sessions/{id}` (see `diseno-servidor.md`
+// §3–§4 and the protocol, §2–§3).
+//
+// Binary frames from the server are `mlf/1` messages and go to the sink untouched, after a look at their
+// envelope. Control messages go out as JSON text frames with an `id`, and every one waits for its `ack`.
+//
+// What the protocol leaves open is settled here:
+//   - continuity is checked per feed: a frame is taken when it is a key frame, or when it starts at or before
+//     the end of what was received and goes past it (`q0 <= end < q0 + n`). A frame that only repeats quanta
+//     already received is dropped quietly. Any other frame is dropped and a key frame is asked for, once until
+//     one arrives;
+//   - a key frame is asked for with `subscribe`, naming every feed of the latest `hello` and `from_q` equal to
+//     the smallest end received among them (subscribing to fewer feeds would drop the others);
+//   - after a reconnection, the same `subscribe` resumes the stream from the last quantum received;
+//   - the state of the session comes from `ev` messages of kind `status`, in a field `state` (`status` is
+//     taken as well): `running`, `paused`, `finished` or `materialising` (with `progress`, 0 to 1);
+//   - an `ack` that arrives as a JSON text frame instead of MessagePack is accepted too.
+
+import {
+  decodeMessage,
+  peekMessage,
+  type AckMessage,
+  type EventMessage,
+  type HelloMessage,
+} from "../protocol";
+import type { FeedSink, FeedSource, SourceBackfill, SourceCapabilities, SourceStatus } from "./types";
+
+/** The part of the browser's `WebSocket` this source uses; a test passes a double. */
+export interface WebSocketLike {
+  binaryType: string;
+  readonly readyState: number;
+  send(data: string): void;
+  close(code?: number, reason?: string): void;
+  onopen: ((event: unknown) => void) | null;
+  onclose: ((event: { code?: number; reason?: string }) => void) | null;
+  onerror: ((event: unknown) => void) | null;
+  onmessage: ((event: { data: unknown }) => void) | null;
+}
+
+export type WebSocketFactory = (url: string) => WebSocketLike;
+
+export interface Timers {
+  set(run: () => void, ms: number): unknown;
+  clear(handle: unknown): void;
+}
+
+export interface LiveSourceOptions {
+  /** Origin of the server (`http://127.0.0.1:8501`); the page's own by default. */
+  baseUrl?: string;
+  socket: WebSocketFactory;
+  timers: Timers;
+  /** Wait before the first reconnection, growth factor and longest wait, in ms. */
+  reconnect: { initialMs: number; factor: number; maxMs: number };
+  /** How long a control message waits for its `ack`, in ms. */
+  ackTimeoutMs: number;
+}
+
+/** Pacing factors offered for a live session; 0 asks for "as fast as possible". */
+export const LIVE_SPEEDS: readonly number[] = [1, 2, 5, 10, 20, 0];
+
+const OPEN = 1;
+
+type ControlFields = Record<string, unknown>;
+
+interface PendingAck {
+  resolve(ack: AckMessage): void;
+  timer: unknown;
+}
+
+/** WebSocket URL of a live session. */
+export function liveSessionUrl(sessionId: string, baseUrl?: string): string {
+  const base = baseUrl ?? (typeof window !== "undefined" ? window.location.origin : "http://127.0.0.1:8501");
+  const url = new URL(`/ws/sessions/${encodeURIComponent(sessionId)}`, base);
+  url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+  return url.href;
+}
+
+function asBytes(data: unknown): Uint8Array | null {
+  if (data instanceof Uint8Array) return data;
+  if (data instanceof ArrayBuffer) return new Uint8Array(data);
+  if (ArrayBuffer.isView(data)) return new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+  return null;
+}
+
+export class LiveSource implements FeedSource {
+  readonly kind = "live";
+  readonly sessionId: string;
+  capabilities: SourceCapabilities = { pause: false, step: false, speeds: [1], seek: false, inject: false };
+  status: SourceStatus = "idle";
+  speed = 1;
+  error: string | null = null;
+  backfill: SourceBackfill | null = null;
+  /** The latest session description. */
+  hello: HelloMessage | null = null;
+  /** Progress of a materialisation under way (0 to 1), from the `status` events; null when there is none. */
+  materialising: number | null = null;
+  /** Reconnections since the last good one. */
+  attempts = 0;
+  /** Frames dropped because they did not continue the stream, and key frames asked for. */
+  droppedFrames = 0;
+  keyRequests = 0;
+
+  private readonly options: LiveSourceOptions;
+  private sink: FeedSink | null = null;
+  private socket: WebSocketLike | null = null;
+  private reconnectTimer: unknown = null;
+  private closed = true;
+  private nextId = 1;
+  private readonly pending = new Map<number, PendingAck>();
+  /** Per feed: one past the last quantum received. */
+  private readonly ends = new Map<number, number>();
+  /** Feeds whose stream broke and that wait for a key frame. */
+  private readonly awaitingKey = new Set<number>();
+
+  constructor(sessionId: string, options: Partial<LiveSourceOptions> = {}) {
+    this.sessionId = sessionId;
+    this.options = {
+      baseUrl: options.baseUrl,
+      socket: options.socket ?? ((url) => new WebSocket(url) as unknown as WebSocketLike),
+      timers: options.timers ?? { set: (run, ms) => setTimeout(run, ms), clear: (handle) => clearTimeout(handle as number) },
+      reconnect: options.reconnect ?? { initialMs: 500, factor: 2, maxMs: 10_000 },
+      ackTimeoutMs: options.ackTimeoutMs ?? 10_000,
+    };
+  }
+
+  get url(): string {
+    return liveSessionUrl(this.sessionId, this.options.baseUrl);
+  }
+
+  open(sink: FeedSink): void {
+    this.sink = sink;
+    this.closed = false;
+    this.connect();
+  }
+
+  close(): void {
+    this.closed = true;
+    if (this.reconnectTimer !== null) this.options.timers.clear(this.reconnectTimer);
+    this.reconnectTimer = null;
+    const socket = this.socket;
+    this.socket = null;
+    if (socket) {
+      socket.onclose = socket.onmessage = socket.onerror = socket.onopen = null;
+      socket.close(1000, "closed by the client");
+    }
+    this.failPending("closed");
+    this.sink = null;
+    this.status = "idle";
+  }
+
+  play(): void {
+    void this.command("play").then((ack) => ack.ok && this.setStatus("playing"));
+  }
+
+  pause(): void {
+    void this.command("pause").then((ack) => ack.ok && this.setStatus("paused"));
+  }
+
+  setSpeed(x: number): void {
+    void this.command("speed", { x }).then((ack) => {
+      if (!ack.ok) return;
+      this.speed = x;
+      this.sink?.status(this.status);
+    });
+  }
+
+  step(quanta: number): void {
+    void this.command("step", { quanta: Math.max(1, Math.floor(quanta)) });
+  }
+
+  inject(action: Record<string, unknown>): Promise<AckMessage> {
+    return this.command("inject", { action });
+  }
+
+  fork(on: boolean): Promise<AckMessage> {
+    return this.command("fork", { on });
+  }
+
+  /** Chooses the feeds and asks for their history from a quantum (the server answers with a key frame). */
+  subscribe(feeds: number[], fromQ: number): Promise<AckMessage> {
+    return this.command("subscribe", { feeds, from_q: fromQ });
+  }
+
+  /**
+   * Sends a control message and resolves with its `ack`. It never rejects: without a connection, after a
+   * timeout or when the connection drops, it resolves with `ok: false` and the reason.
+   */
+  command(op: string, fields: ControlFields = {}): Promise<AckMessage> {
+    const id = this.nextId++;
+    const socket = this.socket;
+    if (!socket || socket.readyState !== OPEN) return Promise.resolve({ t: "ack", id, ok: false, reason: "not connected" });
+    return new Promise((resolve) => {
+      const timer = this.options.timers.set(() => {
+        this.pending.delete(id);
+        resolve({ t: "ack", id, ok: false, reason: "timeout" });
+      }, this.options.ackTimeoutMs);
+      this.pending.set(id, { resolve, timer });
+      socket.send(JSON.stringify({ id, op, ...fields }));
+    });
+  }
+
+  private connect(): void {
+    this.reconnectTimer = null;
+    if (this.closed) return;
+    this.setStatus("connecting");
+    let socket: WebSocketLike;
+    try {
+      socket = this.options.socket(this.url);
+    } catch (error) {
+      this.error = error instanceof Error ? error.message : String(error);
+      this.scheduleReconnect();
+      return;
+    }
+    socket.binaryType = "arraybuffer";
+    this.socket = socket;
+    socket.onmessage = (event) => this.receive(event.data);
+    socket.onerror = () => {
+      // A close event follows; that is where the reconnection is decided.
+    };
+    socket.onclose = (event) => {
+      if (this.socket !== socket) return;
+      this.socket = null;
+      this.failPending("disconnected");
+      if (this.closed) return;
+      this.error = `connection lost${event?.code ? ` (${event.code}${event.reason ? `: ${event.reason}` : ""})` : ""}`;
+      this.scheduleReconnect();
+    };
+  }
+
+  private scheduleReconnect(): void {
+    if (this.closed) return;
+    const { initialMs, factor, maxMs } = this.options.reconnect;
+    const wait = Math.min(maxMs, initialMs * factor ** this.attempts);
+    this.attempts++;
+    this.setStatus("connecting");
+    this.reconnectTimer = this.options.timers.set(() => this.connect(), wait);
+  }
+
+  private receive(data: unknown): void {
+    if (typeof data === "string") {
+      this.receiveText(data);
+      return;
+    }
+    const bytes = asBytes(data);
+    const sink = this.sink;
+    if (!bytes || !sink) return;
+    let envelope;
+    try {
+      envelope = peekMessage(bytes);
+    } catch {
+      // Let the session count and report what cannot be read.
+      sink.message(bytes);
+      return;
+    }
+    switch (envelope.t) {
+      case "f":
+        if (this.accept(envelope.feed, envelope.q0, envelope.n, envelope.key)) sink.message(bytes);
+        return;
+      case "hello":
+        this.receiveHello(bytes);
+        return;
+      case "ack":
+        this.receiveAck(decodeMessage(bytes) as AckMessage);
+        sink.message(bytes);
+        return;
+      case "ev":
+        this.receiveEvent(bytes);
+        sink.message(bytes);
+        return;
+      default:
+        sink.message(bytes);
+    }
+  }
+
+  private receiveText(text: string): void {
+    try {
+      const message = JSON.parse(text) as { t?: string };
+      if (message?.t === "ack") this.receiveAck(message as AckMessage);
+    } catch {
+      // Not ours to read.
+    }
+  }
+
+  /** Whether a frame continues the stream of its feed (see the rules at the top). */
+  private accept(feed: number, q0: number, n: number, key: boolean): boolean {
+    const end = this.ends.get(feed);
+    if (key) {
+      this.awaitingKey.delete(feed);
+      this.ends.set(feed, end === undefined || q0 > end ? q0 + n : Math.max(end, q0 + n));
+      return true;
+    }
+    if (end !== undefined && !this.awaitingKey.has(feed)) {
+      if (q0 <= end && q0 + n > end) {
+        this.ends.set(feed, q0 + n);
+        return true;
+      }
+      if (q0 + n <= end) return false;
+    }
+    this.droppedFrames++;
+    if (!this.awaitingKey.has(feed)) {
+      this.awaitingKey.add(feed);
+      this.requestKeyFrame();
+    }
+    return false;
+  }
+
+  /** Asks the server to restart the stream with a key frame, from the last quantum received. */
+  private requestKeyFrame(): void {
+    const feeds = this.hello?.session.feeds.map((feed) => feed.feed) ?? [...this.ends.keys()];
+    let from = Infinity;
+    for (const feed of feeds) from = Math.min(from, this.ends.get(feed) ?? 0);
+    this.keyRequests++;
+    void this.subscribe(feeds, Number.isFinite(from) ? from : 0);
+  }
+
+  private receiveHello(bytes: Uint8Array): void {
+    let hello: HelloMessage;
+    try {
+      hello = decodeMessage(bytes) as HelloMessage;
+    } catch (error) {
+      this.error = error instanceof Error ? error.message : String(error);
+      this.setStatus("error");
+      return;
+    }
+    const reconnected = this.ends.size > 0;
+    this.hello = hello;
+    this.attempts = 0;
+    this.error = null;
+    const interactive = hello.session.feeds.some((feed) => feed.caps?.interactive);
+    const live = hello.session.kind === "live";
+    this.capabilities = { pause: true, step: true, speeds: live ? LIVE_SPEEDS : [1, 5, 20, 100], seek: false, inject: live && interactive };
+    this.sink?.message(bytes);
+    if (reconnected) {
+      // Resume from the last quantum received; frames until the key frame are not trusted.
+      for (const feed of hello.session.feeds) this.awaitingKey.add(feed.feed);
+      this.requestKeyFrame();
+    }
+    if (this.status === "connecting" || this.status === "idle" || this.status === "error") this.setStatus("playing");
+  }
+
+  private receiveAck(ack: AckMessage): void {
+    const id = typeof ack.id === "number" ? ack.id : Number(ack.id);
+    const pending = this.pending.get(id);
+    if (!pending) return;
+    this.pending.delete(id);
+    this.options.timers.clear(pending.timer);
+    pending.resolve(ack);
+  }
+
+  private receiveEvent(bytes: Uint8Array): void {
+    let event: EventMessage;
+    try {
+      event = decodeMessage(bytes) as EventMessage;
+    } catch {
+      return;
+    }
+    if (event.kind === "error") {
+      this.error = typeof event.message === "string" ? event.message : typeof event.reason === "string" ? event.reason : "session error";
+      this.setStatus("error");
+      return;
+    }
+    if (event.kind !== "status") return;
+    const state = typeof event.state === "string" ? event.state : typeof event.status === "string" ? event.status : "";
+    this.materialising = state === "materialising" ? (typeof event.progress === "number" ? event.progress : 0) : null;
+    if (state === "running") this.setStatus("playing");
+    else if (state === "paused") this.setStatus("paused");
+    else if (state === "finished") this.setStatus("finished");
+    else this.sink?.status(this.status);
+  }
+
+  private failPending(reason: string): void {
+    for (const [id, pending] of this.pending) {
+      this.options.timers.clear(pending.timer);
+      pending.resolve({ t: "ack", id, ok: false, reason });
+    }
+    this.pending.clear();
+  }
+
+  private setStatus(status: SourceStatus): void {
+    this.status = status;
+    this.sink?.status(status);
+  }
+}

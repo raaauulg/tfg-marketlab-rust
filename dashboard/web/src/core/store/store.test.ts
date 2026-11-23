@@ -364,6 +364,113 @@ describe("FeedStore: per-quantum notice", () => {
   });
 });
 
+describe("FeedStore: frames that repeat what it holds", () => {
+  function fresh(seed: number): { market: SyntheticMarket; store: FeedStore } {
+    const market = new SyntheticMarket({ seed });
+    const hello = market.hello();
+    return { market, store: new FeedStore(hello.session.feeds[0], hello.session.quantum_ns, { depth: false }) };
+  }
+
+  it("ignores a frame it already holds and takes only the new quanta of one that overlaps", () => {
+    const whole = fresh(41);
+    const resumed = fresh(41);
+    const frames: FrameMessage[] = [];
+    for (let i = 0; i < 30; i++) frames.push(whole.market.nextFrame(7));
+    for (const frame of frames) whole.store.applyFrame(viaWire(frame), 0);
+
+    // The second store receives the same feed, loses the connection after quantum 60 (in the middle of a
+    // frame, since it had applied only part of it) and is sent the history again from the key frame at 50.
+    const seen: number[] = [];
+    resumed.store.onQuantum((q) => seen.push(q));
+    let applied = 0;
+    for (const frame of frames) {
+      if (frame.q0 + frame.n > 61) break;
+      resumed.store.applyFrame(viaWire(frame), 0);
+      applied++;
+    }
+    expect(resumed.store.lastQ).toBeLessThanOrEqual(60);
+    const at = resumed.store.nextQ;
+    const from = frames.findIndex((frame) => frame.q0 === 50);
+    expect(frames[from].book!.key).toBe(true);
+    expect(from).toBeLessThan(applied);
+    let duplicates = 0;
+    for (const frame of frames.slice(from)) {
+      const taken = resumed.store.applyFrame(viaWire(frame), 0);
+      if (frame.q0 + frame.n <= at) {
+        expect(taken).toBe(false);
+        duplicates++;
+      } else expect(taken).toBe(true);
+    }
+    expect(duplicates).toBeGreaterThan(0);
+    expect(resumed.store.duplicateFrames).toBe(duplicates);
+    expect(resumed.store.droppedFrames).toBe(0);
+    // Every quantum was announced exactly once and the two stores hold the same.
+    expect(seen).toEqual(Array.from({ length: whole.store.nextQ }, (_, q) => q));
+    expect(resumed.store.baseQ).toBe(0);
+    expect(rebuilt(resumed.store.book)).toEqual(rebuilt(whole.store.book));
+    expect(resumed.store.trades.count).toBe(whole.store.trades.count);
+    expect(resumed.store.refs.count).toBe(whole.store.refs.count);
+    expect([...resumed.store.flowTotals]).toEqual([...whole.store.flowTotals]);
+    for (const name of ["t", "bid", "ask", "mid", "spread", "ref"] as const) {
+      expect([...resumed.store.touch[name].tail(1000)]).toEqual([...whole.store.touch[name].tail(1000)]);
+    }
+    expect(resumed.store.agents!.flow.sum(0, 1000, -1, -1)).toBe(whole.store.agents!.flow.sum(0, 1000, -1, -1));
+  });
+
+  it("a key frame that overlaps rebuilds the book even if the store had drifted", () => {
+    // Two generators of the same market, packed differently: the store follows the first up to quantum 54 and
+    // is then sent the key frame of the second, which covers quanta 50…59.
+    const { market: byFive, store } = fresh(43);
+    const { market: byTen } = fresh(43);
+    for (let i = 0; i < 11; i++) store.applyFrame(viaWire(byFive.nextFrame(5)), 0);
+    expect(store.nextQ).toBe(55);
+    for (let i = 0; i < 5; i++) byTen.nextFrame(10);
+    const keyFrame = byTen.nextFrame(10);
+    expect([keyFrame.q0, keyFrame.n, keyFrame.book!.key]).toEqual([50, 10, true]);
+
+    store.book.apply(1, -999_999, 123, 0);
+    store.book.apply(-1, 999_999, 456, 0);
+    const changesBefore = store.book.changes.count;
+    const tradesBefore = store.trades.count;
+    const seen: number[] = [];
+    store.onQuantum((q) => seen.push(q));
+    expect(store.applyFrame(viaWire(keyFrame), 5)).toBe(true);
+    expect(seen).toEqual([55, 56, 57, 58, 59]);
+    expect(store.baseQ).toBe(0);
+    expect(rebuilt(store.book)).toEqual(byTen.snapshot());
+    // Only the trades of the new quanta were appended.
+    let fresher = 0;
+    for (const ts of keyFrame.tr!.ts) if (ts >= 55 * store.quantumNs) fresher++;
+    expect(store.trades.count - tradesBefore).toBe(fresher);
+    // What the replay changed is stamped in the past, so nothing flashes; the new quanta are stamped now.
+    const log = store.book.changes;
+    const stamps = new Set<number>();
+    for (let i = changesBefore; i < log.count; i++) stamps.add(log.at[i % log.capacity]);
+    expect([...stamps].sort()).toEqual([Number.NEGATIVE_INFINITY, 5]);
+  });
+
+  it("restart forgets everything and waits for a key frame anywhere", () => {
+    const { market, store } = fresh(47);
+    const resets: number[] = [];
+    store.onReset((q0) => resets.push(q0));
+    for (let i = 0; i < 20; i++) store.applyFrame(market.nextFrame(10), 0);
+    store.restart();
+    expect(store.nextQ).toBe(-1);
+    expect(store.quanta).toBe(0);
+    expect(store.trades.count).toBe(0);
+    // Going back in time is fine after a restart: the same frames can be played again.
+    const again = new SyntheticMarket({ seed: 47 });
+    again.nextFrame(50);
+    again.nextFrame(1); // the key frame at quantum 50, lost
+    expect(store.applyFrame(again.nextFrame(1), 0)).toBe(false); // not a key frame
+    for (let i = 0; i < 48; i++) again.nextFrame(1);
+    expect(store.applyFrame(again.nextFrame(10), 0)).toBe(true);
+    expect(store.baseQ).toBe(100);
+    expect(rebuilt(store.book)).toEqual(again.snapshot());
+    expect(resets).toEqual([0, 0, 100]);
+  });
+});
+
 describe("CandleSeries", () => {
   const second = 1e9;
 

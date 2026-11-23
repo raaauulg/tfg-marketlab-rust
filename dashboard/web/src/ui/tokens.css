@@ -21,7 +21,7 @@
   --surface-3: #2e2e2b;
   --ink-1: #f0efec;
   --ink-2: #c3c2b7;
-  --ink-3: #898781;
+  --ink-3: #9a988f;
   --grid: #2c2c2a;
   --axis: #383835;
   --border: rgba(255, 255, 255, 0.1);
@@ -50,6 +50,15 @@
   --fam-3: #c98500;
   --fam-4: #d55181;
   --fam-own: #9085e9;
+  /* The same family colours as the fill of bars behind figures (the ladder by owner) */
+  --fam-1-bar: rgba(217, 89, 38, 0.42);
+  --fam-2-bar: rgba(25, 158, 112, 0.42);
+  --fam-3-bar: rgba(201, 133, 0, 0.42);
+  --fam-4-bar: rgba(213, 81, 129, 0.42);
+  --fam-own-bar: rgba(144, 133, 233, 0.42);
+  /* Liquidity of no family (or of an unknown group), and the initial liquidity seeded by the exchange */
+  --owner-other-bar: rgba(154, 152, 143, 0.24);
+  --owner-seeded-bar: rgba(154, 152, 143, 0.5);
 
   /* Categorical slots of the result charts (fixed order, validated as neighbours) */
   --cat-1: #3987e5;
@@ -60,13 +69,19 @@
   --cat-6: #008300;
 
   /*
-   * Series that are neither a side nor a family. The reference instrument sits next to the bid/ask pair in
-   * the price chart: against the ask its separation under simulated protanopia is 6.5, inside the band that
-   * requires a second cue, which the mark gives (a line against candles) together with the legend.
+   * Reference series are neither a side nor a family: they are drawn in ink. The mid is a solid line in the
+   * primary ink, the perpetual a dotted line in the secondary ink (the texture is its second cue); a single
+   * series is primary ink and a second series of the same chart (a mean) the muted ink.
    */
-  --series-reference: #199e70;
-  --series-a: #199e70;
-  --series-b: #c98500;
+  --series-mid: var(--ink-1);
+  --series-reference: var(--ink-2);
+  --series-a: var(--ink-1);
+  --series-b: var(--ink-3);
+
+  /* Time marks common to every time chart: shaded spans and the line of a flag */
+  --mark-warmup: rgba(240, 239, 236, 0.06);
+  --mark-gap: rgba(240, 239, 236, 0.1);
+  --mark-flag: var(--ink-2);
 
   /* Heat map ramps, dark to light. The ask ramp repeats the lightness and chroma of the bid ramp in the ask hue. */
   --heat-bid-1: #0d366b;
@@ -134,13 +149,19 @@
   --hairline: 1px;
 
   /* Sizes of the chrome */
-  --topbar-h: 40px;
+  --topbar-h: 32px;
+  --sessionbar-h: 32px;
+  --input-w-sm: 64px;
+  --input-w-md: 160px;
+  --input-w-lg: 260px;
+  --seek-w: 140px;
   --tab-h: 24px;
   --toolbar-h: 26px;
   --footer-h: 20px;
   --control-h: 20px;
   --icon-size: 10px;
   --dot-size: 7px;
+  --badge-h: 14px;
   --popover-w: 340px;
   --tile-w: 150px;
   --scrollbar-size: 8px;
@@ -160,6 +181,12 @@
   --mark-marker: 8px;
   --mark-ring: 2px;
   --mark-candle-pitch: 7px;
+  /* Dotted line: dash and gap (with round caps the dash is a dot) */
+  --mark-dot: 0.5px;
+  --mark-dot-gap: 4px;
+  --mark-flag-w: 9px;
+  --mark-flag-h: 7px;
+  --mark-icon: 10px;
 
   /* Motion */
   --motion-flash: 250ms;

@@ -3,6 +3,7 @@
 import { DockviewReact, type DockviewApi, type DockviewReadyEvent, type DockviewTheme } from "dockview-react";
 import "dockview-react/dist/styles/dockview.css";
 import { useEffect, useMemo, useRef, type FunctionComponent, type ReactElement } from "react";
+import { useUi } from "../app/uiState";
 import { useI18n } from "../i18n";
 import { PANELS } from "../panels";
 import { readTheme } from "../ui";
@@ -36,14 +37,20 @@ function applyLayout(api: DockviewApi, layout: SavedLayout): void {
   let anchor = api.panels[api.panels.length - 1]?.id;
   for (const id of PANELS.keys()) {
     if (api.getPanel(id)) continue;
-    api.addPanel({ id, component: id, ...(anchor ? { position: { referencePanel: anchor, direction: "within" as const } } : {}) });
+    // Joins as a background tab: the panels the layout places stay in view.
+    api.addPanel({ id, component: id, inactive: true, ...(anchor ? { position: { referencePanel: anchor, direction: "within" as const } } : {}) });
     anchor = id;
   }
 }
 
+/**
+ * The dockable workspace of a screen. Changing `layout` rearranges the panels in place: the panels are
+ * mounted again, but the session and its stores are not touched.
+ */
 export function Workspace({ layout }: { layout: SavedLayout }): ReactElement {
   const t = useI18n((state) => state.t);
   const apiRef = useRef<DockviewApi | null>(null);
+  const appliedRef = useRef<string | null>(null);
   const theme = useMemo(dockTheme, []);
   const components = useMemo(() => {
     const out: Record<string, FunctionComponent> = {};
@@ -64,10 +71,29 @@ export function Workspace({ layout }: { layout: SavedLayout }): ReactElement {
     // `setTitles` only depends on `t`.
   }, [t]);
 
+  useEffect(() => {
+    const api = apiRef.current;
+    if (!api || appliedRef.current === layout.id) return;
+    appliedRef.current = layout.id;
+    applyLayout(api, layout);
+    setTitles(api);
+    // `setTitles` only depends on `t`.
+  }, [layout]);
+
+  // A request to bring a panel into view: its tab becomes the active one of its group.
+  const showRequest = useUi((state) => state.showRequest);
+  useEffect(() => {
+    if (showRequest) apiRef.current?.getPanel(showRequest.panelId)?.api.setActive();
+  }, [showRequest]);
+
   const onReady = (event: DockviewReadyEvent): void => {
     apiRef.current = event.api;
+    appliedRef.current = layout.id;
     applyLayout(event.api, layout);
     setTitles(event.api);
+    const setActive = useUi.getState().setActivePanel;
+    setActive(event.api.activePanel?.id ?? null);
+    event.api.onDidActivePanelChange((change) => setActive(change.panel?.id ?? null));
   };
 
   return (

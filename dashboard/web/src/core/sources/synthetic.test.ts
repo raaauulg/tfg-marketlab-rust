@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { encodeMessage, EMPTY_PRICE, latencyBinFloorNs } from "../protocol";
+import { encodeMessage, EMPTY_PRICE, GROUP_SEEDED, latencyBinFloorNs } from "../protocol";
 import { SyntheticMarket } from "./syntheticMarket";
 
 describe("SyntheticMarket", () => {
@@ -163,7 +163,7 @@ describe("SyntheticMarket", () => {
       expect(Math.abs(sum(acct.quote) - quoteSum)).toBeLessThan(1e-6 * quoteSum);
       expect(sum(acct.mkr)).toBeCloseTo(notional, -2);
       expect(sum(acct.tkr)).toBeCloseTo(notional, -2);
-      expect(slow.hash!.log).toMatch(/^[0-9a-f]{8}$/);
+      expect(slow.hash!.log).toMatch(/^[0-9a-f]{64}$/);
       expect(slow.perf).toMatchObject({ speed: 1, lag_ms: 0 });
       expect(slow.perf!.events_per_s).toBeGreaterThan(50);
 
@@ -177,9 +177,9 @@ describe("SyntheticMarket", () => {
       for (let i = 0; i < own.q.length; i++) {
         const key = `${own.s[i]}:${own.p[i]}`;
         owned.set(key, (owned.get(key) ?? 0) + own.q[i]);
-        expect(own.g[i]).toBeLessThan(9);
+        expect(own.g[i] < 9 || own.g[i] === GROUP_SEEDED).toBe(true);
       }
-      expect(owned.size).toBe(48);
+      expect(owned.size).toBe(40);
       for (const [key, qty] of owned) expect(book.get(key)).toBe(qty);
     }
     expect(blocks).toBe(60);

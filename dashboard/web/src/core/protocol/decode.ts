@@ -87,6 +87,10 @@ function checkHello(raw: Raw): HelloMessage {
     if (!isMap(feed) || !Number.isInteger(feed.feed) || !(feed.tick_size > 0) || !(feed.lot_size > 0)) {
       throw new ProtocolError("hello with a malformed feed description");
     }
+    // Optional: a basis that is not a finite number is treated as absent.
+    if ("ref_base_ticks" in feed && !(typeof feed.ref_base_ticks === "number" && Number.isFinite(feed.ref_base_ticks))) {
+      delete feed.ref_base_ticks;
+    }
   }
   return raw as HelloMessage;
 }

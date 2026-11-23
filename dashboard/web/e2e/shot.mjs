@@ -3,15 +3,22 @@
 //
 //   node e2e/shot.mjs --url <url> --out <png> [--width 1920] [--height 1080] [--lang es|en]
 //                     [--wait <selector or ms>] [--click <selector>] [--scale 1] [--full]
+//                     [--no-overflow] [--allow <json file>] [--keys <key,key,...>] [--clip x,y,w,h]
 //
 // --lang sets both the browser locale and the `lang` query parameter of the application.
 // --wait takes a CSS selector to wait for, or a number of milliseconds. Without it the script waits for the
 //        page to load, for its fonts and for two animation frames.
 // --click clicks the first element that matches a CSS selector before the capture (to open a menu or a help).
+// --clip captures only that rectangle of the viewport (CSS pixels; with --scale 2 it is magnified).
+// --keys presses keys in order before the capture (a shortcut such as "Space" or "?").
+// After the capture the page is audited for text that does not fit (see overflow.mjs); the report goes to
+// stderr and the exit code is 1 when there are warnings. --no-overflow skips the audit; --allow replaces the
+// allow list with the entries of a JSON file (`[{ selector, kind?, text?, reason }]`).
 // Messages the page logs as errors are echoed to stderr; the exit code is 1 if the page threw.
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { launchBrowser, parseArgs } from "./browser.mjs";
+import { ALLOW, auditOverflow, formatOverflow } from "./overflow.mjs";
 
 const LOCALES = { es: "es-ES", en: "en-US" };
 
@@ -25,6 +32,8 @@ const height = Number(args.height ?? 1080);
 const lang = typeof args.lang === "string" ? args.lang : undefined;
 const url = new URL(String(args.url));
 if (lang) url.searchParams.set("lang", lang);
+// The overflow audit also reads the text the panels paint on their canvases.
+if (!args["no-overflow"] && !url.searchParams.has("labels")) url.searchParams.set("labels", "1");
 const out = resolve(String(args.out));
 mkdirSync(dirname(out), { recursive: true });
 
@@ -52,9 +61,26 @@ try {
     await page.locator(args.click).first().click({ timeout: 30_000 });
     await page.waitForTimeout(300);
   }
+  if (typeof args.keys === "string") {
+    for (const key of args.keys.split(",")) await page.keyboard.press(key);
+    await page.waitForTimeout(300);
+  }
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(undefined)))));
-  await page.screenshot({ path: out, fullPage: Boolean(args.full) });
+  // A page that animates on a busy machine can take long to settle on a frame.
+  const clip = typeof args.clip === "string" ? args.clip.split(",").map(Number) : null;
+  await page.screenshot({
+    path: out,
+    fullPage: Boolean(args.full),
+    timeout: 180_000,
+    ...(clip ? { clip: { x: clip[0], y: clip[1], width: clip[2], height: clip[3] } } : {}),
+  });
   console.log(out);
+  if (!args["no-overflow"]) {
+    const allow = typeof args.allow === "string" ? JSON.parse(readFileSync(resolve(args.allow), "utf8")) : ALLOW;
+    const report = await auditOverflow(page, { allow });
+    console.error(formatOverflow(report, `${url.pathname}${url.search} (${width}×${height})`));
+    if (report.warnings.length > 0) failed = true;
+  }
 } finally {
   await close();
 }

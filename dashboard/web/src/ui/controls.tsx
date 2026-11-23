@@ -120,10 +120,20 @@ export interface HelpContent {
   sections: ReadonlyArray<{ heading: string; text: string }>;
 }
 
-/** The "?" of a panel. */
-export function HelpButton({ label, content }: { label: string; content: HelpContent }): ReactElement {
+/** The "?" of a panel. Uncontrolled by default; `open` and `onOpenChange` let a shortcut open it. */
+export function HelpButton({
+  label,
+  content,
+  open,
+  onOpenChange,
+}: {
+  label: string;
+  content: HelpContent;
+  open?: boolean;
+  onOpenChange?(open: boolean): void;
+}): ReactElement {
   return (
-    <Popover.Root>
+    <Popover.Root open={open} onOpenChange={onOpenChange}>
       <Popover.Trigger asChild>
         <button type="button" className="ml-btn ml-btn--icon" aria-label={label} title={label} data-testid="help">
           <HelpIcon />
@@ -142,5 +152,46 @@ export function HelpButton({ label, content }: { label: string; content: HelpCon
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>
+  );
+}
+
+/** A one-line text box with its accessible name. */
+export function TextField({
+  label,
+  value,
+  onChange,
+  onSubmit,
+  placeholder,
+  width = "md",
+  type = "text",
+  testId,
+}: {
+  label: string;
+  value: string;
+  onChange(value: string): void;
+  onSubmit?(): void;
+  placeholder?: string;
+  width?: "sm" | "md" | "lg";
+  type?: "text" | "url" | "number";
+  testId?: string;
+}): ReactElement {
+  return (
+    <input
+      className={`ml-input ml-input--${width}`}
+      type={type}
+      aria-label={label}
+      title={label}
+      value={value}
+      placeholder={placeholder}
+      spellCheck={false}
+      onChange={(event) => onChange(event.target.value)}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" && onSubmit) {
+          event.preventDefault();
+          onSubmit();
+        }
+      }}
+      data-testid={testId}
+    />
   );
 }

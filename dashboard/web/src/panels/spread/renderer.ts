@@ -1,16 +1,19 @@
 // Spread: the per-quantum spread and its one-second mean, streamed into uPlot.
 
+import { marksInWindow, useMarks } from "../../core/marks";
 import type { FeedStore } from "../../core/store";
 import type { Formatters, Translate } from "../../i18n";
 import { readTheme, type Theme } from "../../ui";
+import { decimateMinMax } from "../shared/decimate";
+import { drawTimeMarks, topLegendInset, watchMarks } from "../shared/marks";
 import { renderFlags, type PanelRenderer } from "../shared/renderer";
-import { chartPadding, cursor, streamData, timeAxis, uPlot, valueAxis } from "../shared/uplot";
+import { axisLabelRegistry, chartPadding, cursor, idleLegend, streamData, timeAxis, uPlot, valueAxis } from "../shared/uplot";
 
 export class SpreadChartRenderer implements PanelRenderer {
   readonly id = "spread";
 
   private readonly store: FeedStore;
-  private readonly theme: Theme;
+  private theme: Theme;
   private readonly host: HTMLDivElement;
   private chart: uPlot | null = null;
   private t: Translate;
@@ -21,6 +24,9 @@ export class SpreadChartRenderer implements PanelRenderer {
   private height = 0;
   private seenVersion = -1;
   private dirty = true;
+  private readonly stopMarks: () => void;
+  /** Points handed to uPlot per series in the latest paint (after the reduction per pixel). */
+  lastPoints = 0;
 
   constructor(container: HTMLElement, store: FeedStore, t: Translate, fmt: Formatters) {
     this.store = store;
@@ -30,6 +36,7 @@ export class SpreadChartRenderer implements PanelRenderer {
     this.host = document.createElement("div");
     this.host.className = "ml-chart";
     container.appendChild(this.host);
+    this.stopMarks = watchMarks(() => (this.dirty = true));
   }
 
   setI18n(t: Translate, fmt: Formatters): void {
@@ -51,7 +58,13 @@ export class SpreadChartRenderer implements PanelRenderer {
     this.dirty = true;
   }
 
+  setTheme(theme: Theme): void {
+    this.theme = theme;
+    this.rebuild();
+  }
+
   dispose(): void {
+    this.stopMarks();
     this.chart?.destroy();
     this.chart = null;
     this.host.remove();
@@ -68,7 +81,12 @@ export class SpreadChartRenderer implements PanelRenderer {
     const t = touch.t.tail(this.spanQuanta);
     const last = t[t.length - 1];
     const spanSeconds = (this.spanQuanta * this.store.quantumNs) / 1e9;
-    streamData(chart, [t, touch.spread.tail(this.spanQuanta), touch.spreadMean.tail(this.spanQuanta)], last - spanSeconds, last);
+    // Until the window is full it starts at the first sample, so the axis never shows times before the session.
+    const xMin = t.length < this.spanQuanta ? t[0] : last - spanSeconds;
+    // Long windows are reduced to the extremes of each pixel column before uPlot sees them.
+    const reduced = decimateMinMax(t, [touch.spread.tail(this.spanQuanta), touch.spreadMean.tail(this.spanQuanta)], xMin, last, this.width);
+    this.lastPoints = reduced.x.length;
+    streamData(chart, [reduced.x, ...reduced.ys] as uPlot.AlignedData, xMin, last);
     if (renderFlags.forceFinish) chart.ctx.getImageData(0, 0, 1, 1);
     return true;
   }
@@ -108,10 +126,23 @@ export class SpreadChartRenderer implements PanelRenderer {
         axes: [timeAxis(theme, fmt.axisTime), valueAxis(theme, (value) => fmt.compact(value), theme.axisWidthNarrow)],
         cursor: cursor(theme),
         legend: { show: true, live: true },
+        plugins: [idleLegend(), axisLabelRegistry()],
+        hooks: { draw: [(chart) => this.drawMarks(chart)] },
       },
       [[], [], []],
       this.host,
     );
     this.dirty = true;
+  }
+
+  /** The time marks of the session (warm-up, injections, alerts) over the plot. */
+  private drawMarks(chart: uPlot): void {
+    const scale = chart.scales.x;
+    if (scale.min == null || scale.max == null) return;
+    const marks = marksInWindow(useMarks.getState().marks, scale.min * 1e9, scale.max * 1e9, this.store.feed.feed);
+    const { left, top, width, height } = chart.bbox;
+    const dpr = devicePixelRatio || 1;
+    const inset = Math.max(0, topLegendInset(chart.over) - top / dpr);
+    drawTimeMarks(chart.ctx, this.theme, marks, (ns) => chart.valToPos(ns / 1e9, "x", true), { left, top, width, height }, this.t, dpr, 0, inset);
   }
 }

@@ -1,19 +1,20 @@
+import { followApplication } from "./studies/live";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./app/App";
 import { useApp } from "./app/appState";
-import { SyntheticSource } from "./core/sources";
+import { choiceFromParams, createSource } from "./app/sources";
+import { useMarks } from "./core/marks";
 import { useI18n } from "./i18n";
 import "./ui/base.css";
 
 /**
- * Query parameters of the development build:
+ * Query parameters (see also `app/sources.ts` for the choice of the source):
  *   lang=es|en        interface language
- *   seed=N            seed of the synthetic market (default 1)
- *   q=100|50          quantum in ms
- *   speed=1|5|20      pacing factor
- *   prefill=S         simulated seconds of history generated before going live
- *   paused=1          stay paused after the prefill (a reproducible still for screenshots)
+ *   layout=…          layout of the market screen (terminal-denso, libro-protagonista, linea-de-tiempo)
+ *   source=…          synthetic (seed, q, speed, prefill, paused), recording (rec, t), live (session, server)
+ *   marks=demo        adds an injection and an alert mark to the synthetic session (to look at how marks are
+ *                     drawn in screenshots; the synthetic market itself has no injections)
  *   bench=…           benchmark mode, see `src/bench/bench.ts`
  */
 async function boot(): Promise<void> {
@@ -43,19 +44,19 @@ async function boot(): Promise<void> {
     await runBench(params);
     return;
   }
-  const number = (name: string, fallback: number): number => {
-    const value = Number(params.get(name));
-    return params.has(name) && Number.isFinite(value) ? value : fallback;
-  };
-  useApp.getState().start(
-    new SyntheticSource({
-      seed: number("seed", 1),
-      quantumNs: number("q", 100) * 1e6,
-      speed: number("speed", 1),
-      prefillSeconds: number("prefill", 0),
-      startPaused: params.get("paused") === "1",
-    }),
-  );
+  // Studies and alerts follow the session from the start, whether or not a study panel is open.
+  followApplication();
+  const choice = choiceFromParams(params);
+  useApp.getState().start(await createSource(choice));
+  if (params.get("marks") === "demo" && choice.kind === "synthetic") addDemoMarks(choice.prefillSeconds);
+}
+
+/** Marks for looking at how they are drawn: an injection and an alert shortly before the end of the prefill. */
+function addDemoMarks(prefillSeconds: number): void {
+  const end = Math.max(30, prefillSeconds) * 1e9;
+  const marks = useMarks.getState();
+  marks.add({ id: "demo-injection", kind: "injection", tsNs: end - 25e9, labelKey: "action.perp_shock" });
+  marks.add({ id: "demo-alert", kind: "alert", tsNs: end - 12e9, endNs: end - 7e9, severity: "warning", labelKey: "severity.warning" });
 }
 
 void boot();

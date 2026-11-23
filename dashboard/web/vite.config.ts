@@ -14,6 +14,19 @@ export default defineConfig({
     target: "es2023",
     chunkSizeWarningLimit: 1500,
     rolldownOptions: {
+      output: {
+        // Libraries in chunks of their own: they change far less often than the application, so a new build
+        // keeps them cached, and the application chunk is the part that is worth reading in a report.
+        codeSplitting: {
+          groups: [
+            { name: "vendor-react", test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 30 },
+            { name: "vendor-dockview", test: /node_modules[\\/]dockview(-core|-react)?[\\/]/, priority: 20 },
+            { name: "vendor-uplot", test: /node_modules[\\/]uplot[\\/]/, priority: 20 },
+            { name: "vendor-radix", test: /node_modules[\\/](radix-ui|@radix-ui|@floating-ui)[\\/]/, priority: 20 },
+            { name: "vendor", test: /node_modules[\\/]/, priority: 10 },
+          ],
+        },
+      },
       onLog(level, log, handler) {
         // The component library marks its modules "use client"; that directive means nothing in this bundle.
         if (log.code === "MODULE_LEVEL_DIRECTIVE") return;
@@ -21,5 +34,6 @@ export default defineConfig({
       },
     },
   },
-  test: { environment: "node", include: ["src/**/*.test.ts"] },
+  // Some tests replay whole sessions; with every worker busy they take several times longer than alone.
+  test: { environment: "node", include: ["src/**/*.test.ts"], testTimeout: 30_000 },
 });

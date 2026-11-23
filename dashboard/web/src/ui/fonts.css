@@ -1,0 +1,12 @@
+/*
+ * The interface typeface: the complete variable file of Inter 4.1.1 (package `inter-ui`, OFL-1.1), one file
+ * for every weight, with the arrows, the mathematical signs and the combining marks the interface writes.
+ * Nothing is downloaded from the Internet: the file is bundled with the application.
+ */
+@font-face {
+  font-family: "Inter Variable";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: block;
+  src: url("inter-ui/variable/InterVariable.woff2") format("woff2");
+}

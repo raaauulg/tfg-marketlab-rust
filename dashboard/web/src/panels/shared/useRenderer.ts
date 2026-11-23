@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { scheduler } from "../../core/render/scheduler";
+import { onThemeChange } from "../../ui";
 import type { PanelRenderer } from "./renderer";
 
 /**
@@ -25,8 +26,10 @@ export function useRenderer<R extends PanelRenderer>(
     observer.observe(container);
     fit();
     const unregister = scheduler.add(instance);
+    const stopTheme = onThemeChange((theme) => instance.setTheme?.(theme));
     setRenderer(instance);
     return () => {
+      stopTheme();
       unregister();
       observer.disconnect();
       instance.dispose();

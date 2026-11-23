@@ -12,6 +12,8 @@
   position: absolute;
   left: var(--space-3);
   top: var(--space-2);
+  /* Never over the value axis on the right. */
+  max-width: calc(100% - var(--axis-w) - 2 * var(--space-3));
   z-index: var(--z-legend);
   margin: 0;
   padding: var(--space-1) var(--space-3);
@@ -43,4 +45,11 @@
 .ml-chart .u-cursor-y {
   border-color: var(--crosshair);
   border-style: solid;
+}
+.ml-chart .ml-legend-idle .u-legend .u-value,
+.ml-chart .ml-legend-idle .u-legend .u-series:first-child {
+  display: none;
+}
+.ml-chart .ml-legend-idle .u-legend th::after {
+  content: none;
 }

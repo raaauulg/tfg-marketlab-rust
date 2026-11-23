@@ -169,3 +169,28 @@
 .ml-popover__arrow {
   fill: var(--border-strong);
 }
+
+.ml-input {
+  height: var(--control-h);
+  padding: 0 var(--space-3);
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius);
+  background: var(--plane);
+  color: var(--ink-1);
+  font: inherit;
+  font-size: var(--text-sm);
+  user-select: text;
+}
+.ml-input:focus-visible {
+  outline: var(--hairline) solid var(--accent);
+  outline-offset: 0;
+}
+.ml-input--sm {
+  width: var(--input-w-sm);
+}
+.ml-input--md {
+  width: var(--input-w-md);
+}
+.ml-input--lg {
+  width: var(--input-w-lg);
+}
