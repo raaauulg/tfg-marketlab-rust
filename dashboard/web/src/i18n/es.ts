@@ -5,6 +5,7 @@
 // `src/content/`. Bid, ask, mid and spread are technical terms that the glossary explains: they are not
 // translated.
 
+import { agentsEs } from "./agents.es";
 import { studiesEs } from "./studies.es";
 
 const base = {
@@ -184,6 +185,6 @@ const base = {
 } as const;
 
 // Each area of the interface that is built on its own keeps its strings in a fragment next to this file.
-export const es = { ...base, ...studiesEs } as const;
+export const es = { ...base, ...studiesEs, ...agentsEs } as const;
 
 export type MessageKey = keyof typeof es;

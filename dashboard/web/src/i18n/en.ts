@@ -1,4 +1,5 @@
 import type { MessageKey } from "./es";
+import { agentsEn } from "./agents.en";
 import { studiesEn } from "./studies.en";
 
 const base = {
@@ -177,4 +178,4 @@ const base = {
   "panel.ladder.ownerWaiting": "Owners: they come with the slow block (once a second)",
 };
 
-export const en: Record<MessageKey, string> = { ...base, ...studiesEn };
+export const en: Record<MessageKey, string> = { ...base, ...studiesEn, ...agentsEn };
