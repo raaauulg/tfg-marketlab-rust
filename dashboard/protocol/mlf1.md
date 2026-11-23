@@ -181,7 +181,7 @@ recording).
 
 ### 2.4 `ack`
 
-Answer to a control message: `{ t: "ack", id, ok, reason? }`.
+Answer to a control message: `{ t: "ack", id, ok, reason?, code?, data? }` (codes in §3).
 
 ## 3. Client → server
 
@@ -195,12 +195,13 @@ Control messages are JSON text frames: `{ id, op, ... }`.
 | `inject` | `action` | See below. |
 | `fork` | `on` | Keep or drop the counterfactual twin (§3.2). |
 | `respec` | `overrides?`, `seats?`, `twin?` | Rebuild the session with another specification (§3.1). |
+| `unschedule` | `at_ns`, `kind` | Withdraw an action held for later (§3). |
 | `subscribe` | `feeds`, `from_q` | Choose feeds and ask for the stream again from a quantum index (§5). |
 
 Actions follow the names of the strategy protocol of the ranking study:
 
 ```
-{ kind: "large_order", seat, side, qty, limit_price? }              # qty in lots; limit_price in absolute ticks
+{ kind: "large_order", seat, side, qty, limit_price?, at_ns? }      # qty in lots; limit_price in absolute ticks
 { kind: "cancel", seat, order_id } | { kind: "cancel_all", seat }   # order_id as reported in `seats.open`
 { kind: "perp_shock", at_ns?, bp, duration_ns?, ramp_ns? }
 { kind: "liquidity_withdrawal", at_ns?, groups, fraction, duration_ns }
@@ -224,7 +225,16 @@ The pair (specification, action log) reproduces the session: `POST /api/sessions
   by default: `["mm", "mmq"]`) cancel their resting orders at `at_ns` (absent = the next boundary) and stop
   quoting for `duration_ns`; what they receive meanwhile is delivered to them in order afterwards and they resume
   by themselves. It needs a session with probes (`spec.probes`); without them it is refused.
+- **`at_ns`** of `large_order` and `liquidity_withdrawal`: absent = the next boundary; later = the server holds
+  the action and applies it at the first boundary at or after `at_ns` (it is recorded then). A held action can be
+  withdrawn with `{ op: "unschedule", at_ns, kind }` while it has not been applied; a `perp_shock` already built
+  into the world cannot (the `ack` says so).
 - Validation: every field is checked (ranges of `/api/meta` `limits.inject`); a refusal says which field and why.
+- **Refusals** (`ack` and the `action` event with `ok: false`) carry, besides `reason` (English text), a stable
+  `code` and, when useful, `data`: `out_of_range` (`field`, `min`, `max`), `too_late` (`earliest_ns`),
+  `needs_probes`, `needs_seat`, `busy` (a rebuild is running), `invalid_overrides` (`errors` as
+  `/api/validate`), `not_scheduled`, `unknown_seat`, `unknown_order`, `bad_request`. The front end translates by
+  `code` and shows `reason` when it does not know the code.
 
 ### 3.1 Rebuilding (`respec`)
 
