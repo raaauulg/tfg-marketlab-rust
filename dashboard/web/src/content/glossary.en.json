@@ -547,7 +547,7 @@
     {
       "id": "turnover",
       "term": "Turnover",
-      "definition": "The total notional a strategy trades. With real fees every strategy loses, and the more a strategy turns over the more it loses (a Spearman correlation of −0.97 with P&L in R3), which is why the ranking mostly measures turnover.",
+      "definition": "The total notional a strategy trades. With the VIP9 fee no headline strategy makes money in any environment (T2 never trades), and the more a strategy turns over the more it loses (a Spearman correlation of −0.97 between turnover and P&L in R3), which is why the ranking mostly measures turnover.",
       "category": "phase2",
       "see": [
         "notional",

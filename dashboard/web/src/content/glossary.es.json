@@ -547,7 +547,7 @@
     {
       "id": "turnover",
       "term": "Rotación",
-      "definition": "Nocional total que negocia una estrategia. Con comisiones reales todas las estrategias pierden, y cuanto más rota una estrategia más pierde (correlación de Spearman de −0,97 con la PnL en R3): por eso el ranking mide sobre todo la rotación.",
+      "definition": "Nocional total que negocia una estrategia. Con la comisión VIP9 ninguna estrategia titular gana en ningún entorno (T2 no llega a operar), y cuanto más rota una estrategia más pierde (correlación de Spearman de −0,97 entre la rotación y la PnL en R3): por eso el ranking mide sobre todo la rotación.",
       "category": "phase2",
       "see": [
         "notional",

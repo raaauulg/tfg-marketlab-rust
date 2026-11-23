@@ -14,8 +14,14 @@ const ALLOWED_PREFIXES = ['docs/', 'scripts/figures/data/'];
  * Further files a glossary definition may cite for a parameter of the model: the configuration and the two source
  * files that define a figure no document states. They are read only to check and lock those citations.
  */
-const REFERENCE_PREFIXES = ['configs/'];
-const REFERENCE_FILES = ['scripts/make_intensity.py', 'crates/marketlab-c99h1/src/tape_follower.rs'];
+const REFERENCE_PREFIXES = [];
+const REFERENCE_FILES = [
+  'configs/c99h1/c99h1.yaml',
+  'configs/c99h1/c99h1.yaml.ext.yaml',
+  'configs/c99h1/inputs/intensity.json',
+  'scripts/make_intensity.py',
+  'crates/marketlab-c99h1/src/tape_follower.rs',
+];
 
 export const isPublishedResult = (relPath) => ALLOWED_PREFIXES.some((prefix) => relPath.startsWith(prefix)) && !relPath.includes('..');
 export const isCitable = (relPath) =>
