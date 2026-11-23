@@ -1,0 +1,50 @@
+{
+  "id": "market",
+  "version": 1,
+  "dockview": {
+    "grid": {
+      "root": {
+        "type": "branch",
+        "data": [
+          {
+            "type": "branch",
+            "data": [
+              { "type": "leaf", "data": { "views": ["ladder"], "activeView": "ladder", "id": "book" }, "size": 790 },
+              { "type": "leaf", "data": { "views": ["depth-curve"], "activeView": "depth-curve", "id": "depth-curve" }, "size": 250 }
+            ],
+            "size": 400
+          },
+          {
+            "type": "branch",
+            "data": [
+              { "type": "leaf", "data": { "views": ["heatmap"], "activeView": "heatmap", "id": "depth-over-time" }, "size": 750 },
+              {
+                "type": "branch",
+                "data": [
+                  { "type": "leaf", "data": { "views": ["price"], "activeView": "price", "id": "price" }, "size": 830 },
+                  { "type": "leaf", "data": { "views": ["spread"], "activeView": "spread", "id": "spread" }, "size": 400 }
+                ],
+                "size": 290
+              }
+            ],
+            "size": 1230
+          },
+          { "type": "leaf", "data": { "views": ["tape"], "activeView": "tape", "id": "tape" }, "size": 290 }
+        ],
+        "size": 1040
+      },
+      "width": 1920,
+      "height": 1040,
+      "orientation": "HORIZONTAL"
+    },
+    "panels": {
+      "ladder": { "id": "ladder", "contentComponent": "ladder" },
+      "depth-curve": { "id": "depth-curve", "contentComponent": "depth-curve" },
+      "heatmap": { "id": "heatmap", "contentComponent": "heatmap" },
+      "price": { "id": "price", "contentComponent": "price" },
+      "spread": { "id": "spread", "contentComponent": "spread" },
+      "tape": { "id": "tape", "contentComponent": "tape" }
+    },
+    "activeGroup": "depth-over-time"
+  }
+}

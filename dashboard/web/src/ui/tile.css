@@ -1,0 +1,65 @@
+.ml-tile {
+  display: inline-flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: var(--tile-w);
+  padding: var(--space-3) var(--space-4);
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-1);
+}
+.ml-tile__label {
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+}
+.ml-tile__value {
+  color: var(--ink-1);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-bold);
+  /* A large standalone figure reads better with proportional digits. */
+  font-variant-numeric: proportional-nums;
+}
+.ml-tile__unit {
+  margin-left: var(--space-2);
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-regular);
+}
+.ml-tile__delta,
+.ml-tile__status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+.ml-tile__reference {
+  color: var(--ink-3);
+}
+.ml-tile__status svg {
+  width: var(--icon-size);
+  height: var(--icon-size);
+}
+.ml-tile__status--good svg {
+  fill: var(--status-good);
+}
+.ml-tile__status--warning svg {
+  fill: var(--status-warning);
+}
+.ml-tile__status--serious svg {
+  fill: var(--status-serious);
+}
+.ml-tile__status--critical svg {
+  fill: var(--status-critical);
+}
+.ml-tile__progress {
+  height: var(--space-1);
+  border-radius: var(--radius-sm);
+  background: var(--grid);
+  overflow: hidden;
+}
+.ml-tile__progress-bar {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}

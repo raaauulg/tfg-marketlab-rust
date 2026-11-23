@@ -1,0 +1,66 @@
+.ml-workspace {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.ml-workspace > * {
+  position: absolute;
+  inset: 0;
+}
+
+/* Dockview in the tokens of the terminal. */
+.dockview-theme-marketlab {
+  color-scheme: dark;
+  --dv-paneview-active-outline-color: var(--accent);
+  --dv-tabs-and-actions-container-font-size: var(--text-md);
+  --dv-tabs-and-actions-container-height: var(--tab-h);
+  --dv-drag-over-background-color: var(--accent-soft);
+  --dv-drag-over-border-color: var(--accent);
+  --dv-edge-dock-indicator-color: var(--accent);
+  --dv-edge-drop-strip-size: var(--space-4);
+  --dv-tabs-container-scrollbar-color: var(--border-strong);
+  --dv-icon-hover-background-color: var(--surface-3);
+  --dv-floating-box-shadow: var(--shadow-raised);
+  --dv-floating-border: var(--hairline) solid var(--border-strong);
+  --dv-overlay-z-index: 999;
+  --dv-tab-font-size: inherit;
+  --dv-border-radius: 0;
+  --dv-tab-margin: 0;
+  --dv-sash-color: var(--plane);
+  --dv-active-sash-color: var(--accent);
+  --dv-active-sash-transition-duration: 0.1s;
+  --dv-active-sash-transition-delay: 0.3s;
+  --dv-spacing-padding: 0;
+  --dv-tab-border-radius: 0;
+  --dv-sash-border-radius: 0;
+  --dv-dropdown-border-radius: 0;
+  --dv-tab-close-icon-size: inherit;
+  --dv-floating-group-border: none;
+  --dv-drag-over-border: none;
+  --dv-floating-group-dragging-opacity: 0.5;
+  --dv-floating-titlebar-height: var(--tab-h);
+  --dv-floating-titlebar-background-color: var(--surface-2);
+  --dv-floating-titlebar-border-bottom: var(--hairline) solid var(--border);
+  --dv-group-view-background-color: var(--surface-1);
+  --dv-tabs-and-actions-container-background-color: var(--plane);
+  --dv-activegroup-visiblepanel-tab-background-color: var(--surface-1);
+  --dv-activegroup-hiddenpanel-tab-background-color: var(--plane);
+  --dv-inactivegroup-visiblepanel-tab-background-color: var(--surface-1);
+  --dv-inactivegroup-hiddenpanel-tab-background-color: var(--plane);
+  --dv-tab-divider-color: var(--border);
+  --dv-activegroup-visiblepanel-tab-color: var(--ink-1);
+  --dv-activegroup-hiddenpanel-tab-color: var(--ink-2);
+  --dv-inactivegroup-visiblepanel-tab-color: var(--ink-2);
+  --dv-inactivegroup-hiddenpanel-tab-color: var(--ink-2);
+  --dv-separator-border: var(--plane);
+  --dv-paneview-header-border-color: var(--border);
+  --dv-scrollbar-background-color: var(--border-strong);
+  --dv-context-menu-background-color: var(--surface-2);
+  --dv-context-menu-color: var(--ink-1);
+  background: var(--plane);
+  font-family: var(--font-sans);
+}
+.dockview-theme-marketlab .dv-tab {
+  padding: 0 var(--space-5);
+  font-weight: var(--weight-bold);
+}

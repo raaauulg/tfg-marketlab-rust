@@ -1,0 +1,12 @@
+.ml-app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.ml-app__waiting {
+  flex: 1 1 auto;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: var(--ink-3);
+}

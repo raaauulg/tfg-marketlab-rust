@@ -1,0 +1,180 @@
+/*
+ * Design tokens: the only file where a colour, a type size, a radius or a spacing is written down.
+ *
+ * The values are provisional (the final look arrives later) and follow the interface design contract. The
+ * roles are not provisional:
+ *   plane, surfaces   the page, panels and charts, raised elements
+ *   ink               text; text never wears a data colour
+ *   side              bid and ask, a reserved pair: nothing else may use these two colours
+ *   fam, cat          identity of agent families and of result categories, in fixed order
+ *   heat              sequential ramps of the book heat map, one hue per side, dark (little) to light (a lot)
+ *   status            reserved for states, always next to an icon and a label
+ *   accent            focus and selection in the chrome, never data
+ */
+:root {
+  color-scheme: dark;
+
+  /* Planes and ink */
+  --plane: #0d0d0d;
+  --surface-1: #1a1a19;
+  --surface-2: #242422;
+  --surface-3: #2e2e2b;
+  --ink-1: #f0efec;
+  --ink-2: #c3c2b7;
+  --ink-3: #898781;
+  --grid: #2c2c2a;
+  --axis: #383835;
+  --border: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(255, 255, 255, 0.2);
+  --accent: #9085e9;
+  --accent-soft: rgba(144, 133, 233, 0.22);
+  --scrim: rgba(26, 26, 25, 0.86);
+  --shadow-raised: 0 8px 24px rgba(0, 0, 0, 0.5);
+
+  /* Market side (reserved pair) */
+  --side-bid: #3987e5;
+  --side-ask: #e66767;
+  --side-mid: #383835;
+  /* Lighter steps of the same hues, for thin marks drawn over the heat map */
+  --side-bid-strong: #86b6ef;
+  --side-ask-strong: #ea9a96;
+  /* The same hues as a wash under areas and as the fill of bars behind figures */
+  --side-bid-wash: rgba(57, 135, 229, 0.1);
+  --side-ask-wash: rgba(230, 103, 103, 0.1);
+  --side-bid-bar: rgba(57, 135, 229, 0.26);
+  --side-ask-bar: rgba(230, 103, 103, 0.26);
+
+  /* Agent families (identity; fixed order) */
+  --fam-1: #d95926;
+  --fam-2: #199e70;
+  --fam-3: #c98500;
+  --fam-4: #d55181;
+  --fam-own: #9085e9;
+
+  /* Categorical slots of the result charts (fixed order, validated as neighbours) */
+  --cat-1: #3987e5;
+  --cat-2: #d95926;
+  --cat-3: #199e70;
+  --cat-4: #c98500;
+  --cat-5: #d55181;
+  --cat-6: #008300;
+
+  /*
+   * Series that are neither a side nor a family. The reference instrument sits next to the bid/ask pair in
+   * the price chart: against the ask its separation under simulated protanopia is 6.5, inside the band that
+   * requires a second cue, which the mark gives (a line against candles) together with the legend.
+   */
+  --series-reference: #199e70;
+  --series-a: #199e70;
+  --series-b: #c98500;
+
+  /* Heat map ramps, dark to light. The ask ramp repeats the lightness and chroma of the bid ramp in the ask hue. */
+  --heat-bid-1: #0d366b;
+  --heat-bid-2: #104281;
+  --heat-bid-3: #184f95;
+  --heat-bid-4: #1c5cab;
+  --heat-bid-5: #256abf;
+  --heat-bid-6: #2a78d6;
+  --heat-bid-7: #3987e5;
+  --heat-bid-8: #5598e7;
+  --heat-bid-9: #6da7ec;
+  --heat-bid-10: #86b6ef;
+  --heat-bid-11: #9ec5f4;
+  --heat-bid-12: #b7d3f6;
+  --heat-bid-13: #cde2fb;
+  --heat-ask-1: #621b1e;
+  --heat-ask-2: #762125;
+  --heat-ask-3: #892b2e;
+  --heat-ask-4: #9e3337;
+  --heat-ask-5: #b13e41;
+  --heat-ask-6: #c7474b;
+  --heat-ask-7: #d75758;
+  --heat-ask-8: #dd706e;
+  --heat-ask-9: #e48482;
+  --heat-ask-10: #ea9a96;
+  --heat-ask-11: #f1aeaa;
+  --heat-ask-12: #f4c2bf;
+  --heat-ask-13: #fad6d3;
+
+  /* Status (reserved) */
+  --status-good: #0ca30c;
+  --status-warning: #fab219;
+  --status-serious: #ec835a;
+  --status-critical: #d03b3b;
+
+  /* Interaction */
+  --flash: rgba(240, 239, 236, 0.2);
+  --hover: rgba(240, 239, 236, 0.07);
+  --crosshair: rgba(240, 239, 236, 0.45);
+
+  /* Type */
+  --font-sans: "Inter Variable", system-ui, sans-serif;
+  --font-mono: ui-monospace, monospace;
+  --text-sm: 11px;
+  --text-md: 12px;
+  --text-lg: 13px;
+  --text-xl: 20px;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-bold: 600;
+  --leading: 1.35;
+  --leading-prose: 1.5;
+  --tracking-caps: 0.04em;
+
+  /* Shape and spacing */
+  --radius-sm: 2px;
+  --radius: 3px;
+  --radius-round: 50%;
+  --space-1: 2px;
+  --space-2: 4px;
+  --space-3: 6px;
+  --space-4: 8px;
+  --space-5: 12px;
+  --space-6: 16px;
+  --hairline: 1px;
+
+  /* Sizes of the chrome */
+  --topbar-h: 40px;
+  --tab-h: 24px;
+  --toolbar-h: 26px;
+  --footer-h: 20px;
+  --control-h: 20px;
+  --icon-size: 10px;
+  --dot-size: 7px;
+  --popover-w: 340px;
+  --tile-w: 150px;
+  --scrollbar-size: 8px;
+
+  /* Sizes inside the canvases */
+  --row-h: 15px;
+  --table-header-h: 18px;
+  --axis-w: 72px;
+  --axis-w-narrow: 34px;
+  --axis-h: 20px;
+  --tick-size: 4px;
+  --legend-swatch-w: 12px;
+  --legend-swatch-h: 8px;
+
+  /* Marks */
+  --mark-line: 2px;
+  --mark-marker: 8px;
+  --mark-ring: 2px;
+  --mark-candle-pitch: 7px;
+
+  /* Motion */
+  --motion-flash: 250ms;
+  --motion-ease: 140ms;
+
+  /* Layers */
+  --z-overlay: 1;
+  --z-legend: 2;
+  --z-message: 3;
+  --z-popover: 2000;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-flash: 0ms;
+    --motion-ease: 0ms;
+  }
+}

@@ -1,0 +1,228 @@
+// Types of the MarketLab feed protocol, version 1 (`mlf/1`). The contract is `dashboard/protocol/mlf1.md`.
+//
+// On the wire every numeric array is a MessagePack `bin` of little-endian values whose key carries the element
+// type as a suffix (`p_i32`, `q_f64`, …). The decoder strips the suffix and hands out typed arrays, so the types
+// below describe the *decoded* shape.
+
+export const PROTO_VERSION = 1;
+
+/** Price used on the wire for an empty side of the touch. */
+export const EMPTY_PRICE = -2147483648;
+
+/** Sides and aggressors: +1 buy / bid, -1 sell / ask. */
+export type Side = 1 | -1;
+
+/** Group id used when a feed has no agent groups. */
+export const NO_GROUP = 255;
+
+/** Trade flags. */
+export const TRADE_FLAG_OWN_SEAT = 1;
+export const TRADE_FLAG_INJECTED = 2;
+
+/** Order message kinds of the `flow` block. */
+export const FLOW_SUBMIT = 0;
+export const FLOW_CANCEL = 1;
+export const FLOW_AMEND = 2;
+export const FLOW_REJECT = 3;
+
+export interface FeedCaps {
+  interactive: boolean;
+  groups: boolean;
+  order_counts: boolean;
+  l3: boolean;
+  accounts: boolean;
+  reference: boolean;
+  hashes: boolean;
+}
+
+export interface FeedGroup {
+  g: number;
+  name: string;
+  kind: string;
+  count: number;
+  first_agent: number;
+  latency: { inbound: number; outbound: number };
+}
+
+export interface FeedDescription {
+  feed: number;
+  label: string;
+  source: "sim" | "real";
+  symbol: string;
+  /** Price of one tick in quote units. */
+  tick_size: number;
+  /** Quantity of one lot in base units. */
+  lot_size: number;
+  /** Absolute price, in ticks, that the `_i32` price offsets are relative to. */
+  price_base: number;
+  caps: FeedCaps;
+  groups: FeedGroup[];
+  window: { label: string; t0_abs_ns?: number };
+}
+
+export interface SessionSpec {
+  preset: string;
+  window: string;
+  seed: number;
+  seats: unknown[];
+  overrides: Record<string, unknown>;
+  actions: unknown[];
+}
+
+export interface SessionDescription {
+  id: string;
+  name: string;
+  kind: "live" | "recording";
+  /** Sampling grid of the frames, in ns. */
+  quantum_ns: number;
+  horizon_ns: number;
+  warmup_ns: number;
+  spec: SessionSpec;
+  feeds: FeedDescription[];
+}
+
+export interface HelloMessage {
+  t: "hello";
+  proto: number;
+  server: string;
+  session: SessionDescription;
+}
+
+/** Touch at the end of each quantum. A price equal to `EMPTY_PRICE` marks an empty side. */
+export interface L1Block {
+  bb: Int32Array;
+  bq: Float64Array;
+  ba: Int32Array;
+  aq: Float64Array;
+}
+
+/**
+ * Level updates. `q` is the quantity after the change; 0 removes the level. With `key` the book is cleared
+ * before the rows are applied, so the rows of the first quantum rebuild the full book.
+ */
+export interface BookBlock {
+  key: boolean;
+  k: Uint16Array;
+  s: Int8Array;
+  p: Int32Array;
+  q: Float64Array;
+}
+
+export interface TradeBlock {
+  ts: Float64Array;
+  p: Int32Array;
+  q: Float64Array;
+  a: Int8Array;
+  tg: Uint8Array;
+  mg: Uint8Array;
+  pb: Int32Array;
+  pa: Int32Array;
+  fl: Uint8Array;
+}
+
+export interface RefBlock {
+  ts: Float64Array;
+  p: Int32Array;
+  s: Int8Array;
+}
+
+export interface FlowBlock {
+  k: Uint16Array;
+  g: Uint8Array;
+  kind: Uint8Array;
+  c: Uint32Array;
+}
+
+/** Directions of the latency samples of the `lat` block. */
+export const LATENCY_INBOUND = 0;
+export const LATENCY_OUTBOUND = 1;
+
+/**
+ * Number of bins of a latency histogram. The bins are the half octaves of the simulator's probes
+ * (`marketlab-live/src/probe.rs`, `LatencyHist`): bin 0 holds 0 ns and bin `b >= 1` holds the latencies in
+ * `[2^((b-1)/2), 2^(b/2))` ns; the last bin also takes everything beyond its range.
+ */
+export const LATENCY_BINS = 96;
+
+/** Bin of a latency in ns (negative values count as 0). */
+export function latencyBin(ns: number): number {
+  if (!(ns >= 1)) return 0;
+  const octave = Math.floor(Math.log2(ns));
+  // Guard against a logarithm that lands one octave off at an exact power of two.
+  const exact = 2 ** octave > ns ? octave - 1 : 2 ** (octave + 1) <= ns ? octave + 1 : octave;
+  const upper = ns >= 2 ** exact * Math.SQRT2;
+  return Math.min(LATENCY_BINS - 1, 1 + 2 * exact + (upper ? 1 : 0));
+}
+
+/** Lower edge of a latency bin, in ns (0 for bin 0). */
+export function latencyBinFloorNs(bin: number): number {
+  return bin <= 0 ? 0 : 2 ** ((bin - 1) / 2);
+}
+
+/** One seat of the own desk, as the server reports it. Open orders and reports are passed through. */
+export interface SeatBlock {
+  seat: number | string;
+  /** Position in lots and cash in tick·lot units: a number, or a column whose last value is the current one. */
+  pos?: number | Float64Array;
+  cash?: number | Float64Array;
+  open?: Array<Record<string, unknown>>;
+  reports?: Array<Record<string, unknown>>;
+  [key: string]: unknown;
+}
+
+/** Low-cadence block, attached to a frame about once per simulated second. */
+export interface SlowBlock {
+  /** Per agent (index = agent id): balances and cumulative maker / taker notional. */
+  acct?: { quote: Float64Array; base: Float64Array; mkr: Float64Array; tkr: Float64Array };
+  /** Latency samples since the previous block: group, direction, bin (see `latencyBin`) and count. */
+  lat?: { g: Uint8Array; dir: Uint8Array; bin: Uint8Array; c: Uint32Array };
+  /** Who owns the liquidity near the mid: side, price, group and quantity. */
+  own?: { s: Int8Array; p: Int32Array; g: Uint8Array; q: Float64Array };
+  hash?: { log: string; events: number };
+  perf?: { speed: number; lag_ms: number; events_per_s: number };
+  seats?: SeatBlock[];
+}
+
+/** One frame: `n` consecutive quanta of one feed, starting at quantum index `q0`. */
+export interface FrameMessage {
+  t: "f";
+  feed: number;
+  q0: number;
+  n: number;
+  l1?: L1Block;
+  book?: BookBlock;
+  tr?: TradeBlock;
+  ref?: RefBlock;
+  flow?: FlowBlock;
+  slow?: SlowBlock;
+}
+
+export interface EventMessage {
+  t: "ev";
+  ts: number;
+  kind: "status" | "action" | "swap" | "verify" | "error" | (string & {});
+  [key: string]: unknown;
+}
+
+export interface AckMessage {
+  t: "ack";
+  id: number | string;
+  ok: boolean;
+  reason?: string;
+}
+
+export type ServerMessage = HelloMessage | FrameMessage | EventMessage | AckMessage;
+
+/** Client → server control messages (JSON text frames). */
+export type ControlMessage =
+  | { id: number; op: "play" }
+  | { id: number; op: "pause" }
+  | { id: number; op: "speed"; x: number }
+  | { id: number; op: "step"; quanta: number }
+  | { id: number; op: "inject"; action: Record<string, unknown> }
+  | { id: number; op: "fork"; on: boolean }
+  | { id: number; op: "subscribe"; feeds: number[]; from_q: number };
+
+export class ProtocolError extends Error {
+  override name = "ProtocolError";
+}

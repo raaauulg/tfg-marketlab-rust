@@ -1,0 +1,745 @@
+// What a feed says about its agents, kept ready for the agent panels: order messages per quantum, group and
+// kind; aggressor volume by group and the taker × maker matrix; inventory and profit and loss per group from
+// the balances; latency histograms; who owns the liquidity near the mid; the state of the own desk.
+//
+// This is a data layer only. It is fed by the store of the feed, one quantum at a time, and holds everything
+// in wire units: quantities in lots, prices in ticks, money (balances, notional, profit and loss) in tick·lot,
+// which `FeedStore.quoteOf` turns into quote units.
+
+import {
+  LATENCY_BINS,
+  latencyBinFloorNs,
+  type FeedDescription,
+  type SeatBlock,
+  type SlowBlock,
+} from "../protocol";
+import { MirrorRing } from "../store/ring";
+import type { TradeRing } from "../store/trades";
+import { FAMILIES, familyIndex, familyOfGroup, type FamilyId, type FamilyIndex } from "./families";
+import { feesOn, type FeeSchedule } from "./fees";
+
+/** Kinds of order message (`flow.kind`). */
+export const FLOW_KIND_COUNT = 4;
+/** Directions a latency histogram is kept for (0 inbound, 1 outbound; the rest are reserved). */
+export const LATENCY_DIRECTIONS = 4;
+
+export interface AgentGroup {
+  g: number;
+  name: string;
+  /** Agent type of the model. */
+  kind: string;
+  count: number;
+  firstAgent: number;
+  family: FamilyId | null;
+  familyIndex: FamilyIndex;
+}
+
+export interface AgentStoreOptions {
+  /** Quanta retained by the per-quantum rings (order counts, aggressor volume). */
+  historyQuanta: number;
+  /** Low-cadence blocks retained by the account series (one per simulated second). */
+  accountBlocks: number;
+  /** Low-cadence blocks that make up the "recent" latency histograms. */
+  latencyWindowBlocks: number;
+}
+
+export const DEFAULT_AGENT_OPTIONS: AgentStoreOptions = {
+  historyQuanta: 36_000,
+  accountBlocks: 3_600,
+  latencyWindowBlocks: 60,
+};
+
+/** What the store of the feed hands over for each quantum (a subset of `QuantumInfo`). */
+export interface AgentQuantum {
+  endNs: number;
+  tradeFrom: number;
+  tradeTo: number;
+  slow: SlowBlock | null;
+  flowCount(group: number, kind: number): number;
+}
+
+/** A selection of groups: one id, several ids, or -1 for all of them. */
+export type GroupSelection = number | readonly number[];
+
+/**
+ * Order messages per quantum, group and kind. Quantum `i` is the i-th quantum since the store of the feed
+ * started (the same index as its touch series). Counts saturate at 65 535 per cell.
+ */
+export class FlowRing {
+  readonly capacity: number;
+  readonly groups: number;
+  /** Quanta written so far. */
+  total = 0;
+  private readonly stride: number;
+  private readonly data: Uint16Array;
+
+  constructor(capacity: number, groups: number) {
+    this.capacity = capacity;
+    this.groups = groups;
+    this.stride = groups * FLOW_KIND_COUNT;
+    this.data = new Uint16Array(capacity * this.stride);
+  }
+
+  /** Index of the oldest quantum still retained. */
+  get first(): number {
+    return Math.max(0, this.total - this.capacity);
+  }
+
+  get byteLength(): number {
+    return this.data.byteLength;
+  }
+
+  push(quantum: AgentQuantum): void {
+    const base = (this.total % this.capacity) * this.stride;
+    const data = this.data;
+    for (let g = 0; g < this.groups; g++) {
+      for (let kind = 0; kind < FLOW_KIND_COUNT; kind++) {
+        const count = quantum.flowCount(g, kind);
+        data[base + g * FLOW_KIND_COUNT + kind] = count > 65_535 ? 65_535 : count;
+      }
+    }
+    this.total++;
+  }
+
+  /** Messages of one kind in one quantum; group -1 sums all groups, kind -1 all kinds. */
+  at(index: number, group: number, kind: number): number {
+    if (index < this.first || index >= this.total) return 0;
+    const base = (index % this.capacity) * this.stride;
+    const data = this.data;
+    const g0 = group < 0 ? 0 : group;
+    const g1 = group < 0 ? this.groups : Math.min(this.groups, group + 1);
+    const k0 = kind < 0 ? 0 : kind;
+    const k1 = kind < 0 ? FLOW_KIND_COUNT : Math.min(FLOW_KIND_COUNT, kind + 1);
+    let sum = 0;
+    for (let g = g0; g < g1; g++) {
+      for (let k = k0; k < k1; k++) sum += data[base + g * FLOW_KIND_COUNT + k];
+    }
+    return sum;
+  }
+
+  /** Messages over the quanta `[from, to)` (clipped to what is retained). */
+  sum(from: number, to: number, group: number, kind: number): number {
+    const lo = Math.max(from, this.first);
+    const hi = Math.min(to, this.total);
+    let sum = 0;
+    for (let i = lo; i < hi; i++) sum += this.at(i, group, kind);
+    return sum;
+  }
+
+  /** Per-quantum counts over `[from, to)`, written into `out` (one value per quantum; 0 where not retained). */
+  series(from: number, to: number, group: number, kind: number, out: Float64Array = new Float64Array(Math.max(0, to - from))): Float64Array {
+    for (let i = from; i < to; i++) out[i - from] = this.at(i, group, kind);
+    return out;
+  }
+
+  clear(): void {
+    this.total = 0;
+  }
+}
+
+/** Aggressor volume by taker group and the taker × maker matrix, from the group ids of the trades. */
+export class TakerVolume {
+  readonly capacity: number;
+  readonly groups: number;
+  /** Quanta written so far (same index as `FlowRing`). */
+  total = 0;
+  /** Lots bought and sold as taker since the store started, `[group * 2 + (0 buy | 1 sell)]`. */
+  readonly cumulative: Float64Array;
+  /** Lots traded since the store started, `[taker * groups + maker]`. */
+  readonly matrix: Float64Array;
+  /** Number of trades behind each cell of `matrix`. */
+  readonly matrixTrades: Float64Array;
+  /** Lots of the trades that named no group of this feed. */
+  unattributed = 0;
+  private readonly perQuantum: Float32Array;
+
+  constructor(capacity: number, groups: number) {
+    this.capacity = capacity;
+    this.groups = groups;
+    this.cumulative = new Float64Array(groups * 2);
+    this.matrix = new Float64Array(groups * groups);
+    this.matrixTrades = new Float64Array(groups * groups);
+    this.perQuantum = new Float32Array(capacity * groups * 2);
+  }
+
+  get first(): number {
+    return Math.max(0, this.total - this.capacity);
+  }
+
+  get byteLength(): number {
+    return this.perQuantum.byteLength + this.cumulative.byteLength + this.matrix.byteLength * 2;
+  }
+
+  /** Adds the trades `[from, to)` of the ring as one quantum. */
+  push(trades: TradeRing, from: number, to: number): void {
+    const groups = this.groups;
+    const base = (this.total % this.capacity) * groups * 2;
+    const row = this.perQuantum;
+    row.fill(0, base, base + groups * 2);
+    const mask = trades.mask;
+    for (let seq = from; seq < to; seq++) {
+      const slot = seq & mask;
+      const qty = trades.q[slot];
+      const taker = trades.tg[slot];
+      const maker = trades.mg[slot];
+      if (taker >= groups) {
+        this.unattributed += qty;
+        continue;
+      }
+      const side = trades.a[slot] > 0 ? 0 : 1;
+      row[base + taker * 2 + side] += qty;
+      this.cumulative[taker * 2 + side] += qty;
+      if (maker < groups) {
+        this.matrix[taker * groups + maker] += qty;
+        this.matrixTrades[taker * groups + maker]++;
+      }
+    }
+    this.total++;
+  }
+
+  /** Lots bought (`side` +1) or sold (-1) as taker by a group in one quantum; `side` 0 gives both. */
+  at(index: number, group: number, side: number): number {
+    if (index < this.first || index >= this.total || group < 0 || group >= this.groups) return 0;
+    const base = (index % this.capacity) * this.groups * 2 + group * 2;
+    if (side > 0) return this.perQuantum[base];
+    if (side < 0) return this.perQuantum[base + 1];
+    return this.perQuantum[base] + this.perQuantum[base + 1];
+  }
+
+  /** Taker lots of a group over the quanta `[from, to)`: `[bought, sold]`. */
+  sum(from: number, to: number, group: number): [number, number] {
+    const lo = Math.max(from, this.first);
+    const hi = Math.min(to, this.total);
+    let buy = 0;
+    let sell = 0;
+    for (let i = lo; i < hi; i++) {
+      buy += this.at(i, group, 1);
+      sell += this.at(i, group, -1);
+    }
+    return [buy, sell];
+  }
+
+  /**
+   * The taker × maker matrix of the trades stamped in `[fromNs, toNs)`, in lots, read from the trade ring
+   * (so it is limited to the trades the ring still holds). `out` is `[taker * groups + maker]`.
+   */
+  matrixBetween(trades: TradeRing, fromNs: number, toNs: number, out: Float64Array = new Float64Array(this.groups * this.groups)): Float64Array {
+    out.fill(0);
+    const groups = this.groups;
+    const mask = trades.mask;
+    for (let seq = trades.lowerBound(fromNs); seq < trades.count; seq++) {
+      const slot = seq & mask;
+      if (trades.ts[slot] >= toNs) break;
+      const taker = trades.tg[slot];
+      const maker = trades.mg[slot];
+      if (taker < groups && maker < groups) out[taker * groups + maker] += trades.q[slot];
+    }
+    return out;
+  }
+
+  clear(): void {
+    this.total = 0;
+    this.unattributed = 0;
+    this.cumulative.fill(0);
+    this.matrix.fill(0);
+    this.matrixTrades.fill(0);
+  }
+}
+
+/**
+ * Inventory and money of each group over time, one point per low-cadence block. Everything is the change
+ * since the first block the store received (the baseline), summed over the agents of the group.
+ */
+export class AccountSeries {
+  readonly groups: readonly AgentGroup[];
+  /** End of the frame the block came with, in seconds of session time. */
+  readonly t: MirrorRing;
+  /** Mid at that instant, in absolute ticks (`price_base` included). */
+  readonly mid: MirrorRing;
+  /** Per group id: base held, in lots. */
+  readonly inventory: readonly MirrorRing[];
+  /** Per group id: quote balance, in tick·lot. */
+  readonly cash: readonly MirrorRing[];
+  /** Per group id: maker and taker notional, in tick·lot. */
+  readonly makerNotional: readonly MirrorRing[];
+  readonly takerNotional: readonly MirrorRing[];
+  /** The per-agent columns of the latest block. */
+  latest: NonNullable<SlowBlock["acct"]> | null = null;
+  private baseline: Float64Array | null = null;
+  private readonly sums: Float64Array;
+
+  constructor(groups: readonly AgentGroup[], groupIds: number, capacity: number) {
+    this.groups = groups;
+    const rings = () => Array.from({ length: groupIds }, () => new MirrorRing(capacity));
+    this.t = new MirrorRing(capacity);
+    this.mid = new MirrorRing(capacity);
+    this.inventory = rings();
+    this.cash = rings();
+    this.makerNotional = rings();
+    this.takerNotional = rings();
+    this.sums = new Float64Array(groupIds * 4);
+  }
+
+  /** Blocks received so far (also the index of the next one). */
+  get total(): number {
+    return this.t.total;
+  }
+
+  /** Index of the oldest block still retained. */
+  get first(): number {
+    return this.t.first;
+  }
+
+  get byteLength(): number {
+    return this.t.byteLength * (2 + this.inventory.length * 4);
+  }
+
+  push(acct: NonNullable<SlowBlock["acct"]>, tSeconds: number, midTicks: number): void {
+    const sums = this.sums;
+    sums.fill(0);
+    const agents = acct.quote.length;
+    for (const group of this.groups) {
+      const to = Math.min(agents, group.firstAgent + group.count);
+      let quote = 0;
+      let base = 0;
+      let maker = 0;
+      let taker = 0;
+      for (let agent = group.firstAgent; agent < to; agent++) {
+        quote += acct.quote[agent];
+        base += acct.base[agent];
+        maker += acct.mkr[agent];
+        taker += acct.tkr[agent];
+      }
+      const at = group.g * 4;
+      sums[at] += base;
+      sums[at + 1] += quote;
+      sums[at + 2] += maker;
+      sums[at + 3] += taker;
+    }
+    if (!this.baseline) this.baseline = sums.slice();
+    const baseline = this.baseline;
+    this.t.push(tSeconds);
+    this.mid.push(midTicks);
+    for (let g = 0; g < this.inventory.length; g++) {
+      const at = g * 4;
+      this.inventory[g].push(sums[at] - baseline[at]);
+      this.cash[g].push(sums[at + 1] - baseline[at + 1]);
+      this.makerNotional[g].push(sums[at + 2] - baseline[at + 2]);
+      this.takerNotional[g].push(sums[at + 3] - baseline[at + 3]);
+    }
+    this.latest = acct;
+  }
+
+  /**
+   * Profit and loss of a selection of groups at block `index`, in tick·lot: the money that came in plus the
+   * inventory marked at the mid, minus the fees of the schedule on the maker and taker notional.
+   */
+  pnl(selection: GroupSelection, index: number, schedule: FeeSchedule): number {
+    if (index < this.first || index >= this.total) return Number.NaN;
+    const mid = this.mid.at(index);
+    let total = 0;
+    for (const g of this.select(selection)) {
+      total +=
+        this.cash[g].at(index) +
+        this.inventory[g].at(index) * mid -
+        feesOn(schedule, this.makerNotional[g].at(index), this.takerNotional[g].at(index));
+    }
+    return total;
+  }
+
+  /** `pnl` over the blocks `[from, to)`, one value per block. */
+  pnlSeries(selection: GroupSelection, schedule: FeeSchedule, from: number, to: number, out: Float64Array = new Float64Array(Math.max(0, to - from))): Float64Array {
+    for (let i = from; i < to; i++) out[i - from] = this.pnl(selection, i, schedule);
+    return out;
+  }
+
+  /** Inventory of a selection of groups at block `index`, in lots. */
+  inventoryAt(selection: GroupSelection, index: number): number {
+    if (index < this.first || index >= this.total) return Number.NaN;
+    let total = 0;
+    for (const g of this.select(selection)) total += this.inventory[g].at(index);
+    return total;
+  }
+
+  inventorySeries(selection: GroupSelection, from: number, to: number, out: Float64Array = new Float64Array(Math.max(0, to - from))): Float64Array {
+    for (let i = from; i < to; i++) out[i - from] = this.inventoryAt(selection, i);
+    return out;
+  }
+
+  /** Fees a selection of groups has paid up to block `index` under a schedule, in tick·lot. */
+  feesAt(selection: GroupSelection, index: number, schedule: FeeSchedule): number {
+    if (index < this.first || index >= this.total) return Number.NaN;
+    let total = 0;
+    for (const g of this.select(selection)) total += feesOn(schedule, this.makerNotional[g].at(index), this.takerNotional[g].at(index));
+    return total;
+  }
+
+  clear(): void {
+    this.baseline = null;
+    this.latest = null;
+    this.t.clear();
+    this.mid.clear();
+    for (const rings of [this.inventory, this.cash, this.makerNotional, this.takerNotional]) {
+      for (const ring of rings) ring.clear();
+    }
+  }
+
+  private select(selection: GroupSelection): readonly number[] {
+    if (typeof selection !== "number") return selection;
+    if (selection < 0) return this.groups.map((group) => group.g);
+    return selection < this.inventory.length ? [selection] : [];
+  }
+}
+
+export type LatencyWindow = "all" | "recent";
+
+/** Latency histograms per group and direction: since the store started, and over the latest blocks. */
+export class LatencyHistograms {
+  readonly groups: number;
+  /** Samples whose group or direction this store does not know. */
+  dropped = 0;
+  private readonly all: Float64Array;
+  private readonly recent: Float64Array;
+  private readonly window: Array<NonNullable<SlowBlock["lat"]> | null>;
+  private blocks = 0;
+
+  constructor(groups: number, windowBlocks: number) {
+    this.groups = groups;
+    this.all = new Float64Array(groups * LATENCY_DIRECTIONS * LATENCY_BINS);
+    this.recent = new Float64Array(this.all.length);
+    this.window = new Array<NonNullable<SlowBlock["lat"]> | null>(Math.max(1, windowBlocks)).fill(null);
+  }
+
+  get byteLength(): number {
+    return this.all.byteLength * 2;
+  }
+
+  add(lat: NonNullable<SlowBlock["lat"]>): void {
+    const slot = this.blocks % this.window.length;
+    const evicted = this.window[slot];
+    if (evicted) this.apply(evicted, this.recent, -1);
+    // The columns may alias the buffer of their message: keep a copy for the day they are subtracted.
+    const kept = { g: lat.g.slice(), dir: lat.dir.slice(), bin: lat.bin.slice(), c: lat.c.slice() };
+    this.window[slot] = kept;
+    this.blocks++;
+    this.apply(kept, this.recent, 1);
+    this.dropped += this.apply(kept, this.all, 1);
+  }
+
+  /** The 96 bins of a group and direction (a view: do not write into it). */
+  histogram(group: number, direction: number, window: LatencyWindow = "all"): Float64Array {
+    const source = window === "all" ? this.all : this.recent;
+    if (group < 0 || group >= this.groups || direction < 0 || direction >= LATENCY_DIRECTIONS) return source.subarray(0, 0);
+    const at = (group * LATENCY_DIRECTIONS + direction) * LATENCY_BINS;
+    return source.subarray(at, at + LATENCY_BINS);
+  }
+
+  count(group: number, direction: number, window: LatencyWindow = "all"): number {
+    let n = 0;
+    for (const c of this.histogram(group, direction, window)) n += c;
+    return n;
+  }
+
+  /**
+   * Approximate quantile, in ns: the bin that holds it is found exactly and the value is interpolated inside
+   * the bin. NaN without samples.
+   */
+  quantileNs(group: number, direction: number, q: number, window: LatencyWindow = "all"): number {
+    const bins = this.histogram(group, direction, window);
+    const n = this.count(group, direction, window);
+    if (n === 0) return Number.NaN;
+    const target = Math.min(1, Math.max(0, q)) * n;
+    let seen = 0;
+    for (let bin = 0; bin < bins.length; bin++) {
+      const c = bins[bin];
+      if (c === 0) continue;
+      if (seen + c >= target) {
+        if (bin === 0) return 0;
+        const lo = latencyBinFloorNs(bin);
+        const hi = latencyBinFloorNs(bin + 1);
+        return lo + (hi - lo) * Math.min(1, Math.max(0, (target - seen) / c));
+      }
+      seen += c;
+    }
+    return latencyBinFloorNs(bins.length);
+  }
+
+  clear(): void {
+    this.all.fill(0);
+    this.recent.fill(0);
+    this.window.fill(null);
+    this.blocks = 0;
+    this.dropped = 0;
+  }
+
+  private apply(lat: NonNullable<SlowBlock["lat"]>, into: Float64Array, sign: number): number {
+    let dropped = 0;
+    for (let i = 0; i < lat.c.length; i++) {
+      const g = lat.g[i];
+      const dir = lat.dir[i];
+      const bin = lat.bin[i];
+      if (g >= this.groups || dir >= LATENCY_DIRECTIONS || bin >= LATENCY_BINS) {
+        dropped += lat.c[i];
+        continue;
+      }
+      into[(g * LATENCY_DIRECTIONS + dir) * LATENCY_BINS + bin] += sign * lat.c[i];
+    }
+    return dropped;
+  }
+}
+
+/** Who owns the liquidity of the levels near the mid, as of the latest low-cadence block. */
+export class LiquidityOwners {
+  readonly groups: readonly AgentGroup[];
+  /** Bumped with every block. */
+  version = 0;
+  /** End of the frame the latest block came with, in ns; -1 before the first one. */
+  atNs = -1;
+  private readonly groupIds: number;
+  private readonly familyOf: Int8Array;
+  private readonly rows = new Map<number, number>();
+  private matrix: Float64Array;
+  private levels = 0;
+
+  constructor(groups: readonly AgentGroup[], groupIds: number) {
+    this.groups = groups;
+    this.groupIds = groupIds;
+    this.familyOf = new Int8Array(groupIds).fill(-1);
+    for (const group of groups) this.familyOf[group.g] = group.familyIndex;
+    this.matrix = new Float64Array(64 * groupIds);
+  }
+
+  /** Number of levels the latest block reported. */
+  get size(): number {
+    return this.levels;
+  }
+
+  set(own: NonNullable<SlowBlock["own"]>, atNs: number): void {
+    const groupIds = this.groupIds;
+    this.rows.clear();
+    this.levels = 0;
+    for (let i = 0; i < own.q.length; i++) {
+      const g = own.g[i];
+      if (g >= groupIds) continue;
+      const key = LiquidityOwners.key(own.s[i], own.p[i]);
+      let row = this.rows.get(key);
+      if (row === undefined) {
+        row = this.levels++;
+        this.rows.set(key, row);
+        if (this.levels * groupIds > this.matrix.length) {
+          const grown = new Float64Array(this.matrix.length * 2);
+          grown.set(this.matrix);
+          this.matrix = grown;
+        }
+        this.matrix.fill(0, row * groupIds, (row + 1) * groupIds);
+      }
+      this.matrix[row * groupIds + g] += own.q[i];
+    }
+    this.atNs = atNs;
+    this.version++;
+  }
+
+  /** Lots of each group at a level, into `out` (`[group id]`); false when the level was not reported. */
+  groupsAt(side: number, price: number, out: Float64Array): boolean {
+    const row = this.rows.get(LiquidityOwners.key(side, price));
+    if (row === undefined) return false;
+    const groupIds = this.groupIds;
+    for (let g = 0; g < groupIds && g < out.length; g++) out[g] = this.matrix[row * groupIds + g];
+    return true;
+  }
+
+  /**
+   * Lots of each family at a level, into `out`: one slot per family in the order of `FAMILIES`, then one for
+   * the groups without a family. False when the level was not reported.
+   */
+  familiesAt(side: number, price: number, out: Float64Array): boolean {
+    const row = this.rows.get(LiquidityOwners.key(side, price));
+    if (row === undefined) return false;
+    out.fill(0);
+    const groupIds = this.groupIds;
+    const other = FAMILIES.length;
+    for (let g = 0; g < groupIds; g++) {
+      const qty = this.matrix[row * groupIds + g];
+      if (qty === 0) continue;
+      const family = this.familyOf[g];
+      out[family < 0 ? other : family] += qty;
+    }
+    return true;
+  }
+
+  clear(): void {
+    this.rows.clear();
+    this.levels = 0;
+    this.atNs = -1;
+    this.version++;
+  }
+
+  private static key(side: number, price: number): number {
+    // Prices are int32 offsets: twice the price plus the side bit stays an exact integer.
+    return price * 2 + (side > 0 ? 1 : 0);
+  }
+}
+
+/** One seat of the own desk. */
+export interface SeatState {
+  seat: string;
+  /** Position, in lots. */
+  position: number;
+  /** Cash, in tick·lot. */
+  cash: number;
+  /** Open orders and the latest execution reports, as the server sent them. */
+  open: ReadonlyArray<Record<string, unknown>>;
+  reports: ReadonlyArray<Record<string, unknown>>;
+}
+
+export interface SeatHistory {
+  t: MirrorRing;
+  position: MirrorRing;
+  cash: MirrorRing;
+}
+
+function scalar(value: unknown): number {
+  if (typeof value === "number") return value;
+  if (ArrayBuffer.isView(value) && !(value instanceof DataView)) {
+    const column = value as unknown as ArrayLike<number>;
+    return column.length > 0 ? column[column.length - 1] : Number.NaN;
+  }
+  return Number.NaN;
+}
+
+/** The state of the own desk: the latest report of every seat and a short history of position and cash. */
+export class DeskState {
+  /** Latest state of every seat, in the order the server lists them. */
+  seats: readonly SeatState[] = [];
+  /** Bumped with every block that carried seats. */
+  version = 0;
+  private readonly history = new Map<string, SeatHistory>();
+  private readonly capacity: number;
+
+  constructor(capacity: number) {
+    this.capacity = capacity;
+  }
+
+  set(blocks: readonly SeatBlock[], tSeconds: number): void {
+    const seats: SeatState[] = [];
+    for (const block of blocks) {
+      if (block === null || typeof block !== "object") continue;
+      const seat: SeatState = {
+        seat: String(block.seat),
+        position: scalar(block.pos),
+        cash: scalar(block.cash),
+        open: Array.isArray(block.open) ? block.open : [],
+        reports: Array.isArray(block.reports) ? block.reports : [],
+      };
+      seats.push(seat);
+      let history = this.history.get(seat.seat);
+      if (!history) {
+        history = { t: new MirrorRing(this.capacity), position: new MirrorRing(this.capacity), cash: new MirrorRing(this.capacity) };
+        this.history.set(seat.seat, history);
+      }
+      history.t.push(tSeconds);
+      history.position.push(seat.position);
+      history.cash.push(seat.cash);
+    }
+    this.seats = seats;
+    this.version++;
+  }
+
+  seat(id: string): SeatState | null {
+    return this.seats.find((seat) => seat.seat === id) ?? null;
+  }
+
+  historyOf(id: string): SeatHistory | null {
+    return this.history.get(id) ?? null;
+  }
+
+  clear(): void {
+    this.seats = [];
+    this.history.clear();
+    this.version++;
+  }
+}
+
+export class AgentStore {
+  readonly options: AgentStoreOptions;
+  /** The groups of the feed, in the order of the session description. */
+  readonly groups: readonly AgentGroup[];
+  /** One more than the largest group id: the size of every per-group array. */
+  readonly groupIds: number;
+  readonly flow: FlowRing;
+  readonly takers: TakerVolume;
+  readonly accounts: AccountSeries;
+  readonly latency: LatencyHistograms;
+  readonly owners: LiquidityOwners;
+  readonly desk: DeskState;
+  /** Bumped with every low-cadence block. */
+  slowVersion = 0;
+
+  private readonly priceBase: number;
+
+  constructor(feed: FeedDescription, options: Partial<AgentStoreOptions> = {}) {
+    this.options = { ...DEFAULT_AGENT_OPTIONS, ...options };
+    this.priceBase = feed.price_base;
+    this.groups = (feed.groups ?? []).map((group) => {
+      const family = familyOfGroup(group.name);
+      return {
+        g: group.g,
+        name: group.name,
+        kind: group.kind,
+        count: group.count,
+        firstAgent: group.first_agent,
+        family,
+        familyIndex: familyIndex(family),
+      };
+    });
+    this.groupIds = this.groups.reduce((max, group) => Math.max(max, group.g + 1), 0);
+    const { historyQuanta, accountBlocks, latencyWindowBlocks } = this.options;
+    this.flow = new FlowRing(historyQuanta, this.groupIds);
+    this.takers = new TakerVolume(historyQuanta, this.groupIds);
+    this.accounts = new AccountSeries(this.groups, this.groupIds, accountBlocks);
+    this.latency = new LatencyHistograms(this.groupIds, latencyWindowBlocks);
+    this.owners = new LiquidityOwners(this.groups, this.groupIds);
+    this.desk = new DeskState(accountBlocks);
+  }
+
+  /** The group with a given id or name. */
+  group(idOrName: number | string): AgentGroup | null {
+    return this.groups.find((group) => (typeof idOrName === "number" ? group.g === idOrName : group.name === idOrName)) ?? null;
+  }
+
+  /** Ids of the groups of a family, in the order of the session description. */
+  groupsOfFamily(family: FamilyId): number[] {
+    return this.groups.filter((group) => group.family === family).map((group) => group.g);
+  }
+
+  get byteLength(): number {
+    return this.flow.byteLength + this.takers.byteLength + this.accounts.byteLength + this.latency.byteLength;
+  }
+
+  /**
+   * Takes in one quantum. `trades` is the trade ring of the feed and `midOffset` the mid at the end of the
+   * quantum, as a tick offset.
+   */
+  quantum(quantum: AgentQuantum, trades: TradeRing, midOffset: number): void {
+    this.flow.push(quantum);
+    this.takers.push(trades, quantum.tradeFrom, quantum.tradeTo);
+    const slow = quantum.slow;
+    if (!slow) return;
+    const tSeconds = quantum.endNs / 1e9;
+    if (slow.acct) this.accounts.push(slow.acct, tSeconds, this.priceBase + midOffset);
+    if (slow.lat) this.latency.add(slow.lat);
+    if (slow.own) this.owners.set(slow.own, quantum.endNs);
+    if (Array.isArray(slow.seats)) this.desk.set(slow.seats, tSeconds);
+    this.slowVersion++;
+  }
+
+  clear(): void {
+    this.flow.clear();
+    this.takers.clear();
+    this.accounts.clear();
+    this.latency.clear();
+    this.owners.clear();
+    this.desk.clear();
+    this.slowVersion++;
+  }
+}

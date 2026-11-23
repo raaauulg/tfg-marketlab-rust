@@ -1,0 +1,130 @@
+/* The frame of every panel: header (controls and help), body (what the renderer draws) and footer (status). */
+.ml-panel {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  background: var(--surface-1);
+}
+.ml-panel__header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-4);
+  height: var(--toolbar-h);
+  padding: 0 var(--space-3);
+  border-bottom: var(--hairline) solid var(--border);
+  overflow: hidden;
+}
+.ml-panel__spacer {
+  flex: 1 1 auto;
+}
+.ml-panel__body {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+.ml-panel__body > canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.ml-panel__footer {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: var(--footer-h);
+  padding: 0 var(--space-3);
+  border-top: var(--hairline) solid var(--border);
+  overflow: hidden;
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+.ml-panel__message {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-message);
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: var(--space-6);
+  color: var(--ink-2);
+  text-align: center;
+}
+.ml-panel__overlay-canvas {
+  z-index: var(--z-overlay);
+  cursor: crosshair;
+}
+
+/* Identity legend laid over a chart: a swatch that mirrors the mark, then the name in text ink. */
+.ml-legend {
+  position: absolute;
+  top: var(--space-3);
+  z-index: var(--z-legend);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-5);
+  max-width: calc(100% - var(--axis-w) - var(--space-6));
+  padding: var(--space-2) var(--space-3);
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius);
+  background: var(--scrim);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  pointer-events: none;
+}
+.ml-legend--left {
+  left: var(--space-4);
+}
+.ml-legend--right {
+  right: var(--space-4);
+}
+.ml-legend__item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  white-space: nowrap;
+}
+.ml-legend__swatch {
+  flex: none;
+  width: var(--legend-swatch-w);
+  height: var(--legend-swatch-h);
+  border-radius: var(--radius-sm);
+}
+.ml-legend__swatch--line {
+  height: var(--mark-line);
+  border-radius: 0;
+}
+.ml-legend__swatch--dot {
+  width: var(--mark-marker);
+  height: var(--mark-marker);
+  border-radius: var(--radius-round);
+}
+.ml-legend__swatch--bid {
+  background: var(--side-bid);
+}
+.ml-legend__swatch--ask {
+  background: var(--side-ask);
+}
+.ml-legend__swatch--bid-strong {
+  background: var(--side-bid-strong);
+}
+.ml-legend__swatch--ask-strong {
+  background: var(--side-ask-strong);
+}
+.ml-legend__swatch--ink {
+  background: var(--ink-1);
+}
+.ml-legend__swatch--heat-bid {
+  background: linear-gradient(90deg, var(--heat-bid-1), var(--heat-bid-7), var(--heat-bid-13));
+}
+.ml-legend__swatch--heat-ask {
+  background: linear-gradient(90deg, var(--heat-ask-1), var(--heat-ask-7), var(--heat-ask-13));
+}
+.ml-panel__gl-canvas {
+  z-index: 0;
+}
