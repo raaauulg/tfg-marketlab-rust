@@ -508,3 +508,137 @@ fn the_front_end_is_served_with_a_fallback_to_index() {
     drop(srv);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Levels of one side, best first: `(price offset, lots)`.
+type Levels = Vec<(i64, i64)>;
+
+/// The book a client rebuilds from the frames it received: `(bids, asks)`.
+fn rebuild_book(frames: &[Vec<u8>]) -> (Levels, Levels) {
+    use std::collections::BTreeMap;
+    let (mut bids, mut asks) = (BTreeMap::<i64, i64>::new(), BTreeMap::<i64, i64>::new());
+    for bytes in frames {
+        let f = wire::decode_frame(bytes).unwrap();
+        let Some(b) = &f.book else { continue };
+        let k: Vec<u16> = wire::col(&b.k_u16).unwrap();
+        let s: Vec<i8> = wire::col(&b.s_i8).unwrap();
+        let p: Vec<i32> = wire::col(&b.p_i32).unwrap();
+        let q: Vec<f64> = wire::col(&b.q_f64).unwrap();
+        if f.is_key() {
+            bids.clear();
+            asks.clear();
+        }
+        for i in 0..k.len() {
+            let side = if s[i] > 0 { &mut bids } else { &mut asks };
+            if q[i] == 0.0 {
+                side.remove(&i64::from(p[i]));
+            } else {
+                side.insert(i64::from(p[i]), q[i] as i64);
+            }
+        }
+    }
+    (bids.into_iter().rev().collect(), asks.into_iter().collect())
+}
+
+/// Reads for `wall`, keeping the frames as they came.
+async fn read_frames(ws: &mut Ws, raw: &mut Vec<Vec<u8>>, seen: &mut Seen, wall: Duration) {
+    let until = Instant::now() + wall;
+    while let Ok(Some(Ok(m))) = tokio::time::timeout_at(until.into(), ws.next()).await {
+        if let Message::Binary(b) = m {
+            if matches!(wire::peek(&b).unwrap(), Envelope::Frame { .. }) {
+                raw.push(b.to_vec());
+            }
+            seen.take(&b);
+        }
+    }
+}
+
+fn levels(v: &Value) -> Levels {
+    v.as_array()
+        .unwrap()
+        .iter()
+        .map(|r| (r[0].as_i64().unwrap(), r[1].as_i64().unwrap()))
+        .collect()
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_debug_route_gives_the_kernel_book_and_a_client_starts_with_the_state() {
+    let dir = common::tmp("e2e-debug");
+    settings(&dir, "");
+    // without the option the route does not exist
+    let plain = tokio::task::spawn_blocking({
+        let dir = dir.clone();
+        move || serve(&dir, &[])
+    })
+    .await
+    .unwrap();
+    let addr = plain.addr;
+    let (st, _, body) =
+        tokio::task::spawn_blocking(move || http(addr, "GET", "/api/sessions/nope/debug/book", None, &[]))
+            .await
+            .unwrap();
+    assert_eq!(st, 404);
+    assert!(String::from_utf8_lossy(&body).contains("no route"));
+    drop(plain);
+
+    let srv = tokio::task::spawn_blocking({
+        let dir = dir.clone();
+        move || serve(&dir, &["--debug-api"])
+    })
+    .await
+    .unwrap();
+    let addr = srv.addr;
+    let (st, _, body) =
+        tokio::task::spawn_blocking(move || http(addr, "GET", "/api/sessions/nope/debug/book", None, &[]))
+            .await
+            .unwrap();
+    assert_eq!(st, 404);
+    assert!(String::from_utf8_lossy(&body).contains("no session"));
+    let req = json!({"preset": "sintetico", "duration_s": 60, "warmup_s": 3, "paused": true});
+    let (st, _, body) = tokio::task::spawn_blocking(move || http(addr, "POST", "/api/sessions", Some(&req), &[]))
+        .await
+        .unwrap();
+    assert_eq!(st, 201, "{}", String::from_utf8_lossy(&body));
+    let id = json_of(&body)["id"].as_str().unwrap().to_string();
+    // wait for the end of the warm-up
+    let list = move || http(addr, "GET", "/api/sessions", None, &[]);
+    let until = Instant::now() + Duration::from_secs(60);
+    while json_of(&tokio::task::spawn_blocking(list).await.unwrap().2)[0]["state"] != "paused" {
+        assert!(Instant::now() < until, "the warm-up ends");
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+
+    let mut ws = connect(addr, &format!("/ws/sessions/{id}")).await;
+    let mut raw: Vec<Vec<u8>> = Vec::new();
+    let mut seen = Seen::default();
+    read_frames(&mut ws, &mut raw, &mut seen, Duration::from_millis(1500)).await;
+    // the first message after hello is the state of the session now
+    assert_eq!(seen.events[0]["kind"], "status");
+    assert_eq!(seen.events[0]["state"], "paused");
+    let book_path = format!("/api/sessions/{id}/debug/book");
+    for round in 0..3 {
+        if round > 0 {
+            send(&mut ws, json!({"id": round, "op": "step", "quanta": 7 * round})).await;
+            read_frames(&mut ws, &mut raw, &mut seen, Duration::from_millis(800)).await;
+        }
+        let p = book_path.clone();
+        let (st, _, body) = tokio::task::spawn_blocking(move || http(addr, "GET", &p, None, &[]))
+            .await
+            .unwrap();
+        assert_eq!(st, 200, "{}", String::from_utf8_lossy(&body));
+        let kernel = json_of(&body);
+        assert_eq!(
+            kernel["q"].as_i64().unwrap() + 1,
+            seen.end_q() as i64,
+            "the client is at the kernel's quantum"
+        );
+        let (bids, asks) = rebuild_book(&raw);
+        assert!(bids.len() > 10 && asks.len() > 10);
+        assert_eq!(bids, levels(&kernel["bids"]), "bids at q {}", kernel["q"]);
+        assert_eq!(asks, levels(&kernel["asks"]), "asks at q {}", kernel["q"]);
+    }
+    drop(ws);
+    let del = format!("/api/sessions/{id}");
+    let _ = tokio::task::spawn_blocking(move || http(addr, "DELETE", &del, None, &[])).await;
+    drop(srv);
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -11,10 +11,17 @@
 //     one arrives;
 //   - a key frame is asked for with `subscribe`, naming every feed of the latest `hello` and `from_q` equal to
 //     the smallest end received among them (subscribing to fewer feeds would drop the others);
-//   - after a reconnection, the same `subscribe` resumes the stream from the last quantum received;
+//   - the first connection asks for `historyS` simulated seconds of history (`?history_s=`; the server's own
+//     default without it). A reconnection asks for the stream from the smallest end received (`?from_q=`):
+//     the server starts at the key frame of the recorded chunk that holds it, so the client gets a few
+//     seconds again (the store skips them) instead of the whole history;
 //   - the state of the session comes from `ev` messages of kind `status`, in a field `state` (`status` is
-//     taken as well): `running`, `paused`, `finished` or `materialising` (with `progress`, 0 to 1);
-//   - an `ack` that arrives as a JSON text frame instead of MessagePack is accepted too.
+//     taken as well): `warming` (with `progress`), `running`, `paused`, `finished` or `materialising` (with
+//     `progress`, 0 to 1). The server adds the pacing factor (`speed`), which becomes the source's speed, and
+//     sends the current status right after every `hello`;
+//   - an `ack` that arrives as a JSON text frame instead of MessagePack is accepted too;
+//   - with `?e2e=1` in the address of the page, the source and its sink are put on `window.__mlLive` for the
+//     end-to-end tests (`web/e2e/live/`), which read the book the page rebuilt.
 
 import {
   decodeMessage,
@@ -53,6 +60,8 @@ export interface LiveSourceOptions {
   reconnect: { initialMs: number; factor: number; maxMs: number };
   /** How long a control message waits for its `ack`, in ms. */
   ackTimeoutMs: number;
+  /** Simulated seconds of history asked for on the first connection; the server's default when absent. */
+  historyS?: number;
 }
 
 /** Pacing factors offered for a live session; 0 asks for "as fast as possible". */
@@ -68,11 +77,22 @@ interface PendingAck {
 }
 
 /** WebSocket URL of a live session. */
-export function liveSessionUrl(sessionId: string, baseUrl?: string): string {
+export function liveSessionUrl(sessionId: string, baseUrl?: string, query: { fromQ?: number; historyS?: number } = {}): string {
   const base = baseUrl ?? (typeof window !== "undefined" ? window.location.origin : "http://127.0.0.1:8501");
   const url = new URL(`/ws/sessions/${encodeURIComponent(sessionId)}`, base);
   url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+  if (query.fromQ !== undefined) url.searchParams.set("from_q", String(Math.max(0, Math.floor(query.fromQ))));
+  else if (query.historyS !== undefined) url.searchParams.set("history_s", String(Math.max(0, Math.floor(query.historyS))));
   return url.href;
+}
+
+/** Whether the page runs under the end-to-end tests (`?e2e=1`). */
+function underTest(): boolean {
+  try {
+    return typeof window !== "undefined" && new URLSearchParams(window.location.search).get("e2e") === "1";
+  } catch {
+    return false;
+  }
 }
 
 function asBytes(data: unknown): Uint8Array | null {
@@ -94,6 +114,10 @@ export class LiveSource implements FeedSource {
   hello: HelloMessage | null = null;
   /** Progress of a materialisation under way (0 to 1), from the `status` events; null when there is none. */
   materialising: number | null = null;
+  /** Progress of the warm-up (0 to 1) while the session warms up; null otherwise. */
+  warming: number | null = null;
+  /** The `verify` event of the session, once it reached its horizon. */
+  verify: EventMessage | null = null;
   /** Reconnections since the last good one. */
   attempts = 0;
   /** Frames dropped because they did not continue the stream, and key frames asked for. */
@@ -120,16 +144,19 @@ export class LiveSource implements FeedSource {
       timers: options.timers ?? { set: (run, ms) => setTimeout(run, ms), clear: (handle) => clearTimeout(handle as number) },
       reconnect: options.reconnect ?? { initialMs: 500, factor: 2, maxMs: 10_000 },
       ackTimeoutMs: options.ackTimeoutMs ?? 10_000,
+      historyS: options.historyS,
     };
   }
 
+  /** URL of the next connection: with the history asked for at first, from the last quantum received after. */
   get url(): string {
-    return liveSessionUrl(this.sessionId, this.options.baseUrl);
+    return liveSessionUrl(this.sessionId, this.options.baseUrl, this.ends.size > 0 ? { fromQ: this.resumeQ() } : { historyS: this.options.historyS });
   }
 
   open(sink: FeedSink): void {
     this.sink = sink;
     this.closed = false;
+    if (underTest()) (window as unknown as { __mlLive?: unknown }).__mlLive = { source: this, sink };
     this.connect();
   }
 
@@ -156,10 +183,17 @@ export class LiveSource implements FeedSource {
     void this.command("pause").then((ack) => ack.ok && this.setStatus("paused"));
   }
 
+  /**
+   * Asks for a pacing factor. The speed is taken at once, so that a second change (a key held down) starts from
+   * it, and given back if the server refuses it.
+   */
   setSpeed(x: number): void {
+    const previous = this.speed;
+    this.speed = x;
+    this.sink?.status(this.status);
     void this.command("speed", { x }).then((ack) => {
-      if (!ack.ok) return;
-      this.speed = x;
+      if (ack.ok || this.speed !== x) return;
+      this.speed = previous;
       this.sink?.status(this.status);
     });
   }
@@ -304,13 +338,21 @@ export class LiveSource implements FeedSource {
     return false;
   }
 
+  private feedIds(): number[] {
+    return this.hello?.session.feeds.map((feed) => feed.feed) ?? [...this.ends.keys()];
+  }
+
+  /** The smallest end received among the feeds: where the stream has to resume. */
+  private resumeQ(): number {
+    let from = Infinity;
+    for (const feed of this.feedIds()) from = Math.min(from, this.ends.get(feed) ?? 0);
+    return Number.isFinite(from) ? from : 0;
+  }
+
   /** Asks the server to restart the stream with a key frame, from the last quantum received. */
   private requestKeyFrame(): void {
-    const feeds = this.hello?.session.feeds.map((feed) => feed.feed) ?? [...this.ends.keys()];
-    let from = Infinity;
-    for (const feed of feeds) from = Math.min(from, this.ends.get(feed) ?? 0);
     this.keyRequests++;
-    void this.subscribe(feeds, Number.isFinite(from) ? from : 0);
+    void this.subscribe(this.feedIds(), this.resumeQ());
   }
 
   private receiveHello(bytes: Uint8Array): void {
@@ -331,9 +373,9 @@ export class LiveSource implements FeedSource {
     this.capabilities = { pause: true, step: true, speeds: live ? LIVE_SPEEDS : [1, 5, 20, 100], seek: false, inject: live && interactive };
     this.sink?.message(bytes);
     if (reconnected) {
-      // Resume from the last quantum received; frames until the key frame are not trusted.
+      // The connection asked for the stream from the last quantum received (`from_q`); frames until the key
+      // frame that restarts it are not trusted.
       for (const feed of hello.session.feeds) this.awaitingKey.add(feed.feed);
-      this.requestKeyFrame();
     }
     if (this.status === "connecting" || this.status === "idle" || this.status === "error") this.setStatus("playing");
   }
@@ -354,6 +396,10 @@ export class LiveSource implements FeedSource {
     } catch {
       return;
     }
+    if (event.kind === "verify") {
+      this.verify = event;
+      return;
+    }
     if (event.kind === "error") {
       this.error = typeof event.message === "string" ? event.message : typeof event.reason === "string" ? event.reason : "session error";
       this.setStatus("error");
@@ -361,7 +407,10 @@ export class LiveSource implements FeedSource {
     }
     if (event.kind !== "status") return;
     const state = typeof event.state === "string" ? event.state : typeof event.status === "string" ? event.status : "";
-    this.materialising = state === "materialising" ? (typeof event.progress === "number" ? event.progress : 0) : null;
+    const progress = typeof event.progress === "number" ? event.progress : 0;
+    this.materialising = state === "materialising" ? progress : null;
+    this.warming = state === "warming" ? progress : null;
+    if (typeof event.speed === "number" && Number.isFinite(event.speed)) this.speed = event.speed;
     if (state === "running") this.setStatus("playing");
     else if (state === "paused") this.setStatus("paused");
     else if (state === "finished") this.setStatus("finished");

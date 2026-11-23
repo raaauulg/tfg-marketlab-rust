@@ -7,6 +7,16 @@ import { acct, testFeed, testFrame, testStore } from "../flow-by-agent/testing";
 import { agentRows, pnlTable } from "./pnl";
 import { AgentTracker, applyFill, trackerOf } from "./tracker";
 
+/** Quote units (USDT) per tick·lot and base units (BTC) per lot of the test feed (tick 0.01, lot 1e-5). */
+const Q = 0.01 * 0.00001;
+const B = 0.00001;
+
+/** An account block written in tick·lot and lots, sent in asset units as the protocol does. */
+function assetAcct(quote: number[], base: number[], mkr: number[], tkr: number[]) {
+  const q = (values: number[]) => values.map((value) => value * Q);
+  return acct(q(quote), base.map((value) => value * B), q(mkr), q(tkr));
+}
+
 /**
  * Groups mm (agents 0 and 1) and zi (agent 2); prices are offsets from 1000 ticks, the mid is 1001.
  * First second: the baseline. Second second: zi buys 3 lots at 1001 from the two mm agents (1 and 2 lots)
@@ -17,7 +27,7 @@ import { AgentTracker, applyFill, trackerOf } from "./tracker";
 function session(): { store: FeedStore; tracker: AgentTracker } {
   const store = testStore(testFeed([["mm", 2], ["zi", 1]]));
   const tracker = trackerOf(store);
-  store.applyFrame(testFrame(0, 10, { slow: { acct: acct([1000, 2000, 500], [10, 20, 30], [0, 0, 0], [0, 0, 0]) } }), 0);
+  store.applyFrame(testFrame(0, 10, { slow: { acct: assetAcct([1000, 2000, 500], [10, 20, 30], [0, 0, 0], [0, 0, 0]) } }), 0);
   store.applyFrame(
     testFrame(10, 10, {
       trades: [
@@ -26,7 +36,7 @@ function session(): { store: FeedStore; tracker: AgentTracker } {
         { k: 3, p: 2, q: 10, a: 1, tg: GROUP_OWN_DESK, mg: 0 },
         { k: 4, p: 3, q: 4, a: 1, tg: 1, mg: GROUP_OWN_DESK },
       ],
-      slow: { acct: acct([1000 + 1001, 2000 + 2002, 500 - 3003 - 5010], [9, 18, 38], [1001, 2002, 0], [0, 0, 3003 + 5010]) },
+      slow: { acct: assetAcct([1000 + 1001, 2000 + 2002, 500 - 3003 - 5010], [9, 18, 38], [1001, 2002, 0], [0, 0, 3003 + 5010]) },
     }),
     0,
   );
@@ -37,7 +47,7 @@ describe("inventory and P&L", () => {
   it("computes the P&L of every group under each fee schedule as by hand", () => {
     const { store, tracker } = session();
     const agents = store.agents!;
-    // By hand, in tick·lot: mm gained 3003 in cash and lost 3 lots (worth 3003 at the mid of 1001); zi paid
+    // By hand, in tick·lot (the table is in asset units: divided by Q and B below): mm gained 3003 in cash and lost 3 lots (worth 3003 at the mid of 1001); zi paid
     // 8013 for 8 lots (worth 8008). Fees on maker notional 3003 (mm) and taker notional 8013 (zi).
     const expected: Record<string, { mm: number; zi: number }> = {
       zero: { mm: 0, zi: -5 },
@@ -48,13 +58,13 @@ describe("inventory and P&L", () => {
     for (const id of FEE_SCHEDULE_IDS) {
       const table = pnlTable(agents, tracker, FEE_SCHEDULES[id]);
       const row = (key: string) => table.rows.find((candidate) => candidate.key === key)!;
-      expect(row("mm").inventory).toBe(-3);
-      expect(row("zi").inventory).toBe(8);
-      expect(row("mm").pnl, id).toBeCloseTo(expected[id].mm, 9);
-      expect(row("zi").pnl, id).toBeCloseTo(expected[id].zi, 9);
+      expect(row("mm").inventory / B).toBeCloseTo(-3, 9);
+      expect(row("zi").inventory / B).toBeCloseTo(8, 9);
+      expect(row("mm").pnl / Q, id).toBeCloseTo(expected[id].mm, 6);
+      expect(row("zi").pnl / Q, id).toBeCloseTo(expected[id].zi, 6);
       // The initial liquidity sold 5 lots for 5010: +5 at the mid, and pays no fees.
-      expect(row("seeded").inventory).toBe(-5);
-      expect(row("seeded").pnl).toBeCloseTo(5, 9);
+      expect(row("seeded").inventory / B).toBeCloseTo(-5, 9);
+      expect(row("seeded").pnl / Q).toBeCloseTo(5, 6);
       expect(row("seeded").fees).toBe(0);
     }
     expect(pnlTable(agents, tracker, FEE_SCHEDULES.zero).seededKnown).toBe(true);
@@ -68,8 +78,8 @@ describe("inventory and P&L", () => {
     for (const id of FEE_SCHEDULE_IDS) {
       const table = pnlTable(agents, tracker, FEE_SCHEDULES[id]);
       expect(table.rows.some((row) => row.kind === "desk")).toBe(false);
-      expect(table.inventory).toBe(0);
-      expect(table.pnl, id).toBeCloseTo(-table.fees, 9);
+      expect(table.inventory / B).toBeCloseTo(0, 9);
+      expect((table.pnl + table.fees) / Q, id).toBeCloseTo(0, 6);
     }
   });
 
@@ -88,23 +98,24 @@ describe("inventory and P&L", () => {
     ]);
     const { store } = session();
     const row = pnlTable(store.agents!, trackerOf(store), FEE_SCHEDULES.retail).rows.find((candidate) => candidate.kind === "desk")!;
-    // Cash −6008 plus 6 lots at 1001, minus 10 bp of 14 032 of notional.
-    expect(row.pnl).toBeCloseTo(-6008 + 6006 - (10 * (10 * 1002 + 4 * 1003)) / 1e4, 9);
+    // Cash −6008 plus 6 lots at 1001, minus 10 bp of 14 032 of notional (tick·lot; the row is in USDT).
+    expect(row.inventory / B).toBeCloseTo(6, 9);
+    expect(row.pnl / Q).toBeCloseTo(-6008 + 6006 - (10 * (10 * 1002 + 4 * 1003)) / 1e4, 6);
   });
 
   it("shows every agent of a group as the change since the first account block", () => {
     const { store, tracker } = session();
     const agents = store.agents!;
     const rows = agentRows(agents, tracker, agents.group("mm")!, FEE_SCHEDULES.vip9);
-    expect(rows.map((row) => [row.name, row.inventory])).toEqual([
+    expect(rows.map((row) => [row.name, Math.round(row.inventory / B)])).toEqual([
       ["0", -1],
       ["1", -2],
     ]);
-    expect(rows[0].pnl).toBeCloseTo(1001 - 1001 - (1.1 * 1001) / 1e4, 9);
-    expect(rows[1].pnl).toBeCloseTo(2002 - 2002 - (1.1 * 2002) / 1e4, 9);
+    expect(rows[0].pnl / Q).toBeCloseTo(1001 - 1001 - (1.1 * 1001) / 1e4, 6);
+    expect(rows[1].pnl / Q).toBeCloseTo(2002 - 2002 - (1.1 * 2002) / 1e4, 6);
     // The agents add up to their group.
     const group = pnlTable(agents, tracker, FEE_SCHEDULES.vip9).rows.find((row) => row.key === "mm")!;
-    expect(rows[0].pnl + rows[1].pnl).toBeCloseTo(group.pnl, 9);
+    expect((rows[0].pnl + rows[1].pnl) / Q).toBeCloseTo(group.pnl / Q, 6);
   });
 
   it("keeps a position at average cost", () => {
@@ -139,9 +150,10 @@ describe("inventory and P&L", () => {
     for (const id of FEE_SCHEDULE_IDS) {
       const table = pnlTable(store.agents!, tracker, FEE_SCHEDULES[id]);
       expect(table.rows.filter((row) => row.kind === "group")).toHaveLength(9);
-      expect(Math.abs(table.inventory)).toBeLessThan(1e-6);
+      // Asset units: the groups (accounts) and the initial liquidity (tape) add up in BTC and USDT.
+      expect(Math.abs(table.inventory)).toBeLessThan(1e-9);
       const scale = Math.max(1, Math.abs(table.fees));
-      expect(Math.abs(table.pnl + table.fees) / scale, id).toBeLessThan(1e-9);
+      expect(Math.abs(table.pnl + table.fees) / scale, id).toBeLessThan(1e-7);
     }
     expect(pnlTable(store.agents!, tracker, FEE_SCHEDULES.retail).fees).toBeGreaterThan(0);
   });

@@ -38,6 +38,9 @@ pub struct ServeArgs {
     /// Accept a non-loopback address (not a supported way of reaching the server).
     #[arg(long, hide = true)]
     pub allow_remote: bool,
+    /// Also serve the test routes (the book of the kernel of a session, for the end-to-end tests).
+    #[arg(long)]
+    pub debug_api: bool,
 }
 
 /// `serve`.
@@ -66,6 +69,7 @@ pub fn serve(args: &ServeArgs) -> Result<()> {
             offline: args.offline,
             max_live: args.max_live.max(1),
             allow_remote: args.allow_remote,
+            debug_api: args.debug_api,
         },
     )
 }

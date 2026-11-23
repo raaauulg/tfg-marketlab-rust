@@ -2,10 +2,11 @@
 //
 // The page also runs without a server (the synthetic source, a recording opened from a file), so no call
 // throws: every one resolves with `{ ok: true, data }` or with `{ ok: false, error }`, and `available()` tells
-// whether there is a server at all. The shapes of the answers are the server's draft; fields the client does
-// not know are kept as they come.
-
-import type { SessionSpec } from "./protocol";
+// whether there is a server at all. The shapes below are what `marketlab-dash serve` answers (checked against
+// the server in `web/e2e/live/`); fields the client does not know are kept as they come.
+//
+// `POST /api/validate` and `POST /api/real` belong to later milestones: until the server has them they
+// answer 404, which comes back as `{ ok: false, status: 404 }`.
 
 export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: string; status?: number };
 
@@ -21,7 +22,21 @@ export interface ApiOptions {
 
 export interface PresetInfo {
   id: string;
+  /** Window token (`synthetic`, `20260926T00Z`, …). */
+  window?: string;
   label?: string;
+  /** What the preset is for. */
+  role?: string;
+  /** Default seed, horizon, longest horizon and warm-up (seconds). */
+  seed?: number;
+  duration_s?: number;
+  max_duration_s?: number;
+  warmup_s?: number;
+  /** The preset a session gets when the request names none. */
+  default?: boolean;
+  /** Whether its inputs are on this machine; `missing` says what is not. */
+  available?: boolean;
+  missing?: string | null;
   [key: string]: unknown;
 }
 
@@ -37,34 +52,93 @@ export interface ParameterControl {
   [key: string]: unknown;
 }
 
+export interface ServerLimits {
+  max_live?: number;
+  /** Fastest paced speed; `speeds` the factors offered (0 = as fast as possible). */
+  max_speed?: number;
+  speeds?: number[];
+  max_step?: number;
+  max_seats?: number;
+  max_session_mib?: number;
+  /** Simulated seconds of history a client gets when it connects. */
+  history_s?: number;
+  [key: string]: unknown;
+}
+
 export interface ServerMeta {
-  version: string;
+  /** Name and version of the server (`marketlab-dash 1.0.0`). */
+  server?: string;
+  /** Earlier name of `server`. */
+  version?: string;
+  proto?: number;
+  /** Only recordings: no session can be created. */
+  offline?: boolean;
+  quantum_ns?: number;
+  limits?: ServerLimits;
   presets: PresetInfo[];
-  limits?: Record<string, unknown>;
+  /** Whether the server serves the front end. */
+  web?: boolean;
   parameters?: ParameterControl[];
   [key: string]: unknown;
 }
 
+/** State of a live session as the server names it. */
+export type SessionState = "building" | "warming_up" | "running" | "paused" | "finished" | "failed" | (string & {});
+
 export interface SessionInfo {
   id: string;
   name?: string;
-  kind?: string;
-  status?: string;
+  preset?: string;
+  window?: string;
+  seed?: number;
+  /** Number of desk seats (0 = a pure session). */
+  seats?: number;
+  horizon_ns?: number;
+  warmup_ns?: number;
+  state?: SessionState;
+  now_ns?: number;
+  speed?: number;
+  achieved_speed?: number;
+  error?: string | null;
+  /** The fields of the `verify` event, once the session reached its horizon. */
+  verify?: Record<string, unknown> | null;
+  /** Clients connected. */
+  clients?: number;
+  recording?: { state?: string; bytes?: number; chunks?: number };
+  published?: { messages?: number; bytes?: number; frames?: number; end_q?: number };
+  /** Path of the WebSocket of the session (`/ws/sessions/{id}`). */
+  ws?: string;
   [key: string]: unknown;
 }
 
 export interface RecordingInfo {
   name: string;
   bytes?: number;
+  /** Last change, in seconds since the epoch. */
+  modified_s?: number;
+  session?: { name?: string; preset?: string; window?: string; seed?: number; horizon_ns?: number; quantum_ns?: number };
+  end_q?: number | null;
+  chunks?: number;
+  /** Path of the download (`/api/recordings/{name}`). */
+  url?: string;
+  /** Why the header could not be read, for a damaged file. */
+  error?: string;
   [key: string]: unknown;
 }
 
+/** `POST /api/sessions`; every field is optional and the server refuses any other. */
 export interface CreateSessionRequest {
   preset?: string;
-  spec?: Partial<SessionSpec>;
+  seed?: number;
+  duration_s?: number;
+  warmup_s?: number;
+  /** Desk seats (0 = a pure session, the default). */
+  seats?: number;
   name?: string;
+  /** Pacing after the warm-up (1 by default; 0 = as fast as possible). */
   speed?: number;
-  [key: string]: unknown;
+  /** Stay paused after the warm-up. */
+  paused?: boolean;
 }
 
 export interface FieldError {
@@ -113,8 +187,12 @@ export class ApiClient {
     return this.request("DELETE", `/api/sessions/${encodeURIComponent(id)}`);
   }
 
-  saveSession(id: string, name?: string): Promise<ApiResult<RecordingInfo>> {
-    return this.request<RecordingInfo>("POST", `/api/sessions/${encodeURIComponent(id)}/save`, name ? { name } : {});
+  /** Saves the recording of a session into the library; an existing name is kept unless `overwrite`. */
+  saveSession(id: string, name?: string, overwrite = false): Promise<ApiResult<RecordingInfo>> {
+    const body: { name?: string; overwrite?: boolean } = {};
+    if (name) body.name = name;
+    if (overwrite) body.overwrite = true;
+    return this.request<RecordingInfo>("POST", `/api/sessions/${encodeURIComponent(id)}/save`, body);
   }
 
   validate(overrides: Record<string, unknown>, preset?: string): Promise<ApiResult<{ ok: boolean; errors: FieldError[] }>> {

@@ -103,7 +103,10 @@ fn pause_step_and_speed_do_not_change_the_content() {
     assert_eq!(pa, pb, "the same quanta whatever the controls");
     assert_eq!(verify_of(&ea)["log_hash"], verify_of(&eb)["log_hash"]);
     // the steps closed their own frames (a step of 7 quanta from the start is one frame of 7)
-    assert!(fb.iter().any(|f| f.q0 == 0 && f.n == 7), "the steps were framed as they ran");
+    assert!(
+        fb.iter().any(|f| f.q0 == 0 && f.n == 7),
+        "the steps were framed as they ran"
+    );
     let states: Vec<&str> = eb
         .iter()
         .filter(|e| e["kind"] == "status")

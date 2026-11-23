@@ -1,4 +1,7 @@
-// The rows of the inventory and P&L table, in wire units (lots and tick·lot), for one fee schedule.
+// The rows of the inventory and P&L table, in asset units (inventory in base units, money in quote units), for
+// one fee schedule. The groups come from the accounts of the protocol, which are in asset units already; the
+// desk and the initial liquidity are followed from the tape (`tracker.ts`, in lots and tick·lot) and converted
+// here, the one place where the table changes units (`FeedStore.qtyOf` / `quoteOf`).
 //
 // Profit and loss = cash gained + inventory marked at the mid − fees of the schedule on the maker and taker
 // notional, all counted from the first account block. The fees are accounting only: the simulator charges
@@ -19,19 +22,19 @@ export interface PnlRow {
   name: string;
   /** Agents in the row (1 for an agent; 0 for the initial liquidity). */
   count: number;
-  /** Inventory gained since the baseline, in lots. */
+  /** Inventory gained since the baseline, in base units. */
   inventory: number;
-  /** Profit and loss under the schedule, in tick·lot. */
+  /** Profit and loss under the schedule, in quote units. */
   pnl: number;
-  /** Fees of the schedule, in tick·lot (positive = paid). */
+  /** Fees of the schedule, in quote units (positive = paid). */
   fees: number;
 }
 
 export interface PnlTable {
   rows: PnlRow[];
-  /** Mid the inventories are marked at, in absolute ticks; NaN before the first account block. */
+  /** Mid the inventories are marked at, in quote units per base unit; NaN before the first account block. */
   mid: number;
-  /** Sums over every row: inventory (lots), P&L and fees (tick·lot). */
+  /** Sums over every row: inventory (base units), P&L and fees (quote units). */
   inventory: number;
   pnl: number;
   fees: number;
@@ -77,14 +80,18 @@ export function agentRows(agents: AgentStore, tracker: AgentTracker, group: Agen
 export function deskRow(tracker: AgentTracker, schedule: FeeSchedule, mid: number): PnlRow | null {
   const desk = tracker.deskSinceBaseline;
   if (desk.fills === 0) return null;
-  const fees = feesOn(schedule, desk.makerNotional, desk.takerNotional);
-  return { key: "desk", kind: "desk", owner: "own", name: "desk", count: 0, inventory: desk.lots, pnl: desk.cash + desk.lots * mid - fees, fees };
+  const store = tracker.store;
+  const inventory = store.qtyOf(desk.lots);
+  const fees = feesOn(schedule, store.quoteOf(desk.makerNotional), store.quoteOf(desk.takerNotional));
+  return { key: "desk", kind: "desk", owner: "own", name: "desk", count: 0, inventory, pnl: store.quoteOf(desk.cash) + inventory * mid - fees, fees };
 }
 
 /** The initial liquidity of the exchange as one row: it pays no fees. */
 export function seededRow(tracker: AgentTracker, mid: number): PnlRow {
   const seeded = tracker.seeded;
-  return { key: "seeded", kind: "seeded", owner: "seeded", name: "seeded", count: 0, inventory: seeded.lots, pnl: seeded.cash + seeded.lots * mid, fees: 0 };
+  const store = tracker.store;
+  const inventory = store.qtyOf(seeded.lots);
+  return { key: "seeded", kind: "seeded", owner: "seeded", name: "seeded", count: 0, inventory, pnl: store.quoteOf(seeded.cash) + inventory * mid, fees: 0 };
 }
 
 /** The whole table: the groups, the desk if it traded, and the initial liquidity apart; with the sums. */

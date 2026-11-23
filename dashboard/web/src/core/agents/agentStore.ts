@@ -2,9 +2,11 @@
 // kind; aggressor volume by group and the taker × maker matrix; inventory and profit and loss per group from
 // the balances; latency histograms; who owns the liquidity near the mid; the state of the own desk.
 //
-// This is a data layer only. It is fed by the store of the feed, one quantum at a time, and holds everything
-// in wire units: quantities in lots, prices in ticks, money (balances, notional, profit and loss) in tick·lot,
-// which `FeedStore.quoteOf` turns into quote units.
+// This is a data layer only. It is fed by the store of the feed, one quantum at a time, and keeps the units of
+// the wire: quantities in lots and prices in ticks for the flow, the trades and the owners; the accounts
+// (`slow.acct`) in asset units, as the protocol sends them: balances, notional and profit and loss in quote
+// units (USDT), inventory in base units (BTC), marked at the mid in quote per base. The own desk (`seats`)
+// keeps lots and tick·lot, as the protocol sends it (`FeedStore.qtyOf` / `quoteOf` convert).
 
 import {
   GROUP_OWN_DESK,
@@ -44,7 +46,10 @@ const NO_GROUP_ID: number = RESERVED_GROUPS[RESERVED_SLOTS - 1];
 
 /** Kinds of order message (`flow.kind`). */
 export const FLOW_KIND_COUNT = 4;
-/** Directions a latency histogram is kept for (0 inbound, 1 outbound; the rest are reserved). */
+/**
+ * Directions a latency histogram is kept for (`LATENCY_TO_AGENT` 0, `LATENCY_TO_EXCHANGE` 1; the rest are
+ * reserved).
+ */
 export const LATENCY_DIRECTIONS = 4;
 
 export interface AgentGroup {
@@ -282,19 +287,20 @@ export class TakerVolume {
 
 /**
  * Inventory and money of each group over time, one point per low-cadence block. Everything is the change
- * since the first block the store received (the baseline), summed over the agents of the group.
+ * since the first block the store received (the baseline), summed over the agents of the group, in asset
+ * units (see the top of the file).
  */
 export class AccountSeries {
   readonly groups: readonly AgentGroup[];
   /** End of the frame the block came with, in seconds of session time. */
   readonly t: MirrorRing;
-  /** Mid at that instant, in absolute ticks (`price_base` included). */
+  /** Mid at that instant, in quote units per base unit (USDT per BTC). */
   readonly mid: MirrorRing;
-  /** Per group id: base held, in lots. */
+  /** Per group id: base held, in base units. */
   readonly inventory: readonly MirrorRing[];
-  /** Per group id: quote balance, in tick·lot. */
+  /** Per group id: quote balance, in quote units. */
   readonly cash: readonly MirrorRing[];
-  /** Per group id: maker and taker notional, in tick·lot. */
+  /** Per group id: maker and taker notional, in quote units. */
   readonly makerNotional: readonly MirrorRing[];
   readonly takerNotional: readonly MirrorRing[];
   /** The per-agent columns of the latest block. */
@@ -328,7 +334,8 @@ export class AccountSeries {
     return this.t.byteLength * (2 + this.inventory.length * 4);
   }
 
-  push(acct: NonNullable<SlowBlock["acct"]>, tSeconds: number, midTicks: number): void {
+  /** Takes in one block; `midPrice` is the mid in quote units per base unit. */
+  push(acct: NonNullable<SlowBlock["acct"]>, tSeconds: number, midPrice: number): void {
     const sums = this.sums;
     sums.fill(0);
     const agents = acct.quote.length;
@@ -353,7 +360,7 @@ export class AccountSeries {
     if (!this.baseline) this.baseline = sums.slice();
     const baseline = this.baseline;
     this.t.push(tSeconds);
-    this.mid.push(midTicks);
+    this.mid.push(midPrice);
     for (let g = 0; g < this.inventory.length; g++) {
       const at = g * 4;
       this.inventory[g].push(sums[at] - baseline[at]);
@@ -365,7 +372,7 @@ export class AccountSeries {
   }
 
   /**
-   * Profit and loss of a selection of groups at block `index`, in tick·lot: the money that came in plus the
+   * Profit and loss of a selection of groups at block `index`, in quote units: the money that came in plus the
    * inventory marked at the mid, minus the fees of the schedule on the maker and taker notional.
    */
   pnl(selection: GroupSelection, index: number, schedule: FeeSchedule): number {
@@ -387,7 +394,7 @@ export class AccountSeries {
     return out;
   }
 
-  /** Inventory of a selection of groups at block `index`, in lots. */
+  /** Inventory of a selection of groups at block `index`, in base units. */
   inventoryAt(selection: GroupSelection, index: number): number {
     if (index < this.first || index >= this.total) return Number.NaN;
     let total = 0;
@@ -400,7 +407,7 @@ export class AccountSeries {
     return out;
   }
 
-  /** Fees a selection of groups has paid up to block `index` under a schedule, in tick·lot. */
+  /** Fees a selection of groups has paid up to block `index` under a schedule, in quote units. */
   feesAt(selection: GroupSelection, index: number, schedule: FeeSchedule): number {
     if (index < this.first || index >= this.total) return Number.NaN;
     let total = 0;
@@ -730,10 +737,12 @@ export class AgentStore {
   slowVersion = 0;
 
   private readonly priceBase: number;
+  private readonly tickSize: number;
 
   constructor(feed: FeedDescription, options: Partial<AgentStoreOptions> = {}) {
     this.options = { ...DEFAULT_AGENT_OPTIONS, ...options };
     this.priceBase = feed.price_base;
+    this.tickSize = feed.tick_size;
     this.groups = (feed.groups ?? []).map((group) => {
       const family = familyOfGroup(group.name);
       return {
@@ -780,7 +789,7 @@ export class AgentStore {
     const slow = quantum.slow;
     if (!slow) return;
     const tSeconds = quantum.endNs / 1e9;
-    if (slow.acct) this.accounts.push(slow.acct, tSeconds, this.priceBase + midOffset);
+    if (slow.acct) this.accounts.push(slow.acct, tSeconds, (this.priceBase + midOffset) * this.tickSize);
     if (slow.lat) this.latency.add(slow.lat);
     if (slow.own) this.owners.set(slow.own, quantum.endNs);
     if (Array.isArray(slow.seats)) this.desk.set(slow.seats, tSeconds);

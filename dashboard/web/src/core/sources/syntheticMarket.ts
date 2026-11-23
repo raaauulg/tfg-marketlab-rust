@@ -14,6 +14,7 @@
 import {
   EMPTY_PRICE,
   GROUP_SEEDED,
+  LATENCY_TO_AGENT,
   PROTO_VERSION,
   latencyBin,
   type FeedGroup,
@@ -55,7 +56,9 @@ interface GroupSpec {
   count: number;
   /** Order messages per simulated second: submit, cancel, amend, reject (measured on the simulator). */
   rates: readonly [number, number, number, number];
+  /** Latency profile with the probe's names, as in the model's configuration: agent → exchange. */
   inbound: LatencyProfile;
+  /** Exchange → agent (reports, market data and the perpetual's prints reaching the agent). */
   outbound: LatencyProfile;
 }
 
@@ -94,8 +97,11 @@ const BASIS_TICKS = 12;
 const HASH_LANES = 8;
 /** Latency samples drawn per group and direction for one low-cadence block, at most. */
 const MAX_LATENCY_SAMPLES = 48;
-/** Starting balance of every agent: quote in tick·lot units, base in lots. */
-const START_BASE = 1_000_000;
+/** Tick and lot of the feed (0.01 USDT, 1e-5 BTC). */
+const TICK_SIZE = 0.01;
+const LOT_SIZE = 0.00001;
+/** Starting balance of every agent, in base units (BTC); the quote balance starts at its value at the base price. */
+const START_BASE = 10;
 
 function medianOf(profile: LatencyProfile): number {
   return "median" in profile ? profile.median : (profile.low + profile.high) / 2;
@@ -197,7 +203,10 @@ export class SyntheticMarket {
   private readonly agentRng: Rng;
   /** A third one for the latency samples: how the quanta are packed into frames decides when it is used. */
   private readonly latencyRng: Rng;
-  /** Per-agent balances (quote in tick·lot units, base in lots) and cumulative maker and taker notional. */
+  /**
+   * Per-agent balances and cumulative maker and taker notional, in asset units as the protocol sends them
+   * (quote and notional in USDT, base in BTC).
+   */
   private readonly quote = new Float64Array(AGENTS);
   private readonly base = new Float64Array(AGENTS).fill(START_BASE);
   private readonly makerNotional = new Float64Array(AGENTS);
@@ -212,7 +221,7 @@ export class SyntheticMarket {
     this.rng = new Rng(this.options.seed);
     this.agentRng = new Rng((this.options.seed ^ 0x5bd1e995) >>> 0);
     this.latencyRng = new Rng((this.options.seed ^ 0x27d4eb2f) >>> 0);
-    this.quote.fill(START_BASE * this.options.priceBase);
+    this.quote.fill(START_BASE * this.options.priceBase * TICK_SIZE);
     this.seedBook();
   }
 
@@ -248,8 +257,8 @@ export class SyntheticMarket {
             label: "synthetic",
             source: "sim",
             symbol: "BTCUSDT",
-            tick_size: 0.01,
-            lot_size: 0.00001,
+            tick_size: TICK_SIZE,
+            lot_size: LOT_SIZE,
             price_base: this.options.priceBase,
             // The reference prints are the fair value plus a basis that reverts to 12 ticks.
             ref_base_ticks: BASIS_TICKS,
@@ -416,7 +425,9 @@ export class SyntheticMarket {
       for (let kind = 0; kind < 4; kind++) messages += this.sinceSlow[g * 4 + kind];
       const samples = Math.min(MAX_LATENCY_SAMPLES, messages);
       for (let dir = 0; dir < 2; dir++) {
-        const profile = dir === 0 ? GROUPS[g].inbound : GROUPS[g].outbound;
+        // Protocol directions: 0 towards the agent (the probe's outbound, exchange → agent), 1 towards the
+        // exchange (the probe's inbound, agent → exchange).
+        const profile = dir === LATENCY_TO_AGENT ? GROUPS[g].outbound : GROUPS[g].inbound;
         for (let i = 0; i < samples; i++) {
           const ns = "median" in profile ? profile.median * Math.exp(profile.sigma * rng.normal()) : profile.low + rng.float() * (profile.high - profile.low);
           const key = (g * 2 + dir) * 256 + latencyBin(ns);
@@ -603,10 +614,11 @@ export class SyntheticMarket {
     const rng = this.agentRng;
     const taker = FIRST_AGENT[takerGroup] + rng.int(GROUPS[takerGroup].count);
     const maker = FIRST_AGENT[makerGroup] + rng.int(GROUPS[makerGroup].count);
-    const notional = (this.options.priceBase + price) * qty;
-    this.base[taker] += sign * qty;
+    const base = qty * LOT_SIZE;
+    const notional = (this.options.priceBase + price) * TICK_SIZE * base;
+    this.base[taker] += sign * base;
     this.quote[taker] -= sign * notional;
-    this.base[maker] -= sign * qty;
+    this.base[maker] -= sign * base;
     this.quote[maker] += sign * notional;
     this.takerNotional[taker] += notional;
     this.makerNotional[maker] += notional;

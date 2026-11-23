@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { encodeMessage, EMPTY_PRICE, GROUP_SEEDED, latencyBinFloorNs } from "../protocol";
+import { encodeMessage, EMPTY_PRICE, GROUP_SEEDED, LATENCY_TO_AGENT, LATENCY_TO_EXCHANGE, latencyBinFloorNs } from "../protocol";
 import { SyntheticMarket } from "./syntheticMarket";
 
 describe("SyntheticMarket", () => {
@@ -145,7 +145,8 @@ describe("SyntheticMarket", () => {
     for (let q = 0; q < 600; q++) {
       const frame = market.nextFrame(1);
       const tr = frame.tr!;
-      for (let i = 0; i < tr.ts.length; i++) notional += (priceBase + tr.p[i]) * tr.q[i];
+      // Asset units: notional in USDT (tick 0.01, lot 1e-5 BTC).
+      for (let i = 0; i < tr.ts.length; i++) notional += (priceBase + tr.p[i]) * 0.01 * tr.q[i] * 1e-5;
       if ((q + 1) % 10 !== 0) {
         expect(frame.slow).toBeUndefined();
         continue;
@@ -159,10 +160,11 @@ describe("SyntheticMarket", () => {
         quoteSum = sum(acct.quote);
         baseSum = sum(acct.base);
       }
-      expect(sum(acct.base)).toBe(baseSum);
+      expect(sum(acct.base)).toBeCloseTo(baseSum, 6);
+      expect(baseSum).toBeCloseTo(365 * 10, 6);
       expect(Math.abs(sum(acct.quote) - quoteSum)).toBeLessThan(1e-6 * quoteSum);
-      expect(sum(acct.mkr)).toBeCloseTo(notional, -2);
-      expect(sum(acct.tkr)).toBeCloseTo(notional, -2);
+      expect(sum(acct.mkr)).toBeCloseTo(notional, 4);
+      expect(sum(acct.tkr)).toBeCloseTo(notional, 4);
       expect(slow.hash!.log).toMatch(/^[0-9a-f]{64}$/);
       expect(slow.perf).toMatchObject({ speed: 1, lag_ms: 0 });
       expect(slow.perf!.events_per_s).toBeGreaterThan(50);
@@ -220,8 +222,13 @@ describe("SyntheticMarket", () => {
     within(median(4, 1), 0.2); // mmq
     within(median(2, 0), 50); // noise
     within(median(7, 0), 0.1); // tf
-    within(median(5, 0), 150); // fund perceives late
-    within(median(6, 1), 150); // rs and arb hear late
-    within(median(8, 1), 150);
+    // As in the model (`configs/c99h1/c99h1.yaml`, profiles `perc` and `perc_rs`/`mm_lat`): fund's requests
+    // reach the exchange 150 ms late (probe inbound, dir 1); rs and arb hear the market 100–200 ms late (probe
+    // outbound, dir 0, towards the agent).
+    within(median(5, LATENCY_TO_EXCHANGE), 150); // fund
+    within(median(5, LATENCY_TO_AGENT), 2);
+    within(median(6, LATENCY_TO_AGENT), 150); // rs
+    within(median(6, LATENCY_TO_EXCHANGE), 0.2);
+    within(median(8, LATENCY_TO_AGENT), 150); // arb
   });
 });

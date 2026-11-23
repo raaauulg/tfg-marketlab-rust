@@ -58,6 +58,8 @@ pub enum Op {
     Fork(bool),
     /// Save the recording so far as `path`.
     Save(PathBuf),
+    /// The book of the kernel at the current boundary (see [`Engine::book_snapshot`]; test routes).
+    Book,
     /// End the thread.
     Stop,
 }
@@ -239,6 +241,30 @@ impl Session {
     /// Public state.
     pub fn info(&self) -> Info {
         lock(&self.info).clone()
+    }
+
+    /// The current state as a `status` event (an `error` event for a failed session), for a client that
+    /// joins: the status events in the history it gets may be older than what it asked for.
+    pub fn status_event(&self) -> Option<Bytes> {
+        let info = self.info();
+        let mut m = Map::new();
+        let state = match info.state {
+            State::Building | State::WarmingUp => "warming",
+            State::Running => "running",
+            State::Paused => "paused",
+            State::Finished => "finished",
+            State::Failed => {
+                m.insert("message".into(), Value::from(info.error.unwrap_or_default()));
+                return wire::encode_value(&wire::event(info.now_ns, "error", m))
+                    .ok()
+                    .map(Bytes::from);
+            }
+        };
+        m.insert("state".into(), Value::from(state));
+        m.insert("speed".into(), Value::from(info.speed));
+        wire::encode_value(&wire::event(info.now_ns, "status", m))
+            .ok()
+            .map(Bytes::from)
     }
 
     /// The pacing measurements so far.
@@ -572,6 +598,10 @@ impl Runner {
                 let size = self.hub.save(&path, &hello, Map::new()).map_err(|e| format!("{e:#}"))?;
                 Ok(json!({"bytes": size}))
             }
+            Op::Book => match &self.engine {
+                Some(e) => e.book_snapshot().map_err(|e| format!("{e:#}")),
+                None => Err("the session has no world".into()),
+            },
             _ if !live => Err(format!("the session is {:?}", self.state).to_lowercase()),
             Op::Play => {
                 if self.state == State::WarmingUp {

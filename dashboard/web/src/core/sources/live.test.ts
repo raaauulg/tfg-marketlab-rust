@@ -108,6 +108,25 @@ describe("LiveSource", () => {
   it("builds the URL of the session", () => {
     expect(liveSessionUrl("a b", "http://127.0.0.1:8501")).toBe("ws://127.0.0.1:8501/ws/sessions/a%20b");
     expect(liveSessionUrl("x", "https://example.test")).toBe("wss://example.test/ws/sessions/x");
+    expect(liveSessionUrl("x", "http://h", { historyS: 60 })).toBe("ws://h/ws/sessions/x?history_s=60");
+    expect(liveSessionUrl("x", "http://h", { fromQ: 42, historyS: 60 })).toBe("ws://h/ws/sessions/x?from_q=42");
+  });
+
+  it("asks for the history it was given on the first connection", () => {
+    const sockets: FakeSocket[] = [];
+    const source = new LiveSource("s1", {
+      baseUrl: "http://127.0.0.1:8501",
+      historyS: 120,
+      socket: (url) => {
+        const socket = new FakeSocket(url);
+        sockets.push(socket);
+        return socket;
+      },
+      timers: new ManualTimers(),
+    });
+    source.open(new Sink());
+    expect(sockets[0].url).toBe("ws://127.0.0.1:8501/ws/sessions/s1?history_s=120");
+    source.close();
   });
 
   it("takes its capabilities from hello and passes contiguous frames on", () => {
@@ -175,6 +194,13 @@ describe("LiveSource", () => {
     await Promise.resolve();
     expect(source.status).toBe("paused");
     expect(source.speed).toBe(5);
+    // A refused speed is given back.
+    source.setSpeed(99);
+    expect(source.speed).toBe(99);
+    last().ack(last().sent.at(-1)!.id, false, "speed must be 0 or in (0, 20]");
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(source.speed).toBe(5);
     const injectAck: AckMessage = await injected;
     expect(injectAck).toMatchObject({ ok: false, reason: "the seat has no inventory" });
     expect((await forked).reason).toBe("not available yet");
@@ -194,6 +220,15 @@ describe("LiveSource", () => {
     expect(source.materialising).toBeNull();
     last().push(status("finished"));
     expect(source.status).toBe("finished");
+    last().push({ t: "ev", ts: 0, kind: "verify", log_hash: "ab", econ_hash: "cd", events: 3, reference: "r", match: true });
+    expect(source.verify).toMatchObject({ log_hash: "ab", match: true });
+    // The server's status carries the pacing factor; the warm-up its progress.
+    last().push(status("warming", { progress: 0.5, speed: 10 }));
+    expect(source.warming).toBe(0.5);
+    expect(source.speed).toBe(10);
+    last().push(status("running", { speed: 1 }));
+    expect(source.warming).toBeNull();
+    expect(source.speed).toBe(1);
     last().push({ t: "ev", ts: 0, kind: "error", message: "the world panicked" });
     expect(source.status).toBe("error");
     expect(source.error).toBe("the world panicked");
@@ -221,7 +256,10 @@ describe("LiveSource", () => {
     expect(source.status).toBe("playing");
     expect(source.attempts).toBe(0);
     expect(source.error).toBeNull();
-    expect(last().sent).toEqual([{ id: 2, op: "subscribe", feeds: [0], from_q: 30 }]);
+    // The connection itself asks for the stream from the last quantum received: no history again, no subscribe.
+    expect(sockets[0].url).toBe("ws://127.0.0.1:8501/ws/sessions/s1");
+    expect(last().url).toBe("ws://127.0.0.1:8501/ws/sessions/s1?from_q=30");
+    expect(last().sent).toEqual([]);
     // Until the key frame, the history the server resends is not trusted…
     last().push(frames[30]);
     expect(sink.frameStarts().at(-1)).toBe(29);

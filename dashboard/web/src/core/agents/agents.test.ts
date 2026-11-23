@@ -7,8 +7,8 @@ import {
   GROUP_SEEDED,
   NO_GROUP,
   latencyBin,
-  LATENCY_INBOUND,
-  LATENCY_OUTBOUND,
+  LATENCY_TO_AGENT,
+  LATENCY_TO_EXCHANGE,
   type FeedDescription,
   type FrameMessage,
   type SlowBlock,
@@ -254,24 +254,24 @@ describe("LatencyHistograms", () => {
     const hist = new LatencyHistograms(2, 2);
     const twoMs = latencyBin(2e6);
     const fiftyMs = latencyBin(50e6);
-    hist.add(lat([[0, LATENCY_INBOUND, twoMs, 10], [1, LATENCY_OUTBOUND, fiftyMs, 4]]));
-    hist.add(lat([[0, LATENCY_INBOUND, twoMs, 5], [0, LATENCY_INBOUND, twoMs + 1, 5], [7, 0, 3, 2]]));
-    hist.add(lat([[0, LATENCY_INBOUND, twoMs + 2, 1]]));
-    expect(hist.count(0, LATENCY_INBOUND)).toBe(21);
-    expect(hist.count(0, LATENCY_INBOUND, "recent")).toBe(11); // the first block left the window
-    expect(hist.count(1, LATENCY_OUTBOUND)).toBe(4);
-    expect(hist.count(1, LATENCY_OUTBOUND, "recent")).toBe(0);
-    expect(hist.count(1, LATENCY_INBOUND)).toBe(0);
+    hist.add(lat([[0, LATENCY_TO_AGENT, twoMs, 10], [1, LATENCY_TO_EXCHANGE, fiftyMs, 4]]));
+    hist.add(lat([[0, LATENCY_TO_AGENT, twoMs, 5], [0, LATENCY_TO_AGENT, twoMs + 1, 5], [7, 0, 3, 2]]));
+    hist.add(lat([[0, LATENCY_TO_AGENT, twoMs + 2, 1]]));
+    expect(hist.count(0, LATENCY_TO_AGENT)).toBe(21);
+    expect(hist.count(0, LATENCY_TO_AGENT, "recent")).toBe(11); // the first block left the window
+    expect(hist.count(1, LATENCY_TO_EXCHANGE)).toBe(4);
+    expect(hist.count(1, LATENCY_TO_EXCHANGE, "recent")).toBe(0);
+    expect(hist.count(1, LATENCY_TO_AGENT)).toBe(0);
     expect(hist.dropped).toBe(2);
-    expect(hist.histogram(0, LATENCY_INBOUND)[twoMs]).toBe(15);
+    expect(hist.histogram(0, LATENCY_TO_AGENT)[twoMs]).toBe(15);
     // The median of group 0 lies in the bin of 2 ms.
-    const median = hist.quantileNs(0, LATENCY_INBOUND, 0.5);
+    const median = hist.quantileNs(0, LATENCY_TO_AGENT, 0.5);
     expect(latencyBin(median)).toBe(twoMs);
-    expect(hist.quantileNs(0, LATENCY_INBOUND, 1)).toBeGreaterThan(median);
-    expect(hist.quantileNs(1, LATENCY_INBOUND, 0.5)).toBeNaN();
+    expect(hist.quantileNs(0, LATENCY_TO_AGENT, 1)).toBeGreaterThan(median);
+    expect(hist.quantileNs(1, LATENCY_TO_AGENT, 0.5)).toBeNaN();
     hist.clear();
-    expect(hist.count(0, LATENCY_INBOUND)).toBe(0);
-    expect(hist.count(0, LATENCY_INBOUND, "recent")).toBe(0);
+    expect(hist.count(0, LATENCY_TO_AGENT)).toBe(0);
+    expect(hist.count(0, LATENCY_TO_AGENT, "recent")).toBe(0);
   });
 });
 
@@ -362,9 +362,10 @@ describe("AgentStore fed by a FeedStore", () => {
     expect(agents.slowVersion).toBe(41); // the 40 blocks and the reset of the first frame
     const last = agents.accounts.total - 1;
     expect(agents.accounts.t.at(last)).toBe(40);
-    expect(agents.accounts.mid.at(last)).toBe(store.feed.price_base + store.touch.mid.last());
+    // Asset units: the mid in USDT per BTC, the inventory in BTC, the money in USDT.
+    expect(agents.accounts.mid.at(last)).toBeCloseTo((store.feed.price_base + store.touch.mid.last()) * store.feed.tick_size, 6);
     // Trades only move inventory and money between groups: summed over all of them, nothing is created.
-    expect(agents.accounts.inventoryAt(-1, last)).toBe(0);
+    expect(agents.accounts.inventoryAt(-1, last)).toBeCloseTo(0, 9);
     expect(Math.abs(agents.accounts.pnl(-1, last, FEE_SCHEDULES.zero))).toBeLessThan(1e-3);
     // With fees, the market as a whole loses exactly the fees.
     const fees = agents.accounts.feesAt(-1, last, FEE_SCHEDULES.retail);
@@ -372,8 +373,8 @@ describe("AgentStore fed by a FeedStore", () => {
     expect(agents.accounts.pnl(-1, last, FEE_SCHEDULES.retail)).toBeCloseTo(-fees, 3);
     expect(agents.accounts.inventoryAt(agents.group("mm")!.g, last)).not.toBe(0);
 
-    expect(agents.latency.count(agents.group("zi")!.g, LATENCY_INBOUND)).toBeGreaterThan(100);
-    const median = agents.latency.quantileNs(agents.group("mm")!.g, LATENCY_INBOUND, 0.5);
+    expect(agents.latency.count(agents.group("zi")!.g, LATENCY_TO_AGENT)).toBeGreaterThan(100);
+    const median = agents.latency.quantileNs(agents.group("mm")!.g, LATENCY_TO_AGENT, 0.5);
     expect(median).toBeGreaterThan(0.1e6);
     expect(median).toBeLessThan(0.4e6);
 

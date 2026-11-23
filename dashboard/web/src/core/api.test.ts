@@ -36,21 +36,29 @@ describe("ApiClient", () => {
 
   it("sends JSON bodies", async () => {
     let body: unknown = null;
+    const saves: unknown[] = [];
     const { fetch, calls } = server({
       "POST /api/sessions": (init) => {
         body = JSON.parse(String(init?.body));
         return json({ id: "s2" }, 201);
       },
       "DELETE /api/sessions/s2": () => new Response(null, { status: 204 }),
-      "POST /api/sessions/s2/save": () => json({ name: "s2.mlrec" }),
+      "POST /api/sessions/s2/save": (init) => {
+        saves.push(JSON.parse(String(init?.body)));
+        return json({ name: "s2.mlrec", bytes: 10, url: "/api/recordings/s2.mlrec" });
+      },
     });
     const client = new ApiClient({ fetch });
     const created = await client.createSession({ preset: "sintetico", speed: 1 });
     expect(created.ok && created.data.id).toBe("s2");
     expect(body).toEqual({ preset: "sintetico", speed: 1 });
     expect((await client.deleteSession("s2")).ok).toBe(true);
-    expect((await client.saveSession("s2")).ok).toBe(true);
-    expect(calls).toEqual(["POST /api/sessions", "DELETE /api/sessions/s2", "POST /api/sessions/s2/save"]);
+    const saved = await client.saveSession("s2");
+    expect(saved.ok && saved.data.url).toBe("/api/recordings/s2.mlrec");
+    expect((await client.saveSession("s2", "mine.mlrec", true)).ok).toBe(true);
+    // The server refuses unknown fields: an unnamed save sends an empty object.
+    expect(saves).toEqual([{}, { name: "mine.mlrec", overwrite: true }]);
+    expect(calls).toEqual(["POST /api/sessions", "DELETE /api/sessions/s2", "POST /api/sessions/s2/save", "POST /api/sessions/s2/save"]);
   });
 
   it("never throws: no server, an error status, an answer that is not JSON", async () => {

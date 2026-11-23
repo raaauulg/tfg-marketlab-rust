@@ -7,6 +7,7 @@
 //! | `POST /api/sessions/{id}/save` | the recording of a session into the library |
 //! | `GET /api/recordings`, `GET /api/recordings/{name}` | the library, downloads with ranges |
 //! | `GET /ws/sessions/{id}` | binary frames to the client, JSON control messages from it |
+//! | `GET /api/sessions/{id}/debug/book` | the book of the kernel now (only with `--debug-api`, for tests) |
 //!
 //! Anything else is a file of the front end (`--web`), with `index.html` for the routes of the
 //! single-page application.
@@ -51,6 +52,8 @@ pub struct ServeOptions {
     pub max_live: usize,
     /// Accept a non-loopback address.
     pub allow_remote: bool,
+    /// Also serve the test routes (`GET /api/sessions/{id}/debug/book`).
+    pub debug_api: bool,
 }
 
 /// The state shared by every handler.
@@ -213,6 +216,19 @@ async fn delete_session(State(app): State<Arc<App>>, UrlPath(id): UrlPath<String
     };
     let _ = tokio::task::spawn_blocking(move || s.close()).await;
     StatusCode::NO_CONTENT.into_response()
+}
+
+/// The book of the kernel at the current boundary of a session (test route, `--debug-api`): every level,
+/// in the units of the wire, to compare with the book a client rebuilt from the frames.
+async fn debug_book(State(app): State<Arc<App>>, UrlPath(id): UrlPath<String>) -> Response {
+    let Some(s) = app.session(&id) else {
+        return err(StatusCode::NOT_FOUND, format!("no session {id}"));
+    };
+    match s.send(Op::Book).await {
+        Ok(Ok(v)) => Json(v).into_response(),
+        Ok(Err(e)) => err(StatusCode::CONFLICT, e),
+        Err(_) => err(StatusCode::CONFLICT, "the session ended"),
+    }
 }
 
 #[derive(Deserialize, Default)]
@@ -558,6 +574,13 @@ async fn client(socket: WebSocket, s: Arc<Session>, from_q: u64) {
         reader.abort();
         return;
     }
+    // the state now: the status events of the history may be older than what the client asked for
+    if let Some(ev) = s.status_event() {
+        if sink.send(Message::Binary(ev)).await.is_err() {
+            reader.abort();
+            return;
+        }
+    }
     let (hist, mut rx) = hub.subscribe(from_q);
     let mut parts: VecDeque<HistPart> = hist.into();
     let mut queue: VecDeque<Msg> = VecDeque::new();
@@ -667,7 +690,12 @@ async fn static_file(State(app): State<Arc<App>>, uri: Uri) -> Response {
 
 /// The router of a server.
 pub fn router(app: Arc<App>) -> Router {
-    Router::new()
+    let debug = if app.opts.debug_api {
+        Router::new().route("/api/sessions/{id}/debug/book", get(debug_book))
+    } else {
+        Router::new()
+    };
+    debug
         .route("/api/meta", get(meta))
         .route("/api/sessions", get(list_sessions).post(create_session))
         .route("/api/sessions/{id}", axum::routing::delete(delete_session))

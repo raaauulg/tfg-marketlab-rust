@@ -798,6 +798,30 @@ impl Engine {
         Ok(record)
     }
 
+    /// The book of the kernel at the current boundary (the end of quantum `next_q - 1`), every level, as
+    /// the wire carries it: prices as offsets from `price_base`, quantities in lots, best level first.
+    /// `{q, now_ns, bids: [[p, q], ...], asks: [[p, q], ...]}`, where `q` is the last quantum simulated
+    /// (`-1` before the first). For the test routes of the server (`serve --debug-api`).
+    ///
+    /// # Errors
+    /// Fails if a price does not fit the column of the feed.
+    pub fn book_snapshot(&self) -> Result<Value> {
+        let layout = self.framer.layout();
+        let book = self.world.book();
+        let rows = |levels: Vec<marketlab_core::types::BookLevel>| -> Result<Vec<Value>> {
+            levels
+                .iter()
+                .map(|l| Ok(json!([layout.offset(l.price)?, l.quantity])))
+                .collect()
+        };
+        Ok(json!({
+            "q": self.next_q as i64 - 1,
+            "now_ns": self.world.now(),
+            "bids": rows(book.bid_levels())?,
+            "asks": rows(book.ask_levels())?,
+        }))
+    }
+
     /// Fields of the `verify` event: the hashes at the horizon and, when the session is a reference run,
     /// whether they match it.
     ///

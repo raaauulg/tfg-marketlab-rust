@@ -150,9 +150,14 @@ export interface FlowBlock {
   c: Uint32Array;
 }
 
-/** Directions of the latency samples of the `lat` block. */
-export const LATENCY_INBOUND = 0;
-export const LATENCY_OUTBOUND = 1;
+/**
+ * Directions of the latency samples of the `lat` block (protocol §2.2). `0`: towards the agent (execution
+ * reports, market data and reference prints reaching it; the probe's *outbound* latency, exchange → agent).
+ * `1`: towards the exchange (the agent's requests reaching it; the probe's *inbound* latency, agent → exchange,
+ * the «latencia de entrada» of the glossary). The `latency` of a group in `hello` keeps the probe's names.
+ */
+export const LATENCY_TO_AGENT = 0;
+export const LATENCY_TO_EXCHANGE = 1;
 
 /**
  * Number of bins of a latency histogram. The bins are the half octaves of the simulator's probes
@@ -189,7 +194,10 @@ export interface SeatBlock {
 
 /** Low-cadence block, attached to a frame about once per simulated second. */
 export interface SlowBlock {
-  /** Per agent (index = agent id): balances and cumulative maker / taker notional. */
+  /**
+   * Per agent (index = agent id), in asset units: balances of the quote (USDT) and of the base asset (BTC), and
+   * cumulative maker / taker notional in quote units. (The seats below keep lots and tick·lot.)
+   */
   acct?: { quote: Float64Array; base: Float64Array; mkr: Float64Array; tkr: Float64Array };
   /** Latency samples since the previous block: group, direction, bin (see `latencyBin`) and count. */
   lat?: { g: Uint8Array; dir: Uint8Array; bin: Uint8Array; c: Uint32Array };

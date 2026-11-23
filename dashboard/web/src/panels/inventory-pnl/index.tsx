@@ -59,7 +59,6 @@ function Row({
   family,
   maxInventory,
   maxPnl,
-  store,
   fmt,
   expandable,
   expanded,
@@ -72,7 +71,6 @@ function Row({
   family: string;
   maxInventory: number;
   maxPnl: number;
-  store: FeedStore;
   fmt: Formatters;
   expandable?: boolean;
   expanded?: boolean;
@@ -118,13 +116,13 @@ function Row({
         <DivergentBar value={row.inventory} max={maxInventory} />
       </span>
       <span className="ml-ag-num" role="cell">
-        {signed(fmt, store.qtyOf(row.inventory), 3)}
+        {signed(fmt, row.inventory, 3)}
       </span>
       <span className="ml-ag-pnl__barcell" role="cell">
         <DivergentBar value={row.pnl} max={maxPnl} />
       </span>
       <span className="ml-ag-num" role="cell">
-        {signed(fmt, store.quoteOf(row.pnl), 2)}
+        {signed(fmt, row.pnl, 2)}
       </span>
     </div>
   );
@@ -151,7 +149,6 @@ function AgentList({ store, group, t, fmt }: { store: FeedStore; group: string; 
           family=""
           maxInventory={maxInventory}
           maxPnl={maxPnl}
-          store={store}
           fmt={fmt}
         />
       ))}
@@ -183,9 +180,9 @@ function InventoryPnlPanel(): ReactElement {
   if (!table || rows.length === 0) status = t("agents.waiting");
   else {
     const sums = {
-      inventory: signed(fmt, store.qtyOf(table.inventory), 3),
-      pnl: signed(fmt, store.quoteOf(table.pnl), 2),
-      fees: fmt.fixed(store.quoteOf(table.fees), 2),
+      inventory: signed(fmt, table.inventory, 3),
+      pnl: signed(fmt, table.pnl, 2),
+      fees: fmt.fixed(table.fees, 2),
     };
     if (!table.seededKnown) {
       status = t("agents.pnl.footerPartial", sums);
@@ -255,7 +252,6 @@ function InventoryPnlPanel(): ReactElement {
                 family={family(row)}
                 maxInventory={maxInventory}
                 maxPnl={maxPnl}
-                store={store}
                 fmt={fmt}
                 expandable={row.kind === "group"}
                 expanded={open === row.key}
@@ -267,7 +263,7 @@ function InventoryPnlPanel(): ReactElement {
           {seeded && (
             <>
               <div className="ml-ag-pnl__divider" role="presentation" />
-              <Row row={seeded} label={t("family.seeded")} shortLabel={t("agents.pnl.seededShort")} family="" maxInventory={maxInventory} maxPnl={maxPnl} store={store} fmt={fmt} />
+              <Row row={seeded} label={t("family.seeded")} shortLabel={t("agents.pnl.seededShort")} family="" maxInventory={maxInventory} maxPnl={maxPnl} fmt={fmt} />
             </>
           )}
         </div>
