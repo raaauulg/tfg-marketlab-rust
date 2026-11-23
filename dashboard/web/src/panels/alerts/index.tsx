@@ -53,7 +53,7 @@ function History(): ReactElement {
   const byId = new Map(rules.map((rule) => [rule.id, rule]));
   if (firings.length === 0) return <p className="ml-alerts__empty">{t("alert.history.empty")}</p>;
   return (
-    <table className="ml-alerts__table" data-testid="alert-history">
+    <table className="ml-alerts__table ml-alerts__table--history" data-testid="alert-history">
       {/* A narrow panel may put a heading on two lines; the cells below wrap the same way. */}
       <thead data-multiline>
         <tr>
@@ -178,7 +178,7 @@ function newRule(): AlertRule {
 }
 
 function AlertsPanel(): ReactElement {
-  const { t } = useI18n();
+  const { t, fmt } = useI18n();
   const [tab, setTab] = useState<"history" | "rules">("history");
   const [editing, setEditing] = useState<AlertRule | null>(null);
   const put = useAlertRules((state) => state.put);
@@ -223,7 +223,7 @@ function AlertsPanel(): ReactElement {
       title={plugin.title}
       bodyRef={bodyRef}
       toolbar={toolbar}
-      status={<span>{t("alert.panel.count", { n: count })}</span>}
+      status={<span>{t(count === 1 ? "alert.panel.count.one" : "alert.panel.count.other", { n: fmt.integer(count) })}</span>}
     >
       {/* Firings count as seen when the bell is opened or the history is used (a click or a scroll in it), not
           when it is merely on screen: in «Terminal denso» it always is, and the bell must still count. */}

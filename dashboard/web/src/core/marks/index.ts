@@ -35,14 +35,30 @@ interface MarksState {
   clear(match?: (mark: TimeMark) => boolean): void;
 }
 
+/**
+ * Alert marks kept at most: the oldest one gives way to a new one past this, as the history of the firings does
+ * (`ALERT_LOG_LIMIT`), so a long session does not grow them without end. Other marks (injections, gaps, the
+ * warm-up) come from the session and are few.
+ */
+export const ALERT_MARK_LIMIT = 500;
+
 export const useMarks = create<MarksState>((set) => ({
   marks: [],
   add(mark) {
     set((state) => {
-      const marks = state.marks.filter((other) => other.id !== mark.id);
+      let marks = state.marks.filter((other) => other.id !== mark.id);
       let at = marks.length;
       while (at > 0 && marks[at - 1]!.tsNs > mark.tsNs) at--;
       marks.splice(at, 0, mark);
+      if (mark.kind === "alert") {
+        let alerts = 0;
+        for (const other of marks) if (other.kind === "alert") alerts++;
+        if (alerts > ALERT_MARK_LIMIT) {
+          // Sorted by time: the first alert marks are the oldest.
+          let drop = alerts - ALERT_MARK_LIMIT;
+          marks = marks.filter((other) => other.kind !== "alert" || drop-- <= 0);
+        }
+      }
       return { marks };
     });
   },

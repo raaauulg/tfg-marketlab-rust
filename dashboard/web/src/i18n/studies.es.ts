@@ -14,6 +14,7 @@ export const studiesEs = {
   "study.param.buckets": "Cubos",
   "study.param.levels": "Niveles",
   "study.param.rangeBp": "Alcance (pb)",
+  "study.param.bandBp": "Banda (pb)",
   "study.param.decayBp": "Escala de cercanía (pb)",
   "study.param.estimateS": "Estimación de la base (s)",
   "study.param.minNotional": "Operación grande desde (USDT)",
@@ -216,5 +217,6 @@ export const studiesEs = {
   "alert.panel.tab": "Sección",
   "alert.panel.history": "Historial",
   "alert.panel.rules": "Reglas",
-  "alert.panel.count": "{n} disparos en la sesión",
+  "alert.panel.count.one": "1 disparo en la sesión",
+  "alert.panel.count.other": "{n} disparos en la sesión",
 } as const;

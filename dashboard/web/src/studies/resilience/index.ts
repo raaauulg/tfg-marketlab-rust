@@ -2,7 +2,7 @@
 //
 // Large trade. The trades of one quantum that share aggressor side and millisecond stamp are one event (a
 // sweep prints one row per level it takes, all with the same stamp). An event is large when its notional,
-// Σ price × quantity, is at least `minNotional` quote units (100 000 by default). If several events of a
+// Σ price × quantity, is at least `minNotional` quote units (25 000 by default; see below). If several events of a
 // quantum are large, the largest one is taken (the buy on a tie). Only one event is followed at a time: a
 // large trade that arrives while another is being followed is skipped.
 //
@@ -28,8 +28,13 @@
 // Outputs: `score` is the mean score of the last `events` events (warming until `minEvents` of them exist);
 // `last`, `tQueue`, `tDepth1`, `tDepth5` and `midRev` describe the last event that reached its horizon and
 // keep that value until the next one does (they are event outputs: an alert on them is checked once per
-// event). Times are whole quanta. There are no published figures for this
-// study: the notional comes from the 100–500 thousand bracket of the impact tables and the rest is heuristic.
+// event). Times are whole quanta. There are no published figures for this study and the times are heuristic.
+//
+// Size of a large trade. The impact tables of the model start their large bracket at 100 000, but the model's
+// sessions rarely print a trade that size: 30 minutes of the reference session (26 Sep, from the server) have 3
+// events of at least 100 000, 31 of at least 50 000 and 95 of at least 25 000. With 100 000 the score would stay
+// warming for most of a session; with 25 000 the third event comes after about a minute and the score is defined
+// within the first two. 100 000 stays as a preset, for long sessions and for real tapes.
 
 import { notionalWithin, twoSided } from "../book";
 import type { StudyDefinition } from "../types";
@@ -42,16 +47,17 @@ const definition: StudyDefinition = {
   title: "study.resilience.title",
   short: "study.resilience.short",
   params: [
-    { id: "minNotional", label: "study.param.minNotional", default: 100_000, min: 1000, max: 10_000_000, step: 1000 },
+    { id: "minNotional", label: "study.param.minNotional", default: 25_000, min: 1000, max: 10_000_000, step: 1000 },
     { id: "horizonS", label: "study.param.horizonS", default: 10, min: 1, max: 60, step: 1 },
     { id: "recoverFraction", label: "study.param.recoverFraction", default: 0.8, min: 0.5, max: 1, step: 0.05 },
     { id: "baselineS", label: "study.param.baselineS", default: 1, min: 0.1, max: 10, step: 0.1 },
     { id: "events", label: "study.param.events", default: 10, min: 1, max: 100, step: 1 },
     { id: "minEvents", label: "study.param.minEvents", default: 3, min: 1, max: 50, step: 1 },
   ],
+  // The first preset is the one a study opens with.
   presets: [
-    { id: "large", label: "study.resilience.preset.large", params: { minNotional: 100_000 } },
     { id: "medium", label: "study.resilience.preset.medium", params: { minNotional: 25_000 } },
+    { id: "large", label: "study.resilience.preset.large", params: { minNotional: 100_000 } },
   ],
   outputs: [
     { id: "score", label: "study.resilience.out.score", unit: "ratio", decimals: 2, range: [0, 1] },

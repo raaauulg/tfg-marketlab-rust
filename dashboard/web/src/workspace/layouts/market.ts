@@ -10,7 +10,7 @@ import type { LayoutEntry, LayoutSpec, MarketLayoutId } from "./index";
  */
 const terminalDenso: LayoutSpec = {
   id: "terminal-denso",
-  version: 4,
+  version: 5,
   root: {
     column: [
       { panels: ["studies-strip"], px: 54, fixed: true },
@@ -29,12 +29,14 @@ const terminalDenso: LayoutSpec = {
         ],
       },
       {
-        weight: 1,
+        // A little taller than a third of the plots above: the alerts show a whole firing and the own desk its
+        // whole text, one above the other.
+        weight: 1.1,
         row: [
           { panels: ["flow-by-agent"], weight: 1.3 },
           { panels: ["inventory-pnl"], weight: 1.15 },
           { panels: ["latency"], weight: 1.1 },
-          { px: 330, column: [{ panels: ["alerts"], weight: 0.9 }, { panels: ["desk"], weight: 1.2 }] },
+          { px: 330, column: [{ panels: ["alerts"], weight: 1 }, { panels: ["desk"], weight: 1.2 }] },
         ],
       },
     ],

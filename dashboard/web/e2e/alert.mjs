@@ -203,7 +203,12 @@ async function run(layout) {
     // 2. The mark on the time axes, at the instant of the firing.
     const mark = state.marks.find((candidate) => candidate.label === ruleName);
     check(mark && mark.tsNs === firing.tsNs, "a mark of the alert is on the time axes at the instant of the firing");
-    const painted = await page.evaluate((name) => (window.__mlCanvasLabels?.() ?? []).filter((label) => label.text.includes(name)).map((label) => label.panel), ruleName);
+    // The labels are registered when the charts paint; a loaded machine may paint a few frames late.
+    let painted = [];
+    for (let attempt = 0; attempt < 15 && painted.length === 0; attempt++) {
+      if (attempt > 0) await sleep(200);
+      painted = await page.evaluate((name) => (window.__mlCanvasLabels?.() ?? []).filter((label) => label.text.includes(name)).map((label) => label.panel), ruleName);
+    }
     facts.paintedIn = [...new Set(painted)];
     const axes = { "terminal-denso": ["panel-price", "panel-heatmap"], "libro-protagonista": ["panel-price", "panel-book-focus"], "linea-de-tiempo": ["panel-timeline"] }[layout];
     check(painted.some((panel) => axes.includes(panel)), `the label of the mark is painted on ${axes.join(" or ")} (${facts.paintedIn.join(", ") || "nowhere"})`);
@@ -217,6 +222,19 @@ async function run(layout) {
     check(valuesAt >= 0, "the history has the column «values at firing»");
     const row = history.locator("tbody tr", { hasText: ruleName }).first();
     check((await row.count()) === 1, "the history has the row of the firing");
+    // The row of the firing is on screen whole, inside what the history shows (not under its header, not cut).
+    const fits = await row.evaluate((tr) => {
+      const box = tr.getBoundingClientRect();
+      let scroller = tr.parentElement;
+      while (scroller && !/auto|scroll/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
+      if (!scroller) return { ok: false, why: "no scrolling container" };
+      const area = scroller.getBoundingClientRect();
+      const head = tr.closest("table")?.querySelector("thead");
+      const headBox = head && getComputedStyle(head).display !== "none" ? head.getBoundingClientRect() : null;
+      const top = Math.max(area.top, headBox ? headBox.bottom : area.top);
+      return { ok: box.top >= top - 1 && box.bottom <= area.bottom + 1 && box.height > 0, why: `row ${Math.round(box.top)}–${Math.round(box.bottom)}, shown ${Math.round(top)}–${Math.round(area.bottom)}` };
+    });
+    check(fits.ok, `the row of the firing is on screen whole (${fits.why})`);
     const cells = await row.locator("td").allTextContents();
     facts.historyRow = cells.map((text) => text.trim());
     check(valuesAt >= 0 && /\d/.test(cells[valuesAt] ?? "") && /[<>]/.test(cells[valuesAt] ?? ""), `the row gives the values compared at the firing («${(cells[valuesAt] ?? "").trim()}»)`);

@@ -8,13 +8,17 @@
 // visible text nodes; what an ancestor hides completely, like the rows of a list beyond its end, does not count):
 //   clipped   the text shows only in part through an ancestor that clips (overflow other than visible), or the
 //             element itself clips and its content is larger (scrollWidth > clientWidth + 1, or in height), or
-//             it has an ellipsis that is in effect. Scrolling containers (overflow auto or scroll) do not count.
+//             it has an ellipsis that is in effect. What a scrolling container (overflow auto or scroll) hides
+//             can be scrolled into view and does not count, but inside one every row (tr, li, role=row,
+//             data-row) and every block of text must fit in the height the container shows below what sticks to
+//             its top (a sticky table header): one taller than that can never be read whole.
 //   wrapped   the text takes more than one line in an element that is not meant for several. Several lines are
 //             fine inside p, li, dd, dt, figcaption, blockquote, with text-wrap pretty or balance, or under an
 //             ancestor with the attribute data-multiline.
 //   word      a line break falls inside a word (a letter or a digit on both sides).
-//   overlap   two text boxes overlap (more than 1 px across and 2 px down) and neither sits on an opaque positioned
-//             layer that covers the other (a popover, a dialog, a tooltip, a notice marked data-cover).
+//   overlap   two text boxes overlap (more than 1 px across and 2 px down) and the one on top (the page says which,
+//             at the middle of the overlap) does not sit on an opaque positioned layer that covers the other (a
+//             popover, a dialog, a tooltip, a notice marked data-cover).
 //   outside   the text leaves the viewport (to the left, the right or below).
 //   hscroll   the page, or a container without the attribute data-scrolls, scrolls horizontally.
 //   header-wrap  the header of a panel takes two lines (its items wrapped onto a second row because they did not
@@ -151,6 +155,41 @@ function audit({ width: VW, height: VH, allow }) {
     }
   }
 
+  // The height a scrolling container shows, below what sticks to its top.
+  const shownCache = new Map();
+  const shownHeight = (scroller) => {
+    let shown = shownCache.get(scroller);
+    if (shown !== undefined) return shown;
+    let sticky = 0;
+    for (const el of scroller.querySelectorAll("thead, th, [data-sticky]")) {
+      const es = getComputedStyle(el);
+      if (es.position !== "sticky" || es.top === "auto") continue;
+      sticky = Math.max(sticky, el.getBoundingClientRect().height);
+    }
+    shown = scroller.clientHeight - Math.min(sticky, scroller.clientHeight);
+    shownCache.set(scroller, shown);
+    return shown;
+  };
+  const scrollerOf = (el) => {
+    for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+      if (/auto|scroll/.test(getComputedStyle(p).overflowY) && p.clientHeight > 0) return p;
+    }
+    return null;
+  };
+  // Rows taller than the height their scrolling container shows.
+  for (const row of document.body.querySelectorAll("tr, li, [role=row], [data-row]")) {
+    if (row.closest("thead")) continue;
+    const scroller = scrollerOf(row);
+    if (!scroller) continue;
+    if (row.checkVisibility && !row.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
+    const rb = row.getBoundingClientRect();
+    if (rb.width === 0 || rb.height === 0) continue;
+    const shown = shownHeight(scroller);
+    if (rb.height > shown + 1) {
+      push("clipped", row, short(row.textContent ?? ""), `a row ${r0(rb.height)} px tall in ${selectorOf(scroller)}, which shows ${r0(shown)} px below what sticks to its top`);
+    }
+  }
+
   const leaves = [];
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -190,6 +229,11 @@ function audit({ width: VW, height: VH, allow }) {
         push("clipped", el, t, `by ${selectorOf(p)}: text ${at(bb)}, box ${at(pr)}, dx ${r0(dx)} dy ${r0(dy)}`);
         break;
       }
+    }
+    // A block of text taller than what its scrolling container shows.
+    const scroller = ancestors.find((p) => scrolls(getComputedStyle(p)));
+    if (scroller && bb.height > shownHeight(scroller) + 1) {
+      push("clipped", el, t, `text ${r0(bb.height)} px tall in ${selectorOf(scroller)}, which shows ${r0(shownHeight(scroller))} px`);
     }
     // Clipped by the element itself.
     const cs = getComputedStyle(el);
@@ -265,6 +309,18 @@ function audit({ width: VW, height: VH, allow }) {
     }
     return false;
   };
+  // Which of two elements of text the page paints on top at a point: the first, from the top, of the elements
+  // there that hold one and not the other (itself or an ancestor, since a text without pointer events is not
+  // listed). Null when the page does not tell.
+  const onTop = (a, b, x, y) => {
+    for (const e of document.elementsFromPoint(x, y)) {
+      const holdsA = e === a || e.contains(a);
+      const holdsB = e === b || e.contains(b);
+      if (holdsA && !holdsB) return a;
+      if (holdsB && !holdsA) return b;
+    }
+    return null;
+  };
   for (let i = 0; i < leaves.length; i++) {
     for (let j = i + 1; j < leaves.length; j++) {
       const A = leaves[i];
@@ -281,7 +337,10 @@ function audit({ width: VW, height: VH, allow }) {
         }
         if (hit) break;
       }
-      if (!hit || plateOver(A, B) || plateOver(B, A)) continue;
+      if (!hit) continue;
+      const top = A.canvas || B.canvas ? null : onTop(A.el, B.el, hit.x + hit.ox / 2, hit.y + hit.oy / 2);
+      const covered = top === A.el ? plateOver(A, B) : top === B.el ? plateOver(B, A) : plateOver(A, B) || plateOver(B, A);
+      if (covered) continue;
       push("overlap", A.el, `${A.t} ~ ${B.t}`, `${r0(hit.ox)}×${r0(hit.oy)} at ${r0(hit.x)},${r0(hit.y)} with ${selectorOf(B.el)}`);
     }
   }

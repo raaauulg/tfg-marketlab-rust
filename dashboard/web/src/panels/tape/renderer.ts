@@ -155,11 +155,31 @@ export class TapeRenderer implements PanelRenderer {
     ctx.fillStyle = theme.surface1;
     ctx.fillRect(0, 0, width, height);
 
+    this.selectRows();
+    const rows = this.rowSeq;
+    const { ts, p, q, a, tg, mask } = trades;
+    // Quantities with three decimals, as the design; one under a thousandth takes the decimals of two
+    // significant figures, never more than the lot has («0,00012» rather than a «0,000» that reads as an empty
+    // trade). The column widens to the widest one on screen.
+    const lot = store.feed.lot_size;
+    const lotDecimals = Math.min(8, Math.max(0, Math.round(-Math.log10(lot))));
+    const qtyText = (value: number): string => {
+      if (value >= 0.001 || value <= 0 || lotDecimals <= 3) return fmt.fixed(value, 3);
+      return fmt.fixed(value, Math.min(lotDecimals, 1 - Math.floor(Math.log10(value))));
+    };
+    ctx.font = canvasFont(theme, theme.textSm);
+    const qtys = new Array<string>(rows.length);
+    let qtyWidth = theme.tapeQtyWidth;
+    for (let row = 0; row < rows.length; row++) {
+      qtys[row] = qtyText(q[rows[row] & mask] * lot);
+      qtyWidth = Math.max(qtyWidth, Math.ceil(ctx.measureText(qtys[row]).width));
+    }
+
     // Columns: hora | precio | BTC | arrow | tomador.
     const xTime = pad;
     const xPrice = xTime + theme.tapeTimeWidth + gap;
     const xQty = xPrice + theme.tapePriceWidth + gap;
-    const xArrow = xQty + theme.tapeQtyWidth + gap;
+    const xArrow = xQty + qtyWidth + gap;
     const xTaker = xArrow + theme.tapeArrowWidth + gap;
     const takerRoom = width - pad - xTaker;
     const hasTakers = store.agents !== null;
@@ -179,17 +199,13 @@ export class TapeRenderer implements PanelRenderer {
     ctx.fillStyle = theme.grid;
     ctx.fillRect(0, HEAD - theme.hairline, width, theme.hairline);
     text(labels.time, xTime, HEAD / 2, theme.ink3, theme.tapeTimeWidth, HEAD);
-    text(labels.price, xPrice, HEAD / 2, theme.ink3, theme.tapePriceWidth + gap + theme.tapeQtyWidth / 2, HEAD);
-    text(labels.qty, xQty, HEAD / 2, theme.ink3, theme.tapeQtyWidth, HEAD);
+    text(labels.price, xPrice, HEAD / 2, theme.ink3, theme.tapePriceWidth + gap + qtyWidth / 2, HEAD);
+    text(labels.qty, xQty, HEAD / 2, theme.ink3, qtyWidth, HEAD);
     if (hasTakers) text(labels.taker, xTaker, HEAD / 2, theme.ink3, takerRoom, HEAD);
 
-    this.selectRows();
-    const rows = this.rowSeq;
     const tick = store.feed.tick_size;
-    const lot = store.feed.lot_size;
     const base = store.feed.price_base;
     const decimals = Math.max(0, Math.round(-Math.log10(tick)));
-    const { ts, p, q, a, tg, mask } = trades;
     const half = theme.markerSize / 2;
     const dot = theme.swatchDot;
 
@@ -214,15 +230,13 @@ export class TapeRenderer implements PanelRenderer {
         ctx.fillText(price.slice(-2), xPrice + wHead, cy);
         painted.push({ text: price, x: xPrice, y, width: wPrice, height: ROW });
       }
-      const qty = fmt.fixed(q[at] * lot, 3);
+      const qty = qtys[row];
       const wQty = ctx.measureText(qty).width;
-      if (wQty <= theme.tapeQtyWidth) {
-        ctx.textAlign = "right";
-        ctx.fillStyle = theme.ink1;
-        ctx.fillText(qty, xQty + theme.tapeQtyWidth, cy);
-        ctx.textAlign = "left";
-        painted.push({ text: qty, x: xQty + theme.tapeQtyWidth - wQty, y, width: wQty, height: ROW });
-      }
+      ctx.textAlign = "right";
+      ctx.fillStyle = theme.ink1;
+      ctx.fillText(qty, xQty + qtyWidth, cy);
+      ctx.textAlign = "left";
+      painted.push({ text: qty, x: xQty + qtyWidth - wQty, y, width: wQty, height: ROW });
 
       // Aggressor: a triangle pointing up for a buy and down for a sell.
       const buy = a[at] > 0;

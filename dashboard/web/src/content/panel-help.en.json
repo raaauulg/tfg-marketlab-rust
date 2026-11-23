@@ -98,9 +98,9 @@
     },
     "perp-spot": {
       "title": "Perp vs spot",
-      "what": "The price of the replayed perpetual and the spot mid on the same time axis, and the difference between them (the basis).",
-      "how": "The perpetual moves first and the spot follows: the longer the gap takes to close after a jump, the slower the pass-through. The basis should oscillate around a stable level; if it opens up and does not come back, the spot is decoupling.",
-      "units": "Prices in USDT; basis (perp − spot) in USDT and in bp; session time since the start of the window.",
+      "what": "The perpetual brought to the level of the spot (V) against the spot mid. The «Basis» view draws the difference V − mid; the «Prices» view, V and the mid on the same axis.",
+      "how": "The perpetual moves first and the spot follows: the longer the gap takes to close after a jump, the slower the pass-through. V − mid should oscillate around zero; if it opens up and does not come back, the spot is decoupling. The footer gives the value now, its mean over the window and the basis used to bring the perpetual to the level of the spot.",
+      "units": "V − mid in bp; V and the mid in USDT; the basis of the footer, in ticks; session time since the start of the window.",
       "note": "Perp-to-spot pass-through is slower in the model than in reality: a 1 s beta of 0.44 against 0.76, and about 390 ms to cover half a jump against under 100 ms. The perpetual is exogenous (nothing simulated moves it) and arrives as one price per millisecond, with no quantity.",
       "terms": [
         "perpetual",
@@ -113,8 +113,8 @@
     },
     "flow-by-agent": {
       "title": "Flow by agent type",
-      "what": "Who is moving the market: the aggressor volume of each agent group, the order messages each group sends per second (new orders, cancels, amends and rejects) and a taker × maker matrix with the volume traded between each pair of groups.",
-      "how": "In the matrix each row is the group that took liquidity and each column the group that provided it; cell intensity is the volume between the two. Colour identifies the family (background, market makers, noise takers, perp-driven and own desk); the label identifies the group.",
+      "what": "Who is moving the market, by family of agents: background (zi and qj), makers (mm and mmq), noise (noise and tf), perpetual (fund, rs and arb) and, when there is one, the own desk. It shows the aggressor volume of each family, the order messages each one sends per second (new orders, cancels, amends and rejects) and a taker × maker matrix with the volume traded between each pair of families.",
+      "how": "In the matrix each row is the family that took liquidity and each column the family that provided it; cell intensity is its share of the volume. Colour identifies the family, the same in the legend, the bars and the matrix.",
       "units": "Volume in BTC; order messages per second (/s).",
       "note": "It exists only for simulated sources: a real tape neither says who is behind each order nor carries order messages. In the model the market makers (mm and mmq) never take liquidity, so their rows as takers are empty by design.",
       "terms": [
@@ -145,7 +145,7 @@
     "latency": {
       "title": "Latencies",
       "what": "The distribution of the measured latencies of each agent group: inbound (agent to exchange) and outbound (exchange to agent).",
-      "how": "Each group has its own profile: market makers and tape followers respond within hundreds of microseconds, the default profile in about 2 ms and noise takers in about 50 ms. Groups that read the perpetual perceive it 100 ms or more late: that is the endogeneity rule, not a fault.",
+      "how": "Each group has its own profile: market makers and tape followers respond within hundreds of microseconds, the default profile in about 2 ms and noise takers in about 50 ms. Groups that read the perpetual (fund, rs and arb) perceive it about 150 ms late: that is the endogeneity rule, not a fault.",
       "units": "Microseconds (µs) and milliseconds (ms), on a logarithmic scale.",
       "note": "It exists only for simulated sources. The 100–200 ms delay with which market makers perceive the perpetual is internal to their strategy and does not appear here as network latency.",
       "terms": [
@@ -186,10 +186,10 @@
     },
     "study-resilience": {
       "title": "Resilience",
-      "what": "How the book rebuilds after a large trade. A large trade: the trades of one quantum with the same aggressor side and the same millisecond (a sweep prints one row per level) whose notional adds up to at least 100,000 USDT (25,000 with the other preset); one event is followed at a time. From the quantum of the trade and for 10 s the consumed side is observed: the queue at the best price, depth within 1 and 5 bp on that side, and the mid.",
+      "what": "How the book rebuilds after a large trade. A large trade: the trades of one quantum with the same aggressor side and the same millisecond (a sweep prints one row per level) whose notional adds up to at least 25,000 USDT (100,000 with the other preset); one event is followed at a time. From the quantum of the trade and for 10 s the consumed side is observed: the queue at the best price, depth within 1 and 5 bp on that side, and the mid.",
       "how": "Each quantity has a previous level, its mean over the second of valid book before the trade; its replenishment time is how long it takes to get back to 80 % of that level (0 if it never fell below, 10 s if it did not return within the horizon). The mid reversion is 1 minus what is left of the impact at the end of the horizon, relative to the impact in the quantum of the trade, bounded between 0 and 1. The score of an event is the mean of the three (1 − time / horizon) and the reversion: 1 if everything came back at once, 0 if nothing did. The tile shows the mean of the last 10 events and counts as warming up until there are 3.",
       "units": "Score and reversion dimensionless, between 0 and 1; replenishment times in s, in multiples of the 100 ms quantum.",
-      "note": "The spread is 1 tick 99.9 % of the time, so its recovery is uninformative and the measure relies on the queue at the touch and on depth. The thresholds of this study are heuristic (there is no published figure) and on real tapes times are quantised to 100 ms steps; besides, the model is not validated for stress: its depth does not react to volatility.",
+      "note": "The spread is 1 tick 99.9 % of the time, so its recovery is uninformative and the measure relies on the queue at the touch and on depth. The thresholds of this study are heuristic (there is no published figure) and on real tapes times are quantised to 100 ms steps; besides, the model is not validated for stress: its depth does not react to volatility. The default preset is 25,000 USDT because the model rarely prints larger trades: 30 min of the reference session of 26 September have 3 events of at least 100,000 USDT, 31 of at least 50,000 and 95 of at least 25,000. With 25,000 the tile leaves its warm-up after about a minute and a half; with 100,000 it would stay warming for most of the session, and it remains as a preset for long sessions and real tapes.",
       "terms": [
         "resilience",
         "replenishment-time",
@@ -200,8 +200,8 @@
     },
     "study-order-trade-ratio": {
       "title": "Order-to-trade ratio",
-      "what": "How much order activity there is per trade. It comes in two versions: the exact ratio (order messages divided by the number of trades) and a proxy that can also be computed on a real tape (net level changes per 100 ms step divided by the number of trades).",
-      "how": "A high value means a lot of requoting and cancelling for every deal, typical of a market dominated by makers; a low value means nearly everything that is sent gets executed. To compare real and simulated, use the proxy on both sides.",
+      "what": "How much order activity there is per trade. It comes in two versions: the exact ratio (order messages divided by the number of trades) and a proxy that can also be computed on a real tape (net level changes per 100 ms step within a band of 5 bp around the mid, divided by the number of trades).",
+      "how": "A high value means a lot of requoting and cancelling for every deal, typical of a market dominated by makers; a low value means nearly everything that is sent gets executed. To compare real and simulated, use the proxy on both sides. The band leaves out the far book, which a deep real book has and the simulated one hardly does, so that the two compare like with like; it can be widened from 0.5 to 50 bp.",
       "units": "Order messages per trade (exact) and level updates per trade (proxy); both dimensionless.",
       "note": "A real tape carries no order messages, so only the proxy exists there, and it is labelled as such: additions and removals at the same level within a 100 ms step merge, and those that offset each other are invisible. The exact ratio exists only in simulation, and there is no published threshold for this study.",
       "terms": [

@@ -73,7 +73,8 @@ export const agentsEs = {
   "agents.latency.scale": "Escala logarítmica de 10 µs a 1 s",
   "agents.latency.median": "mediana",
   "agents.latency.p99": "p99",
-  "agents.latency.samples": "{n} muestras",
+  "agents.latency.samples.one": "1 muestra",
+  "agents.latency.samples.other": "{n} muestras",
   "agents.latency.waiting": "Las latencias llegan con el bloque lento, una vez por segundo.",
   "agents.latency.footer": "Mediana y p99 · fund: unos 150 ms hasta el exchange · rs y arb: 100–200 ms hasta que les llegan los datos y el perp",
 

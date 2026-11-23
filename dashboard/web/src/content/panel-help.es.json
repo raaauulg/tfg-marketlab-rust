@@ -98,9 +98,9 @@
     },
     "perp-spot": {
       "title": "Perp frente a spot",
-      "what": "El precio del perpetuo reproducido y el mid del spot en el mismo eje de tiempo, y la diferencia entre ambos (la base).",
-      "how": "El perpetuo se mueve primero y el spot lo sigue: cuanto más tarda en cerrarse el hueco tras un salto, más lenta es la transmisión. La base debería oscilar alrededor de un nivel estable; si se abre y no vuelve, el spot se está desacoplando.",
-      "units": "Precios en USDT; base (perp − spot) en USDT y en pb; tiempo de sesión desde el inicio de la ventana.",
+      "what": "El perpetuo llevado al nivel del spot (V) frente al mid del spot. La vista «Base» dibuja la diferencia V − mid; la vista «Precios», V y el mid sobre el mismo eje.",
+      "how": "El perpetuo se mueve primero y el spot lo sigue: cuanto más tarda en cerrarse el hueco tras un salto, más lenta es la transmisión. V − mid debería oscilar alrededor de cero; si se abre y no vuelve, el spot se está desacoplando. El pie da el valor de ahora, su media en la ventana y la base usada para llevar el perpetuo al nivel del spot.",
+      "units": "V − mid en pb; V y el mid en USDT; la base del pie, en ticks; tiempo de sesión desde el inicio de la ventana.",
       "note": "La transmisión perp→spot del modelo es más lenta que la real: beta a 1 s de 0,44 frente a 0,76, y unos 390 ms para recorrer medio salto frente a menos de 100 ms. El perpetuo es exógeno (nada de lo simulado lo mueve) y llega como un precio por milisegundo, sin cantidad.",
       "terms": [
         "perpetual",
@@ -113,8 +113,8 @@
     },
     "flow-by-agent": {
       "title": "Flujo por tipo de agente",
-      "what": "Quién mueve el mercado: el volumen agresor de cada grupo de agentes, los mensajes de orden que envía cada grupo por segundo (altas, cancelaciones, modificaciones y rechazos) y una matriz tomador × creador con el volumen negociado entre cada par de grupos.",
-      "how": "En la matriz, cada fila es el grupo que tomó liquidez y cada columna el que la aportó; la intensidad de la celda es el volumen entre ambos. El color identifica la familia (fondo, creadores de mercado, tomadores de ruido, guiados por el perpetuo y mesa propia) y la etiqueta, el grupo.",
+      "what": "Quién mueve el mercado, por familia de agentes: fondo (zi y qj), creadores (mm y mmq), ruido (noise y tf), perpetuo (fund, rs y arb) y, cuando la hay, la mesa propia. Muestra el volumen agresor de cada familia, los mensajes de orden que envía cada una por segundo (altas, cancelaciones, modificaciones y rechazos) y una matriz tomador × creador con el volumen negociado entre cada par de familias.",
+      "how": "En la matriz, cada fila es la familia que tomó liquidez y cada columna la que la aportó; la intensidad de la celda es su parte del volumen. El color identifica la familia, igual en la leyenda, en las barras y en la matriz.",
       "units": "Volumen en BTC; mensajes de orden por segundo (/s).",
       "note": "Solo existe en simulado: una cinta real no dice quién está detrás de cada orden ni trae mensajes de orden. En el modelo los creadores (mm y mmq) nunca toman liquidez, así que sus filas como tomadores quedan vacías por diseño.",
       "terms": [
@@ -145,7 +145,7 @@
     "latency": {
       "title": "Latencias",
       "what": "La distribución de las latencias medidas de cada grupo de agentes: la de entrada (del agente al exchange) y la de salida (del exchange al agente).",
-      "how": "Cada grupo tiene su perfil: los creadores y los seguidores de cinta responden en cientos de microsegundos, el perfil por defecto en unos 2 ms y los tomadores de ruido en unos 50 ms. Los grupos que leen el perpetuo lo perciben con 100 ms o más de retraso: es la regla de endogeneidad, no un fallo.",
+      "how": "Cada grupo tiene su perfil: los creadores y los seguidores de cinta responden en cientos de microsegundos, el perfil por defecto en unos 2 ms y los tomadores de ruido en unos 50 ms. Los grupos que leen el perpetuo (fund, rs y arb) lo perciben con unos 150 ms de retraso: es la regla de endogeneidad, no un fallo.",
       "units": "Microsegundos (µs) y milisegundos (ms), en escala logarítmica.",
       "note": "Solo existe en simulado. El retraso de 100–200 ms con el que los creadores perciben el perpetuo es interno a su estrategia y no aparece aquí como latencia de red.",
       "terms": [
@@ -186,10 +186,10 @@
     },
     "study-resilience": {
       "title": "Resiliencia",
-      "what": "Cómo se recompone el libro tras una operación grande. Operación grande: las operaciones de un mismo cuanto con el mismo lado agresor y el mismo milisegundo (un barrido imprime una fila por nivel) cuyo nocional suma al menos 100 000 USDT (25 000 con el otro preajuste); se sigue un evento a la vez. Desde el cuanto de la operación y durante 10 s se observa el lado consumido: la cola del mejor precio, la profundidad a 1 y 5 pb de ese lado y el mid.",
+      "what": "Cómo se recompone el libro tras una operación grande. Operación grande: las operaciones de un mismo cuanto con el mismo lado agresor y el mismo milisegundo (un barrido imprime una fila por nivel) cuyo nocional suma al menos 25 000 USDT (100 000 con el otro preajuste); se sigue un evento a la vez. Desde el cuanto de la operación y durante 10 s se observa el lado consumido: la cola del mejor precio, la profundidad a 1 y 5 pb de ese lado y el mid.",
       "how": "Cada magnitud tiene un nivel previo, su media en el segundo de libro válido anterior a la operación; su tiempo de reposición es lo que tarda en volver al 80 % de ese nivel (0 si no llegó a bajar, 10 s si no volvió dentro del horizonte). La reversión del mid es 1 menos lo que queda del impacto al final del horizonte, en proporción al impacto del cuanto de la operación, acotada entre 0 y 1. La puntuación de un evento es la media de los tres (1 − tiempo / horizonte) y de la reversión: 1 si todo volvió al instante, 0 si nada volvió. La ficha da la media de los últimos 10 eventos y se considera en calentamiento hasta tener 3.",
       "units": "Puntuación y reversión adimensionales, entre 0 y 1; tiempos de reposición en s, en múltiplos del cuanto de 100 ms.",
-      "note": "El spread es de 1 tick el 99,9 % del tiempo, así que su recuperación no informa y la medida se apoya en la cola del toque y en la profundidad. Los umbrales de este estudio son heurísticos (no hay cifra publicada) y en cintas reales los tiempos se cuantizan en pasos de 100 ms; además, el modelo no está validado para estrés: su profundidad no reacciona a la volatilidad.",
+      "note": "El spread es de 1 tick el 99,9 % del tiempo, así que su recuperación no informa y la medida se apoya en la cola del toque y en la profundidad. Los umbrales de este estudio son heurísticos (no hay cifra publicada) y en cintas reales los tiempos se cuantizan en pasos de 100 ms; además, el modelo no está validado para estrés: su profundidad no reacciona a la volatilidad. El preajuste por defecto es de 25 000 USDT porque el modelo apenas imprime operaciones mayores: en 30 min de la sesión de referencia del 26 de septiembre hay 3 eventos de al menos 100 000 USDT, 31 de al menos 50 000 y 95 de al menos 25 000. Con 25 000 la ficha sale de calentamiento hacia el minuto y medio; con 100 000 pasaría casi toda la sesión calentando, y queda como preajuste para sesiones largas y cintas reales.",
       "terms": [
         "resilience",
         "replenishment-time",
@@ -200,8 +200,8 @@
     },
     "study-order-trade-ratio": {
       "title": "Ratio órdenes/operaciones",
-      "what": "Cuánta actividad de órdenes hay por cada operación. Tiene dos versiones: el ratio exacto (mensajes de orden entre número de operaciones) y un sustituto que también se puede calcular en una cinta real (cambios netos de nivel por paso de 100 ms entre el número de operaciones).",
-      "how": "Un valor alto indica mucha recolocación y cancelación por cada negocio, típico de un mercado dominado por creadores; un valor bajo, que casi todo lo que se envía se ejecuta. Para comparar real y simulado hay que usar el sustituto en los dos lados.",
+      "what": "Cuánta actividad de órdenes hay por cada operación. Tiene dos versiones: el ratio exacto (mensajes de orden entre número de operaciones) y un sustituto que también se puede calcular en una cinta real (cambios netos de nivel por paso de 100 ms dentro de una banda de 5 pb alrededor del mid, entre el número de operaciones).",
+      "how": "Un valor alto indica mucha recolocación y cancelación por cada negocio, típico de un mercado dominado por creadores; un valor bajo, que casi todo lo que se envía se ejecuta. Para comparar real y simulado hay que usar el sustituto en los dos lados. La banda deja fuera el libro lejano, que un libro real profundo tiene y el simulado casi no, para que los dos se comparen en igualdad; se puede ensanchar entre 0,5 y 50 pb.",
       "units": "Mensajes de orden por operación (exacto) y actualizaciones de nivel por operación (sustituto); ambos adimensionales.",
       "note": "En una cinta real no hay mensajes de orden, así que allí solo existe el sustituto, que se etiqueta como tal: las altas y bajas de un mismo nivel dentro de un paso de 100 ms se funden y las que se compensan no se ven. El ratio exacto solo existe en simulado, y para este estudio no hay umbral publicado.",
       "terms": [

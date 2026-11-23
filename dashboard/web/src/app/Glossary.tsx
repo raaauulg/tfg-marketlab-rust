@@ -76,15 +76,25 @@ export function Glossary(): ReactElement | null {
     listRef.current?.querySelector<HTMLElement>(`[data-index="${cursor}"]`)?.scrollIntoView({ block: "nearest" });
   }, [cursor]);
 
-  if (!open) return null;
-
-  const close = (): void => setOpen(false);
   const goTo = (term: GlossaryTerm): void => {
     setQuery("");
     setFilter("all");
     setExpanded(term.id);
     requestAnimationFrame(() => listRef.current?.querySelector(`[data-term="${term.id}"]`)?.scrollIntoView({ block: "start" }));
   };
+  // A help asked for one term: show it, open, once the terms are loaded.
+  const requested = useUi((state) => state.glossaryTerm);
+  useEffect(() => {
+    if (!open || !requested || !file) return;
+    const term = byId.get(requested);
+    useUi.getState().clearGlossaryTerm();
+    if (term) goTo(term);
+    // `goTo` only sets state.
+  }, [open, requested, file, byId]);
+
+  if (!open) return null;
+
+  const close = (): void => setOpen(false);
 
   const onKeyDown = (event: KeyboardEvent): void => {
     if (event.key === "Escape") {
@@ -112,7 +122,7 @@ export function Glossary(): ReactElement | null {
           <h2 id="ml-glossary-title" className="ml-glossary__title">
             {t("glossary.title")}
           </h2>
-          <span className="ml-muted">{t("glossary.count", { n: fmt.integer(file?.terms.length ?? 0) })}</span>
+          <span className="ml-muted">{t((file?.terms.length ?? 0) === 1 ? "glossary.count.one" : "glossary.count.other", { n: fmt.integer(file?.terms.length ?? 0) })}</span>
           <span className="ml-help__spacer" />
           <button type="button" className="ml-glossary__close" aria-label={t("glossary.close")} title={t("glossary.close")} onClick={close}>
             <CloseIcon size={14} />
@@ -131,7 +141,7 @@ export function Glossary(): ReactElement | null {
               onChange={(event) => setQuery(event.target.value)}
               data-testid="glossary-search"
             />
-            {folded && <span className="ml-muted">{t("glossary.results", { n: fmt.integer(matches.length) })}</span>}
+            {folded && <span className="ml-muted">{t(matches.length === 1 ? "glossary.results.one" : "glossary.results.other", { n: fmt.integer(matches.length) })}</span>}
             {query && (
               <button type="button" className="ml-glossary__clear" aria-label={t("glossary.clear")} title={t("glossary.clear")} onClick={() => setQuery("")}>
                 <CloseIcon size={12} />

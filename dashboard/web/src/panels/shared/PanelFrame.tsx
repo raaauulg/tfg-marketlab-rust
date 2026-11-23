@@ -144,11 +144,15 @@ export function useHeaderFit(ref: RefObject<HTMLElement | null>): void {
 /** The help of a panel with the parts every help popover shares (the subtitle, the glossary link, the keys). */
 export function usePanelHelpContent(panelId: string, name: string): HelpContent {
   const { t, lang } = useI18n();
-  const help = usePanelHelp(panelId, name, lang);
+  const { help, terms, failed } = usePanelHelp(panelId, name, lang);
   return {
     ...help,
+    // A help that could not be loaded says so instead of showing only its title.
+    sections: failed ? [{ heading: t("help.failed.heading"), text: t("help.failed.text"), note: true }] : help.sections,
     subtitle: t("help.subtitle"),
     closeLabel: t("help.close"),
+    terms: terms.map((term) => ({ ...term, onSelect: () => useUi.getState().openGlossaryAt(term.id) })),
+    termsHeading: t("help.inGlossary"),
     links: [{ label: t("help.openGlossary"), onSelect: () => useUi.getState().requestGlossary() }],
     hint: (
       <>

@@ -55,10 +55,18 @@ function useSummaries(): Record<TabId, string> {
   const feedFirings = firings.filter((firing) => firing.feed === store.feed.feed);
   const active = feedFirings.filter((firing) => firing.endNs === undefined).length;
   return {
-    agents: agents ? t("panel.drawer.agentsSummary", { n: fmt.integer(count), groups: fmt.integer(agents.groups.length) }) : t("panel.drawer.noAgents"),
+    agents: agents
+      ? t("panel.drawer.agentsSummary", {
+          n: fmt.integer(count),
+          groups: t(agents.groups.length === 1 ? "panel.drawer.groups.one" : "panel.drawer.groups.other", { n: fmt.integer(agents.groups.length) }),
+        })
+      : t("panel.drawer.noAgents"),
     latency: Number.isFinite(lo) ? t("panel.drawer.latencySummary", { lo: duration(fmt, t, lo), hi: duration(fmt, t, hi) }) : t("panel.drawer.noData"),
-    alerts: t("panel.drawer.alertsSummary", { n: fmt.integer(feedFirings.length), active: fmt.integer(active) }),
-    desk: seats > 0 ? t("panel.drawer.deskSeats", { n: fmt.integer(seats) }) : t("panel.drawer.noSeat"),
+    alerts: t("panel.drawer.alertsSummary", {
+      firings: t(feedFirings.length === 1 ? "panel.drawer.firings.one" : "panel.drawer.firings.other", { n: fmt.integer(feedFirings.length) }),
+      active: t(active === 1 ? "panel.drawer.active.one" : "panel.drawer.active.other", { n: fmt.integer(active) }),
+    }),
+    desk: seats > 0 ? t(seats === 1 ? "panel.drawer.deskSeats.one" : "panel.drawer.deskSeats.other", { n: fmt.integer(seats) }) : t("panel.drawer.noSeat"),
   };
 }
 

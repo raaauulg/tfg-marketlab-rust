@@ -354,6 +354,13 @@
 .ml-help__text {
   margin: 0;
 }
+/* A term of the glossary named in the text of a help: a link that reads as part of the sentence. */
+.ml-help__term,
+.ml-help__terms .ml-link {
+  font: inherit;
+  line-height: inherit;
+  text-align: inherit;
+}
 .ml-help__note {
   display: grid;
   grid-template-columns: var(--icon-lg) minmax(0, 1fr);

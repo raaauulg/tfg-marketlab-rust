@@ -130,7 +130,7 @@ function LatencyPanel(): ReactElement {
                   key={g}
                   className={`ml-ag-lat__row ml-ag-lat__row--${family}`}
                   role="row"
-                  title={t("agents.latency.samples", { n: fmt.integer(row.count) })}
+                  title={t(row.count === 1 ? "agents.latency.samples.one" : "agents.latency.samples.other", { n: fmt.integer(row.count) })}
                   data-testid={`latency-row-${group?.name ?? g}`}
                 >
                   <span className="ml-ag-lat__name" role="rowheader">

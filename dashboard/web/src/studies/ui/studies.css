@@ -222,7 +222,7 @@
    and actions; then its state and the source of its threshold) instead of a table wider than the panel. */
 @container panel (max-width: 460px) {
   .ml-alerts {
-    padding: var(--space-2);
+    padding: var(--space-1) var(--space-2);
   }
   .ml-alerts__table th,
   .ml-alerts__table td {
@@ -271,6 +271,51 @@
   }
   .ml-alerts__table--rules td:nth-child(5) {
     grid-area: actions;
+  }
+  /* The history as a list: the time, the severity and how long it held on the first line; the rule on the
+     second; what it compared on the third. A table of five columns this narrow puts each cell on four lines. */
+  .ml-alerts__table--history,
+  .ml-alerts__table--history tbody {
+    display: block;
+  }
+  .ml-alerts__table--history thead {
+    display: none;
+  }
+  .ml-alerts__table--history tr {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "time severity . duration"
+      "rule rule rule rule"
+      "values values values values";
+    column-gap: var(--space-3);
+    padding-block: var(--space-1);
+    border-bottom: var(--hairline) solid var(--grid);
+  }
+  .ml-alerts__table--history td {
+    display: block;
+    height: auto;
+    padding: 0;
+    border-bottom: 0;
+  }
+  .ml-alerts__table--history td:nth-child(1) {
+    grid-area: time;
+  }
+  .ml-alerts__table--history td:nth-child(2) {
+    grid-area: severity;
+  }
+  .ml-alerts__table--history td:nth-child(3) {
+    grid-area: rule;
+    color: var(--ink-1);
+  }
+  .ml-alerts__table--history td:nth-child(4) {
+    grid-area: values;
+    color: var(--ink-3);
+    font-size: var(--text-xs);
+  }
+  .ml-alerts__table--history td:nth-child(5) {
+    grid-area: duration;
+    color: var(--ink-3);
   }
 }
 

@@ -172,14 +172,52 @@ export interface HelpContent {
   sections: ReadonlyArray<{ heading: string; text: string; note?: boolean }>;
   /** Links at the foot (to the glossary). */
   links?: ReadonlyArray<{ label: string; onSelect(): void }>;
+  /**
+   * Terms of the glossary the help speaks of: the first time each one's name appears in the text it becomes a
+   * link, and all of them are listed under `termsHeading`.
+   */
+  terms?: ReadonlyArray<{ id: string; label: string; onSelect(): void }>;
+  termsHeading?: string;
   /** Right side of the foot: how to open and close it. */
   hint?: ReactNode;
   /** Accessible name of the close button. */
   closeLabel?: string;
 }
 
+type Term = NonNullable<HelpContent["terms"]>[number];
+
+/** A paragraph of help with the first mention of each term not yet linked turned into a link to the glossary. */
+function linkTerms(text: string, terms: readonly Term[], linked: Set<string>): ReactNode {
+  const out: ReactNode[] = [];
+  let rest = text;
+  let key = 0;
+  for (;;) {
+    let best: { at: number; length: number; term: Term } | null = null;
+    for (const term of terms) {
+      if (linked.has(term.id) || term.label === "") continue;
+      const escaped = term.label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const match = new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, "iu").exec(rest);
+      if (match && (!best || match.index < best.at)) best = { at: match.index, length: match[0].length, term };
+    }
+    if (!best) break;
+    out.push(rest.slice(0, best.at));
+    const { term } = best;
+    out.push(
+      <button key={key++} type="button" className="ml-link ml-help__term" onClick={term.onSelect}>
+        {rest.slice(best.at, best.at + best.length)}
+      </button>,
+    );
+    linked.add(term.id);
+    rest = rest.slice(best.at + best.length);
+  }
+  out.push(rest);
+  return out;
+}
+
 /** The body of a help popover; also used by the help that a top bar button opens. */
 export function HelpBody({ content, onClose }: { content: HelpContent; onClose?(): void }): ReactElement {
+  const terms = content.terms ?? [];
+  const linked = new Set<string>();
   return (
     <>
       <div className="ml-help__head">
@@ -202,15 +240,30 @@ export function HelpBody({ content, onClose }: { content: HelpContent; onClose?(
               <InfoIcon size={14} />
               <div>
                 <h4 className="ml-help__heading ml-help__heading--note">{section.heading}</h4>
-                <p className="ml-help__text">{section.text}</p>
+                <p className="ml-help__text">{linkTerms(section.text, terms, linked)}</p>
               </div>
             </div>
           ) : (
             <div key={section.heading} className="ml-help__section">
               <h4 className="ml-help__heading">{section.heading}</h4>
-              <p className="ml-help__text">{section.text}</p>
+              <p className="ml-help__text">{linkTerms(section.text, terms, linked)}</p>
             </div>
           ),
+        )}
+        {terms.length > 0 && (
+          <div className="ml-help__section" data-testid="help-terms">
+            {content.termsHeading && <h4 className="ml-help__heading">{content.termsHeading}</h4>}
+            <p className="ml-help__text ml-help__terms">
+              {terms.map((term, i) => (
+                <span key={term.id}>
+                  {i > 0 && " · "}
+                  <button type="button" className="ml-link" onClick={term.onSelect} data-term={term.id}>
+                    {term.label}
+                  </button>
+                </span>
+              ))}
+            </p>
+          </div>
         )}
       </div>
       {(content.links?.length || content.hint) && (

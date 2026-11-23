@@ -42,13 +42,18 @@ interface UiState {
   glossaryRequests: number;
   /** The glossary sheet is open. */
   glossaryOpen: boolean;
+  /** A term the glossary should show when it opens (a link of a help); it clears it once shown. */
+  glossaryTerm: string | null;
   /** The latest request to bring a panel into view (the alert bell asks for the alerts). */
   showRequest: { panelId: string; nonce: number } | null;
   setScreen(screen: ScreenId): void;
   setActivePanel(id: string | null): void;
   requestHelp(panelId?: string): void;
   requestGlossary(): void;
+  /** Opens the glossary on one term. */
+  openGlossaryAt(termId: string): void;
   setGlossaryOpen(open: boolean): void;
+  clearGlossaryTerm(): void;
   showPanel(panelId: string): void;
 }
 
@@ -58,6 +63,7 @@ export const useUi = create<UiState>((set, get) => ({
   helpRequest: null,
   glossaryRequests: 0,
   glossaryOpen: false,
+  glossaryTerm: null,
   showRequest: null,
   setScreen(screen) {
     if (typeof window !== "undefined") {
@@ -82,8 +88,14 @@ export const useUi = create<UiState>((set, get) => ({
     set({ glossaryRequests: get().glossaryRequests + 1, glossaryOpen: !get().glossaryOpen });
     if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(GLOSSARY_EVENT));
   },
+  openGlossaryAt(termId) {
+    set({ glossaryRequests: get().glossaryRequests + 1, glossaryOpen: true, glossaryTerm: termId });
+  },
   setGlossaryOpen(open) {
     set({ glossaryOpen: open });
+  },
+  clearGlossaryTerm() {
+    set({ glossaryTerm: null });
   },
   showPanel(panelId) {
     set({ showRequest: { panelId, nonce: (get().showRequest?.nonce ?? 0) + 1 } });

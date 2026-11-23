@@ -16,6 +16,7 @@ export const studiesEn: Record<keyof typeof studiesEs, string> = {
   "study.param.buckets": "Buckets",
   "study.param.levels": "Levels",
   "study.param.rangeBp": "Reach (bp)",
+  "study.param.bandBp": "Band (bp)",
   "study.param.decayBp": "Nearness scale (bp)",
   "study.param.estimateS": "Basis estimate (s)",
   "study.param.minNotional": "Large trade from (USDT)",
@@ -218,5 +219,6 @@ export const studiesEn: Record<keyof typeof studiesEs, string> = {
   "alert.panel.tab": "Section",
   "alert.panel.history": "History",
   "alert.panel.rules": "Rules",
-  "alert.panel.count": "{n} firings in the session",
+  "alert.panel.count.one": "1 firing in the session",
+  "alert.panel.count.other": "{n} firings in the session",
 };
