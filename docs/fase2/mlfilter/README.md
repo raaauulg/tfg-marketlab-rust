@@ -40,8 +40,9 @@ Conclusiones:
    frente a un coste de ida y vuelta de 4,6 pb como tomador. Con comisiones reales, lo óptimo es no operar.
 2. **El filtrado sí sirve como gestión de riesgo:** abstenerse elimina pérdidas de cientos a miles de pb por
    ventana.
-3. **Ejecución pasiva:** los llenados en R1 (45–78 %) están muy por encima de R2 y R3 (0,2–27 %). La selección
-   adversa en R2/R3 anula la ventaja de cobrar el spread.
+3. **Ejecución pasiva:** en las tres entradas con órdenes pasivas frecuentes, el llenado cae de R1 a R2 y R3:
+   t2_T5_x 44,7 % → 1,0 % → 0,2 %; t2_T5_r1 22,2 % → 6,5 % → 0,4 %; t3_T4 78,0 % → 67,1 % → 27,2 %
+   (`tab_accept`). La selección adversa en R2/R3 anula la ventaja de cobrar el spread.
 4. **Fidelidad del simulador:** las ganancias que solo aparecen en R3 (dislocaciones perp–spot) se deben a que el
    mercado simulado genera muchas más dislocaciones que la cinta real.
 5. **Cambio de régimen:** la regla de T5 descubierta en desarrollo acepta el doble de eventos en evaluación y pierde

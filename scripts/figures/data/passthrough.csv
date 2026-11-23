@@ -1,6 +1,6 @@
 # Pass-through beta(h) of perpetual returns into spot returns at horizon h, pooled over the reference windows.
 # model: C99H1 on the Rust engine, 8 windows x 6 h, original seeds (95 % CI only published for 1 s).
-# real: Binance BTCUSDT spot vs perpetual, days of the reference windows. Source: docs/MODEL-CARD.md, section 4.4.
+# real: Binance BTCUSDT spot vs perpetual, days of the reference windows. Source: docs/MODEL-CARD.md, section 3.4.
 horizon_s,model,model_lo,model_hi,real
 1,0.443,0.428,0.455,0.761
 10,0.842,,,0.918

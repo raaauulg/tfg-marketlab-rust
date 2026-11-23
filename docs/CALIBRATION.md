@@ -78,7 +78,7 @@ rebuilding two of them exactly (21 September 12Z and 26 September 00Z: start pri
 `qj` wake median, `arb` balance and the intensity multipliers identical):
 
 - start price = mid of the real book rebuilt at the block start (snapshot plus diffs);
-- `base_ticks` (spot − perpetual basis used by `fund`) measured over the block;
+- `base_ticks` (offset of the perpetual relative to the spot, in ticks, used by `fund`) measured over the block;
 - intensity-coupling file (β 0.449, cap 2.53, 60 s window) built from the perpetual of the block and normalised to
   mean 1 over the block (a declared convention: it uses the future of the block);
 - `qj` wake median = 0.3 · (λ / 12.7)^0.449, `arb` balance = 5000 × start price;
@@ -177,8 +177,9 @@ between candidates do not carry the seed noise of the block.
    the binding one**.
 5. **Range boundaries**: the best points have quote_notional = 30,000 (maximum), snap_ticks ≈ 120 (minimum),
    rs_p_start ≈ 0.1 (maximum), deep_lo_bps ≈ 0.6 (minimum) and gain_fast between 0.88 and 0.95 (maximum, set by the
-   endogeneity rules). The constrained optimum lies on the boundary of the pre-registered space in 4–5 dimensions; the
-   ranges were not widened (that would change the pre-registration after seeing the data).
+   endogeneity rules). The constrained optimum lies on the boundary of the pre-registered space in 5 dimensions (the
+   four range limits above and the endogeneity cap of gain_fast); the ranges were not widened (that would change the
+   pre-registration after seeing the data).
 
 ## 7. Results with uncertainty
 
@@ -211,7 +212,8 @@ true interval is not bounded on that side.
 - **Caveat.** G was estimated with forward differences and one common-random-number seed per block; with the measured
   seed noise, the noise of G is comparable to |G| in the rows of beta_1s, sign_acf and F0-2. The sandwich formula also
   assumes an interior optimum and a correctly specified model, while here J ≈ 580 against ≈ 17, θ̂ is not the
-  minimiser, and 4 parameters sit on a boundary (the misspecification terms of Hall and Inoue 2003 are not added).
+  minimiser, and 5 parameters sit on or next to a boundary, marked † in the table (the misspecification terms of Hall
+  and Inoue 2003 are not added).
   The intervals, correlations and the 0.030 singular value are therefore an indicative local curvature, not reliable
   inference.
 - **Moments** (confirmation, 42 blocks, z̄ = mean error in sd_B), C99H1 → θ̂: beta_1s −2.41 → −2.14; F0-1 +2.07 →
@@ -362,7 +364,8 @@ criteria that were not in J. Hence version 1.0 is C99H1 unchanged.
   which requires changing agents. (ii) Depth against cohesion: with zero-intelligence agents placing orders relative
   to the best price, a deep book and large mid jumps (real F0-2 ≈ 266 ticks) do not come together. (iii) Permanent
   impact is not validated.
-- **The optimum is on the boundary** of the pre-registered space in 4–5 dimensions; the ranges were not widened.
+- **The optimum is on the boundary** of the pre-registered space in 5 dimensions (four range limits and the gain_fast
+  cap); the ranges were not widened.
 - **Budget**: 49 candidates, 1 seed × 12 blocks × 1 h in the search; confirmation and validation with 1 seed per block.
 - **Implementation errors found and declared** during the work: a validator rule (gain_fast ≤ gain_long), the
   optimiser's handling of designs without feasible points, and the key of the real six-hour block in the post-only
