@@ -1,7 +1,11 @@
 // Writer of `.mlrec` recordings. It takes the encoded messages of a session, in order, and cuts them into
-// chunks of about ten simulated seconds that start with a key frame.
+// chunks of about ten simulated seconds that start with a key frame of instrument 0 (protocol §2.5, §4): the frames
+// of another instrument of the feed follow those of instrument 0 for the same quanta, so a key frame of theirs
+// never opens a chunk. Every chunk opens with the `phase` events in force (the last one of every instrument that
+// announced one, as it was received), before its key frame, as the server's chunks do: playback that starts at a
+// chunk knows the phase without the events before it. With no phase announced nothing is added.
 
-import { peekMessage, PROTO_VERSION, type HelloMessage } from "../protocol";
+import { decodeMessage, peekMessage, PROTO_VERSION, type HelloMessage } from "../protocol";
 import { DEFAULT_CHUNK_NS, gzip, RECORDING_MAGIC, type RecordingHeader, type RecordingIndexRow } from "./format";
 
 export interface RecordingWriterOptions {
@@ -29,6 +33,8 @@ export class RecordingWriter {
   private readonly closed: Array<{ q0: number; compressed: Promise<Uint8Array> }> = [];
   private endQ = -1;
   private finished = false;
+  /** The `phase` event in force of every feed and instrument that announced one: its stamp and its bytes. */
+  private readonly phases = new Map<string, { ts: number; bytes: Uint8Array }>();
 
   constructor(hello: HelloMessage, options: Partial<RecordingWriterOptions> = {}) {
     this.hello = hello;
@@ -49,22 +55,53 @@ export class RecordingWriter {
     const envelope = peekMessage(bytes);
     if (envelope.t === "hello" || envelope.t === "ack") return;
     const frame = envelope.t === "f";
+    if (envelope.t === "ev") this.notePhase(bytes);
     let chunk = this.current;
-    if (frame && envelope.key && (!chunk || (envelope.feed === chunk.feed && envelope.q0 - chunk.q0 >= this.chunkQuanta))) {
+    const opens = frame && envelope.key && (envelope.inst ?? 0) === 0;
+    if (opens && (!chunk || (envelope.feed === chunk.feed && envelope.q0 - chunk.q0 >= this.chunkQuanta))) {
       this.closeChunk();
       chunk = this.current = { q0: envelope.q0, feed: envelope.feed, parts: [], bytes: 0 };
+      for (const key of [...this.phases.keys()].sort()) this.put(chunk, this.phases.get(key)!.bytes);
     }
     if (!chunk) {
       this.skipped++;
       return;
     }
+    this.put(chunk, bytes);
+    if (frame) this.endQ = Math.max(this.endQ, envelope.q0 + envelope.n);
+  }
+
+  /** Appends one message to a chunk. */
+  private put(chunk: OpenChunk, bytes: Uint8Array): void {
     const prefix = new Uint8Array(4);
     new DataView(prefix.buffer).setUint32(0, bytes.length, true);
     // The message is copied: the buffer it came in belongs to someone else.
     chunk.parts.push(prefix, bytes.slice());
     chunk.bytes += 4 + bytes.length;
     this.messages++;
-    if (frame) this.endQ = Math.max(this.endQ, envelope.q0 + envelope.n);
+  }
+
+  /**
+   * Keeps the `phase` event in force of its instrument: the one with the latest stamp (a repeated one has the stamp
+   * of the change and does not displace a later one). After a `jump` the phases start again: the server repeats
+   * those in force at the target.
+   */
+  private notePhase(bytes: Uint8Array): void {
+    let event;
+    try {
+      event = decodeMessage(bytes);
+    } catch {
+      return;
+    }
+    if (event.t !== "ev") return;
+    if (event.kind === "jump") {
+      this.phases.clear();
+      return;
+    }
+    if (event.kind !== "phase" || typeof event.ts !== "number") return;
+    const key = `${typeof event.feed === "number" ? event.feed : 0}:${typeof event.inst === "number" ? event.inst : 0}`;
+    const known = this.phases.get(key);
+    if (!known || event.ts >= known.ts) this.phases.set(key, { ts: event.ts, bytes: bytes.slice() });
   }
 
   /** Closes the recording and returns the whole file. */

@@ -144,7 +144,7 @@ export function drawTimeMarks(
     const x0 = Math.max(area.left, xOf(mark.tsNs));
     const x1 = Math.min(right, xOf(mark.endNs ?? mark.tsNs));
     if (!(x1 > x0)) continue;
-    ctx.fillStyle = mark.kind === "warmup" ? theme.markWarmup : theme.markGap;
+    ctx.fillStyle = mark.kind === "warmup" ? theme.markWarmup : mark.kind === "closed" ? theme.markClosed : theme.markGap;
     ctx.fillRect(x0, area.top, x1 - x0, area.height);
     const label = markLabel(mark, t);
     const w = ctx.measureText(label).width;

@@ -128,7 +128,7 @@ export const agentsEs = {
   "agents.desk.close": "Cerrar posición",
   "agents.desk.sent": "Enviado: el servidor lo aplica en el siguiente cuanto.",
   "agents.desk.refused": "Rechazado: {reason}",
-  "agents.desk.statusPure": "Sesión pura, idéntica a la v1.0",
+  "agents.desk.statusPure": "Sesión pura, idéntica a la {model}",
   "agents.desk.statusInteractive": "Las órdenes entran con la latencia declarada de la mesa",
   "agents.desk.statusReadOnly": "Solo lectura: esta fuente no acepta órdenes",
 } as const;

@@ -11,7 +11,7 @@ import { describe, expect, it } from "vitest";
 import { RecordingReader } from "../recording/reader";
 import { bufferSource } from "../recording/bytes";
 import { FeedSession } from "../session";
-import type { FeedSink, FeedSource, SourceBackfill, SourceCapabilities, SourceStatus } from "../sources";
+import { SyntheticMarket, type FeedSink, type FeedSource, type SourceBackfill, type SourceCapabilities, type SourceStatus } from "../sources";
 import { FeedStore } from "../store";
 import { calendarPhase, closedGaps, instrumentFeed, instrumentsOf } from "./instruments";
 import { decodeMessage, encodeMessage, peekMessage, type EventMessage, type FrameMessage, type HelloMessage } from "./index";
@@ -184,5 +184,54 @@ describe.skipIf(!fs.existsSync(LEGACY))("recordings of draft 6", () => {
     const now = decodeMessage(read(FIXTURES + "hello.msgpack")) as HelloMessage;
     const feed = now.session.feeds[0];
     expect(instrumentFeed(feed, instrumentsOf(feed)[0])).toBe(feed);
+  });
+});
+
+describe("the phase shown is the one in force at the instant shown", () => {
+  const phaseEvent = (ts: number, phase: string, extra: Record<string, unknown> = {}): Uint8Array =>
+    encodeMessage({ t: "ev", ts, kind: "phase", phase, ...extra } as EventMessage);
+
+  it("takes the last event stamped at or before the instant, and the calendar before the first", () => {
+    const session = new FeedSession(new InertSource(), { depth: false }, { sliceMs: Infinity });
+    session.message(encodeMessage(new SyntheticMarket({ seed: 1 }).hello()));
+    // a halt announced at 10 s and lifted at 20 s, then an auction at 30 s announced twice with new figures
+    session.message(phaseEvent(10e9, "halted"));
+    session.message(phaseEvent(20e9, "continuous"));
+    session.message(phaseEvent(30e9, "auction", { indicative: { p: 5, q: 10 } }));
+    session.message(phaseEvent(31e9, "auction", { indicative: { p: 6, q: 12 } }));
+    expect(session.phase(0, 0, 5e9)).toEqual({ phase: "continuous", sinceNs: null });
+    expect(session.phase(0, 0, 10e9)).toEqual({ phase: "halted", sinceNs: 10e9 });
+    expect(session.phase(0, 0, 15e9).phase).toBe("halted");
+    expect(session.phase(0, 0, 25e9)).toEqual({ phase: "continuous", sinceNs: 20e9 });
+    expect(session.phase(0, 0, 30.5e9)).toEqual({ phase: "auction", sinceNs: 30e9, indicative: { p: 5, q: 10 } });
+    // the auction began at 30 s, with the figures of 31 s
+    expect(session.phase(0, 0, 40e9)).toEqual({ phase: "auction", sinceNs: 30e9, indicative: { p: 6, q: 12 } });
+    // another instrument has phases of its own
+    expect(session.phase(0, 1, 15e9).phase).toBe("continuous");
+  });
+
+  it("takes the phase the server repeats after `hello`, at a chunk and after a jump without keeping it twice", () => {
+    const session = new FeedSession(new InertSource(), { depth: false }, { sliceMs: Infinity });
+    const hello = new SyntheticMarket({ seed: 1 }).hello();
+    session.message(encodeMessage(hello));
+    // a client that connects at 50 s: the phase in force, stamped now, comes before the history from 40 s
+    session.message(phaseEvent(50e9, "halted"));
+    expect(session.phase(0, 0, 40e9).phase).toBe("continuous");
+    expect(session.phase(0, 0, 50e9)).toEqual({ phase: "halted", sinceNs: 50e9 });
+    // the history brings the event that began the halt (45 s) and the server repeats the phase at a chunk (48 s)
+    session.message(phaseEvent(45e9, "halted"));
+    session.message(phaseEvent(48e9, "halted"));
+    expect(session.phase(0, 0, 46e9)).toEqual({ phase: "halted", sinceNs: 45e9 });
+    expect(session.phase(0, 0, 60e9)).toEqual({ phase: "halted", sinceNs: 45e9 });
+    // the same hello again (a reconnection) keeps what is known, and the same event again changes nothing
+    session.message(encodeMessage(hello));
+    session.message(phaseEvent(45e9, "halted"));
+    expect(session.phase(0, 0, 60e9)).toEqual({ phase: "halted", sinceNs: 45e9 });
+    // after a jump only the calendar speaks, until the server repeats the phase in force at the point of the jump
+    session.discontinuity();
+    expect(session.phase(0, 0, 70e9).phase).toBe("continuous");
+    session.message(phaseEvent(65e9, "halted"));
+    expect(session.phase(0, 0, 70e9)).toEqual({ phase: "halted", sinceNs: 65e9 });
+    expect(session.phase(0, 0, 60e9).phase).toBe("continuous");
   });
 });

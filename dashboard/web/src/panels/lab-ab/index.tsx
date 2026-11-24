@@ -4,6 +4,7 @@
 
 import { useEffect, useMemo, useState, type ReactElement } from "react";
 import { useApp } from "../../app/appState";
+import { useSessionModel } from "../../app/sessionModel";
 import { useI18n, type Formatters, type Translate } from "../../i18n";
 import { describeAction, type ActionRecord } from "../../screens/lab/actions";
 import { useLabSession, useRefusalText } from "../../screens/lab/hooks";
@@ -57,6 +58,7 @@ interface Kpi {
 
 function AbPanel(): ReactElement {
   const { t, fmt } = useI18n();
+  const model = useSessionModel().short;
   const refusal = useRefusalText();
   const hello = useApp((state) => state.hello);
   const events = useLab((state) => state.actionEvents);
@@ -106,8 +108,8 @@ function AbPanel(): ReactElement {
   const quote = storeA?.feed.quote ?? t("unit.quote");
   const names = [t("lab.ab.kpi.mid", { unit: quote }), t("lab.ab.kpi.spread"), t("lab.ab.kpi.depth1", { unit: base }), t("lab.ab.kpi.depth5", { unit: base })];
   const overrides = appliedOverrides(hello);
-  const aLabel = Object.keys(overrides).length > 0 ? t("lab.ab.a.changed", { summary: overridesSummary(t, fmt, overrides) }) : t("lab.ab.a.base");
-  const bLabel = Object.keys(overrides).length > 0 ? t("lab.ab.b.changed") : t("lab.ab.b.base");
+  const aLabel = Object.keys(overrides).length > 0 ? t("lab.ab.a.changed", { summary: overridesSummary(t, fmt, overrides) }) : t("lab.ab.a.base", { model });
+  const bLabel = Object.keys(overrides).length > 0 ? t("lab.ab.b.changed") : t("lab.ab.b.base", { model });
   // After a `respec` the stream has A only from its `since_q` (protocol §3.1): its pane is empty before.
   const sinceA = hello?.session.feeds.find((feed) => feed.feed === 0)?.since_q;
   const aSince = typeof sinceA === "number" && sinceA > 0 && storeA ? t("lab.ab.a.since", { t: fmt.clock(sinceA * storeA.quantumNs, 0) }) : "";

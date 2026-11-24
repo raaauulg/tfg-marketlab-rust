@@ -52,6 +52,10 @@
   background: var(--mark-warmup);
   border: var(--hairline) solid var(--axis);
 }
+.ml-rewinder__swatch--closed {
+  background: var(--mark-closed);
+  border: var(--hairline) solid var(--axis);
+}
 .ml-rewinder__swatch--window {
   background: var(--accent-soft);
   border: var(--hairline) solid var(--accent);

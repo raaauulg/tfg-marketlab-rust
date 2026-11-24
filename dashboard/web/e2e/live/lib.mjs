@@ -4,26 +4,35 @@
 import { spawn } from "node:child_process";
 import { createReadStream, existsSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
+import { tmpdir } from "node:os";
 import { dirname, extname, join, normalize, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
-export const DASH_HOME = process.env.DASH_HOME ?? resolve(here, "..", "..", "..", "..", "..");
+/** The front end's directory (`web/` of the workspace). */
+const WEB = resolve(here, "..", "..");
 
 /**
- * Default locations: the release binary of the workspace and the front end built for these tests; the ports of
- * the server and of the plain file server (`--port` / `--static-port`, or `DASH_E2E_PORT` / `DASH_E2E_STATIC_PORT`).
+ * Where the tests leave their screenshots unless told (`--shots <dir>`): `DASH_E2E_SHOTS`, else `shots/` of the
+ * front end's directory, which git ignores. Each test writes into a directory of its own under it.
+ */
+export const SHOTS = process.env.DASH_E2E_SHOTS ?? join(WEB, "shots");
+
+/**
+ * Default locations: the release binary of the workspace (under `CARGO_TARGET_DIR` when set) and the front end
+ * built for these tests (`DASH_E2E_DIST`, else the build output of `npx vite build`); the ports of the server
+ * and of the plain file server (`--port` / `--static-port`, or `DASH_E2E_PORT` / `DASH_E2E_STATIC_PORT`).
  */
 export const DEFAULTS = {
-  bin: join(process.env.CARGO_TARGET_DIR ?? join(DASH_HOME, "target"), "release", "marketlab-dash"),
-  dist: join(DASH_HOME, "tmp", "dist-integ"),
+  bin: join(process.env.CARGO_TARGET_DIR ?? resolve(WEB, "..", "target"), "release", "marketlab-dash"),
+  dist: process.env.DASH_E2E_DIST ?? join(WEB, "dist"),
   port: Number(process.env.DASH_E2E_PORT ?? 8510),
   staticPort: Number(process.env.DASH_E2E_STATIC_PORT ?? 8511),
 };
 
-/** A fresh scratch directory under `tmp/` of the dashboard, removed by `cleanup()`. */
+/** A fresh scratch directory (under `DASH_E2E_TMP`, else the system's temporary directory), removed by `cleanup()`. */
 export function scratch(prefix) {
-  const base = join(DASH_HOME, "tmp");
+  const base = process.env.DASH_E2E_TMP ?? tmpdir();
   mkdirSync(base, { recursive: true });
   const dir = mkdtempSync(join(base, `${prefix}-`));
   return { dir, cleanup: () => rmSync(dir, { recursive: true, force: true }) };

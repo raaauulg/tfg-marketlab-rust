@@ -27,6 +27,7 @@ import {
 import { useApp } from "./appState";
 import { LayoutPicker } from "./LayoutPicker";
 import { MarketPhaseBadge } from "./MarketPhaseBadge";
+import { useSessionModel } from "./sessionModel";
 import { SourcePicker } from "./SourcePicker";
 import { DoubleBadge } from "../screens/lab/DoubleBadge";
 import { sortedSpeeds } from "./speeds";
@@ -93,24 +94,57 @@ function ScreenNav(): ReactElement {
 /** How often the lag readout changes, in ms: a figure that changes every frame cannot be read. */
 const LAG_REFRESH_MS = 250;
 
-/** The verdict of a session checked against version 1.0 (the `verify` event), next to the hash. */
+/**
+ * The verdict of a session checked against its reference run (the `verify` event), next to the hash. A session
+ * of the reference model is checked against version 1.0 and says so; one of another model is checked against a
+ * run of its own: the badge names the model («Idéntico a su referencia · v1.1 experimental») and a match is not
+ * shown in the colour of the validated version. When the bar is short of room the name of the model gives way (the
+ * mark «Experimental» and the title still say it).
+ */
 function VerifyBadge(): ReactElement | null {
   const t = useI18n((state) => state.t);
   const fmt = useI18n((state) => state.fmt);
   const verify = useApp((state) => state.verify);
+  const model = useSessionModel();
   if (!verify) return null;
   const match = verify.match;
   const state = match === true ? "match" : match === false ? "differs" : "none";
   const short = (value: unknown): string => (typeof value === "string" && value.length > 0 ? value : "–");
-  const title = t("verify.title", {
+  const figures = {
     log: short(verify.log_hash),
     econ: short(verify.econ_hash),
     events: typeof verify.events === "number" ? fmt.integer(verify.events) : "–",
-  });
+  };
+  const title = model.reference ? t("verify.title", figures) : t("verify.model.title", { ...figures, model: model.tag, reference: short(verify.reference) });
+  const text = model.reference
+    ? t(state === "match" ? "verify.match" : state === "differs" ? "verify.differs" : "verify.none")
+    : t(state === "match" ? "verify.model.match" : state === "differs" ? "verify.model.differs" : "verify.model.none");
   return (
-    <span className={`ml-verify ml-verify--${state}`} title={title} data-testid="verify" data-state={state}>
-      {state === "match" ? <GoodIcon size={13} /> : state === "differs" ? <WarningIcon size={13} /> : <InfoIcon size={13} />}
-      <span>{t(state === "match" ? "verify.match" : state === "differs" ? "verify.differs" : "verify.none")}</span>
+    <span
+      className={`ml-verify ml-verify--${state}${model.reference ? "" : " ml-verify--own"}`}
+      title={title}
+      data-testid="verify"
+      data-state={state}
+      data-model={model.id}
+    >
+      {state === "match" && model.reference ? <GoodIcon size={13} /> : state === "differs" ? <WarningIcon size={13} /> : <InfoIcon size={13} />}
+      <span>
+        {text}
+        {!model.reference && <span data-collapse="2">{t("verify.model.of", { model: model.tag })}</span>}
+      </span>
+    </span>
+  );
+}
+
+/** A persistent mark in the session bar while the session is of an experimental model (not validated). */
+function ExperimentalBadge(): ReactElement | null {
+  const t = useI18n((state) => state.t);
+  const model = useSessionModel();
+  if (!model.experimental) return null;
+  return (
+    <span className="ml-experimental" title={t("model.badge.title", { model: model.short })} data-testid="model-experimental" data-model={model.id}>
+      <WarningIcon size={11} />
+      {t("model.badge")}
     </span>
   );
 }
@@ -310,6 +344,7 @@ export function TopBar(): ReactElement {
       </div>
       <div ref={sessionRef} className="ml-sessionbar">
         <SourcePicker />
+        <ExperimentalBadge />
         <DoubleBadge />
         <div role="group" aria-label={t("transport.label")} className="ml-transport">
           <button

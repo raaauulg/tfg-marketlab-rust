@@ -265,7 +265,7 @@ export class StudyChartRenderer implements PanelRenderer {
         const x0 = Math.max(left, xOf(mark.tsNs));
         const x1 = Math.min(left + width, xOf(mark.endNs ?? mark.tsNs));
         if (!(x1 > x0)) continue;
-        ctx.fillStyle = mark.kind === "warmup" ? theme.markWarmup : theme.markGap;
+        ctx.fillStyle = mark.kind === "warmup" ? theme.markWarmup : mark.kind === "closed" ? theme.markClosed : theme.markGap;
         ctx.fillRect(x0, top, x1 - x0, height);
         continue;
       }

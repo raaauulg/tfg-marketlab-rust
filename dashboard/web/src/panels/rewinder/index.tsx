@@ -36,6 +36,8 @@ function RewinderPanel(): ReactElement {
   }, [store, headNs, fromNs, windowS]);
 
   const warmup = marks.find((mark) => mark.kind === "warmup" && (mark.feed === undefined || mark.feed === store.feed.feed));
+  // The spans a trading calendar keeps closed (protocol draft 7) have their own key; a market without a calendar has none.
+  const closed = marks.some((mark) => mark.kind === "closed" && (mark.feed === undefined || mark.feed === store.feed.feed));
   const centre = (headNs ?? toNs) - (windowS * 1e9) / 2;
   const events = sessionEvents(store, fromNs, toNs);
   const previous = [...events].reverse().find((mark) => mark.tsNs < centre - store.quantumNs);
@@ -80,6 +82,12 @@ function RewinderPanel(): ReactElement {
               <span className="ml-rewinder__swatch ml-rewinder__swatch--window" />
               {t("panel.rewinder.legend.window")}
             </span>
+            {closed && (
+              <span className="ml-rewinder__key" data-testid="rewinder-legend-closed">
+                <span className="ml-rewinder__swatch ml-rewinder__swatch--closed" />
+                {t("panel.rewinder.legend.closed")}
+              </span>
+            )}
             <span className="ml-rewinder__key">
               <FlagIcon className="ml-rewinder__flag" />
               {t("panel.rewinder.legend.injection")}

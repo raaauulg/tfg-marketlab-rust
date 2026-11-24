@@ -5,6 +5,7 @@
 
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactElement } from "react";
 import { useApp } from "../../app/appState";
+import { useSessionModel, windowText } from "../../app/sessionModel";
 import { useUi } from "../../app/uiState";
 import type { ParamSpec } from "../../core/api";
 import { useI18n, type Formatters, type Translate } from "../../i18n";
@@ -219,6 +220,7 @@ interface RowProps {
 
 function ParamRow({ spec, value, error, detail, outside, disabled }: RowProps): ReactElement {
   const { t, fmt } = useI18n();
+  const model = useSessionModel().short;
   const setValue = useLab((state) => state.setValue);
   const resetValue = useLab((state) => state.resetValue);
   const { name, desc } = paramName(t, spec);
@@ -235,8 +237,8 @@ function ParamRow({ spec, value, error, detail, outside, disabled }: RowProps): 
         {desc && <span className="ml-lab-param__desc">{desc}</span>}
         <span className="ml-lab-grow" />
         {changed && !spec.fixed && (
-          <button type="button" className="ml-lab-param__was" title={t("lab.params.resetOne", { name, v: base })} aria-label={t("lab.params.resetOne", { name, v: base })} onClick={() => resetValue(spec.id)} disabled={disabled}>
-            {t("lab.params.was", { v: base })}
+          <button type="button" className="ml-lab-param__was" title={t("lab.params.resetOne", { name, v: base, model })} aria-label={t("lab.params.resetOne", { name, v: base, model })} onClick={() => resetValue(spec.id)} disabled={disabled}>
+            {t("lab.params.was", { v: base, model })}
           </button>
         )}
         {spec.fixed ? (
@@ -315,6 +317,7 @@ function sectionSub(t: Translate, fmt: Formatters, id: SectionId, count: number,
 
 function ParametersPanel(): ReactElement {
   const { t, fmt } = useI18n();
+  const model = useSessionModel().short;
   const refusal = useRefusalText();
   const hello = useApp((state) => state.hello);
   const meta = useLab((state) => state.meta);
@@ -345,10 +348,14 @@ function ParametersPanel(): ReactElement {
   const pending = differences(specs, values, applied);
   const errors = specs.filter((spec) => errorOf(spec) !== null).length + validation.general.length;
   const canApply = interactive && pending > 0 && errors === 0 && !validation.pending && rebuild === null && apply.state !== "sending";
-  const windowLabel = hello?.session.feeds[0]?.window.label ?? hello?.session.spec.window ?? "";
+  // The window in the language of the page (the synthetic perpetual by the dictionary, a real window by its date).
+  const windowLabel = windowText(hello, t);
   const horizon = hello ? durationText(t, fmt, hello.session.horizon_ns / 1e9) : "";
-  // The window by its day in the head of the section (the hour, when there is one, is in its title).
-  const windowDay = /^\d{4}-\d{2}-\d{2}\b/.exec(windowLabel)?.[0] ?? windowLabel;
+  // The window by its day in the head of the section (the hour, when there is one, is in its title). The head has
+  // room for little more than the name of the section: with a horizon that is not a whole number of hours, written
+  // longer («2 min», «1 min 30 s»), the synthetic perpetual goes by one word.
+  const shortWindow = hello?.session.spec.window === "synthetic" && hello.session.horizon_ns % 3_600_000_000_000 !== 0;
+  const windowDay = shortWindow ? t("window.synthetic.short") : (/^\d{4}-\d{2}-\d{2}\b/.exec(windowLabel)?.[0] ?? windowLabel);
   const generalSub = [hello ? fmt.integer(hello.session.spec.seed) : null, windowDay || null, horizon || null].filter(Boolean).join(" · ");
   const generalTitle = [hello ? fmt.integer(hello.session.spec.seed) : null, windowLabel || null, horizon || null].filter(Boolean).join(" · ");
   const presetLabel = presetChip(hello?.session.spec.model, changes, meta, t);
@@ -384,8 +391,8 @@ function ParametersPanel(): ReactElement {
             {presetLabel}
           </span>
           <span className="ml-lab-grow" />
-          <Button label={t("lab.params.resetAll")} onClick={() => useLab.getState().resetAll()} disabled={changes === 0 || specs.length === 0} testId="lab-reset-all">
-            {t("lab.params.resetAll")}
+          <Button label={t("lab.params.resetAll", { model })} onClick={() => useLab.getState().resetAll()} disabled={changes === 0 || specs.length === 0} testId="lab-reset-all">
+            {t("lab.params.resetAll", { model })}
           </Button>
         </div>
         <div className="ml-lab-params__key" aria-hidden>
@@ -395,7 +402,7 @@ function ParametersPanel(): ReactElement {
           </span>
           <span className="ml-lab-key">
             <span className="ml-lab-key__base" />
-            {t("lab.params.key.base")}
+            {t("lab.params.key.base", { model })}
           </span>
           <span className="ml-lab-key">
             <span className="ml-lab-key__hatch" />
@@ -457,7 +464,7 @@ function ParametersPanel(): ReactElement {
         <div className="ml-lab-params__foot" data-testid="lab-params-foot">
           <div className="ml-lab-params__summary">
             <span className="ml-lab-strong" data-testid="lab-changes">
-              {changes === 0 ? t("lab.params.none") : changes === 1 ? t("lab.params.changes.one") : t("lab.params.changes.other", { n: fmt.integer(changes) })}
+              {changes === 0 ? t("lab.params.none", { model }) : changes === 1 ? t("lab.params.changes.one") : t("lab.params.changes.other", { n: fmt.integer(changes) })}
             </span>
             {outsideCount > 0 && (
               <>

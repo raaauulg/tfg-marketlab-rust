@@ -3,7 +3,7 @@
 //
 //   source tools/env.sh
 //   heavy cargo build --release --offline -p marketlab-dash          # the server
-//   (cd repo/dashboard/web && heavy npx vite build --outDir $DASH_HOME/tmp/dist-integ --emptyOutDir)
+//   (cd web && heavy npx vite build)                                  # the front end, in web/dist
 //   node repo/dashboard/web/e2e/live/run.mjs [--shots <dir>] [--port 8510] [--static-port 8511] [--bin <server>]
 //                                            [--dist <dir>] [--require-badge] [--strict-overflow] [--skip-reference]
 //                                            [--log]
@@ -26,17 +26,17 @@
 //      (log hash 89128788…, economic hash 31ca2f2a…); with `--require-badge` the page must also say so
 //      («idéntico a la v1.0»);
 //   4. with the server stopped, the saved recording plays in the front end served by a plain file server.
-// Screenshots of every step go to `--shots` (default `shots/h1-integracion/` of the dashboard), each audited for
-// text that does not fit (`../overflow.mjs`): the warnings are listed, and fail the run with
+// Screenshots of every step go to `--shots` (default `h1-integracion/` under the shots directory of `lib.mjs`),
+// each audited for text that does not fit (`../overflow.mjs`): the warnings are listed, and fail the run with
 // `--strict-overflow`. The exit code is 0 only when every check passed.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { launchBrowser, parseArgs } from "../browser.mjs";
 import { auditOverflow, formatOverflow } from "../overflow.mjs";
-import { api, compareBooks, compareLadder, DASH_HOME, DEFAULTS, openPage, pageBook, paintedLadder, pageState, scratch, startServer, startStatic, until } from "./lib.mjs";
+import { api, compareBooks, compareLadder, DEFAULTS, openPage, pageBook, paintedLadder, pageState, scratch, SHOTS, startServer, startStatic, until } from "./lib.mjs";
 
 const args = parseArgs(process.argv.slice(2));
-const shots = resolve(String(args.shots ?? join(DASH_HOME, "shots", "h1-integracion")));
+const shots = resolve(String(args.shots ?? join(SHOTS, "h1-integracion")));
 const port = Number(args.port ?? DEFAULTS.port);
 const staticPort = Number(args["static-port"] ?? DEFAULTS.staticPort);
 const bin = String(args.bin ?? DEFAULTS.bin);

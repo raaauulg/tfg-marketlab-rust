@@ -4,13 +4,13 @@
 import { spawn } from "node:child_process";
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { DASH_HOME, DEFAULTS as LIVE_DEFAULTS } from "../live/lib.mjs";
+import { DEFAULTS as LIVE_DEFAULTS } from "../live/lib.mjs";
 
 export { api, scratch, until } from "../live/lib.mjs";
 
 export const DEFAULTS = {
   bin: LIVE_DEFAULTS.bin,
-  dist: join(DASH_HOME, "tmp", "dist-compare"),
+  dist: LIVE_DEFAULTS.dist,
   port: Number(process.env.DASH_E2E_PORT ?? 8580),
 };
 

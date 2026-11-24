@@ -19,5 +19,21 @@ export const seamsEn: Record<keyof typeof seamsEs, string> = {
   "model.experimental": "{label} · experimental",
   "model.changed": "{label} with changes",
   "model.chip.v11": "v1.1 experimental",
-  "model.chip.v11.changed": "v1.1 with changes",
+  "model.chip.v11.changed": "v1.1 experimental with changes",
+  "model.short.c99h1": "v1.0",
+  "model.short.v11": "v1.1",
+  "model.tag.experimental": "{model} experimental",
+  "model.badge": "Experimental",
+  "model.badge.title":
+    "Experimental model ({model}): not validated against the real market. It is checked against its own reference run, not against v1.0.",
+  "verify.model.match": "Identical to its reference",
+  "verify.model.differs": "Differs from its reference",
+  "verify.model.of": " · {model}",
+  "verify.model.none": "No reference",
+  "verify.model.title":
+    "Check against the model's own reference run ({reference}), not against v1.0 · {model} · log hash {log} · economic hash {econ} · {events} events",
+  "preset.sintetico": "Synthetic perpetual",
+  "preset.v11-sintetico": "Synthetic perpetual · v1.1",
+  "window.synthetic": "Synthetic perpetual",
+  "window.synthetic.short": "synthetic",
 };

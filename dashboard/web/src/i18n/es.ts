@@ -374,6 +374,7 @@ const base = {
   "panel.rewinder.window": "Ventana visible",
   "panel.rewinder.legend.warmup": "calentamiento",
   "panel.rewinder.legend.window": "ventana visible",
+  "panel.rewinder.legend.closed": "mercado cerrado",
   "panel.rewinder.legend.injection": "inyección",
   "panel.rewinder.legend.alert": "alerta",
   "panel.rewinder.live": "En directo",

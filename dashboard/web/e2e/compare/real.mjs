@@ -15,15 +15,16 @@
 // shaded and left out of the measures of both columns (`--no-gap` skips it: its first warm-up simulates 6000 s).
 //
 // --shots  per language and size, the states: inicio, calentando, activa, tabla, otra-semilla, sin-libro,
-//          rechazo; each audited for text that does not fit (overflow.mjs). Into `shots/h4-comparacion/` of the dashboard's home.
+//          rechazo; each audited for text that does not fit (overflow.mjs). Into `h4-comparacion/` under the
+//          shots directory of `../live/lib.mjs`.
 //
-// The front end must be built first (`npx vite build --outDir <dist>`, `tmp/dist-compare` by default). The
+// The front end must be built first (`npx vite build`, in `web/dist`, or `--dist <dir>`). The
 // server runs with its sessions, library and cache of tracks in a scratch directory removed at the end
 // (`--keep` leaves it, to run again from the cache). Run it through the CPU semaphore: the warm-ups are heavy.
 import { mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { launchBrowser, parseArgs } from "../browser.mjs";
-import { DASH_HOME, openPage } from "../live/lib.mjs";
+import { openPage, SHOTS } from "../live/lib.mjs";
 import { ALLOW, auditOverflow, formatOverflow } from "../overflow.mjs";
 import { api, DEFAULTS, scratch, snapshot, startCompareServer } from "./lib.mjs";
 
@@ -31,7 +32,7 @@ const args = parseArgs(process.argv.slice(2));
 const port = Number(args.port ?? DEFAULTS.port);
 const bin = String(args.bin ?? DEFAULTS.bin);
 const dist = resolve(String(args.dist ?? DEFAULTS.dist));
-const shotsDir = args.shots ? resolve(typeof args.shots === "string" ? args.shots : join(DASH_HOME, "shots", "h4-comparacion")) : null;
+const shotsDir = args.shots ? resolve(typeof args.shots === "string" ? args.shots : join(SHOTS, "h4-comparacion")) : null;
 const langs = String(args.langs ?? "es,en").split(",");
 const sizes = String(args.sizes ?? "1440x900,1920x1080")
   .split(",")

@@ -8,9 +8,11 @@
 // Per language, with the recording paused at 0.5 s, 2.5 s and 3.9 s: the session bar shows the phase while it is
 // not continuous trading (the auction, with its indicative price and volume in the title, then «closed») and
 // nothing at 2.5 s (a jump past the events: the calendar speaks);
-// the rewinder shades the span the calendar keeps closed (3–4 s) and nothing before it; the page throws nothing
-// and logs no error, and every state passes the overflow audit (overflow.mjs). The front end must be built
-// first (`npx vite build --outDir <dist>`, `tmp/dist-integ` by default).
+// the rewinder shades the span the calendar keeps closed (3–4 s) and nothing before it, and its legend names the
+// shade; the price chart of the dense layout, pinned to two candles of 1 s (`?candles=2`) so that the span of 1 s is
+// wide on it, shades the span with its label at 3.9 s and not before it (the span is still ahead of its window at
+// 2.5 s); the page throws nothing and logs no error, and every state passes the overflow audit (overflow.mjs). The front end must be built
+// first (`npx vite build`, in `web/dist`, or `--dist <dir>`).
 import { mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { launchBrowser, parseArgs } from "../browser.mjs";
@@ -26,8 +28,8 @@ const FIXTURES = resolve(new URL("../../../protocol/fixtures/", import.meta.url)
 const REC = "/seams/two-instruments-phases.mlrec";
 const LOCALES = { es: "es-ES", en: "en-US" };
 const WORDS = {
-  es: { auction: "Subasta", closed: "Cerrado", indicative: "Precio indicativo 1000,01; volumen indicativo 0,260" },
-  en: { auction: "Auction", closed: "Closed", indicative: "Indicative price 1,000.01; indicative volume 0.260" },
+  es: { auction: "Subasta", closed: "Cerrado", indicative: "Precio indicativo 1000,01; volumen indicativo 0,260", key: "mercado cerrado", span: "Mercado cerrado" },
+  en: { auction: "Auction", closed: "Closed", indicative: "Indicative price 1,000.01; indicative volume 0.260", key: "market closed", span: "Market closed" },
 };
 
 let failures = 0;
@@ -51,7 +53,8 @@ async function badge(page) {
 /**
  * Brightness of the background of the rewinder's track at two fractions of its width (`at` and `reference`): the
  * median of the upper half of a column of its canvas (the track; the clock labels are below it), so the line of
- * prices drawn over it does not count. A shaded span is brighter than the open track beside it.
+ * prices drawn over it does not count. A shaded span differs from the open track beside it (the closed span is
+ * darker; the warm-up, which this recording has not, would be lighter).
  */
 function trackShade(page, at, reference) {
   return page.evaluate(
@@ -74,11 +77,20 @@ function trackShade(page, at, reference) {
   );
 }
 
-async function open(context, origin, lang, t) {
-  const url = `${origin}/?lang=${lang}&labels=1&source=recording&rec=${encodeURIComponent(REC)}&t=${t}&paused=1#mercado`;
+/** The label of the closed span painted on the price chart (the register of canvas text, `?labels=1`), or null. */
+async function chartSpanLabel(page, text) {
+  return page.evaluate(
+    (text) => (window.__mlCanvasLabels?.() ?? []).find((label) => label.panel === "panel-price" && label.source === "marks" && label.text === text) ?? null,
+    text,
+  );
+}
+
+async function open(context, origin, lang, t, layout = null) {
+  const extra = layout ? `&layout=${layout}&candles=2` : "";
+  const url = `${origin}/?lang=${lang}&labels=1${extra}&source=recording&rec=${encodeURIComponent(REC)}&t=${t}&paused=1#mercado`;
   const opened = await openPage(context, url);
   await opened.page.evaluate(() => document.fonts.ready.then(() => undefined));
-  await opened.page.waitForSelector('[data-testid="rewinder-track"] canvas', { timeout: 30_000 });
+  await opened.page.waitForSelector(layout ? '[data-testid="panel-price"] canvas' : '[data-testid="rewinder-track"] canvas', { timeout: 30_000 });
   await opened.page.waitForTimeout(1500);
   return opened;
 }
@@ -109,6 +121,16 @@ try {
       if (shade === null) check(false, `${lang} ${state.t} s: the rewinder has a canvas`);
       else if (state.name === "cerrado") check(Math.abs(shade.at - shade.reference) > 3, `${lang} ${state.t} s: the rewinder shades the closed span (${shade.at.toFixed(1)} against ${shade.reference.toFixed(1)})`);
       else check(Math.abs(shade.at - shade.reference) <= 3, `${lang} ${state.t} s: nothing shaded while open (${shade.at.toFixed(1)} against ${shade.reference.toFixed(1)})`);
+      const key = page.locator('[data-testid="rewinder-legend-closed"]');
+      const keyText = (await key.count()) > 0 && (await key.isVisible()) ? ((await key.textContent()) ?? "").trim() : "";
+      check(keyText === words.key, `${lang} ${state.t} s: the legend of the rewinder names the closed span («${keyText}»)`);
+      const dense = await open(browser.context, server.origin, lang, state.t, "terminal-denso");
+      const label = await chartSpanLabel(dense.page, words.span);
+      if (state.name === "cerrado") check(label !== null, `${lang} ${state.t} s: the price chart shades the closed span with its label`);
+      else check(label === null, `${lang} ${state.t} s: the price chart shades nothing while the span is ahead of it`);
+      check(dense.errors.length === 0, `${lang} ${state.t} s: no page errors in the dense layout${dense.errors.length ? `\n  ${dense.errors.join("\n  ")}` : ""}`);
+      if (shotsDir) await dense.page.screenshot({ path: join(shotsDir, `fases-${state.name}-denso-${lang}.png`) });
+      await dense.page.close();
       const audit = await auditOverflow(page);
       check(audit.warnings.length === 0, `${lang} ${state.t} s: overflow audit${audit.warnings.length ? `\n${formatOverflow(audit, state.name)}` : ""}`);
       check(errors.length === 0, `${lang} ${state.t} s: no page errors${errors.length ? `\n  ${errors.join("\n  ")}` : ""}`);

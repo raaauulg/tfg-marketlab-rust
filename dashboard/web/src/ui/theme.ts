@@ -40,6 +40,7 @@ export interface Theme {
   seriesArea: string;
   markWarmup: string;
   markGap: string;
+  markClosed: string;
   markFlag: string;
   markFlagLine: string;
   markFlagSpan: string;
@@ -167,6 +168,7 @@ const COLOURS = {
   seriesReference: "--series-reference",
   markWarmup: "--mark-warmup",
   markGap: "--mark-gap",
+  markClosed: "--mark-closed",
   markFlag: "--mark-flag",
   markFlagLine: "--mark-flag-line",
   markFlagSpan: "--mark-flag-span",

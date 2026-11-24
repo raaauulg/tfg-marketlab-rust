@@ -368,6 +368,7 @@ const base = {
   "panel.rewinder.window": "Visible window",
   "panel.rewinder.legend.warmup": "warm-up",
   "panel.rewinder.legend.window": "visible window",
+  "panel.rewinder.legend.closed": "market closed",
   "panel.rewinder.legend.injection": "injection",
   "panel.rewinder.legend.alert": "alert",
   "panel.rewinder.live": "Live",

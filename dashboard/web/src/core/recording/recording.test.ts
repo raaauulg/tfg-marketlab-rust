@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { encodeMessage, peekMessage, type EventMessage } from "../protocol";
+import { decodeMessage, encodeMessage, peekMessage, type EventMessage } from "../protocol";
 import { SyntheticMarket, type FeedSink, type SourceStatus } from "../sources";
 import { bufferSource, RecordingError, RecordingReader, RecordingSource, RecordingWriter, urlSource } from ".";
 import { gzip } from "./format";
@@ -84,6 +84,70 @@ describe("RecordingWriter and RecordingReader", () => {
     const reader = await RecordingReader.open(bufferSource(file));
     expect(reader.firstQ).toBe(50);
     expect(peekMessage((await reader.chunk(0))[0]).q0).toBe(50);
+  });
+
+  it("opens chunks only at key frames of instrument 0, with two instruments whose key frames are not aligned", async () => {
+    // Instrument 0 has a key frame every 50 quanta, instrument 1 every 37; each frame of instrument 1 follows the
+    // frame of instrument 0 for the same quantum (protocol §2.5). The stream starts at quantum 30, so the first
+    // key frame is one of instrument 1 (37), and the chunks are short enough (3 s) for one of its key frames to be
+    // due before the next key frame of instrument 0.
+    const spot = new SyntheticMarket({ seed: 6 });
+    const perp = new SyntheticMarket({ seed: 7, keyFrameNs: 3.7e9 });
+    const messages: Uint8Array[] = [];
+    for (let q = 0; q < 400; q++) {
+      const own = spot.nextFrame(1);
+      const other = { ...perp.nextFrame(1), inst: 1 };
+      if (q < 30) continue;
+      messages.push(encodeMessage(own), encodeMessage(other));
+    }
+    const writer = new RecordingWriter(spot.hello(), { chunkNs: 3e9 });
+    for (const message of messages) writer.add(message);
+    const reader = await RecordingReader.open(bufferSource(await writer.finish()));
+    expect(reader.chunks.map((chunk) => chunk.q0)).toEqual([50, 100, 150, 200, 250, 300, 350]);
+    let otherFrames = 0;
+    for (let i = 0; i < reader.chunks.length; i++) {
+      const chunk = (await reader.chunk(i)).map((bytes) => peekMessage(bytes));
+      expect(chunk[0].t).toBe("f");
+      expect(chunk[0].key).toBe(true);
+      expect(chunk[0].inst ?? 0).toBe(0);
+      expect(chunk[0].q0).toBe(reader.chunks[i].q0);
+      // the frames of instrument 1, key or not, stay in the chunk of the quanta they cover
+      for (const frame of chunk.filter((envelope) => envelope.inst === 1)) {
+        otherFrames++;
+        expect(frame.q0).toBeGreaterThanOrEqual(reader.chunks[i].q0);
+        expect(frame.q0).toBeLessThan(reader.chunks[i + 1]?.q0 ?? reader.endQ);
+      }
+    }
+    expect(otherFrames).toBe(350);
+    expect(writer.skipped).toBe(40);
+  });
+
+  it("opens every chunk with the phases in force, as the server's chunks do", async () => {
+    const market = new SyntheticMarket({ seed: 8 });
+    const phase = (ts: number, value: string, inst?: number): Uint8Array =>
+      encodeMessage({ t: "ev", ts, kind: "phase", phase: value, ...(inst !== undefined ? { inst } : {}) } as EventMessage);
+    const messages: Uint8Array[] = [];
+    for (let q = 0; q < 350; q++) {
+      messages.push(encodeMessage(market.nextFrame(1)));
+      if (q === 120) messages.push(phase(12.1e9, "auction"));
+      if (q === 130) messages.push(phase(13.1e9, "halted", 1));
+      if (q === 160) messages.push(phase(16.1e9, "continuous"));
+      // a repetition of the change of 12.1 s (same bytes) does not displace the later one
+      if (q === 170) messages.push(phase(12.1e9, "auction"));
+    }
+    const writer = new RecordingWriter(market.hello());
+    for (const message of messages) writer.add(message);
+    const reader = await RecordingReader.open(bufferSource(await writer.finish()));
+    expect(reader.chunks.map((chunk) => chunk.q0)).toEqual([0, 100, 200, 300]);
+    const heads: string[][] = [];
+    for (let i = 0; i < reader.chunks.length; i++) {
+      const chunk = (await reader.chunk(i)).map((bytes) => decodeMessage(bytes));
+      const first = chunk.findIndex((message) => message.t === "f");
+      const head = chunk.slice(0, first) as EventMessage[];
+      heads.push(head.map((event) => `${event.ts / 1e9}:${(event.inst as number | undefined) ?? 0}:${String(event.phase)}`));
+      expect(peekMessage(encodeMessage(chunk[first])).key).toBe(true);
+    }
+    expect(heads).toEqual([[], [], ["16.1:0:continuous", "13.1:1:halted"], ["16.1:0:continuous", "13.1:1:halted"]]);
   });
 
   it("finds the end of a recording without `end_q` from its last chunk", async () => {

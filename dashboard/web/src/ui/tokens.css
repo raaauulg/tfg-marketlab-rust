@@ -103,6 +103,8 @@
   /* Time marks common to every time chart: shaded spans, the line of an injection flag, the line of an alert */
   --mark-warmup: rgba(240, 239, 236, 0.07);
   --mark-gap: rgba(240, 239, 236, 0.1);
+  /* A span the trading calendar keeps closed: darker than the open plot, so it is not taken for a gap of a tape */
+  --mark-closed: rgba(4, 4, 6, 0.45);
   --mark-flag: var(--accent-ink);
   --mark-flag-line: rgba(181, 173, 246, 0.6);
   --mark-flag-span: rgba(181, 173, 246, 0.07);

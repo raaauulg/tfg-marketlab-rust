@@ -310,7 +310,8 @@ Laboratorio and «Real frente a simulado», in both languages and at both sizes,
    - run `marketlab-dash verify --model <id>`;
    - set `experimental_models = ["<id>"]` in `dashboard.toml` and open the Laboratorio.
 5. Give it a name in the dictionaries (`model.<id>` in `seams.es.ts` and `seams.en.ts`). Without one, the label of
-   the server is shown.
+   the server is shown, or its id. The front names the model of the session wherever a text would otherwise say
+   v1.0 (the verify badge, the Laboratorio, the desk) and marks an experimental one (`web/src/app/sessionModel.ts`).
 
 ### An external or hybrid source that emits mlf
 
@@ -357,7 +358,8 @@ Laboratorio and «Real frente a simulado», in both languages and at both sizes,
    `status`. During an auction, announce `indicative` again as it changes. The hub keeps the last one of each
    instrument and repeats it where a client may start: at the head of every chunk after the first, after the
    `hello` of a connection that has no history, and after a `jump` (`Hub::repeat_phases`). The source repeats
-   nothing itself.
+   nothing itself. The recorder of the front opens its chunks the same way (`web/src/core/recording/writer.ts`),
+   and the front keeps the history of phases per instrument, so a repeated event changes nothing.
 3. The front shows the phase and shades the closed gaps with no further change. A panel that should behave
    differently during an auction reads `session.phase(feed, inst)`.
 4. The synthetic recording `protocol/fixtures/seams/two-instruments-phases.mlrec` and `web/e2e/seams/phases.mjs`
@@ -391,10 +393,6 @@ Laboratorio and «Real frente a simulado», in both languages and at both sizes,
   exists in the core. The protocol carries its outcome (`phase` events, `indicative`, a calendar).
 - **Compressing closed gaps.** The time axes shade them. Compressing them is left for when a market has a
   calendar (see Seam 4).
-- **Words of the reference model in the front.** Texts that name v1.0 are right only for a session of C99H1:
-  with an experimental model behind the flag they must name the model of the session, as the «Preajuste» chip
-  does (`screens/lab/models.ts`). The server gives the front what it needs for that, live and in a recording:
-  `hello.session.spec.model`, `hello.session.experimental`, and `model` and `experimental` in the `verify` event.
 - **Model choice in a rebuild.** `respec` keeps the model of the session. To change the model, open a new session
   from a preset of the other model. Mixing models in one rebuild would need a migration of the action log, which
   has no use yet.

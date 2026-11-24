@@ -28,7 +28,7 @@ describe("the models of the server in the Laboratorio", () => {
     expect(presetChip(undefined, 0, meta, t)).toBe("v1.0");
     expect(presetChip("c99h1", 2, meta, t)).toBe("v1.0 con cambios");
     expect(presetChip("v11", 0, meta, t)).toBe("v1.1 experimental");
-    expect(presetChip("v11", 1, meta, t)).toBe("v1.1 con cambios");
+    expect(presetChip("v11", 1, meta, t)).toBe("v1.1 experimental con cambios");
     expect(presetChip("x", 0, meta, t)).toBe("Hybrid · experimental");
     expect(presetChip("x", 1, meta, t)).toBe("Hybrid · experimental con cambios");
   });

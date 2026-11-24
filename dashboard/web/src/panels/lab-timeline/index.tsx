@@ -25,6 +25,16 @@ export function sessionTicks(spanS: number): number[] {
   return out;
 }
 
+/**
+ * Where a label of the axis sits against its instant: centred on it, except near an end of the axis, where it leans
+ * inwards so as not to be cut (the tick at the very end of the axis, when its extent is a whole number of steps,
+ * ends at the right edge).
+ */
+export function labelLean(ns: number, spanNs: number): string {
+  const at = spanNs > 0 ? ns / spanNs : 0;
+  return at < 0.03 ? "none" : at > 0.97 ? "translateX(-100%)" : "translateX(-50%)";
+}
+
 function TimelinePanel(): ReactElement {
   const { t, fmt } = useI18n();
   const hello = useApp((state) => state.hello);
@@ -38,8 +48,7 @@ function TimelinePanel(): ReactElement {
   const horizonNs = hello?.session.horizon_ns ?? Math.max(nowNs, 1);
   const spanNs = Math.min(horizonNs, Math.max(nowNs * 1.25, lastNs * 1.1, warmupNs * 1.5, 120e9));
   const x = (ns: number): string => `${Math.max(0, Math.min(100, (ns / spanNs) * 100))}%`;
-  // A label is centred on its instant, except near an end of the axis, where it leans inwards so as not to be cut.
-  const lean = (ns: number): string => (ns / spanNs < 0.03 ? "none" : ns / spanNs > 0.97 ? "translateX(-100%)" : "translateX(-50%)");
+  const lean = (ns: number): string => labelLean(ns, spanNs);
   const lot = storeA?.feed.lot_size ?? 1e-5;
   const future = records.filter((record) => record.atNs > nowNs);
   const next = future[0];

@@ -110,8 +110,11 @@ export class FeedSession implements FeedSink {
    * name the instrument (`inst`) and never reach the store of instrument 0.
    */
   readonly instrumentStores = new Map<string, FeedStore>();
-  /** The phase each instrument announced (`ev` `phase`), by `instrumentKey`; see `phase`. */
-  private readonly phases = new Map<string, PhaseState>();
+  /**
+   * The phases each instrument announced (`ev` `phase`) since the session started or jumped, by `instrumentKey`, in
+   * the order of their stamps and without repetitions; see `phase`.
+   */
+  private readonly phases = new Map<string, PhaseState[]>();
   readonly totals: SessionTotals = {
     messages: 0,
     frames: 0,
@@ -222,16 +225,27 @@ export class FeedSession implements FeedSink {
   }
 
   /**
-   * The phase of the market of an instrument at `tNs` (the time of its store by default): the last `phase` event
-   * of the instrument since the session started or jumped, and otherwise what its calendar implies (closed outside
-   * its sessions, an auction inside one), or continuous trading.
+   * The phase of the market of an instrument at `tNs` (the time of its store by default): the phase in force at
+   * that instant, the last `phase` event of the instrument stamped at or before it since the session started or
+   * jumped, and otherwise what its calendar implies (closed outside its sessions, an auction inside one), or
+   * continuous trading. An event stamped after the instant shown (the phase the server repeats, stamped now, before
+   * the history) does not hold before its stamp. `sinceNs` is the stamp of the first of the events in a row that
+   * announce the same phase (an auction announced again with new indicative figures has not begun again).
    */
   phase(feed = 0, inst = 0, tNs?: number): PhaseState {
+    const at = tNs ?? this.store(feed, inst)?.timeNs ?? 0;
     const announced = this.phases.get(instrumentKey(feed, inst));
-    if (announced) return announced;
+    if (announced) {
+      let i = announced.length - 1;
+      while (i >= 0 && (announced[i].sinceNs ?? 0) > at) i--;
+      if (i >= 0) {
+        let first = i;
+        while (first > 0 && announced[first - 1].phase === announced[i].phase) first--;
+        return first === i ? announced[i] : { ...announced[i], sinceNs: announced[first].sinceNs };
+      }
+    }
     const description = this.hello?.session.feeds.find((item) => item.feed === feed);
     const calendar = description ? instrumentOf(description, inst)?.calendar : undefined;
-    const at = tNs ?? this.store(feed, inst)?.timeNs ?? 0;
     return { phase: calendarPhase(calendar, at), sinceNs: null };
   }
 
@@ -419,11 +433,29 @@ export class FeedSession implements FeedSink {
     this.onSample?.(this.sample);
   }
 
+  /**
+   * Keeps a `phase` event in the history of its instrument, in the order of the stamps. The server repeats the
+   * phase in force after every `hello`, at the start of every chunk and after a jump (protocol §2.5): an event that
+   * says what the one before it already says (same phase, indicative figures and end) adds nothing and is not kept,
+   * whichever of the two came first.
+   */
   private notePhase(event: PhaseEvent): void {
     const feed = typeof event.feed === "number" ? event.feed : 0;
     const inst = typeof event.inst === "number" ? event.inst : 0;
     if (typeof event.phase !== "string") return;
-    this.phases.set(instrumentKey(feed, inst), phaseOfEvent(event));
+    const state = phaseOfEvent(event);
+    const key = instrumentKey(feed, inst);
+    const list = this.phases.get(key) ?? [];
+    const ts = state.sinceNs ?? 0;
+    let at = list.length;
+    while (at > 0 && (list[at - 1].sinceNs ?? 0) > ts) at--;
+    const before = list[at - 1];
+    if (before && samePhase(before, state)) return;
+    list.splice(at, 0, state);
+    const after = list[at + 1];
+    if (after && samePhase(state, after)) list.splice(at + 1, 1);
+    if (list.length > MAX_PHASES) list.splice(0, list.length - MAX_PHASES);
+    this.phases.set(key, list);
     this.onChange?.();
   }
 
@@ -521,3 +553,11 @@ export class FeedSession implements FeedSink {
 }
 
 const EMPTY = new Uint8Array(0);
+
+/** Phase events kept per instrument (an auction may announce new indicative figures often). */
+const MAX_PHASES = 4096;
+
+/** Whether two phase states say the same thing (their stamps aside). */
+function samePhase(a: PhaseState, b: PhaseState): boolean {
+  return a.phase === b.phase && a.untilNs === b.untilNs && a.indicative?.p === b.indicative?.p && a.indicative?.q === b.indicative?.q;
+}

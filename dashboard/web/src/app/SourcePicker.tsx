@@ -8,6 +8,7 @@ import { useI18n } from "../i18n";
 import { compareSessionLabel } from "../screens/compare/present";
 import { Button, ChevronIcon, Select, TextField, readTheme } from "../ui";
 import { useApp } from "./appState";
+import { presetLabel, sessionName } from "./sessionModel";
 import { createSource, rememberChoice, type SourceChoice } from "./sources";
 
 export function SourcePicker(): ReactElement {
@@ -69,8 +70,9 @@ export function SourcePicker(): ReactElement {
   const kindKey = kind === "live" ? "source.live" : kind === "recording" ? "source.recording" : "source.synthetic";
   const feed = hello?.session.feeds[0];
   const seedValue = hello?.session.spec.seed;
-  // A comparison is labelled from its window, span and seed in the language of the page (its name has no words).
-  const label = kind === "synthetic" && seedValue !== undefined ? t("source.seed", { seed: seedValue }) : (compareSessionLabel(hello, t) ?? hello?.session.name);
+  // A comparison is labelled from its window, span and seed in the language of the page (its name has no words);
+  // the default name of any other session, from the label of its preset and its seed.
+  const label = kind === "synthetic" && seedValue !== undefined ? t("source.seed", { seed: seedValue }) : (compareSessionLabel(hello, t) ?? sessionName(hello, t));
   const summary = [feed?.symbol, t(kindKey), label]
     .filter((part) => part)
     .join(" · ");
@@ -131,7 +133,7 @@ export function SourcePicker(): ReactElement {
                   label={t("source.newSession.preset")}
                   prefix={t("source.newSession.preset")}
                   value={preset}
-                  options={availablePresets.map((candidate) => ({ value: candidate.id, label: candidate.label ?? candidate.id }))}
+                  options={availablePresets.map((candidate) => ({ value: candidate.id, label: presetLabel(candidate.id, candidate.label, t) }))}
                   onChange={setPreset}
                   size="bar"
                   testId="picker-preset"

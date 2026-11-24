@@ -14,7 +14,7 @@
 import { mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { launchBrowser, parseArgs } from "../browser.mjs";
-import { DASH_HOME } from "../live/lib.mjs";
+import { SHOTS } from "../live/lib.mjs";
 import { ALLOW, auditOverflow, formatOverflow } from "../overflow.mjs";
 
 const args = parseArgs(process.argv.slice(2));
@@ -146,7 +146,7 @@ async function shots(dir, langs, sizes, fullWidth) {
   }
 }
 
-const dir = resolve(String(typeof args.shots === "string" ? args.shots : join(DASH_HOME, "shots", "h5-resultados")));
+const dir = resolve(String(typeof args.shots === "string" ? args.shots : join(SHOTS, "h5-resultados")));
 const langs = String(args.langs ?? "es,en").split(",");
 const sizes = String(args.sizes ?? "1440x900,1920x1080")
   .split(",")

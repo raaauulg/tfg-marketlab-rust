@@ -1,0 +1,102 @@
+// The model of the market of the session on screen, and the words that name it (protocol draft 7). The reference
+// model (C99H1, version 1.0, validated against the real market) keeps the words it always had («v1.0»); any other
+// model is named by its own short name, with «experimental» when it is one, so that a session of a model that has
+// not been validated never passes for version 1.0. What a session says of itself wins: `hello.session.experimental`
+// and the `model` and `experimental` of its `verify` event; then the `models` of `/api/meta`. Every one of those
+// fields may be absent (`false`, and the reference model, by default).
+//
+// The labels of the presets and of the default name of a session («<preset> · seed N») come from the dictionary
+// when it knows the preset, and are written in the language of the page; a name given by hand is shown as it is.
+
+import { useEffect } from "react";
+import { DEFAULT_MODEL, modelsOf, type ServerMeta } from "../core/api";
+import type { EventMessage, HelloMessage } from "../core/protocol";
+import { DICTIONARIES, useI18n, type MessageKey, type Translate } from "../i18n";
+import { useLab } from "../screens/lab/labState";
+import { useApp } from "./appState";
+
+export interface SessionModel {
+  /** Id of the model (`hello.session.spec.model`, the reference model when absent). */
+  id: string;
+  /** Whether it is the reference model, version 1.0. */
+  reference: boolean;
+  /** Whether it is an experimental model, not validated against the real market. */
+  experimental: boolean;
+}
+
+/** The model of a session from its `hello`, its `verify` event and the models the server offers. */
+export function sessionModelOf(hello: HelloMessage | null, verify: EventMessage | null, meta: ServerMeta | null): SessionModel {
+  const spec = hello?.session.spec.model;
+  const verified = typeof verify?.model === "string" ? verify.model : undefined;
+  const id = typeof spec === "string" && spec !== "" ? spec : (verified ?? DEFAULT_MODEL);
+  const listed = (meta?.models ?? []).find((model) => model?.id === id);
+  const experimental =
+    (hello?.session as { experimental?: unknown } | undefined)?.experimental === true ||
+    (verify?.experimental === true && (verified ?? DEFAULT_MODEL) === id) ||
+    listed?.experimental === true;
+  return { id, reference: id === DEFAULT_MODEL, experimental };
+}
+
+/** Short name of a model («v1.0», «v1.1»): the dictionary's (`model.short.<id>`), else the server's label, else its id. */
+export function modelShort(id: string, meta: ServerMeta | null, t: Translate): string {
+  const key = `model.short.${id}`;
+  if (key in DICTIONARIES.es) return t(key as MessageKey);
+  return modelsOf(meta).find((candidate) => candidate.id === id)?.label ?? id;
+}
+
+/** The short name with «experimental» when the model is one («v1.1 experimental»). */
+export function modelTag(model: SessionModel, meta: ServerMeta | null, t: Translate): string {
+  const short = modelShort(model.id, meta, t);
+  return model.experimental ? t("model.tag.experimental", { model: short }) : short;
+}
+
+/**
+ * The model of the session on screen. A live session of a model other than the reference asks the server for its
+ * models once (the same `/api/meta` the Laboratorio reads), to know whether it is experimental; a recording, which
+ * may be played without a server, says so itself (`hello.session.experimental`, its `verify` event).
+ */
+export function useSessionModel(): SessionModel & { short: string; tag: string } {
+  const t = useI18n((state) => state.t);
+  const hello = useApp((state) => state.hello);
+  const verify = useApp((state) => state.verify);
+  const live = useApp((state) => state.kind === "live");
+  const meta = useLab((state) => state.meta);
+  const model = sessionModelOf(hello, verify, meta);
+  useEffect(() => {
+    if (!model.reference && live) void useLab.getState().loadMeta();
+  }, [model.reference, live]);
+  return { ...model, short: modelShort(model.id, meta, t), tag: modelTag(model, meta, t) };
+}
+
+/** Label of a preset: the dictionary's (`preset.<id>`), else the server's, else its id. */
+export function presetLabel(id: string, label: string | undefined, t: Translate): string {
+  const key = `preset.${id}`;
+  if (key in DICTIONARIES.es) return t(key as MessageKey);
+  return label ?? id;
+}
+
+/**
+ * The window of a session as the page names it: the label of a preset the dictionary knows that runs on the
+ * synthetic perpetual («Perpetuo sintético»), else the label the server gave the window (a date and an hour).
+ */
+export function windowText(hello: HelloMessage | null, t: Translate): string {
+  if (!hello) return "";
+  const label = hello.session.feeds[0]?.window.label ?? hello.session.spec.window ?? "";
+  return hello.session.spec.window === "synthetic" ? t("window.synthetic") : label;
+}
+
+/**
+ * The name of a session in the language of the page. The server names a session «<label of its preset> · seed N»
+ * unless it was given a name: that default name is written again with the dictionary's label of the preset and
+ * «semilla N»; any other name is shown as it is.
+ */
+export function sessionName(hello: HelloMessage | null, t: Translate): string | undefined {
+  if (!hello) return undefined;
+  const { name, spec } = hello.session;
+  const window = hello.session.feeds[0]?.window.label;
+  const seed = spec.seed;
+  if (window !== undefined && Number.isFinite(seed) && name === `${window} · seed ${seed}`) {
+    return `${presetLabel(spec.preset, window, t)} · ${t("source.seed", { seed })}`;
+  }
+  return name;
+}

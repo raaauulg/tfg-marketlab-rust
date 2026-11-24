@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { FEE_SCHEDULES, type FeeScheduleId } from "../../core/agents";
 import { useApp } from "../../app/appState";
+import { useSessionModel } from "../../app/sessionModel";
 import type { FeedStore } from "../../core/store";
 import { useI18n, type Formatters, type Translate } from "../../i18n";
 import { Button, Field, Segmented, Select } from "../../ui";
@@ -94,6 +95,7 @@ function priceText(store: FeedStore, fmt: Formatters, absoluteTicks: number | nu
 function DeskPanel(): ReactElement {
   const store = useFeedStore();
   const { t, fmt } = useI18n();
+  const model = useSessionModel().short;
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const hello = useApp((state) => state.hello);
   const capabilities = useApp((state) => state.capabilities);
@@ -191,7 +193,7 @@ function DeskPanel(): ReactElement {
 
   const rejectedNs = postOnlyRejectedNs.current;
   const rejected = rejectedNs !== null && store.timeNs - rejectedNs < 30e9 ? t("lab.desk.postOnlyRejected", { t: fmt.clock(rejectedNs, 0) }) : null;
-  const status = message ?? rejected ?? (seatCount === 0 ? t("agents.desk.statusPure") : interactive ? t("agents.desk.statusInteractive") : t("agents.desk.statusReadOnly"));
+  const status = message ?? rejected ?? (seatCount === 0 ? t("agents.desk.statusPure", { model }) : interactive ? t("agents.desk.statusInteractive") : t("agents.desk.statusReadOnly"));
   const quote = (tickLots: number) => signed(fmt, store.quoteOf(tickLots), 2);
 
   return (

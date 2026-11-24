@@ -159,7 +159,7 @@ export class RewinderRenderer implements PanelRenderer {
       const x0 = Math.max(track.x, this.xOf(mark.tsNs, span));
       const x1 = Math.min(track.x + track.w, this.xOf(mark.endNs ?? mark.tsNs, span));
       if (x1 > x0) {
-        ctx.fillStyle = mark.kind === "warmup" ? theme.markWarmup : theme.markGap;
+        ctx.fillStyle = mark.kind === "warmup" ? theme.markWarmup : mark.kind === "closed" ? theme.markClosed : theme.markGap;
         ctx.fillRect(x0, track.y, x1 - x0, track.h);
       }
     }

@@ -27,7 +27,7 @@ import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { launchBrowser, parseArgs } from "../browser.mjs";
-import { api, DASH_HOME, DEFAULTS, openPage, scratch, startServer } from "../live/lib.mjs";
+import { api, DEFAULTS, openPage, scratch, SHOTS, startServer } from "../live/lib.mjs";
 import { ALLOW, auditOverflow, formatOverflow } from "../overflow.mjs";
 
 const args = parseArgs(process.argv.slice(2));
@@ -359,7 +359,7 @@ async function longRebuilds(server, catalogs) {
     await page.locator('[data-testid="lab-new-window"]').click();
     const options = await page.locator('[role="option"]').allTextContents();
     check(options.length > 1 && !options.some((text) => /2026-11-(0[89]|[1-3]\d)|2026-12/.test(text)), `windows offered: ${options.join(" | ")}`);
-    await page.locator('[role="option"]', { hasText: "Synthetic" }).click();
+    await page.locator('[role="option"]', { hasText: /Synthetic perpetual|Perpetuo sintético/ }).click();
     await setValue(page, "lab-new-horizon", "30");
     await page.locator('[data-testid="lab-new-create"]').click();
     await page.waitForSelector('[data-testid="lab-new-confirm"]', { timeout: 30_000 });
@@ -402,7 +402,7 @@ async function longRebuilds(server, catalogs) {
     if ((await page.locator('[data-testid="lab-new-session-block"]').count()) === 0) await page.locator('[data-testid="lab-section-general"] .ml-lab-section__head').click();
     await page.waitForSelector('[data-testid="lab-new-session-block"]', { timeout: 60_000 });
     await page.locator('[data-testid="lab-new-window"]').click();
-    await page.locator('[role="option"]', { hasText: "Synthetic" }).click();
+    await page.locator('[role="option"]', { hasText: /Synthetic perpetual|Perpetuo sintético/ }).click();
     await setValue(page, "lab-new-horizon", "30");
     await page.locator('[data-testid="lab-new-create"]').click();
     await page.waitForSelector('[data-testid="lab-new-confirm"]', { timeout: 30_000 });
@@ -516,7 +516,7 @@ try {
     await longRebuilds(server, catalogs);
   }
   if (args.shots || both) {
-    const dir = resolve(String(typeof args.shots === "string" ? args.shots : join(DASH_HOME, "shots", "h3-laboratorio")));
+    const dir = resolve(String(typeof args.shots === "string" ? args.shots : join(SHOTS, "h3-laboratorio")));
     const langs = String(args.langs ?? "es,en").split(",");
     const sizes = String(args.sizes ?? "1440x900,1920x1080")
       .split(",")

@@ -27,7 +27,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { launchBrowser, parseArgs } from "../browser.mjs";
-import { api, DASH_HOME, DEFAULTS, openPage, pageState, quantiles, scratch, startServer, until } from "./lib.mjs";
+import { api, DEFAULTS, SHOTS, openPage, pageState, quantiles, scratch, startServer, until } from "./lib.mjs";
 
 const args = parseArgs(process.argv.slice(2));
 const preset = String(args.preset ?? "referencia-26sep");
@@ -36,7 +36,7 @@ const speeds = String(args.speeds ?? "1,10").split(",").map(Number);
 const durationS = Number(args["duration-s"] ?? 1800);
 const maxP99Ms = Number(args["max-p99-ms"] ?? 250);
 const stallMs = Number(args["stall-ms"] ?? 250);
-const shots = resolve(String(args.shots ?? join(DASH_HOME, "shots", "h1-integracion")));
+const shots = resolve(String(args.shots ?? join(SHOTS, "h1-integracion")));
 mkdirSync(shots, { recursive: true });
 
 /**
