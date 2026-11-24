@@ -82,6 +82,8 @@ export class TimelineRenderer implements PanelRenderer {
   private seenVersion = -1;
   private dirty = true;
   private overDirty = true;
+  /** Nothing is drawn on the canvas over the lanes (it is then hidden, so the page composites one canvas less). */
+  private overBlank = false;
   private windowS = 0;
   private pointer: { x: number; y: number } | null = null;
   private readonly scales = new Map<string, Scale>();
@@ -152,6 +154,7 @@ export class TimelineRenderer implements PanelRenderer {
     this.dpr = dpr;
     sizeCanvas(this.base, width, height, dpr);
     sizeCanvas(this.over, width, height, dpr);
+    this.overBlank = false;
     this.placeHeat();
     this.dirty = true;
     this.overDirty = true;
@@ -728,14 +731,28 @@ export class TimelineRenderer implements PanelRenderer {
     const theme = this.theme;
     const plotW = this.plotW;
     const painted: CanvasLabel[] = [];
+    const marks = this.pointMarks(win);
+    const app = useApp.getState();
+    const cursor = sharedCursor.get();
+    const cursorInView = cursor !== null && cursor.timeNs <= win.headNs && cursor.timeNs >= win.headNs - win.spanNs;
+    // Nothing to draw over the lanes (playing, no marks, no cursor): the canvas is left as it is, blank and hidden,
+    // instead of being cleared and composited again at every new quantum.
+    const blank = marks.length === 0 && app.status !== "paused" && !cursorInView;
+    if (blank && this.overBlank) return;
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     ctx.clearRect(0, 0, this.width, this.height);
+    this.overBlank = blank;
+    this.over.style.visibility = blank ? "hidden" : "";
+    if (blank) {
+      setCanvasLabels(this.over, "timeline.cursor", painted);
+      return;
+    }
     const xOfNs = (ns: number): number => plotW - ((win.headNs - ns) / win.spanNs) * plotW;
     const top = this.axisHeight;
     const bottom = this.height;
 
     // Every event marks every lane at its instant.
-    for (const mark of this.pointMarks(win)) {
+    for (const mark of marks) {
       const x = Math.round(xOfNs(mark.tsNs)) + 0.5;
       if (x < 0 || x > plotW) continue;
       ctx.strokeStyle = mark.kind === "injection" ? theme.markFlagLine : theme.markAlertLine;
@@ -747,7 +764,6 @@ export class TimelineRenderer implements PanelRenderer {
     }
 
     // The session paused: the instant it stopped, in the accent across every lane, named on the time axis.
-    const app = useApp.getState();
     if (app.status === "paused") {
       const stopNs = this.store.timeNs;
       const x = Math.round(xOfNs(stopNs));
@@ -775,8 +791,7 @@ export class TimelineRenderer implements PanelRenderer {
       }
     }
 
-    const cursor = sharedCursor.get();
-    if (cursor && cursor.timeNs <= win.headNs && cursor.timeNs >= win.headNs - win.spanNs) {
+    if (cursor && cursorInView) {
       const x = Math.round(xOfNs(cursor.timeNs)) + 0.5;
       ctx.strokeStyle = theme.crosshair;
       ctx.lineWidth = theme.hairline;

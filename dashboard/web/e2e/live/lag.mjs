@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // Measures in the browser how far the live market on screen lags behind the wall clock.
 //
-//   node repo/dashboard/web/e2e/live/lag.mjs [--preset referencia-26sep] [--duration-s 1800] [--seconds 120]
-//                                            [--speeds 1,10] [--seed N] [--shots <dir>] [--out <json>] [--port 8510]
-//                                            [--max-p99-ms 250] [--stall-ms 250]
+//   node web/e2e/live/lag.mjs [--preset referencia-26sep] [--duration-s 1800] [--seconds 120]
+//                             [--speeds 1,10] [--seed N] [--shots <dir>] [--out <json>] [--port 8510]
+//                             [--max-p99-ms 250] [--stall-ms 250] [--switches a,b] [--multi-process]
+//                             [--layout linea-de-tiempo|terminal-denso|libro-protagonista]
 //
 // One session, paused after its warm-up; for each speed the page sets the speed and sends `play`, and from then
 // on, at EVERY animation frame, records
@@ -23,8 +24,14 @@
 // time − s0) / speed, taken only when the simulated clock of the page moved; the same figure when the page
 // applies each quantum (`onQuantum`); the lag the server reports in `slow.perf.lag_ms` (its pacing against its
 // target, once per simulated second); and the animation frames per second the page managed.
-// Quantiles p50, p95, p99 and the maximum go to stdout (and to `--out` as JSON).
-import { mkdirSync, writeFileSync } from "node:fs";
+// Quantiles p50, p95, p99 and the maximum go to stdout (and to `--out` as JSON), with the load average of the
+// machine before and after each speed.
+//
+// The browser is the bundled headless one. On a machine without a GPU it draws WebGL and composites the page with
+// a software GPU (SwiftShader); `--switches` adds Chromium switches, written without their dashes (for instance
+// `disable-gpu-compositing`, which composites the page on the CPU as a browser without a usable GPU does), and
+// `--multi-process` runs the renderer and the GPU work in processes of their own, as on a desktop.
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { launchBrowser, parseArgs } from "../browser.mjs";
 import { api, DEFAULTS, SHOTS, openPage, pageState, quantiles, scratch, startServer, until } from "./lib.mjs";
@@ -37,6 +44,8 @@ const durationS = Number(args["duration-s"] ?? 1800);
 const maxP99Ms = Number(args["max-p99-ms"] ?? 250);
 const stallMs = Number(args["stall-ms"] ?? 250);
 const shots = resolve(String(args.shots ?? join(SHOTS, "h1-integracion")));
+const switches = args.switches ? String(args.switches).split(",").filter(Boolean).map((name) => `--${name}`) : [];
+const loadAverage = () => Number(readFileSync("/proc/loadavg", "utf8").split(" ")[0]);
 mkdirSync(shots, { recursive: true });
 
 /**
@@ -56,7 +65,7 @@ function onScreen(paints) {
 const work = scratch("integ-lag");
 let server = null;
 let browser = null;
-const out = { preset, durationS, seconds, cases: [] };
+const out = { preset, durationS, seconds, layout: args.layout ?? null, switches, multiProcess: Boolean(args["multi-process"]), cases: [] };
 let code = 0;
 try {
   server = await startServer({ bin: String(args.bin ?? DEFAULTS.bin), dist: resolve(String(args.dist ?? DEFAULTS.dist)), port: Number(args.port ?? DEFAULTS.port), dir: work.dir });
@@ -65,8 +74,8 @@ try {
   if (created.status !== 201) throw new Error(`creating the session: ${created.status} ${JSON.stringify(created.body)}`);
   const id = created.body.id;
   console.log(`session ${id}: ${preset}, ${durationS} s, ${JSON.stringify(request)}`);
-  browser = await launchBrowser({ viewport: { width: 1440, height: 900 }, locale: "es-ES" });
-  const { page, errors } = await openPage(browser.context, `${server.origin}/?source=live&session=${id}&e2e=1&lang=es`);
+  browser = await launchBrowser({ viewport: { width: 1440, height: 900 }, locale: "es-ES", extraArgs: switches, multiProcess: Boolean(args["multi-process"]) });
+  const { page, errors } = await openPage(browser.context, `${server.origin}/?source=live&session=${id}&e2e=1&lang=es${args.layout ? `&layout=${args.layout}` : ""}`);
   await until(async () => {
     const state = await pageState(page);
     return state && state.status === "paused" && state.warming === null;
@@ -117,7 +126,9 @@ try {
       };
       requestAnimationFrame(tick);
     }, [speed, stallMs]);
+    const loadBefore = loadAverage();
     await new Promise((done) => setTimeout(done, seconds * 1000));
+    const loadAfter = loadAverage();
     const samples = await page.evaluate(() => {
       const s = window.__lagSamples;
       window.__lagSamples = null;
@@ -143,10 +154,11 @@ try {
       shown: quantiles(samples.shown),
       applied: quantiles(samples.applied),
       server: quantiles(samples.server),
+      load: [loadBefore, loadAfter],
     };
     out.cases.push(result);
     const fmt = (q) => `n ${q.n}, p50 ${q.p50?.toFixed(1)}, p95 ${q.p95?.toFixed(1)}, p99 ${q.p99?.toFixed(1)}, max ${q.max?.toFixed(1)} ms`;
-    console.log(`${label}: ${result.simS.toFixed(1)} s simulated in ${seconds} s (achieved ${achieved.toFixed(2)}x), ${result.paintsPerSecond.toFixed(1)} animation frames/s`);
+    console.log(`${label}: ${result.simS.toFixed(1)} s simulated in ${seconds} s (achieved ${achieved.toFixed(2)}x), ${result.paintsPerSecond.toFixed(1)} animation frames/s, load ${loadBefore.toFixed(2)} → ${loadAfter.toFixed(2)}`);
     console.log(`  end-to-end lag (shown in the bar): ${fmt(result.e2e)}${result.unmeasurable ? `; not measurable in ${result.unmeasurable} paints` : ""}`);
     console.log(`  end-to-end lag on screen (every 10 ms of wall time): ${fmt(result.onScreen)}`);
     console.log(`  paint stalls > ${stallMs} ms: ${result.stalls.count} (longest ${result.stalls.maxMs.toFixed(0)} ms, ${result.stalls.totalMs.toFixed(0)} ms in all)`);

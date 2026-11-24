@@ -2,7 +2,7 @@ import { useContext, useEffect, useLayoutEffect, useRef, useState, type ReactEle
 import { useUi } from "../../app/uiState";
 import { useI18n, type MessageKey } from "../../i18n";
 import { useApp } from "../../app/appState";
-import { DockBackIcon, HelpButton, IconButton, Kbd, PauseIcon, PopOutIcon, type HelpContent } from "../../ui";
+import { DockBackIcon, HelpButton, IconButton, Kbd, onThemeChange, PauseIcon, PopOutIcon, type HelpContent } from "../../ui";
 import { DockContext, floatPanel, useDock, usePlacement } from "../../workspace/dock";
 import { badgeOf, missingCaps, type CapName } from "./caps";
 import { FeedStoreContext } from "./context";
@@ -58,26 +58,74 @@ export function SourceBadge(): ReactElement | null {
  * does not fit, the header wraps onto a second line, which the overflow checker reports as a defect. Nothing is
  * ever cut.
  */
-const fitChecks = new Set<{ header: HTMLElement; fit: () => void }>();
+const fitChecks = new Set<{ header: HTMLElement; fit: (force?: boolean) => void }>();
 let fitTimer: ReturnType<typeof setInterval> | null = null;
+/** Style sheets of the page at the last check: a panel's own sheet can arrive after its first fit. */
+let fitSheets = -1;
 
 function checkFits(): void {
-  // Headers that overflow now, and headers that gave something up earlier and may have room for it again.
-  const pending = [...fitChecks].filter(
-    ({ header }) =>
-      header.isConnected &&
-      (header.scrollWidth > header.clientWidth + 0.5 ||
-        header.hasAttribute("data-wrap") ||
-        header.hasAttribute("data-tight") ||
-        header.querySelector("[data-collapse][hidden]") !== null),
-  );
-  for (const { fit } of pending) fit();
+  const sheets = typeof document === "undefined" ? 0 : document.styleSheets.length;
+  if (sheets !== fitSheets) {
+    fitSheets = sheets;
+    fitEpoch++;
+  }
+  // Headers that overflow now (fitted again whatever changed), and headers that gave something up earlier and
+  // may have room for it again (fitted again when their content changed).
+  for (const { header, fit } of fitChecks) {
+    if (!header.isConnected) continue;
+    if (header.scrollWidth > header.clientWidth + 0.5) fit(true);
+    else if (header.hasAttribute("data-wrap") || header.hasAttribute("data-tight") || header.querySelector("[data-collapse][hidden]") !== null) fit();
+  }
+}
+
+/**
+ * Bumped when something outside the headers can change how wide their content is (a font finished loading, the
+ * design tokens changed): every header fits again at its next chance.
+ */
+let fitEpoch = 0;
+function newFitEpoch(): void {
+  fitEpoch++;
+  for (const { fit } of fitChecks) fit();
+}
+if (typeof document !== "undefined") document.fonts?.addEventListener?.("loadingdone", newFitEpoch);
+onThemeChange(newFitEpoch);
+
+interface FitMemo {
+  header: HTMLElement | null;
+  /** Records the mutations inside the header; only read synchronously (`takeRecords`), it has no callback. */
+  watch: MutationObserver | null;
+  fitted: boolean;
+  resized: boolean;
+  epoch: number;
 }
 
 export function useHeaderFit(ref: RefObject<HTMLElement | null>): void {
-  const fit = (): void => {
+  // The outcome of a fit depends only on the content of the header, its width and the styles and fonts of the
+  // page, and a fit measures the header several times, each time a layout of the page. Panels render their
+  // frame several times a second (their slow readouts), so a fit runs only when one of those inputs changed
+  // since the last one: a mutation inside the header, a new width or a new style epoch.
+  const memo = useRef<FitMemo>({ header: null, watch: null, fitted: false, resized: false, epoch: -1 });
+  const fit = (force = false): void => {
     const header = ref.current;
     if (!header) return;
+    const state = memo.current;
+    if (state.header !== header) {
+      state.watch?.disconnect();
+      state.watch = typeof MutationObserver === "undefined" ? null : new MutationObserver(() => undefined);
+      state.watch?.observe(header, { subtree: true, childList: true, characterData: true, attributes: true });
+      state.header = header;
+      state.fitted = false;
+    }
+    const mutated = state.watch ? state.watch.takeRecords().length > 0 : true;
+    if (!force && state.fitted && !mutated && !state.resized && state.epoch === fitEpoch) return;
+    state.resized = false;
+    state.epoch = fitEpoch;
+    state.fitted = true;
+    fitHeader(header);
+    // What the fit itself changed (its attributes, the parts it hid) is not a change of the content.
+    state.watch?.takeRecords();
+  };
+  const fitHeader = (header: HTMLElement): void => {
     const parts = [...header.querySelectorAll<HTMLElement>("[data-collapse]")].sort(
       (a, b) => Number(b.dataset.collapse) - Number(a.dataset.collapse),
     );
@@ -113,7 +161,7 @@ export function useHeaderFit(ref: RefObject<HTMLElement | null>): void {
     }
     if (!fits()) header.setAttribute("data-wrap", "");
   };
-  useLayoutEffect(fit);
+  useLayoutEffect(() => fit());
   useEffect(() => {
     const header = ref.current;
     if (!header) return;
@@ -121,16 +169,20 @@ export function useHeaderFit(ref: RefObject<HTMLElement | null>): void {
     const observer = new ResizeObserver(() => {
       if (header.clientWidth === width) return;
       width = header.clientWidth;
+      memo.current.resized = true;
       fit();
     });
     observer.observe(header);
     // Figures in a header change without the frame rendering again (a price, a total): every header is checked
-    // once a second, all in one pass that only reads, so the page lays out once.
+    // once a second, all in one pass that only reads, so the page lays out once; a header whose content did not
+    // change since its last fit is left as it is.
     const entry = { header, fit };
     fitChecks.add(entry);
     if (fitChecks.size === 1) fitTimer = setInterval(checkFits, 1000);
     return () => {
       observer.disconnect();
+      memo.current.watch?.disconnect();
+      memo.current.header = null;
       fitChecks.delete(entry);
       if (fitChecks.size === 0 && fitTimer !== null) {
         clearInterval(fitTimer);
