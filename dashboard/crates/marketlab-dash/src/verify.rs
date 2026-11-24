@@ -117,34 +117,28 @@ pub fn run(repo_root: &Path, args: &VerifyArgs) -> Result<bool> {
         return check_recording(path, args.data.as_deref());
     }
     let probes = !args.no_probes;
-    if let Some(id) = args.model.as_deref().filter(|id| *id != marketlab_live::DEFAULT_MODEL) {
-        let model = marketlab_live::model::get(id)?;
-        let roots = marketlab_live::ReferenceRoots {
-            repo_root: repo_root.to_path_buf(),
-            real_window: RealWindowPaths::from_env(),
-        };
-        let runs = model.references(&roots);
-        let mut failed = 0;
-        for run in &runs {
-            if !check(run, probes)? {
-                failed += 1;
+    // the reference runs of the model, from the registry: those of the reference model (C99H1) without
+    // `--model`
+    let id = args.model.as_deref().unwrap_or(marketlab_live::DEFAULT_MODEL);
+    let model = marketlab_live::model::get(id)?;
+    let roots = marketlab_live::ReferenceRoots {
+        repo_root: repo_root.to_path_buf(),
+        real_window: RealWindowPaths::from_env(),
+    };
+    // the one run whose inputs are not part of the repository: the 600 s real window
+    let real = reference::real_600s(&roots.real_window);
+    let mut runs: Vec<Reference> = Vec::new();
+    let mut skipped = Vec::new();
+    for run in model.references(&roots) {
+        if run.spec == real.spec {
+            match roots.real_window.missing() {
+                _ if args.skip_real => skipped.push((run.name, "--skip-real".to_string())),
+                Some(missing) => skipped.push((run.name, missing)),
+                None => runs.push(run),
             }
+        } else {
+            runs.push(run);
         }
-        println!(
-            "{} of {} reference runs of model {id} match{}",
-            runs.len() - failed,
-            runs.len(),
-            if failed == 0 { "" } else { ": FAIL" }
-        );
-        return Ok(failed == 0);
-    }
-    let mut runs = vec![reference::synthetic_2s(repo_root), reference::default_5s(repo_root)];
-    let real = RealWindowPaths::from_env();
-    let mut skipped = None;
-    match real.missing() {
-        _ if args.skip_real => skipped = Some("--skip-real".to_string()),
-        Some(missing) => skipped = Some(missing),
-        None => runs.push(reference::real_600s(&real)),
     }
     let mut failed = 0;
     for run in &runs {
@@ -152,11 +146,16 @@ pub fn run(repo_root: &Path, args: &VerifyArgs) -> Result<bool> {
             failed += 1;
         }
     }
-    if let Some(why) = skipped {
-        println!("c99h1-20260926T00Z-600s-seed101  SKIPPED ({why})");
+    for (name, why) in &skipped {
+        println!("{name}  SKIPPED ({why})");
     }
+    let of_model = if id == marketlab_live::DEFAULT_MODEL {
+        String::new()
+    } else {
+        format!(" of model {id}")
+    };
     println!(
-        "{} of {} reference runs match{}",
+        "{} of {} reference runs{of_model} match{}",
         runs.len() - failed,
         runs.len(),
         if failed == 0 { "" } else { ": FAIL" }

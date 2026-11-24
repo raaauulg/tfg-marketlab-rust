@@ -29,8 +29,8 @@ use marketlab_live::probe::HIST_BINS;
 use marketlab_live::reference::Expected;
 use marketlab_live::tap::TapBatch;
 use marketlab_live::{
-    BuildDeps, PerpShock, ProbeMode, SeatOrder, SeatOrderKind, SeatSpec, TapMode, TapeTransform, Withdrawal, World,
-    WorldAction, WorldSpec,
+    BuildDeps, Model, PerpShock, ProbeMode, SeatOrder, SeatOrderKind, SeatSpec, TapMode, TapeTransform, Withdrawal,
+    World, WorldAction, WorldSpec,
 };
 use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, HashMap};
@@ -101,6 +101,9 @@ pub struct SessionDesc {
     pub spec: WorldSpec,
     /// The preset at the seed and horizon of the session: no seats, no overrides, no probes.
     pub base: WorldSpec,
+    /// The model of the world (the one `spec.model` names): its catalogue says which overrides patch the
+    /// world, which kind each one has and where its validated domain ends.
+    pub model: &'static dyn Model,
     /// The parameters that differ from the preset, by id (the seed excluded: it is `spec.seed`).
     pub overrides: BTreeMap<String, f64>,
     /// The value of every parameter in the preset (the seed of `base` included).
@@ -129,7 +132,7 @@ impl SessionDesc {
         let mut spec = self.base.clone();
         spec.seed = seed;
         spec.overrides = marketlab_live::Overrides {
-            values: params::world_patches(&ov),
+            values: params::world_patches(self.model, &ov),
         };
         let lat_ms = ov
             .get("desk.latency")
@@ -145,6 +148,25 @@ impl SessionDesc {
         d.spec = spec;
         d.refresh_reference();
         Ok(d)
+    }
+
+    /// The warnings of `hello.session.caveats` for this description and an action log (see
+    /// [`Engine::caveats`]). The overrides are read with the catalogue of the model of the session.
+    pub fn caveats(&self, actions: &[Value]) -> Vec<&'static str> {
+        let mut c = Vec::new();
+        if has_kind(actions, "perp_shock") {
+            c.push("intensity_fixed");
+        }
+        if !params::outside(self.model, &self.defaults, &self.overrides).is_empty() {
+            c.push("outside_domain");
+        }
+        if !params::world_patches(self.model, &self.overrides).is_empty()
+            || has_kind(actions, "perp_shock")
+            || has_kind(actions, "liquidity_withdrawal")
+        {
+            c.push("stress");
+        }
+        c
     }
 
     /// Sets [`SessionDesc::reference`]: the reference of `base` when the world is `base` (probes and tape
@@ -176,8 +198,10 @@ impl SessionDesc {
             self.overrides
                 .iter()
                 .map(|(k, &v)| {
-                    let whole =
-                        marketlab_live::params::def(k).is_some_and(|d| d.kind == marketlab_live::params::Kind::Int);
+                    let whole = self
+                        .model
+                        .param(k)
+                        .is_some_and(|d| d.kind == marketlab_live::params::Kind::Int);
                     let n = if whole && v.fract() == 0.0 {
                         Value::from(v as i64)
                     } else {
@@ -190,7 +214,7 @@ impl SessionDesc {
     }
 
     /// `hello.session.spec` without the action log.
-    fn spec_json(&self) -> Value {
+    pub fn spec_json(&self) -> Value {
         json!({
             "preset": self.preset,
             "model": self.spec.model,
@@ -326,10 +350,22 @@ fn parse_injection(a: &Value) -> Result<Injection> {
         let s = field_i64(a, "seat")?.unwrap_or(0);
         usize::try_from(s).map_err(|_| anyhow!("`seat` must not be negative"))
     };
-    // the instrument an order is for (protocol draft 7): a world of this server trades one book, instrument 0
+    // the instrument the action acts on (protocol draft 7, §2.5): the book of the world, instrument 0, for an
+    // order, a cancel and a withdrawal; the reference tape, instrument 1, whose prices a shock shifts. A world of
+    // this server has those two and no other.
     if let Some(inst) = field_i64(a, "inst")? {
-        if inst != 0 {
-            bail!("`inst` {inst} is not an instrument this world trades (it has one book, instrument 0)");
+        if kind == "perp_shock" {
+            if inst != i64::from(crate::instrument::REFERENCE) {
+                bail!(
+                    "`inst` {inst} is not what a perp_shock acts on: it shifts the reference tape, instrument {}",
+                    crate::instrument::REFERENCE
+                );
+            }
+        } else if inst != i64::from(crate::instrument::PRIMARY) {
+            bail!(
+                "`inst` {inst} is not an instrument a {kind} can act on: the world has one book, instrument {}",
+                crate::instrument::PRIMARY
+            );
         }
     }
     Ok(match kind {
@@ -1475,6 +1511,11 @@ impl Engine {
         if !caveats.is_empty() {
             session["caveats"] = json!(caveats);
         }
+        // an experimental model (not validated against the real market) says so in the session itself, so that
+        // a recording played without the server can mark it (absent = false)
+        if self.desc.model.experimental() {
+            session["experimental"] = Value::Bool(true);
+        }
         json!({"t": "hello", "proto": wire::PROTO, "server": SERVER, "session": session})
     }
 
@@ -1483,20 +1524,7 @@ impl Engine {
     /// outside the validated domain, `stress` when the world is a manual scenario (parameters changed, a
     /// shock or a withdrawal).
     pub fn caveats(&self) -> Vec<&'static str> {
-        let mut c = Vec::new();
-        if has_kind(&self.actions, "perp_shock") {
-            c.push("intensity_fixed");
-        }
-        if !params::outside(&self.desc.defaults, &self.desc.overrides).is_empty() {
-            c.push("outside_domain");
-        }
-        if !params::world_patches(&self.desc.overrides).is_empty()
-            || has_kind(&self.actions, "perp_shock")
-            || has_kind(&self.actions, "liquidity_withdrawal")
-        {
-            c.push("stress");
-        }
-        c
+        self.desc.caveats(&self.actions)
     }
 
     /// Rebuilds the `hello` (the description changed); returns whether it differs from the last one.
@@ -2012,7 +2040,8 @@ impl Engine {
     }
 
     /// Fields of the `verify` event: the hashes at the horizon and, when the session is a reference run,
-    /// whether they match it; with a twin, its hashes as `twin`.
+    /// whether they match it; with a twin, its hashes as `twin`. A session of another model than the
+    /// reference one names it (`model`), and an experimental model says so (`experimental: true`).
     ///
     /// # Errors
     /// Fails if the economic hash cannot be computed (no observer, which cannot happen here).
@@ -2027,6 +2056,14 @@ impl Engine {
         m.insert("events".into(), Value::from(events));
         m.insert("horizon_ns".into(), Value::from(self.desc.spec.duration_ns));
         m.insert("finished".into(), Value::from(world.finished()));
+        // the model whose reference run `reference` is (always the model of the session), written only when it
+        // is not the reference model; `experimental` only when it is not validated
+        if self.desc.model.id() != marketlab_live::DEFAULT_MODEL {
+            m.insert("model".into(), Value::from(self.desc.model.id()));
+        }
+        if self.desc.model.experimental() {
+            m.insert("experimental".into(), Value::Bool(true));
+        }
         match &self.desc.reference {
             Some(r) if self.actions.is_empty() && world.finished() => {
                 let e = &r.expected;

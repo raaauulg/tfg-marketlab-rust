@@ -122,21 +122,24 @@ pub fn check_overrides(model: &dyn Model, defaults: &BTreeMap<String, f64>, raw:
     out
 }
 
-/// The overrides of a session that patch the world (not the seed nor the desk).
-pub fn world_patches(values: &BTreeMap<String, f64>) -> BTreeMap<String, f64> {
+/// The overrides of a session that patch the world (not the seed nor the desk), by the catalogue of the
+/// session's model: a parameter the model does not have patches nothing (the checks refuse it first).
+pub fn world_patches(model: &dyn Model, values: &BTreeMap<String, f64>) -> BTreeMap<String, f64> {
     values
         .iter()
-        .filter(|(id, _)| catalog::def(id).is_some_and(|d| d.target.is_world_patch()))
+        .filter(|(id, _)| model.param(id).is_some_and(|d| d.target.is_world_patch()))
         .map(|(k, &v)| (k.clone(), v))
         .collect()
 }
 
-/// The ids among `values` that lie outside the validated domain.
-pub fn outside(defaults: &BTreeMap<String, f64>, values: &BTreeMap<String, f64>) -> Vec<String> {
+/// The ids among `values` that lie outside the domain the session's model was validated on.
+pub fn outside(model: &dyn Model, defaults: &BTreeMap<String, f64>, values: &BTreeMap<String, f64>) -> Vec<String> {
     values
         .iter()
         .filter(|(id, &x)| {
-            catalog::def(id).is_some_and(|d| defaults.get(*id).is_some_and(|&def| catalog::outside_domain(d, x, def)))
+            model
+                .param(id)
+                .is_some_and(|d| defaults.get(*id).is_some_and(|&def| catalog::outside_domain(d, x, def)))
         })
         .map(|(id, _)| id.clone())
         .collect()
@@ -221,7 +224,7 @@ mod tests {
         assert_eq!(c.errors_json().as_array().unwrap().len(), 4);
         let c = check_overrides(&C99h1, &d, json!({"population.zi": 300}).as_object().unwrap());
         assert!(c.errors.is_empty() && c.outside == ["population.zi"]);
-        assert_eq!(world_patches(&c.values).len(), 1);
+        assert_eq!(world_patches(&C99h1, &c.values).len(), 1);
         // a fixed parameter with its own value is no change; with another, it is refused
         pv.insert("population.arb".to_string(), 1.0);
         let d = defaults(&pv, 1);

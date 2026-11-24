@@ -387,9 +387,15 @@ pub fn recover(dir: &Path, out: &Path) -> Result<Recovered> {
         let mut q0 = None;
         let mut end_q = 0;
         for m in &msgs {
-            if let Ok(Envelope::Frame { q0: fq, n, key, .. }) = wire::peek(m) {
+            if let Ok(Envelope::Frame {
+                q0: fq, n, key, inst, ..
+            }) = wire::peek(m)
+            {
                 if q0.is_none() {
-                    ensure!(key, "chunk at offset {offset} does not start with a key frame");
+                    ensure!(
+                        key && inst == 0,
+                        "chunk at offset {offset} does not start with a key frame of instrument 0"
+                    );
                     q0 = Some(fq);
                 }
                 end_q = end_q.max(fq + u64::from(n));

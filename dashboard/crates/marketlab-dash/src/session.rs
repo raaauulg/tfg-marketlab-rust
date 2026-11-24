@@ -733,12 +733,7 @@ impl Runner {
         }
         match wire::encode_frame(&f) {
             Ok(bytes) => {
-                let env = Envelope::Frame {
-                    feed: f.feed,
-                    q0: f.q0,
-                    n: f.n,
-                    key: f.is_key(),
-                };
+                let env = f.envelope();
                 c.hub.publish(Msg {
                     bytes: Bytes::from(bytes),
                     env,
@@ -1199,11 +1194,7 @@ impl Runner {
         let mut values = match &overrides {
             None => current_values(desc),
             Some(raw) => {
-                let model = match marketlab_live::model::get(desc.spec.model) {
-                    Ok(m) => m,
-                    Err(e) => return Some(Err(Refused::bad(format!("{e:#}")))),
-                };
-                let checked = params::check_overrides(model, &desc.defaults, raw);
+                let checked = params::check_overrides(desc.model, &desc.defaults, raw);
                 if !checked.errors.is_empty() {
                     return Some(Err(Refused::new(
                         code::INVALID_OVERRIDES,

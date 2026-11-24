@@ -654,7 +654,7 @@ impl Presets {
     fn dry_build(&self, p: &Preset, checked: &Checked, deps: &BuildDeps) -> Result<()> {
         let mut spec = self.spec(p, p.default_seed, SECOND_NS.min(p.default_duration_ns))?;
         spec.overrides = marketlab_live::Overrides {
-            values: params::world_patches(&checked.values),
+            values: params::world_patches(p.model, &checked.values),
         };
         spec.probe = ProbeMode::Off;
         let deps = BuildDeps {
@@ -733,6 +733,7 @@ impl Presets {
             window_label: p.label.clone(),
             t0_abs_ns: t0,
             spec: base.clone(),
+            model: p.model,
             base_reference: self.reference_of(&base),
             base,
             overrides: BTreeMap::new(),

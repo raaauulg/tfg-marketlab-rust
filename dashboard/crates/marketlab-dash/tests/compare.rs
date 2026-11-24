@@ -212,7 +212,7 @@ impl Client {
         self.bytes += b.len() as u64;
         self.messages += 1;
         match wire::peek(b).unwrap() {
-            Envelope::Frame { feed, q0, n, key } => {
+            Envelope::Frame { feed, q0, n, key, .. } => {
                 let f = wire::decode_frame(b).unwrap();
                 let base = self.hello.as_ref().unwrap()["session"]["feeds"][feed as usize]["price_base"]
                     .as_i64()
@@ -683,5 +683,124 @@ async fn the_default_window_compares_over_the_wire() {
         http(addr, "DELETE", &format!("/api/sessions/{id}"), None);
     }
     drop(server);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The phase in force is repeated after a jump (protocol §2.5, §6.2): a `halted` announced before the target of
+/// a jump backwards reaches the clients after the `jump`, before the key frames of the target, and so does the
+/// recording that starts again there; a phase announced after the target does not.
+#[test]
+fn after_a_jump_the_phase_in_force_at_the_target_comes_before_its_key_frames() {
+    use marketlab_dash::compare::{self, CompareOptions};
+    use marketlab_dash::engine::EngineConfig;
+    use marketlab_dash::hub::HubOptions;
+    use marketlab_dash::instrument::{phase_event, PHASE_CONTINUOUS, PHASE_HALTED};
+    use marketlab_dash::session::{Op, State};
+    use marketlab_dash::settings::{Presets, SessionRequest};
+    const SECOND: i64 = 1_000_000_000;
+    let _serial = SERIAL.blocking_lock();
+    let dir = tmp("compare-phase");
+    let settings = Settings {
+        cache_dir: dir.join("cache"),
+        ..Settings::default()
+    };
+    let presets = Presets::detect(&settings);
+    let req = SessionRequest {
+        preset: Some("referencia-26sep".into()),
+        compare: Some(true),
+        from_s: Some(0.0),
+        to_s: Some(20.0),
+        ..SessionRequest::default()
+    };
+    let (desc, span) = presets.resolve_compare(&req, "s-phase").unwrap();
+    let tape = RealTapes::new(&settings.real_tapes_dir, presets.guard().clone())
+        .open(&desc.window)
+        .unwrap();
+    let cache = marketlab_dash::cache::Cache::open(&settings.cache_dir, 512).unwrap();
+    let opts = CompareOptions {
+        engine: EngineConfig::default(),
+        hub: HubOptions::default(),
+        speed: 0.0,
+        start_paused: true,
+        dir: dir.join("s-phase"),
+        depth: realtape::Depth::Band {
+            bp: realtape::DEFAULT_BAND_BP,
+        },
+    };
+    let deps = marketlab_live::BuildDeps::default();
+    let s = compare::start(desc, span, &tape, &cache, &deps, opts).unwrap();
+    let began = Instant::now();
+    while s.info().state != State::Paused {
+        assert!(began.elapsed() < Duration::from_secs(300), "the comparison is ready");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    let announce = |ts: i64, phase: &str| {
+        s.hub().publish(marketlab_dash::hub::Msg {
+            bytes: wire::encode_value(&phase_event(ts, 0, 0, phase, None, None))
+                .unwrap()
+                .into(),
+            env: Envelope::Event,
+        })
+    };
+    // steps up to an instant (a step stops where the simulation has written so far)
+    let step_to = |t: i64| {
+        let began = Instant::now();
+        loop {
+            let now = s.info().now_ns;
+            if now >= t {
+                assert_eq!(now, t);
+                return;
+            }
+            assert!(began.elapsed() < Duration::from_secs(300), "the simulation reaches {t}");
+            let r = s.call(Op::Step(((t - now) / 100_000_000) as u32)).unwrap();
+            if r["now_ns"].as_i64() == Some(now) {
+                std::thread::sleep(Duration::from_millis(50));
+            }
+        }
+    };
+    // halted from 1 s on, continuous again from 12 s
+    step_to(SECOND);
+    announce(SECOND, PHASE_HALTED);
+    step_to(12 * SECOND);
+    announce(12 * SECOND, PHASE_CONTINUOUS);
+    let mut rx = s.hub().receiver();
+    // backwards to 7.3 s: the key frame at 5 s, where the market is halted
+    let r = s.call(Op::Seek(7_300_000_000)).unwrap();
+    assert_eq!(r["now_ns"], 5 * SECOND);
+    let mut after: Vec<String> = Vec::new();
+    while let Ok(m) = rx.try_recv() {
+        after.push(match wire::peek(&m.bytes).unwrap() {
+            Envelope::Frame { feed, q0, key, .. } => format!("f{feed}@{q0}{}", if key { "k" } else { "" }),
+            _ => {
+                let v = wire::decode_value(&m.bytes).unwrap();
+                match v["kind"].as_str().unwrap_or("") {
+                    "phase" => format!("phase {}@{}", v["phase"].as_str().unwrap(), v["ts"]),
+                    k => k.to_string(),
+                }
+            }
+        });
+    }
+    let j = after.iter().position(|a| a == "jump").expect("a jump event");
+    assert_eq!(
+        &after[j..j + 4],
+        ["jump", "phase halted@1000000000", "f0@50k", "f1@50k"],
+        "{after:?}"
+    );
+    assert!(!after.iter().any(|a| a.contains("continuous")), "{after:?}");
+    // the recording starts again at the jump, with the same messages
+    let out = dir.join("after-jump.mlrec");
+    let hello = wire::decode_value(&s.hub().hello()).unwrap();
+    s.hub().save(&out, &hello, serde_json::Map::new()).unwrap();
+    let rec = marketlab_dash::recording::Reader::open(&out).unwrap();
+    let first: Vec<Value> = rec.chunk(0).unwrap()[..2]
+        .iter()
+        .map(|m| wire::decode_value(m).unwrap())
+        .collect();
+    assert_eq!(first[0]["kind"], "jump");
+    assert_eq!(
+        (first[1]["kind"].as_str(), first[1]["phase"].as_str()),
+        (Some("phase"), Some("halted"))
+    );
+    s.close();
     let _ = std::fs::remove_dir_all(&dir);
 }

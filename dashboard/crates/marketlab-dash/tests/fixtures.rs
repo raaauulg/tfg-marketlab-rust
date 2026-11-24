@@ -15,7 +15,7 @@ use marketlab_dash::hub::{Hub, HubOptions, Msg};
 use marketlab_dash::refusal::Refused;
 use marketlab_dash::server::{meta_json, ServeOptions};
 use marketlab_dash::settings::Settings;
-use marketlab_dash::wire::{self, Envelope, Frame};
+use marketlab_dash::wire::{self, Frame};
 use serde_json::{json, Map, Value};
 use std::collections::VecDeque;
 use std::path::PathBuf;
@@ -142,12 +142,7 @@ fn the_fixtures_are_up_to_date() {
     for f in &f25 {
         hub.publish(Msg {
             bytes: Bytes::from(frame_bytes(f)),
-            env: Envelope::Frame {
-                feed: f.feed,
-                q0: f.q0,
-                n: f.n,
-                key: f.is_key(),
-            },
+            env: f.envelope(),
         });
     }
     hub.finish();

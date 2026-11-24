@@ -550,12 +550,7 @@ impl Player {
             match wire::encode_frame(&f) {
                 Ok(bytes) => self.hub.publish(Msg {
                     bytes: Bytes::from(bytes),
-                    env: Envelope::Frame {
-                        feed: f.feed,
-                        q0: f.q0,
-                        n: f.n,
-                        key: f.is_key(),
-                    },
+                    env: f.envelope(),
                 }),
                 Err(e) => {
                     self.state = State::Failed;
@@ -825,6 +820,8 @@ impl Player {
         m.insert("from_ns".into(), Value::from(from));
         m.insert("to_ns".into(), Value::from(self.now_ns()));
         self.publish_event("jump", m);
+        // the phases in force at the target (none in a comparison of the reference model), before its key frames
+        self.hub.repeat_phases(self.now_ns());
         let avail = self.available().map_err(|e| Refused::bad(format!("{e:#}")))?;
         if avail > target {
             self.state = resume;

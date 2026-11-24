@@ -10,9 +10,14 @@
 //! * A client that joins takes, under the same lock the publisher holds, the chunks it needs, the
 //!   messages not yet in a chunk and a receiver of the channel: what it gets is the history followed by
 //!   the live stream, with nothing lost or repeated in between.
+//! * Chunks are cut only at key frames of instrument `0` (protocol §2.5, §4): the frames of another instrument
+//!   follow those of instrument `0` for the same quanta, and their key frames may fall anywhere.
+//! * The hub keeps the `phase` events published (protocol §2.5) and repeats the last one of every instrument
+//!   where a client may start: at the head of every chunk but the first, after every `hello` it publishes, and
+//!   when a comparison session jumps ([`Hub::repeat_phases`]). Nothing is repeated while no phase was announced.
 
 use crate::recording::{self, ChunkRow, DATA_FILE, HEADER_FILE};
-use crate::wire::Envelope;
+use crate::wire::{self, Envelope, PhaseKey};
 use anyhow::{Context, Result};
 use bytes::Bytes;
 use serde_json::{Map, Value};
@@ -112,6 +117,31 @@ struct Inner {
     data_len: u64,
     rec: RecState,
     stats: HubStats,
+    /// Every `phase` event published, in the order it was published (they are few).
+    phases: Vec<(PhaseKey, Bytes)>,
+}
+
+impl Inner {
+    /// The `phase` events in force, one per feed and instrument that announced one, in the order of (feed,
+    /// instrument): the last one published, or, with `until_ns`, the latest announced at or before it.
+    fn phases_in_force(&self, until_ns: Option<i64>) -> Vec<Msg> {
+        let mut last: std::collections::BTreeMap<(u8, u8), (i64, &Bytes)> = std::collections::BTreeMap::new();
+        for (k, b) in &self.phases {
+            if until_ns.is_some_and(|u| k.ts > u) {
+                continue;
+            }
+            let e = last.entry((k.feed, k.inst)).or_insert((k.ts, b));
+            if until_ns.is_none() || k.ts >= e.0 {
+                *e = (k.ts, b);
+            }
+        }
+        last.into_values()
+            .map(|(_, b)| Msg {
+                bytes: b.clone(),
+                env: Envelope::Event,
+            })
+            .collect()
+    }
 }
 
 /// The state of the recording at one instant, for a save that runs off the simulation thread.
@@ -170,6 +200,7 @@ impl Hub {
                 data_len: 0,
                 rec: RecState::On,
                 stats: HubStats::default(),
+                phases: Vec::new(),
             }),
             key_request: AtomicBool::new(false),
             dir: dir.to_path_buf(),
@@ -210,18 +241,47 @@ impl Hub {
 
     /// Publishes a new `hello` (the description of the session changed: a feed was added or dropped, a
     /// world was swapped) that describes the stream from quantum `from_q` on: it becomes the `hello` of
-    /// the hub and goes out, and into the recording, as a message.
+    /// the hub and goes out, and into the recording, as a message, followed by the phases in force.
     pub fn publish_hello(&self, value: Value, bytes: Bytes, from_q: u64) {
-        {
-            let mut inner = self.lock();
-            inner.hello_value = value;
-            inner.hello = bytes.clone();
-            inner.hellos.push((from_q, bytes.clone()));
+        let mut inner = self.lock();
+        inner.hello_value = value;
+        inner.hello = bytes.clone();
+        inner.hellos.push((from_q, bytes.clone()));
+        self.publish_locked(
+            &mut inner,
+            Msg {
+                bytes,
+                env: Envelope::Hello,
+            },
+        );
+        for m in inner.phases_in_force(None) {
+            self.send_again(&mut inner, m);
         }
-        self.publish(Msg {
-            bytes,
-            env: Envelope::Hello,
-        });
+    }
+
+    /// The `phase` events in force now (the last one of every instrument that announced one), for a client
+    /// that gets no history before the live stream.
+    pub fn phases_in_force(&self) -> Vec<Bytes> {
+        self.lock().phases_in_force(None).into_iter().map(|m| m.bytes).collect()
+    }
+
+    /// Publishes again, to every receiver and into the recording, the `phase` events in force at `until_ns`:
+    /// the latest one announced at or before it, for every instrument that announced one (a comparison session
+    /// jumped there, and its clients have cleared their phases). Nothing when no phase was announced.
+    pub fn repeat_phases(&self, until_ns: i64) {
+        let mut inner = self.lock();
+        for m in inner.phases_in_force(Some(until_ns)) {
+            self.send_again(&mut inner, m);
+        }
+    }
+
+    /// Sends a message that was published before (a `phase` event in force) and records it, without counting it
+    /// as a new one.
+    fn send_again(&self, inner: &mut Inner, msg: Msg) {
+        if inner.rec == RecState::On {
+            inner.pending.push(msg.clone());
+        }
+        let _ = inner.tx.send(msg);
     }
 
     /// The `hello` that describes the stream at quantum `q`: the last one published at or before it.
@@ -314,18 +374,32 @@ impl Hub {
     /// Publishes one message: records it and sends it to every receiver.
     pub fn publish(&self, msg: Msg) {
         let mut inner = self.lock();
+        self.publish_locked(&mut inner, msg);
+    }
+
+    fn publish_locked(&self, inner: &mut Inner, msg: Msg) {
         inner.stats.messages += 1;
         inner.stats.bytes += msg.bytes.len() as u64;
-        if let Envelope::Frame { q0, n, key, .. } = msg.env {
+        if msg.env == Envelope::Event {
+            if let Some(k) = wire::peek_phase(&msg.bytes) {
+                inner.phases.push((k, msg.bytes.clone()));
+            }
+        }
+        if let Envelope::Frame { q0, n, key, inst, .. } = msg.env {
             inner.stats.frames += 1;
             inner.stats.end_q = inner.stats.end_q.max(q0 + u64::from(n));
-            if key && inner.rec == RecState::On {
+            // only a key frame of instrument 0 opens a chunk: the frames of the other instruments for the same
+            // quanta follow it
+            if key && inst == 0 && inner.rec == RecState::On {
                 match inner.chunk_q0 {
                     None => inner.chunk_q0 = Some(q0),
                     Some(c0) if q0 >= c0 + self.opts.chunk_quanta => {
-                        self.cut(&mut inner);
+                        self.cut(inner);
                         if inner.rec == RecState::On {
                             inner.chunk_q0 = Some(q0);
+                            // the chunk opens with the phases in force, so that playback can start there
+                            let heads = inner.phases_in_force(None);
+                            inner.pending.extend(heads);
                         }
                     }
                     Some(_) => {}

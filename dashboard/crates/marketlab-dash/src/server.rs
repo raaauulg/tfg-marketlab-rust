@@ -929,24 +929,27 @@ enum Outgoing {
     Resubscribe(u64, Option<BTreeSet<u8>>),
 }
 
-/// Continuity of the frames sent to one client, per feed: a frame goes out if it is a key frame or
-/// continues the last one sent; after a gap nothing goes out until the next key frame.
+/// Continuity of the frames sent to one client, per feed and instrument (protocol §2.5): a frame goes out if it
+/// is a key frame or continues the last one sent of its instrument; after a gap nothing of that instrument goes
+/// out until its next key frame. The frames of instrument 1 cover the quanta that the frame of instrument 0
+/// before them covered: kept apart, neither is taken for a repetition of the other.
 #[derive(Default)]
 struct Continuity {
-    /// Per feed: one past the last quantum sent, and whether the client can take an ordinary frame.
-    feeds: BTreeMap<u8, (u64, bool)>,
+    /// Per feed and instrument: one past the last quantum sent, and whether the client can take an ordinary
+    /// frame.
+    feeds: BTreeMap<(u8, u8), (u64, bool)>,
 }
 
 impl Continuity {
     /// Whether to send `m`; `Some(true)` asks for a key frame.
     fn admit(&mut self, m: &Msg) -> (bool, bool) {
-        let Envelope::Frame { feed, q0, n, key } = m.env else {
+        let Envelope::Frame { feed, inst, q0, n, key } = m.env else {
             return (true, false);
         };
         let end = q0 + u64::from(n);
         // a client that starts without a key frame (nothing recorded to send) asks for one at once
-        let fresh = !self.feeds.contains_key(&feed);
-        let st = self.feeds.entry(feed).or_insert((0, false));
+        let fresh = !self.feeds.contains_key(&(feed, inst));
+        let st = self.feeds.entry((feed, inst)).or_insert((0, false));
         if key {
             *st = (end, true);
             return (true, false);
@@ -1148,6 +1151,15 @@ async fn client(socket: WebSocket, s: Arc<Session>, from_q: u64, mut seen_before
         if sink.send(Message::Binary(ev)).await.is_err() {
             reader.abort();
             return;
+        }
+    }
+    // the phases in force (protocol §2.5): a history opens with them (its chunk does); without one, they go now
+    if hist.is_empty() {
+        for ev in hub.phases_in_force() {
+            if sink.send(Message::Binary(ev)).await.is_err() {
+                reader.abort();
+                return;
+            }
         }
     }
     let mut parts: VecDeque<HistPart> = hist.into();
@@ -1383,7 +1395,13 @@ mod tests {
     fn frame(q0: u64, key: bool) -> Msg {
         Msg {
             bytes: Bytes::new(),
-            env: Envelope::Frame { feed: 0, q0, n: 1, key },
+            env: Envelope::Frame {
+                feed: 0,
+                inst: 0,
+                q0,
+                n: 1,
+                key,
+            },
         }
     }
 
@@ -1408,5 +1426,252 @@ mod tests {
             }),
             (true, false)
         );
+    }
+
+    fn inst_frame(inst: u8, q0: u64, key: bool) -> Msg {
+        Msg {
+            bytes: Bytes::new(),
+            env: Envelope::Frame {
+                feed: 0,
+                inst,
+                q0,
+                n: 1,
+                key,
+            },
+        }
+    }
+
+    #[test]
+    fn continuity_is_kept_per_instrument() {
+        let mut c = Continuity::default();
+        assert_eq!(c.admit(&inst_frame(0, 10, true)), (true, false));
+        // instrument 1 starts without a key frame: it waits for its own, whatever instrument 0 does
+        assert_eq!(c.admit(&inst_frame(1, 10, false)), (false, true));
+        assert_eq!(c.admit(&inst_frame(0, 11, false)), (true, false));
+        assert_eq!(c.admit(&inst_frame(1, 11, true)), (true, false));
+        // the ordinary frames of instrument 1 cover the quanta instrument 0 just covered: not a repetition
+        for q in 12..15 {
+            assert_eq!(c.admit(&inst_frame(0, q, false)), (true, false));
+            assert_eq!(c.admit(&inst_frame(1, q, false)), (true, false), "instrument 1 at {q}");
+        }
+        assert_eq!(c.admit(&inst_frame(1, 14, false)), (false, false), "already sent");
+    }
+
+    /// The frames of a feed with two instruments whose key frames never fall together: instrument 0 has one
+    /// every 50 quanta from 0, instrument 1 every 50 quanta from 25.
+    fn two_instruments(q: u64) -> [Msg; 2] {
+        [0u8, 1].map(|inst| {
+            let key = q % 50 == if inst == 0 { 0 } else { 25 };
+            let f = wire::Frame {
+                t: "f".into(),
+                feed: 0,
+                inst: (inst != 0).then_some(inst),
+                q0: q,
+                n: 1,
+                l1: wire::L1 {
+                    bb_i32: wire::bin([-1i32]),
+                    bq_f64: wire::bin([1.0f64]),
+                    ba_i32: wire::bin([1i32]),
+                    aq_f64: wire::bin([1.0f64]),
+                },
+                book: key.then(|| wire::BookRows {
+                    key: Some(true),
+                    k_u16: wire::bin([0u16, 0]),
+                    s_i8: wire::bin([1i8, -1]),
+                    p_i32: wire::bin([-1i32, 1]),
+                    q_f64: wire::bin([1.0f64, 1.0]),
+                }),
+                ..wire::Frame::default()
+            };
+            Msg {
+                bytes: Bytes::from(wire::encode_frame(&f).unwrap()),
+                env: f.envelope(),
+            }
+        })
+    }
+
+    fn phase(ts: i64, inst: u8, phase: &str) -> Msg {
+        Msg {
+            bytes: Bytes::from(
+                wire::encode_value(&crate::instrument::phase_event(ts, 0, inst, phase, None, None)).unwrap(),
+            ),
+            env: Envelope::Event,
+        }
+    }
+
+    /// Instrument 1 of a live session over the WebSocket and in its recording: its ordinary frames reach the
+    /// client, every chunk starts with a key frame of instrument 0, and every chunk after the first opens with
+    /// the phases in force (protocol §2.5, §4).
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn two_instruments_reach_a_client_and_the_recording_with_the_phases_in_force() {
+        const Q: i64 = 100_000_000;
+        let dir = std::env::temp_dir().join(format!("mldash-two-instruments-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let settings = Settings {
+            state_dir: dir.join("live"),
+            library_dir: dir.join("library"),
+            ..Settings::default()
+        };
+        let opts = ServeOptions {
+            addr: "127.0.0.1:0".parse().unwrap(),
+            web_dir: None,
+            offline: false,
+            max_live: 1,
+            allow_remote: false,
+            debug_api: false,
+            allow_origins: Vec::new(),
+        };
+        let app = Arc::new(App::new(settings, opts));
+        let req = SessionRequest {
+            preset: Some("sintetico".into()),
+            duration_s: Some(60.0),
+            warmup_s: Some(0.0),
+            ..SessionRequest::default()
+        };
+        let desc = app.presets.resolve(&req, "s-two").unwrap();
+        let hello = json!({"t": "hello", "proto": wire::PROTO, "session": {"id": "s-two", "kind": "live",
+                           "quantum_ns": Q, "feeds": [{"feed": 0, "instruments": [{"inst": 0}, {"inst": 1}]}]}});
+        let hub = Arc::new(
+            crate::hub::Hub::new(
+                &dir.join("s-two"),
+                hello.clone(),
+                Bytes::from(wire::encode_value(&hello).unwrap()),
+                HubOptions::default(),
+            )
+            .unwrap(),
+        );
+        let info = Arc::new(Mutex::new(session::Info {
+            state: SessionState::Running,
+            now_ns: 0,
+            speed: 1.0,
+            error: None,
+            verify: None,
+            achieved_speed: 0.0,
+            rebuild: None,
+            spec: Value::Null,
+            feeds: 1,
+            last_rebuild: None,
+            compare: None,
+        }));
+        let (tx, _rx) = std::sync::mpsc::channel();
+        let s = Session::from_parts(desc, tx, hub.clone(), info, Arc::new(Mutex::new(Vec::new())));
+        app.sessions().insert("s-two".into(), s);
+        // the history: instrument 0 halted at 3 s, instrument 1 in an auction from 14 s
+        for q in 0..250u64 {
+            match q {
+                30 => hub.publish(phase(30 * Q, 0, crate::instrument::PHASE_HALTED)),
+                140 => hub.publish(phase(140 * Q, 1, crate::instrument::PHASE_AUCTION)),
+                _ => {}
+            }
+            for m in two_instruments(q) {
+                hub.publish(m);
+            }
+        }
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        app.set_port(addr.port());
+        let routes = router(app.clone());
+        let server = tokio::spawn(async move { axum::serve(listener, routes).await });
+        // 5 s of history: from the chunk that opens at 20 s, which has not been cut yet
+        let (mut ws, _) = tokio_tungstenite::connect_async(format!("ws://{addr}/ws/sessions/s-two?history_s=5"))
+            .await
+            .unwrap();
+        // the live stream goes on, across the cut of a chunk at 30 s
+        for q in 250..320u64 {
+            for m in two_instruments(q) {
+                hub.publish(m);
+            }
+        }
+        let mut frames: Vec<(u8, u64, bool)> = Vec::new();
+        let mut events: Vec<Value> = Vec::new();
+        let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(30);
+        while !frames.contains(&(1, 319, false)) {
+            let msg = tokio::time::timeout_at(deadline, ws.next())
+                .await
+                .expect("the stream in time");
+            let Some(Ok(tokio_tungstenite::tungstenite::Message::Binary(b))) = msg else {
+                continue;
+            };
+            match wire::peek(&b).unwrap() {
+                Envelope::Frame { inst, q0, key, .. } => frames.push((inst, q0, key)),
+                Envelope::Event => events.push(wire::decode_value(&b).unwrap()),
+                _ => {}
+            }
+        }
+        // before the first frame: the state now, then the phases in force at the head of the chunk
+        let phases: Vec<(u64, String)> = events
+            .iter()
+            .filter(|e| e["kind"] == "phase")
+            .map(|e| {
+                (
+                    e["inst"].as_u64().unwrap_or(0),
+                    e["phase"].as_str().unwrap().to_string(),
+                )
+            })
+            .collect();
+        assert_eq!(phases, [(0, "halted".to_string()), (1, "auction".to_string())]);
+        // instrument 0 from its key frame at 20 s; instrument 1 from its own at 22.5 s, then every ordinary frame
+        let of = |inst: u8| -> Vec<u64> { frames.iter().filter(|f| f.0 == inst).map(|f| f.1).collect() };
+        assert_eq!(of(0), (200..320).collect::<Vec<_>>());
+        assert_eq!(of(1), (225..320).collect::<Vec<_>>());
+        assert!(frames.iter().filter(|f| f.0 == 1 && !f.2).count() > 80);
+        assert_eq!(frames[0], (0, 200, true));
+        server.abort();
+
+        // the recording: chunks at 0, 10, 20 and 30 s, each opened by a key frame of instrument 0, those after
+        // the first by the phases in force before it; the ordinary frames of instrument 1 are in it
+        hub.finish();
+        let out = dir.join("two.mlrec");
+        hub.save(&out, &hello, serde_json::Map::new()).unwrap();
+        let r = recording::Reader::open(&out).unwrap();
+        assert_eq!(r.chunks.iter().map(|c| c.q0).collect::<Vec<_>>(), [0, 100, 200, 300]);
+        let mut inst1 = 0;
+        for i in 0..r.chunks.len() {
+            let chunk = r.chunk(i).unwrap();
+            let first = chunk
+                .iter()
+                .position(|m| matches!(wire::peek(m), Ok(Envelope::Frame { .. })))
+                .unwrap();
+            assert_eq!(
+                wire::peek(&chunk[first]).unwrap(),
+                Envelope::Frame {
+                    feed: 0,
+                    inst: 0,
+                    q0: r.chunks[i].q0,
+                    n: 1,
+                    key: true
+                }
+            );
+            let lead: Vec<String> = chunk[..first]
+                .iter()
+                .map(|m| {
+                    wire::decode_value(m).unwrap()["phase"]
+                        .as_str()
+                        .unwrap_or("")
+                        .to_string()
+                })
+                .collect();
+            let want: &[&str] = match i {
+                0 => &[],
+                1 => &["halted"],
+                _ => &["halted", "auction"],
+            };
+            assert_eq!(lead, want, "chunk {i}");
+            inst1 += chunk
+                .iter()
+                .filter(|m| {
+                    matches!(
+                        wire::peek(m),
+                        Ok(Envelope::Frame {
+                            inst: 1,
+                            key: false,
+                            ..
+                        })
+                    )
+                })
+                .count();
+        }
+        assert_eq!(inst1, 320 - 6, "every ordinary frame of instrument 1");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

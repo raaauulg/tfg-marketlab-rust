@@ -4,7 +4,8 @@
 //! * The recordings written by earlier drafts (`protocol/fixtures/legacy/`) are those this server writes for the
 //!   same sessions, message by message: every frame and every event byte for byte; `hello` (in the header) only
 //!   gains the keys of draft 7 (`feeds[].instruments`, `spec.model`). `MLF_BEFORE` and `MLF_AFTER` (two
-//!   directories of recordings with the same names) compare any other pair the same way.
+//!   directories of recordings with the same names) compare any other pair the same way, in a test run by hand
+//!   (`--ignored`).
 //! * A synthetic recording with two instruments of their own book and a change of phase (auction → continuous
 //!   → closed) and a calendar (`protocol/fixtures/seams/two-instruments-phases.mlrec`) is regenerated and
 //!   compared with the file, like the other fixtures (`MLF_UPDATE_FIXTURES=1` writes it), and reads back
@@ -15,6 +16,7 @@ mod common;
 use marketlab_dash::instrument::{self, Calendar, PHASE_AUCTION, PHASE_CLOSED, PHASE_CONTINUOUS};
 use marketlab_dash::recording::{self, ChunkRow, Reader};
 use marketlab_dash::wire::{self, bin, BookRows, Envelope, Frame, Trades, EMPTY_PRICE, L1, NO_GROUP};
+use marketlab_live::Model;
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -97,11 +99,13 @@ fn the_recordings_of_earlier_drafts_are_written_again_byte_for_byte() {
 }
 
 /// `MLF_BEFORE=<dir> MLF_AFTER=<dir>`: every recording of `before` against the one of the same name in `after`.
+/// Ignored in a plain `cargo test`, which has no recordings of two builds; run by hand with `--ignored`, it fails
+/// without the two directories rather than pass with nothing compared.
 #[test]
+#[ignore = "needs MLF_BEFORE and MLF_AFTER, two directories of recordings of two builds"]
 fn recordings_of_two_builds_compare_equal() {
     let (Some(before), Some(after)) = (std::env::var_os("MLF_BEFORE"), std::env::var_os("MLF_AFTER")) else {
-        eprintln!("MLF_BEFORE / MLF_AFTER not set: nothing to compare");
-        return;
+        panic!("set MLF_BEFORE and MLF_AFTER to two directories of recordings: there is nothing to compare");
     };
     let mut names: Vec<PathBuf> = std::fs::read_dir(&before)
         .unwrap()
@@ -385,7 +389,7 @@ fn the_synthetic_recording_of_the_seams_is_up_to_date_and_reads_back() {
         assert!(wire::decode_frame(first).unwrap().is_key() && wire::decode_frame(first).unwrap().inst.is_none());
         for m in &chunk {
             match wire::peek(m).unwrap() {
-                Envelope::Frame { feed, q0, n, key } => {
+                Envelope::Frame { feed, q0, n, key, .. } => {
                     assert_eq!(feed, 0);
                     let f = wire::decode_frame(m).unwrap();
                     let inst = f.inst.unwrap_or(0);
@@ -505,4 +509,208 @@ fn the_second_model_is_offered_only_when_asked() {
         .unwrap()
         .iter()
         .any(|g| g["kind"] == "V11HftArb"));
+    // it says that it is experimental, in `hello` and in `verify`, which names its model
+    assert_eq!(hello["session"]["experimental"], true);
+    assert_eq!(presets.models_json()[1]["experimental"], true);
+    let v = engine.verify_fields().unwrap();
+    assert_eq!(
+        (v["model"].as_str(), v["experimental"].as_bool()),
+        (Some("v11"), Some(true))
+    );
+    // the reference model writes none of these keys
+    assert_eq!(presets.models_json()[0]["experimental"], false);
+    let mut plain = Engine::build(&common::synthetic(1.0, 1, 0), &common::deps(), EngineConfig::default()).unwrap();
+    while !plain.finished() {
+        plain.step().unwrap();
+    }
+    assert!(plain.hello()["session"].get("experimental").is_none());
+    let v = plain.verify_fields().unwrap();
+    assert!(v.get("model").is_none() && v.get("experimental").is_none(), "{v:?}");
+}
+
+// ---- the catalogue of the session's model, not the fixed one of 1.0 -------------------------------------------
+
+/// A model whose catalogue is not a subset of the reference model's: the seed, the desk and a parameter of its
+/// own (`own.depth`, a key of the configuration, validated between 5 and 20).
+#[derive(Debug)]
+struct OwnParam;
+
+static OWN_CATALOG: std::sync::LazyLock<Vec<marketlab_live::params::ParamDef>> = std::sync::LazyLock::new(|| {
+    use marketlab_live::params::{Domain, Kind, ParamDef, Target};
+    let c99h1 = marketlab_live::model::C99h1;
+    vec![
+        *c99h1.param("seed").unwrap(),
+        ParamDef {
+            id: "own.depth",
+            group: "market_makers",
+            kind: Kind::Int,
+            unit: "",
+            ui: (1.0, 50.0),
+            step: 1.0,
+            domain: Domain::Range(5.0, 20.0),
+            fixed: None,
+            target: Target::Config,
+        },
+        *c99h1.param("desk.latency").unwrap(),
+    ]
+});
+
+impl marketlab_live::Model for OwnParam {
+    fn id(&self) -> &'static str {
+        "own-param"
+    }
+    fn label(&self) -> &'static str {
+        "A model with a parameter of its own"
+    }
+    fn register(
+        &self,
+        _agents: &mut marketlab_host::AgentRegistry,
+        _behaviours: &mut marketlab_host::ext::ExtRegistry,
+    ) -> anyhow::Result<()> {
+        Ok(())
+    }
+    fn catalog(&self) -> &'static [marketlab_live::params::ParamDef] {
+        OWN_CATALOG.as_slice()
+    }
+    fn check(&self, id: &str, value: f64) -> Result<(), String> {
+        let d = self
+            .param(id)
+            .ok_or_else(|| format!("unknown parameter {id:?} of model own-param"))?;
+        if value < d.ui.0 || value > d.ui.1 || (d.kind == marketlab_live::params::Kind::Int && value.fract() != 0.0) {
+            return Err(format!("{id} is out of range"));
+        }
+        Ok(())
+    }
+    fn read(&self, _id: &str, _config: &Value, _sidecar: Option<&Value>) -> Option<f64> {
+        None
+    }
+    fn patch_config(&self, id: &str, value: f64, config: &mut Value) -> anyhow::Result<()> {
+        anyhow::ensure!(id == "own.depth", "unknown parameter {id}");
+        config["own"] = json!({"depth": value});
+        Ok(())
+    }
+    fn patch_sidecar(&self, id: &str, _value: f64, _doc: &mut Value) -> anyhow::Result<()> {
+        anyhow::bail!("parameter {id} is not a key of the sidecar")
+    }
+    fn presets(&self) -> Vec<marketlab_live::PresetDef> {
+        Vec::new()
+    }
+    fn references(&self, _roots: &marketlab_live::ReferenceRoots) -> Vec<marketlab_live::reference::Reference> {
+        Vec::new()
+    }
+}
+
+static OWN: OwnParam = OwnParam;
+
+#[test]
+fn a_parameter_of_another_model_reaches_the_world_and_its_warnings() {
+    use marketlab_dash::params;
+    let mut desc = common::synthetic(1.0, 1, 0);
+    desc.model = &OWN;
+    desc.defaults.insert("own.depth".into(), 10.0);
+    let raw = |v: Value| v.as_object().unwrap().clone();
+
+    // the checks: its own parameter is taken (outside the validated domain at 30), one of 1.0 and an unknown id
+    // are refused
+    let c = params::check_overrides(&OWN, &desc.defaults, &raw(json!({"own.depth": 30})));
+    assert!(c.errors.is_empty(), "{:?}", c.errors);
+    assert_eq!(c.values, BTreeMap::from([("own.depth".to_string(), 30.0)]));
+    assert_eq!(c.outside, ["own.depth"]);
+    for refused in ["population.zi", "nope.param"] {
+        let c = params::check_overrides(&OWN, &desc.defaults, &raw(json!({refused: 120})));
+        assert_eq!(c.errors.len(), 1, "{refused}");
+        assert_eq!(c.errors[0].0.as_deref(), Some(refused));
+        assert!(c.values.is_empty());
+    }
+    // the fixed catalogue of 1.0 does not know it: before, it was dropped here without a word
+    assert!(marketlab_live::params::def("own.depth").is_none());
+    assert_eq!(params::world_patches(&OWN, &c_values(30.0)), c_values(30.0));
+    assert!(params::world_patches(&marketlab_live::model::C99h1, &c_values(30.0)).is_empty());
+
+    // through the description of the session: in the world it is built with, in `spec.overrides` (a whole number,
+    // as its kind says) and in the warnings
+    let d = desc.derive(&c_values(30.0), 0, false).unwrap();
+    assert_eq!(d.spec.overrides.values, c_values(30.0));
+    assert_eq!(d.spec_json()["overrides"], json!({"own.depth": 30}));
+    assert_eq!(d.caveats(&[]), ["outside_domain", "stress"]);
+    // inside the validated domain: a stress test still, no longer outside the domain
+    let d = desc.derive(&c_values(12.0), 0, false).unwrap();
+    assert_eq!(d.caveats(&[]), ["stress"]);
+    // the seed and the desk are no keys of the world
+    let mut v = BTreeMap::from([("seed".to_string(), 7.0), ("desk.latency".to_string(), 5.0)]);
+    let d = desc.derive(&v, 1, false).unwrap();
+    assert!(d.spec.overrides.values.is_empty() && d.caveats(&[]).is_empty());
+    v.insert("own.depth".into(), 10.0);
+    assert_eq!(params::world_patches(&OWN, &v).len(), 1);
+}
+
+fn c_values(x: f64) -> BTreeMap<String, f64> {
+    BTreeMap::from([("own.depth".to_string(), x)])
+}
+
+// ---- `inst` of an action: the instrument it acts on ------------------------------------------------------------
+
+#[test]
+fn the_inst_of_an_action_is_the_instrument_it_acts_on() {
+    use marketlab_dash::engine::{Engine, EngineConfig};
+    const SECOND: i64 = 1_000_000_000;
+    let desc = common::synthetic(3.0, 1, 1);
+    // a shock shifts the reference tape, instrument 1: with `inst: 1` it is the shock without `inst`
+    let shock = |inst: Option<i64>| {
+        let mut a = json!({"kind": "perp_shock", "bp": -20, "duration_ns": SECOND});
+        if let Some(i) = inst {
+            a["inst"] = json!(i);
+        }
+        json!({"boundary_ns": SECOND, "at_ns": SECOND, "action": a})
+    };
+    let run = |inst: Option<i64>| {
+        Engine::replay(
+            &desc,
+            vec![shock(inst)],
+            None,
+            desc.spec.duration_ns,
+            &common::deps(),
+            EngineConfig::default(),
+        )
+        .map(|e| e.verify_fields().unwrap()["log_hash"].clone())
+    };
+    let plain = run(None).unwrap();
+    assert_eq!(run(Some(1)).unwrap(), plain);
+    let pure = Engine::replay(
+        &desc,
+        Vec::new(),
+        None,
+        desc.spec.duration_ns,
+        &common::deps(),
+        EngineConfig::default(),
+    )
+    .unwrap();
+    assert_ne!(
+        pure.verify_fields().unwrap()["log_hash"],
+        plain,
+        "the shock changed the world"
+    );
+    for inst in [0, 2] {
+        let err = run(Some(inst)).unwrap_err();
+        assert!(format!("{err:#}").contains("reference tape, instrument 1"), "{err:#}");
+    }
+
+    // an order, a cancel and a withdrawal act on the book, instrument 0
+    let mut e = Engine::build(&desc, &common::deps(), EngineConfig::default()).unwrap();
+    e.step().unwrap();
+    let ok = e
+        .inject(&json!({"kind": "large_order", "seat": 0, "side": 1, "qty": 100_000, "inst": 0}))
+        .unwrap();
+    assert_eq!(ok["action"]["inst"], 0, "the record keeps `inst` as it was sent");
+    for a in [
+        json!({"kind": "large_order", "seat": 0, "side": 1, "qty": 100_000, "inst": 1}),
+        json!({"kind": "cancel_all", "seat": 0, "inst": 1}),
+        json!({"kind": "liquidity_withdrawal", "fraction": 0.5, "duration_ns": SECOND, "inst": 1}),
+    ] {
+        let err = e.inject(&a).unwrap_err();
+        let r = marketlab_dash::refusal::Refused::of(&err);
+        assert_eq!(r.code, "bad_request", "{a}");
+        assert!(r.reason.contains("one book, instrument 0"), "{}", r.reason);
+    }
+    assert_eq!(e.actions().len(), 1);
 }

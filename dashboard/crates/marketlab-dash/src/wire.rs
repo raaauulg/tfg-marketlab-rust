@@ -423,6 +423,17 @@ impl Frame {
     pub fn is_key(&self) -> bool {
         self.book.as_ref().and_then(|b| b.key).unwrap_or(false)
     }
+
+    /// The envelope of the frame, as [`peek`] reads it from its bytes.
+    pub fn envelope(&self) -> Envelope {
+        Envelope::Frame {
+            feed: self.feed,
+            inst: self.inst.unwrap_or(0),
+            q0: self.q0,
+            n: self.n,
+            key: self.is_key(),
+        }
+    }
 }
 
 /// Encodes a frame.
@@ -563,13 +574,15 @@ pub fn refusal_ack(id: &Value, r: &crate::refusal::Refused) -> Value {
     v
 }
 
-/// The envelope of a message: its type and, for a frame, feed, quanta and key flag.
+/// The envelope of a message: its type and, for a frame, feed, instrument, quanta and key flag.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Envelope {
     /// A frame.
     Frame {
         /// Feed id.
         feed: u8,
+        /// Instrument of the feed (`inst` of the frame, `0` when absent).
+        inst: u8,
         /// First quantum.
         q0: u64,
         /// Number of quanta.
@@ -597,11 +610,51 @@ struct PeekMsg {
     #[serde(default)]
     feed: Option<u8>,
     #[serde(default)]
+    inst: Option<u8>,
+    #[serde(default)]
     q0: Option<u64>,
     #[serde(default)]
     n: Option<u32>,
     #[serde(default)]
     book: Option<PeekBook>,
+}
+
+/// What identifies a `phase` event (`ev` `kind: "phase"`, protocol §2.5): when it was announced and for which
+/// instrument.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PhaseKey {
+    /// `ts` of the event.
+    pub ts: i64,
+    /// Feed (`0` when absent).
+    pub feed: u8,
+    /// Instrument (`0` when absent).
+    pub inst: u8,
+}
+
+#[derive(Deserialize)]
+struct PeekEvent {
+    t: String,
+    #[serde(default)]
+    kind: Option<String>,
+    #[serde(default)]
+    ts: Option<f64>,
+    #[serde(default)]
+    feed: Option<u8>,
+    #[serde(default)]
+    inst: Option<u8>,
+}
+
+/// The [`PhaseKey`] of an encoded message, if it is a `phase` event.
+pub fn peek_phase(bytes: &[u8]) -> Option<PhaseKey> {
+    let e: PeekEvent = rmp_serde::from_slice(bytes).ok()?;
+    if e.t != "ev" || e.kind.as_deref() != Some("phase") {
+        return None;
+    }
+    Some(PhaseKey {
+        ts: e.ts? as i64,
+        feed: e.feed.unwrap_or(0),
+        inst: e.inst.unwrap_or(0),
+    })
 }
 
 /// Reads the envelope of an encoded message.
@@ -613,6 +666,7 @@ pub fn peek(bytes: &[u8]) -> Result<Envelope> {
     Ok(match m.t.as_str() {
         "f" => Envelope::Frame {
             feed: m.feed.context("frame without feed")?,
+            inst: m.inst.unwrap_or(0),
             q0: m.q0.context("frame without q0")?,
             n: m.n.context("frame without n")?,
             key: m.book.and_then(|b| b.key).unwrap_or(false),
@@ -664,6 +718,7 @@ mod tests {
             peek(&bytes).unwrap(),
             Envelope::Frame {
                 feed: 0,
+                inst: 0,
                 q0: 7,
                 n: 1,
                 key: true

@@ -2,7 +2,10 @@
 
 Status: draft 7 (adds §2.5, instruments, market phases and calendars, and the models of `/api/meta`, §5; nothing
 of draft 6 changes: the frames and events of a session that uses none of it are those of draft 6, byte for byte,
-and `hello` only gains optional keys). Draft 6 added §6, comparison sessions and real tapes. The server
+and `hello` only gains optional keys). Its revision adds `hello.session.experimental` and the `model` of `verify`
+(§2.1, §2.3), the repetition of the phase in force and the chunks cut at key frames of instrument `0` (§2.5, §4),
+and what the `inst` of an action means (§2.5); with the reference model and its defaults none of it is sent.
+Draft 6 added §6, comparison sessions and real tapes. The server
 (`marketlab-dash`) and the front end (`web/`) both implement this document. The
 same messages are sent over the WebSocket and stored in a recording, so a recording plays back in the browser
 without a server.
@@ -45,6 +48,7 @@ Sent first, and again whenever the session description changes (a feed is added,
     warmup_ns,                 # leading part shown as warm-up (600 s by default, 0 if none)
     spec: { preset, model?, window, seed, seats, overrides, probes, actions },   # what reproduces the session
     caveats?: [ "intensity_fixed" | "outside_domain" | "stress", ... ],   # warnings the front end shows
+    experimental?: true,       # draft 7: the model of the session is experimental (§5); absent = false
     feeds: [ Feed, ... ] } }
 
 Feed = { feed: 0, label, source: "sim" | "real",
@@ -64,7 +68,9 @@ A comparison session (§6) also carries `session.compare` and `session.spec.comp
 
 `spec.model` (draft 7) is the id of the model of the market the session runs (`/api/meta` `models`, §5): `c99h1`,
 the reference model (v1.0), when absent. A replay builds the world with that model, and refuses a model it does
-not have.
+not have. `experimental: true` says that this model is experimental, not validated against the real market (the
+`experimental` of `/api/meta` `models`, §5); it travels in `hello` so that a recording played without the server
+says it too. It is written only when true.
 
 `caveats` (absent when empty): `"intensity_fixed"`, the action log has a `perp_shock` (§3); `"outside_domain"`, a
 parameter lies outside its `calibrated` range (§5); `"stress"`, the session is a stress test rather than the
@@ -183,7 +189,7 @@ reports = [ { ts, order_id, cid, status, qty, price?, remaining, reason? } ]   #
 | `status` | `state`: `"warming"`, `"running"`, `"paused"`, `"finished"` or `"materialising"`; `progress?` in [0, 1]; `speed` (the pacing factor, `0` = as fast as possible) |
 | `action` | `action` (the action record, see below), `ok`, `reason?` (when `ok` is false), `q` (boundary quantum at which it was applied) |
 | `swap` | `feed`, `reason` (the visible world was replaced; a key frame follows) |
-| `verify` | `log_hash`, `econ_hash`, `events`, `horizon_ns` (the horizon of the session), `finished` (whether the world reached it), `reference?` (name of the reference run), `expected?` (`{log_hash, econ_hash, events}` pinned for it), `match?`, `twin?` (`{log_hash, econ_hash, events}` of B, with a twin) |
+| `verify` | `log_hash`, `econ_hash`, `events`, `horizon_ns` (the horizon of the session), `finished` (whether the world reached it), `reference?` (name of the reference run), `expected?` (`{log_hash, econ_hash, events}` pinned for it), `match?`, `twin?` (`{log_hash, econ_hash, events}` of B, with a twin), `model?` (draft 7: the model the session runs, whose reference run `reference` is; absent = `c99h1`), `experimental?` (draft 7: `true` when that model is experimental; absent = false) |
 | `error` | `message` |
 | `jump` | `from_ns`, `to_ns`: a comparison session jumped (§6.2); key frames of every feed at `to_ns` follow |
 | `phase` | `feed?`, `inst?` (absent = `0`), `phase`: `"continuous"`, `"auction"`, `"closed"` or `"halted"`; `indicative?` (`{p, q}`), `until_ns?` (draft 7, §2.5) |
@@ -191,6 +197,10 @@ reports = [ { ts, order_id, cid, status, qty, price?, remaining, reason? } ]   #
 `ts` is the boundary at which the event was published, in ns. Events and frames go out in time order, with one
 exception: right after every `hello` the server sends the state of the session now (a `status`, or the `error`
 of a failed session), stamped now, before the history (§5).
+
+A `verify` names the reference run by the model: `match: true` says that the session reproduced the pinned run of
+*its* model (`model`), which is the validated reference model only when `model` is absent. A client must not
+present the match of an `experimental` model as a match of v1.0.
 
 **Action record.** An accepted action is recorded as `{ boundary_ns, at_ns, action, held_ns?, cid?, order_ids?,
 cids? }`: `boundary_ns` the boundary at which it was applied (`at_ns` the same, for actions that take effect
@@ -238,7 +248,12 @@ Calendar = { sessions: [ [open_ns, close_ns], ... ],     # sorted, disjoint; out
   quantities in its `lot_size`. Its frames obey the rules of §2.2 on their own (a key frame first, continuity per
   instrument). They follow the frame of instrument `0` that covers the same quanta (as the frames of feed `1`
   follow those of feed `0`), so a chunk of a recording (§4) and the history from `from_q` (§5) start at a key frame
-  of instrument `0` and carry the other instruments' frames for the same quanta. Only instrument `0` carries
+  of instrument `0` and carry the other instruments' frames for the same quanta. The key frames of another
+  instrument need not fall on those of instrument `0`: chunks and the history are cut only at key frames of
+  instrument `0`, so the first frame of another instrument in them may be an ordinary one, which a client that
+  starts there discards until that instrument's next key frame (§2.2). The server keeps the continuity of what it
+  sends a client per feed and instrument: an ordinary frame of an instrument goes out when it continues the last
+  frame of that same instrument the client got. Only instrument `0` carries
   `slow` (accounts, latencies and the desk are of the world, not of one book), and `ref` belongs to the frames of
   the instrument the tape drives.
 - **Phases.** `phase` events announce the phase of an instrument from their `ts` on: `continuous` (the default,
@@ -249,8 +264,28 @@ Calendar = { sessions: [ [open_ns, close_ns], ... ],     # sorted, disjoint; out
   A client that has seen no `phase` event of an instrument since the session started or it jumped takes the phase
   its calendar implies at the instant shown (closed outside the sessions, an auction inside an auction, otherwise
   continuous) and, without a calendar, continuous trading. Time charts shade the spans the calendar keeps closed.
-- **Actions.** An action of §3 may name the instrument it is for with `inst` (absent = `0`). A world of this
-  server trades one book: an `inst` other than `0` is refused (`bad_request`).
+- **The phase in force is repeated.** So that a client that starts in the middle of the stream knows the phase
+  without the events before it, the server repeats the last `phase` event of every instrument that has announced
+  one (`continuous` included), exactly as it was sent (the same bytes, with the `ts` of the change):
+  - at the head of every chunk of a recording but the first, before its key frame (§4); the history a connection
+    or a `subscribe` gets (§5) starts at such a chunk, so it starts with the phase in force there, as a player
+    that seeks in a recording does;
+  - right after the `hello` and the state of a connection whose history is empty (it then starts with the live
+    stream), and right after every `hello` the stream itself carries (a swap, §3.1);
+  - after the `jump` of a comparison session (§6.2), before the key frames of the target: the last phase announced
+    at or before the target, for every instrument (the client has just cleared its phases).
+  A repeated event is stamped before the frames that follow it and is the same as the one the client may already
+  have (same bytes, same stamp): applying it again changes nothing. An instrument that never announced a phase is
+  not repeated, so with the defaults nothing is sent.
+- **Actions.** An action of §3 may name with `inst` the instrument it acts on (*decision of draft 7*: the
+  instrument the action changes, not the place it is executed from): the book an order goes to (`large_order`,
+  `cancel`, `cancel_all`), the book whose makers withdraw (`liquidity_withdrawal`), the reference tape whose
+  prices a `perp_shock` shifts. Absent, it is the instrument of the kind of action: `0` for every action except
+  `perp_shock`, whose instrument is the reference of the feed (`1`, `role: "reference"`). A world of this server
+  has one book (instrument `0`) and one reference tape (instrument `1`): a `large_order`, `cancel`, `cancel_all`
+  or `liquidity_withdrawal` with an `inst` other than `0`, and a `perp_shock` with an `inst` other than `1`, are
+  refused (`bad_request`). An accepted action keeps `inst` in its record as it was sent;
+  a replay reads it the same way, and `perp_shock` with or without `inst: 1` builds the same world.
 - **Not yet in the engine.** No model of the server publishes a second book, a phase or a calendar today: the
   simulator has one book per world, and an auction needs the exchange to collect orders without matching them
   and to uncross at one price. The synthetic recording `fixtures/seams/two-instruments-phases.mlrec` exercises
@@ -419,9 +454,11 @@ chunks: each chunk is a gzip member holding consecutive messages, each prefixed 
 - `stats` is meant to carry, per series, the quantiles needed for relative alert thresholds; the server writes it
   empty (`{}`) for now.
 
-A chunk covers about 10 s of simulated time. The first frame of every chunk is a key frame, so playback can start
-at any chunk. The first chunk may begin with events stamped before its key frame (the first `status` events of a
-session); a reader applies them in order. Frames before the first key frame of a session are not recorded. The
+A chunk covers about 10 s of simulated time. The first frame of every chunk is a key frame of instrument `0`, so
+playback can start at any chunk; a chunk is cut only at such a key frame, and the frames of another instrument in
+it may begin with an ordinary frame (§2.5). The first chunk may begin with events stamped before its key frame
+(the first `status` events of a session); every other chunk may begin with the `phase` events in force at its
+key frame, repeated (§2.5), also stamped before it. A reader applies them in order. Frames before the first key frame of a session are not recorded. The
 header is written last: a recording in progress keeps it in a side file (`header.json`, with `in_progress: true`)
 next to the chunks (`chunks.bin`).
 
@@ -441,8 +478,8 @@ to say, its body is `{}`.
 
 **WebSocket** `GET /ws/sessions/{id}` (`404` for a session that does not exist). Binary messages from the server
 are the messages of §2; text messages from the client are the control messages of §3. On connection the server
-sends `hello`, the state now (§2.3), then the history and the live stream with nothing lost or repeated in
-between. Two query parameters choose where the history starts:
+sends `hello`, the state now (§2.3), then the history (which opens with the phase in force, §2.5) and the live
+stream with nothing lost or repeated in between. Two query parameters choose where the history starts:
 
 - `history_s=<s>`: that many simulated seconds before the end of what was published (the server's `history_s`
   setting when absent);
@@ -456,7 +493,10 @@ the reference model first: `[ { id, label, experimental, presets: [ <preset id>,
 `presets` names its `model`. A model brings its parameters, its presets and its reference runs (`marketlab-dash
 verify --model <id>`). An `experimental` model is not validated against the real market and is offered only
 when the server's settings name it (`experimental_models`); by default the list holds the reference model alone.
-A client before draft 7 ignores the key and sees the same presets as before.
+A client before draft 7 ignores the key and sees the same presets as before; a client of draft 7 reads an absent
+`experimental` as `false`. The session says the same of its own model without `/api/meta`: `hello.session.spec.model`
+and `hello.session.experimental` (§2.1), and the `verify` event names the model of its reference run (`model`,
+`experimental`, §2.3).
 
 **Parameters.** `GET /api/meta` carries `params`: the controls of the Laboratorio, per preset,
 `{ id, group, kind: "int" | "float", unit, default, ui: [min, max], calibrated?: [min, max], step, fixed? }`
@@ -536,7 +576,8 @@ hello.session = { ..., kind: "live",
   calibrated.
 - **`seek`** `{ op: "seek", t_ns }` jumps, forwards or backwards, to the key frame at or before `t_ns`: the
   quantum `from + 50·⌊(t/100 ms − from)/50⌋` (5 s grid from `from_ns`). `t_ns` outside `[from_ns, to_ns)` is
-  refused (`out_of_range`, field `t_ns`). The server sends `ev` `jump` `{from_ns, to_ns}`, then the key frame of
+  refused (`out_of_range`, field `t_ns`). The server sends `ev` `jump` `{from_ns, to_ns}`, then the phase in
+  force at the target of every instrument that announced one (§2.5; none with the defaults), then the key frame of
   each feed at the target (also when paused), then goes on in the state it was in (a finished session is paused
   after a jump). A jump forwards past what the simulation has written so far waits for it (`status` `warming`),
   and the key frames of the target go out when it is reached, also when the session stays paused there.

@@ -71,10 +71,15 @@ The model also says:
 - `crates/marketlab-dash/src/settings.rs` builds the presets of every offered model (`Presets::detect`,
   `Preset::of`). `Settings::models()` is the reference model plus the experimental ones named in
   `experimental_models`. `models_json()` is the `models` list of `/api/meta`.
-- `crates/marketlab-dash/src/params.rs`: validation (`check_overrides`) and the `params` of `/api/meta` use the
-  model of the preset.
+- `crates/marketlab-dash/src/params.rs`: validation (`check_overrides`), the overrides that patch the world
+  (`world_patches`), those outside the validated domain (`outside`) and the `params` of `/api/meta` all take the
+  model and ask its catalogue (`Model::param`). Nothing in `marketlab-dash` reads the fixed catalogue of v1.0.
+- `crates/marketlab-dash/src/engine.rs`: `SessionDesc::model` is the model of the session. `derive` builds the
+  world patches with it, `spec_json` writes `spec.overrides` with the kind of its catalogue, and `caveats` gives
+  `stress` and `outside_domain` by it.
 - `crates/marketlab-dash/src/verify.rs`: `marketlab-dash verify --model <id>` runs the reference runs of a model.
-  Without the option it runs the three C99H1 ones, as before.
+  Without the option it runs those of the default model (`model::get(DEFAULT_MODEL).references(...)`), the three
+  C99H1 ones, as before.
 - `crates/marketlab-dash/src/session.rs` (`respec`) and `rerun.rs` (`verify --recording`) rebuild with the model
   the recording names. A recording without `spec.model` is C99H1.
 - Front:
@@ -88,11 +93,19 @@ The model also says:
 - `spec.model` is `c99h1`, and `experimental_models` is empty. `/api/meta` then has one model, and the Laboratorio
   shows nothing new.
 - `spec.model` and `presets[].model` are additive keys of `hello` and `/api/meta`. The frames do not change.
+- A session of another model says so where a client looks: `hello.session.experimental: true` for an
+  experimental model, and `model` and `experimental` in its `verify` event, so that a client does not present the
+  match of its reference run as a match of v1.0. With C99H1 none of these keys is written.
 - C99H1 produces the same bytes as before the registry. This is checked by:
   - `verify` 3/3, with the same `log_hash`, `economic_hash` and event counts;
   - the H0 hash tests;
-  - recording four sessions with the binary before and after, and comparing them message by message
-    (`tests/seams.rs`, `recordings_of_two_builds_compare_equal`).
+  - `tests/seams.rs`, `the_recordings_of_earlier_drafts_are_written_again_byte_for_byte`, which runs in every
+    `cargo test`: the recordings of draft 6 in `protocol/fixtures/legacy/` are equal, message by message, to the
+    fixtures of today, and `tests/fixtures.rs` checks that those fixtures are what this build writes;
+  - by hand, recordings of the same sessions written by the binary before and after a change, compared message by
+    message with `MLF_BEFORE=<dir> MLF_AFTER=<dir> cargo test --release --test seams --
+    --ignored recordings_of_two_builds_compare_equal`. The test is ignored without the two directories, because
+    it has nothing to compare.
 
 **The second model (v1.1).** `marketlab-v11` registers one agent type (`V11HftArb`) on top of the C99H1
 behaviours. Registering it takes a few lines. Its default run (synthetic perpetual, seed 1, 90 s) reproduces the
@@ -117,7 +130,12 @@ configuration keys, and the C99H1 patches do not apply to them.
 - `crates/marketlab-dash/tests/seams.rs` (`the_second_model_is_offered_only_when_asked`):
   - the flag;
   - the v1.1 parameters and their refusals;
-  - a two-second v1.1 session whose `hello` names the model.
+  - a two-second v1.1 session whose `hello` names the model and says it is experimental, as its `verify` does,
+    while a C99H1 session writes neither key.
+- `crates/marketlab-dash/tests/seams.rs` (`a_parameter_of_another_model_reaches_the_world_and_its_warnings`): a
+  model whose catalogue is not a subset of the C99H1 one (`OwnParam`, with a parameter of its own). Its parameter
+  is accepted, reaches the world the session is built with, `spec.overrides` with its kind, and the warnings
+  `stress` and `outside_domain`. A parameter of v1.0 and an unknown id are refused.
 - `web/src/screens/lab/models.test.ts`.
 
 ## Seam 2: the instrument as a dimension of the protocol
@@ -130,17 +148,26 @@ offsets from the feed's `price_base`. The perpetual that drives it is an externa
   a reference, instrument 1 is `kind: "perp"`, `role: "reference"`, `book: "tape"`, `of: 0`, with `base_ticks`.
 - A frame of an instrument other than 0 carries `inst`. The key is never written for instrument 0.
 - Frames of another instrument follow the frame of instrument 0 for the same quanta, the way feed 1 follows feed
-  0. Because of that, the hub, the history from `from_q` and the chunking of recordings, which cut at the key frames
-  of instrument 0, need no change.
+  0. Their key frames need not fall on those of instrument 0.
+- The live path of the server tells instruments apart:
+  - the envelope of a frame (`wire::Envelope::Frame`) carries its `inst`, read by `wire::peek`;
+  - the hub cuts a chunk only at a key frame of instrument 0, so every chunk and every history from `from_q`
+    starts with one, and the frames of instrument 1 in it may start with an ordinary frame;
+  - what a client is sent is kept continuous per feed and instrument (`Continuity` in `server.rs`), so the
+    ordinary frames of instrument 1 reach it after those of instrument 0 for the same quanta.
 
 **Where it lives.**
 
 - Server:
   - `crates/marketlab-dash/src/instrument.rs`: `declare` builds the list from the feed. It also has the phase
     constants, `phase_event` and `Calendar`.
-  - `wire.rs` (`Frame.inst`, skipped when `None`).
+  - `wire.rs` (`Frame.inst`, skipped when `None`; `Frame::envelope` and `peek` give `Envelope::Frame.inst`).
   - `framer.rs` (`Framer::for_instrument`).
-  - `engine.rs` (`feed_json` declares the instruments; an action with `inst` other than 0 is refused).
+  - `hub.rs` (chunks cut at the key frames of instrument 0) and `server.rs` (`Continuity`, per feed and
+    instrument).
+  - `engine.rs` (`feed_json` declares the instruments). The `inst` of an action is the instrument it acts on:
+    instrument 0 for an order, a cancel and a withdrawal, the reference tape (instrument 1) for a `perp_shock`.
+    Any other `inst` is refused (`mlf1.md` §2.5).
   - `realtape.rs` (the real feed declares the same two instruments, the perpetual as `BTCUSDT-PERP`).
   - `rerun.rs` (`verify --recording` compares the frames of instrument 0 and skips the others).
 - Front:
@@ -171,6 +198,13 @@ yet: no model has a second book.
     `protocol/fixtures/seams/two-instruments-phases.mlrec` and reads it back. That file has two own-book
     instruments, a calendar and phase changes. Regenerate it with `MLF_UPDATE_FIXTURES=1`.
 - `crates/marketlab-dash/src/instrument.rs` (unit tests).
+- `crates/marketlab-dash/src/server.rs` (unit tests):
+  - `continuity_is_kept_per_instrument`;
+  - `two_instruments_reach_a_client_and_the_recording_with_the_phases_in_force`: a live session of two instruments
+    whose key frames never fall together, over the WebSocket and in its recording. The ordinary frames of
+    instrument 1 reach the client, and every chunk starts with a key frame of instrument 0.
+- `crates/marketlab-dash/tests/seams.rs` (`the_inst_of_an_action_is_the_instrument_it_acts_on`): a `perp_shock`
+  with `inst: 1` builds the world of the same shock without `inst`, and any other `inst` of an action is refused.
 - `web/src/core/protocol/seams.test.ts`:
   - one store per instrument, with its own units and book;
   - the draft-6 recordings replayed into today's stores;
@@ -195,6 +229,10 @@ calendar implies at the instant shown. Without a calendar it takes continuous tr
   - `PHASE_*` and `PHASES`;
   - `phase_event(ts, feed, inst, phase, indicative, until_ns)`, which leaves out `feed` and `inst` when they are 0;
   - `Calendar::{to_json, closed_gaps}`.
+- Server: `crates/marketlab-dash/src/hub.rs` keeps every `phase` event published (`wire::peek_phase`) and repeats
+  the one in force of each instrument at the head of every chunk after the first and after every `hello` it
+  publishes. `server.rs` sends them after the state to a connection without history, and `compare.rs` asks for
+  those in force at the target after a `jump` (`Hub::repeat_phases`).
 - Front:
   - `web/src/core/protocol/instruments.ts`: `calendarPhase`, `closedGaps`, `PhaseState` and `phaseOfEvent`.
   - `web/src/core/session.ts`: `FeedSession.phase(feed, inst, tNs)`. Phases are cleared on a jump and on a new
@@ -214,6 +252,12 @@ calendar implies at the instant shown. Without a calendar it takes continuous tr
 **Tests.**
 
 - Unit tests in `instrument.rs`.
+- The repetition of the phase in force:
+  - `server.rs`, `two_instruments_reach_a_client_and_the_recording_with_the_phases_in_force`: a chunk after the
+    first opens with the phases announced before it, and a client that connects with history gets them first;
+  - `tests/compare.rs`, `after_a_jump_the_phase_in_force_at_the_target_comes_before_its_key_frames`: a `halted`
+    announced before the target of a jump comes after the `jump` and before the key frames, live and in the
+    recording; a phase announced after the target does not.
 - `seams.test.ts`:
   - the phases follow auction → continuous → closed for both instruments;
   - the indicative price and the end are kept;
@@ -276,10 +320,13 @@ Laboratorio and «Real frente a simulado», in both languages and at both sizes,
    - optional `ev` events.
    `marketlab-dash/src/realtape.rs` is a complete example built from a tape of trades and book updates.
    `framer.rs` builds frames from a book.
-2. Write a recording with `recording::header` and `recording::write_file`, cutting a chunk at each key frame of
-   instrument 0. Any recording opens in the front (`?source=recording&rec=<url>`) and in the server's library.
-3. A live source runs as a session of the server (`session.rs`, `hub.rs`): the hub only needs the `Envelope` of
-   each message.
+2. Write a recording with `recording::header` and `recording::write_file`, cutting a chunk only at key frames of
+   instrument 0, and opening every chunk but the first with the `phase` events in force (`mlf1.md` §4). Any
+   recording opens in the front (`?source=recording&rec=<url>`) and in the server's library.
+3. A live source runs as a session of the server (`session.rs`, `hub.rs`) and publishes each message with its
+   `Envelope` (`Frame::envelope` for a frame, with its `inst`). The hub does the rest: it cuts the chunks at the
+   key frames of instrument 0, repeats the phases in force at their head, and hands each client a stream that is
+   continuous per feed and instrument.
 4. `verify --recording` can only replay what a model of the registry built. A hybrid source that is not
    reproducible from a spec should declare `caps.hashes: false`.
 
@@ -291,10 +338,15 @@ Laboratorio and «Real frente a simulado», in both languages and at both sizes,
    - declare instrument 1 with `book: "own"` (`instrument::declare` takes the description of the feed, so extend
      it with the second book);
    - build a second `Framer` with `.for_instrument(1)`;
-   - publish its frame right after the frame of instrument 0 for the same quanta;
-   - send its `ref` with the frames of the instrument it drives.
+   - publish its frame right after the frame of instrument 0 for the same quanta, with `Frame::envelope` (it
+     carries `inst: 1`); its key frames may fall where they fall, since only those of instrument 0 cut a chunk;
+   - give it a key frame when a client asks for one (`Hub::take_key_request`), as instrument 0 does;
+   - send its `ref` with the frames of the instrument it drives;
+   - decide what `inst` means for the actions that reach the new book: today an order with `inst: 1` is refused,
+     because the only instrument 1 is the reference tape (`parse_injection` in `engine.rs`).
 4. The front creates the store for it on `hello`. A panel shows it through `session.store(feed, 1)`. A choice of
-   instrument in the panel header is the remaining step.
+   instrument in the panel header is the remaining step. The recorder of the front cuts its chunks the same way as
+   the hub (`web/src/core/recording/writer.ts`).
 5. `verify --recording` compares the frames of instrument 0. Extend `rerun.rs` when instrument 1 must be compared
    too.
 
@@ -302,7 +354,10 @@ Laboratorio and «Real frente a simulado», in both languages and at both sizes,
 
 1. Declare the calendar in `instruments[i].calendar` with `Calendar::to_json()`.
 2. Emit `instrument::phase_event` at each change, at the boundary it takes effect, through the same event path as
-   `status`. During an auction, announce `indicative` again as it changes.
+   `status`. During an auction, announce `indicative` again as it changes. The hub keeps the last one of each
+   instrument and repeats it where a client may start: at the head of every chunk after the first, after the
+   `hello` of a connection that has no history, and after a `jump` (`Hub::repeat_phases`). The source repeats
+   nothing itself.
 3. The front shows the phase and shades the closed gaps with no further change. A panel that should behave
    differently during an auction reads `session.phase(feed, inst)`.
 4. The synthetic recording `protocol/fixtures/seams/two-instruments-phases.mlrec` and `web/e2e/seams/phases.mjs`
@@ -336,10 +391,10 @@ Laboratorio and «Real frente a simulado», in both languages and at both sizes,
   exists in the core. The protocol carries its outcome (`phase` events, `indicative`, a calendar).
 - **Compressing closed gaps.** The time axes shade them. Compressing them is left for when a market has a
   calendar (see Seam 4).
-- **Words of the reference model in the Laboratorio.** A few texts of the Laboratorio name v1.0 whatever the
-  model: «Restablecer v1.0», «Sin cambios: la v1.0» and the «v1.0» of the key of ranges. With the defaults only
-  v1.0 is offered, so they are right. When a second model leaves the experimental flag, they should take the name
-  of the model of the session, as the «Preajuste» chip already does (`screens/lab/models.ts`).
+- **Words of the reference model in the front.** Texts that name v1.0 are right only for a session of C99H1:
+  with an experimental model behind the flag they must name the model of the session, as the «Preajuste» chip
+  does (`screens/lab/models.ts`). The server gives the front what it needs for that, live and in a recording:
+  `hello.session.spec.model`, `hello.session.experimental`, and `model` and `experimental` in the `verify` event.
 - **Model choice in a rebuild.** `respec` keeps the model of the session. To change the model, open a new session
   from a preset of the other model. Mixing models in one rebuild would need a migration of the action log, which
   has no use yet.

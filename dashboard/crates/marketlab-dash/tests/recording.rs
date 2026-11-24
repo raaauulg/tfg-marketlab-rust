@@ -21,12 +21,7 @@ fn frames_of(msgs: &[Bytes]) -> Vec<Frame> {
 fn msg(f: &Frame) -> Msg {
     Msg {
         bytes: Bytes::from(wire::encode_frame(f).unwrap()),
-        env: Envelope::Frame {
-            feed: f.feed,
-            q0: f.q0,
-            n: f.n,
-            key: f.is_key(),
-        },
+        env: f.envelope(),
     }
 }
 

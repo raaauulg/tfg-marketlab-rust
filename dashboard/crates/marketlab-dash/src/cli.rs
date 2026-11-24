@@ -202,12 +202,7 @@ pub fn record_engine(
     let publish_frame = |hub: &Hub, f: &wire::Frame| -> Result<()> {
         hub.publish(Msg {
             bytes: Bytes::from(wire::encode_frame(f)?),
-            env: Envelope::Frame {
-                feed: f.feed,
-                q0: f.q0,
-                n: f.n,
-                key: f.is_key(),
-            },
+            env: f.envelope(),
         });
         Ok(())
     };
