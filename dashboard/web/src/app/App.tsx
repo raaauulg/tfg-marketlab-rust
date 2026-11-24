@@ -15,6 +15,7 @@ import { LabScreen } from "../screens/lab/LabScreen";
 import { ValidationScreen } from "../screens/validation/ValidationScreen";
 import { CrossoverScreen } from "../screens/crossover/CrossoverScreen";
 import { FilteringScreen } from "../screens/mlfilter/FilteringScreen";
+import { CompareScreen } from "../screens/compare/CompareScreen";
 import "./app.css";
 
 function runShortcut(action: ShortcutAction): void {
@@ -87,6 +88,8 @@ export function App(): ReactElement {
         <CrossoverScreen />
       ) : screen === "filtrado" ? (
         <FilteringScreen />
+      ) : screen === "real-simulado" ? (
+        <CompareScreen />
       ) : screen !== "mercado" ? (
         <MilestonePage screen={screen} />
       ) : store ? (
