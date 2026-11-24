@@ -51,10 +51,10 @@ Qué no es:
 - **Rust.** El `rust-toolchain.toml` del repositorio elige el canal estable con `rustfmt` y `clippy`; compila con
   cualquier versión desde la 1.88. Los hashes de referencia se obtuvieron con **rustc 1.99.1**: para reproducirlos
   con exactamente el mismo compilador, instálalo (`rustup toolchain install 1.99.1`) y compila con `cargo +1.99.1`.
-  - **Node 26 LTS y npm** (la versión usada es la 26.13.1; `package.json` pide la 26.13.1 o posterior). Las
-  versiones exactas de cada paquete están en `web/package-lock.json`. - Cerca de 1 GB de disco para
-  `dashboard/target` (3,2 GB con las pruebas compiladas) y 0,2 GB para `web/node_modules` (0,4 GB cuando las pruebas
-  de extremo a extremo han desempaquetado su navegador).
+- **Node 26 LTS y npm** (la versión usada es la 26.13.1; `package.json` pide la 26.13.1 o posterior). Las versiones
+  exactas de cada paquete están en `web/package-lock.json`.
+- Cerca de 1 GB de disco para `dashboard/target` (3,2 GB con las pruebas compiladas) y 0,2 GB para
+  `web/node_modules` (0,4 GB cuando las pruebas de extremo a extremo han desempaquetado su navegador).
 
 Nada más: ni paquetes del sistema, ni base de datos, ni servicios externos. El navegador sin interfaz de las pruebas
 de extremo a extremo también sale de npm ([Pruebas](#pruebas)).
@@ -366,9 +366,9 @@ con cada agente envuelto en una sonda) y compara los tres valores que fija la ve
 
 | Corrida | Insumos | log_hash / economic_hash | Eventos |
 |---|---|---|---:|
-| C99H1, perpetuo sintético, 2 s, semilla 1 | el repositorio | `89128788…` / `31ca2f2a…` | 127.754 |
-| `configs/sim/default.yaml`, 5 s, semilla 1 | el repositorio | `8ad92ae9…` / `f52b3451…` | 25.121 |
-| C99H1, ventana del 26 de septiembre 00Z, 600 s, semilla 101 | insumos de investigación | `083b9541…` / `d3204e8b…` | 26.289.402 |
+| C99H1, perpetuo sintético, 2 s, semilla 1 | el repositorio | `89128788…` / `31ca2f2a…` | 127 754 |
+| `configs/sim/default.yaml`, 5 s, semilla 1 | el repositorio | `8ad92ae9…` / `f52b3451…` | 25 121 |
+| C99H1, ventana del 26 de septiembre 00Z, 600 s, semilla 101 | insumos de investigación | `083b9541…` / `d3204e8b…` | 26 289 402 |
 
 Las dos primeras corren siempre. La tercera necesita los insumos de la ventana, que se nombran con tres variables de
 entorno:
