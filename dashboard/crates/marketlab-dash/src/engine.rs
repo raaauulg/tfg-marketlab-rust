@@ -1675,6 +1675,16 @@ impl Engine {
     /// the answer is `{scheduled: true, at_ns, action}`, and [`Engine::apply_scheduled`] applies it at the
     /// first boundary at or after `at_ns`.
     pub fn inject(&mut self, action: &Value) -> Result<Value> {
+        self.inject_since(action, None)
+    }
+
+    /// [`Engine::inject`] for an action accepted at an earlier boundary `held_ns` (the first order of a
+    /// session without seats, held through the rebuild that gives it one): held, it keeps that boundary as
+    /// its `held_ns`; applied now, its record carries it.
+    ///
+    /// # Errors
+    /// See [`Engine::inject`].
+    pub fn inject_since(&mut self, action: &Value, held_ns: Option<i64>) -> Result<Value> {
         require!(!self.finished(), Refused::bad("the session reached its horizon"));
         let inj = parse_injection(action)?;
         if matches!(inj, Injection::PerpShock { .. }) {
@@ -1699,14 +1709,17 @@ impl Engine {
             self.check_overlap(&inj, t)?;
             self.scheduled.push(Held {
                 at_ns: t,
-                held_ns: self.now_ns(),
+                held_ns: held_ns.unwrap_or(self.now_ns()),
                 action: action.clone(),
             });
             return Ok(json!({"scheduled": true, "at_ns": t, "action": action}));
         }
         self.lanes[0].check_injection(&inj)?;
         self.check_overlap(&inj, self.now_ns())?;
-        let record = self.lanes[0].inject_live(inj, action)?;
+        let mut record = self.lanes[0].inject_live(inj, action)?;
+        if let Some(h) = held_ns {
+            record["held_ns"] = Value::from(h);
+        }
         self.actions.push(record.clone());
         Ok(record)
     }

@@ -302,6 +302,10 @@ stream began.
 - **`large_order`** in a session without seats: the server first rebuilds it with one seat (§3.1, `twin` false,
   the default seat of `/api/meta`), checks that the market trajectory is unchanged (`trajectory_digest`), swaps,
   and then applies the order; the `ack` comes after the order is applied, or with `ok: false` and the reason.
+  An order with an `at_ns` ahead is held from the boundary it is accepted at (its `held_ns`): while the seat is
+  built, the session does not step past the boundary at which it falls due, as before a pending shock, and after
+  the swap the new world applies it at that boundary (or holds it, if the swap comes first; the `ack` then says
+  `scheduled`).
 - **`perp_shock`**: the perpetual's prices are shifted by `bp` basis points from `at_ns` on (`ramp_ns`: reached
   linearly over that time, `0` or absent = a step), for `duration_ns` (absent = to the end of the tape), on both
   routes by which the perpetual reaches the agents. It needs a world built with that tape, so the server rebuilds

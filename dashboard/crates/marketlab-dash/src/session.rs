@@ -202,7 +202,8 @@ pub struct Options {
     /// Directory the session records into (created; removed by [`Session::close`]).
     pub dir: PathBuf,
     /// Make the engine panic at this quantum (tests); a rebuild that swaps at that quantum panics while
-    /// it takes the session over instead.
+    /// it takes the session over instead, and one that has to replay it (a quantum the session already
+    /// passed) fails before the swap.
     pub fault_at_q: Option<u64>,
     /// Keep the lag of every paced frame (measurements).
     pub keep_pace_stats: bool,
@@ -599,8 +600,9 @@ impl Core {
 enum Purpose {
     /// A `respec`; `twin`: the replaced world becomes B.
     Respec { twin: bool },
-    /// The first `large_order` of a session without seats: applied after the swap.
-    Seat(Value),
+    /// The first `large_order` of a session without seats, and the boundary it was accepted at (its
+    /// `held_ns` when it carries an `at_ns` ahead): applied, or held, after the swap.
+    Seat(Value, i64),
     /// A `perp_shock`: its record is the last of the new action log.
     Shock(Value),
 }
@@ -609,7 +611,7 @@ impl Purpose {
     fn name(&self) -> &'static str {
         match self {
             Purpose::Respec { .. } => "respec",
-            Purpose::Seat(_) => "seat",
+            Purpose::Seat(..) => "seat",
             Purpose::Shock(_) => "perp_shock",
         }
     }
@@ -1135,7 +1137,11 @@ impl Runner {
                 check_a: true,
                 check_b: engine.twin().map(|_| 1),
             };
-            return self.start_rebuild(plan, Purpose::Seat(action), None, reply);
+            // an order for later stops the session at its instant, as a shock does: the rebuild must swap
+            // by then, so that the order is applied at the first boundary at or after it (protocol §3)
+            let now = engine.now_ns();
+            let at = action.get("at_ns").and_then(Value::as_i64).filter(|&t| t > now);
+            return self.start_rebuild(plan, Purpose::Seat(action, now), at, reply);
         }
         let outcome = engine.inject(&action);
         Some(match outcome {
@@ -1301,9 +1307,10 @@ impl Runner {
             self.core.threads.clone(),
         );
         let id = self.engine.as_ref().map_or_else(String::new, |e| e.desc().id.clone());
+        let fault = self.core.fault_at_q;
         let spawned = std::thread::Builder::new()
             .name(format!("rebuild-{id}"))
-            .spawn(move || rebuild_main(plan, v2, p2, c2, to_rx, from_tx));
+            .spawn(move || rebuild_main(plan, fault, v2, p2, c2, to_rx, from_tx));
         let handle = match spawned {
             Ok(h) => h,
             Err(e) => return Some(Err(Refused::bad(format!("spawning the rebuild thread: {e}")))),
@@ -1349,7 +1356,7 @@ impl Runner {
         let refusal = Refused::bad(message);
         let q = self.engine.as_ref().map_or(0, Engine::next_q);
         let out = match purpose {
-            Some(Purpose::Seat(action)) => self.refuse_action(action, q, refusal),
+            Some(Purpose::Seat(action, _)) => self.refuse_action(action, q, refusal),
             Some(Purpose::Shock(record)) => self.refuse_action(record["action"].clone(), q, refusal),
             _ => Err(refusal),
         };
@@ -1668,16 +1675,23 @@ impl Runner {
                 self.publish_event("action", crate::engine::action_fields(record.clone(), q, None));
                 Ok(record)
             }
-            Purpose::Seat(action) => match self.engine.as_mut().map(|e| e.inject(&action)) {
-                Some(Ok(record)) => {
-                    if record.get("scheduled").is_none() {
-                        self.publish_event("action", crate::engine::action_fields(record.clone(), q, None));
+            Purpose::Seat(action, accepted) => {
+                let held = action
+                    .get("at_ns")
+                    .and_then(Value::as_i64)
+                    .is_some_and(|t| t > accepted)
+                    .then_some(accepted);
+                match self.engine.as_mut().map(|e| e.inject_since(&action, held)) {
+                    Some(Ok(record)) => {
+                        if record.get("scheduled").is_none() {
+                            self.publish_event("action", crate::engine::action_fields(record.clone(), q, None));
+                        }
+                        Ok(record)
                     }
-                    Ok(record)
+                    Some(Err(e)) => self.refuse_action(action, q, Refused::of(&e)),
+                    None => Err(Refused::bad("the session has no world")),
                 }
-                Some(Err(e)) => self.refuse_action(action, q, Refused::of(&e)),
-                None => Err(Refused::bad("the session has no world")),
-            },
+            }
         };
         self.reanchor();
         // a paused session shows the new world at once: one quantum, with key frames
@@ -1728,6 +1742,7 @@ type Replayed = (Vec<(Lane, Vec<Value>, usize)>, i64, Box<Handover>, Speed);
 /// panic) ends the session with an `error` event, as a failure of the simulation does.
 fn rebuild_main(
     plan: Plan,
+    fault_at_q: Option<u64>,
     visible: Arc<AtomicI64>,
     progress: Arc<AtomicU64>,
     cancel: Arc<AtomicBool>,
@@ -1756,6 +1771,12 @@ fn rebuild_main(
                 prefix,
                 0usize,
             ));
+        }
+        // tests: a replay that has to simulate the quantum of the fault fails before the swap
+        if let Some(q) = fault_at_q {
+            if (q as i64) * cfg.quantum_ns < visible.load(Ordering::Relaxed) {
+                bail!("fault injected in the replay, quantum {q}");
+            }
         }
         // chase the session
         loop {
@@ -1814,7 +1835,6 @@ fn rebuild_main(
     // from here this thread holds the session: a failure is the session's
     let Handover { core, mut pending } = *handover;
     let next_q = quantum_at(goto, cfg.quantum_ns);
-    let fault_at_q = core.fault_at_q;
     let assembled = catch_unwind(AssertUnwindSafe(|| -> Result<Engine> {
         if fault_at_q == Some(next_q) {
             panic!("fault injected at the swap, quantum {next_q}");

@@ -688,6 +688,81 @@ fn a_crossing_passive_limit_in_a_pure_session_is_refused_before_any_rebuild() {
 }
 
 #[test]
+fn a_held_first_order_of_a_pure_session_stops_the_session_at_its_instant_while_the_seat_is_built() {
+    let dir = tmp("lab-held-seat");
+    let s = Session::start(synthetic(20.0, 1, 0), deps(), options(&dir.join("s"), true)).unwrap();
+    s.call(Op::Step(100)).unwrap();
+    let at = 10 * SECOND + 300_000_000;
+    let ordered = s.send(Op::Inject(
+        json!({"kind": "large_order", "seat": 0, "side": 1, "qty": 100000, "at_ns": at}),
+    ));
+    // while the seat is built, the session is asked to go past the instant of the order
+    let stepped = s.call(Op::Step(10)).unwrap();
+    assert_eq!(stepped["now_ns"], at, "the session stops at the instant of the order");
+    let rec = ordered.blocking_recv().unwrap().unwrap();
+    assert_eq!(
+        (rec["boundary_ns"].clone(), rec["held_ns"].clone()),
+        (json!(at), json!(10 * SECOND)),
+        "{rec}"
+    );
+    let path = dir.join("held-seat.mlrec");
+    let (log, report) = finish_save_and_verify(&s, &path);
+    s.close();
+    assert_eq!(log.as_array().unwrap().len(), 1);
+    assert_eq!(log[0], rec);
+    assert_eq!(report["rows"][0]["ok"], true);
+    assert_eq!(&accepted_events(&path), log.as_array().unwrap());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_held_action_due_during_a_rebuild_that_fails_is_applied_by_the_old_world_at_its_boundary() {
+    let dir = tmp("lab-held-failed");
+    let mut opts = options(&dir.join("s"), true);
+    // a session started from a log at 1 s; a rebuild must replay quantum 5 and fails before the swap
+    opts.fault_at_q = Some(5);
+    let first = json!({"boundary_ns": SECOND, "at_ns": SECOND, "action": {"kind": "liquidity_withdrawal",
+                       "groups": ["mmq"], "fraction": 1, "duration_ns": SECOND}});
+    let s = Session::start_with(synthetic(10.0, 1, 0), vec![first.clone()], deps(), opts).unwrap();
+    s.call(Op::Step(10)).unwrap();
+    let at = 2 * SECOND + 300_000_000;
+    s.call(Op::Inject(
+        json!({"kind": "liquidity_withdrawal", "groups": ["mm"], "fraction": 1,
+                             "duration_ns": SECOND, "at_ns": at}),
+    ))
+    .unwrap();
+    let rebuilt = s.send(Op::Respec {
+        overrides: Some(obj(json!({"population.zi": 200}))),
+        seats: None,
+        seed: None,
+        twin: false,
+    });
+    assert_eq!(
+        s.call(Op::Step(10)).unwrap()["now_ns"],
+        at,
+        "held while the rebuild runs"
+    );
+    let why = rebuilt.blocking_recv().unwrap().unwrap_err();
+    assert!(why.contains("fault injected in the replay"), "{}", why.reason);
+    assert!(s.info().rebuild.is_none());
+    // the world the session had applies it at that boundary
+    s.call(Op::Step(1)).unwrap();
+    let path = dir.join("held-failed.mlrec");
+    let (log, report) = finish_save_and_verify(&s, &path);
+    s.close();
+    let log = log.as_array().unwrap().clone();
+    assert_eq!(log.len(), 2, "{log:?}");
+    assert_eq!(log[0], first);
+    assert_eq!(
+        (log[1]["boundary_ns"].clone(), log[1]["held_ns"].clone()),
+        (json!(at), json!(2 * SECOND))
+    );
+    assert_eq!(report["rows"][0]["ok"], true, "{report:#}");
+    assert_eq!(accepted_events(&path), log[1..]);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn an_action_held_before_a_fork_goes_to_a_only_and_its_record_says_when_it_was_held() {
     let desc = synthetic(6.0, 1, 0);
     let mut e = Engine::build(&desc, &deps(), EngineConfig::default()).unwrap();
