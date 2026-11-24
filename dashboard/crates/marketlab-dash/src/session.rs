@@ -443,6 +443,14 @@ impl Session {
     /// # Errors
     /// Fails if the recording cannot be written.
     pub fn save_blocking(&self, path: &Path) -> Result<Value> {
+        self.save_blocking_with(path, Map::new())
+    }
+
+    /// [`Session::save_blocking`] with more keys in the header of the recording (`description`, protocol §4).
+    ///
+    /// # Errors
+    /// Fails if the recording cannot be written.
+    pub fn save_blocking_with(&self, path: &Path, extra: Map<String, Value>) -> Result<Value> {
         let (tx, rx) = mpsc::sync_channel(1);
         let (hello, snapshot) = match self.call(Op::Save(tx)) {
             Ok(_) => match rx.try_recv() {
@@ -454,7 +462,7 @@ impl Session {
             }
             Err(e) => return Err(anyhow!(e.reason)),
         };
-        let size = self.hub.save_snapshot(snapshot, path, &hello, Map::new())?;
+        let size = self.hub.save_snapshot(snapshot, path, &hello, extra)?;
         Ok(json!({"bytes": size}))
     }
 

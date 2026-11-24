@@ -539,6 +539,49 @@ pub fn check_real(args: &CheckRealArgs) -> Result<(Value, bool)> {
     ))
 }
 
+/// Options of `export-static`.
+#[derive(Args, Debug)]
+pub struct ExportStaticArgs {
+    /// Directory to write the site into (new or empty).
+    #[arg(long)]
+    pub out: PathBuf,
+    /// Recordings of the library to include, by name, separated by commas.
+    #[arg(long, value_delimiter = ',', conflicts_with = "all")]
+    pub recordings: Vec<String>,
+    /// Include every readable recording of the library.
+    #[arg(long)]
+    pub all: bool,
+    /// The compiled front end (default: `web/dist` of the workspace).
+    #[arg(long)]
+    pub web: Option<PathBuf>,
+    /// Settings file (the library directory).
+    #[arg(long)]
+    pub data: Option<PathBuf>,
+}
+
+/// Writes the static site ([`crate::export::export_static`]). Nothing is published: only `--out` is written.
+///
+/// # Errors
+/// See [`crate::export::export_static`].
+pub fn export_static(args: &ExportStaticArgs) -> Result<Value> {
+    use crate::export::{self, Selection};
+    let settings = Settings::load(args.data.as_deref())?;
+    let presets = crate::settings::Presets::detect(&settings);
+    let lib = crate::library::Library::new(&settings.library_dir);
+    let web = args
+        .web
+        .clone()
+        .unwrap_or_else(|| export::default_web(&settings.repo_root));
+    let selection = if args.all {
+        Selection::All
+    } else if args.recordings.is_empty() {
+        Selection::None
+    } else {
+        Selection::Names(args.recordings.clone())
+    };
+    export::export_static(&lib, Some(&presets), &web, &args.out, &selection)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

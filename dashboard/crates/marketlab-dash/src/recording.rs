@@ -426,6 +426,139 @@ pub fn recover(dir: &Path, out: &Path) -> Result<Recovered> {
     })
 }
 
+/// Largest chunk, once decompressed, that [`check_file`] accepts.
+const MAX_CHUNK_PLAIN: u64 = 512 * 1024 * 1024;
+
+/// What [`check_file`] found in a complete recording.
+#[derive(Clone, Debug)]
+pub struct FileCheck {
+    /// The header.
+    pub header: Value,
+    /// Chunks read.
+    pub chunks: usize,
+    /// Messages read.
+    pub messages: u64,
+    /// One past the last quantum of the frames read.
+    pub end_q: u64,
+}
+
+/// The rows of the index of a header: `(q0, offset, length)`.
+///
+/// # Errors
+/// Fails if the header has no index or a row is malformed.
+pub fn index_rows(header: &Value) -> Result<Vec<(u64, u64, u64)>> {
+    let index = header
+        .get("index")
+        .and_then(Value::as_array)
+        .context("the header has no index")?;
+    index
+        .iter()
+        .enumerate()
+        .map(|(i, row)| {
+            let r: Vec<u64> = row
+                .as_array()
+                .map(|a| a.iter().filter_map(Value::as_u64).collect())
+                .unwrap_or_default();
+            ensure!(r.len() == 3, "malformed index row {i}");
+            Ok((r[0], r[1], r[2]))
+        })
+        .collect()
+}
+
+/// Reads one compressed chunk of a recording file: `length` bytes at `offset` after the header.
+///
+/// # Errors
+/// Fails if the file ends before the chunk.
+pub fn read_chunk_at(f: &mut std::fs::File, data_start: u64, offset: u64, length: u64) -> Result<Vec<u8>> {
+    use std::io::{Seek, SeekFrom};
+    f.seek(SeekFrom::Start(data_start + offset))?;
+    let mut buf = vec![0u8; usize::try_from(length)?];
+    f.read_exact(&mut buf).context("the file ends inside a chunk")?;
+    Ok(buf)
+}
+
+/// Reads a whole recording file as a player would, without holding it in memory: the header (protocol
+/// version, `hello`), every chunk of the index (in order and inside the file; a truncated recording is
+/// refused), each chunk decompressed and every message in it a message of the protocol, and every chunk
+/// with a frame opened by a key frame of instrument `0` at the quantum the index gives.
+///
+/// # Errors
+/// Says what is wrong with the file.
+pub fn check_file(path: &Path) -> Result<FileCheck> {
+    let mut f = std::fs::File::open(path).with_context(|| format!("opening {}", path.display()))?;
+    let len = f.metadata()?.len();
+    let (header, n) = read_header_from(&mut f, path)?;
+    ensure!(
+        header.get("proto").and_then(Value::as_u64) == Some(u64::from(wire::PROTO)),
+        "unsupported protocol version"
+    );
+    ensure!(
+        header.pointer("/hello/session").is_some_and(Value::is_object),
+        "the header has no hello with a session"
+    );
+    let data_start = PREAMBLE as u64 + n;
+    let rows = index_rows(&header)?;
+    ensure!(!rows.is_empty(), "the recording has no chunk");
+    let mut out = FileCheck {
+        header: Value::Null,
+        chunks: 0,
+        messages: 0,
+        end_q: 0,
+    };
+    let mut prev: Option<(u64, u64, u64)> = None;
+    for (i, &(q0, offset, length)) in rows.iter().enumerate() {
+        if let Some((pq, po, pl)) = prev {
+            ensure!(q0 >= pq && offset >= po + pl, "the index is not in order at chunk {i}");
+        }
+        ensure!(
+            data_start + offset + length <= len,
+            "the file ends before chunk {i} of {}: it is truncated",
+            rows.len()
+        );
+        let gz = read_chunk_at(&mut f, data_start, offset, length)?;
+        let mut plain = Vec::new();
+        flate2::read::GzDecoder::new(&gz[..])
+            .take(MAX_CHUNK_PLAIN + 1)
+            .read_to_end(&mut plain)
+            .with_context(|| format!("decompressing chunk {i}"))?;
+        ensure!(
+            (plain.len() as u64) <= MAX_CHUNK_PLAIN,
+            "chunk {i} is implausibly large"
+        );
+        let mut at = 0usize;
+        let mut first_frame = true;
+        while at < plain.len() {
+            ensure!(
+                at + 4 <= plain.len(),
+                "chunk {i} ends in the middle of a message length"
+            );
+            let m = u32::from_le_bytes(plain[at..at + 4].try_into().expect("4 bytes")) as usize;
+            at += 4;
+            ensure!(at + m <= plain.len(), "chunk {i} ends in the middle of a message");
+            let env = wire::peek(&plain[at..at + m]).with_context(|| format!("a message of chunk {i}"))?;
+            if let Envelope::Frame {
+                q0: fq, n, key, inst, ..
+            } = env
+            {
+                if first_frame {
+                    ensure!(
+                        key && inst == 0 && fq == q0,
+                        "chunk {i} does not open with a key frame of instrument 0 at quantum {q0}"
+                    );
+                    first_frame = false;
+                }
+                out.end_q = out.end_q.max(fq + u64::from(n));
+            }
+            out.messages += 1;
+            at += m;
+        }
+        out.chunks += 1;
+        prev = Some((q0, offset, length));
+    }
+    out.header = header;
+    Ok(out)
+}
+
 /// A file name for the library: letters, digits, `.`, `_` and `-`, at most 96 characters, ending in
 /// `.mlrec`.
 ///

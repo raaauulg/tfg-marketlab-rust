@@ -11,7 +11,7 @@
 //! a record of the log, so those events, in order, must be the log as it grew after the stream began
 //! (its tail; a session started from a log replays its first records before its stream begins).
 
-use crate::engine::{Engine, EngineConfig, SessionDesc, Twin, SECOND_NS};
+use crate::engine::{Engine, EngineConfig, Observe, SessionDesc, Twin, SECOND_NS};
 use crate::recording::Reader;
 use crate::settings::{Presets, SessionRequest};
 use crate::wire::{self, Envelope};
@@ -126,6 +126,24 @@ fn expected_of(r: &Reader) -> Result<Expected> {
 /// Fails if the recording cannot be read, names a preset this machine does not have, or its log is
 /// refused.
 pub fn verify_recording(path: &Path, presets: &Presets, deps: &BuildDeps) -> Result<Value> {
+    verify_recording_observed(path, presets, deps, &Observe::default())
+}
+
+/// [`verify_recording`] that reports the progress of the replay and can be cancelled ([`Observe`]).
+///
+/// Besides the comparison, the answer says whether the recording is a run of the reference model (v1.0) that
+/// ends in its pinned hashes: `reference: {name, match}` for a session of the reference model (`c99h1`, never
+/// an experimental one) whose specification is one of its reference runs, without actions, replayed to its
+/// horizon. `match` is true when the hashes obtained are the pinned ones.
+///
+/// # Errors
+/// As [`verify_recording`], and when the replay is cancelled.
+pub fn verify_recording_observed(
+    path: &Path,
+    presets: &Presets,
+    deps: &BuildDeps,
+    observe: &Observe<'_>,
+) -> Result<Value> {
     let began = Instant::now();
     let r = Reader::open(path)?;
     let session = &r.hello()["session"];
@@ -150,8 +168,10 @@ pub fn verify_recording(path: &Path, presets: &Presets, deps: &BuildDeps) -> Res
         _ => bail!("the recording carries no hash to compare with"),
     };
     let action_row = action_row(&exp, &actions);
-    let engine = Engine::replay(&desc, actions, twin, until, deps, cfg)?;
+    let pure = actions.is_empty();
+    let engine = Engine::replay_observed(&desc, actions, twin, until, deps, cfg, observe)?;
     let mut rows = vec![action_row];
+    let mut reference = Value::Null;
     let mut row = |feed: usize, field: &str, recorded: Value, obtained: Value| {
         let ok = recorded == obtained;
         rows.push(json!({"feed": feed, "field": field, "recorded": recorded, "obtained": obtained, "ok": ok}));
@@ -160,6 +180,15 @@ pub fn verify_recording(path: &Path, presets: &Presets, deps: &BuildDeps) -> Res
         let got = engine.verify_fields()?;
         for k in ["log_hash", "econ_hash", "events"] {
             row(0, k, v[k].clone(), got[k].clone());
+        }
+        // the reference runs of the validated model only: an experimental model never stands for v1.0
+        let validated = desc.model.id() == marketlab_live::DEFAULT_MODEL && !desc.model.experimental();
+        if let (Some(r), true) = (&desc.reference, validated && pure) {
+            let e = &r.expected;
+            let matched = got["log_hash"] == e.log_hash
+                && got["econ_hash"] == e.economic_hash
+                && got["events"].as_u64() == Some(e.event_count);
+            reference = json!({"name": r.name, "match": matched});
         }
         if let Some(t) = v.get("twin") {
             let g = got.get("twin").cloned().unwrap_or(Value::Null);
@@ -188,7 +217,7 @@ pub fn verify_recording(path: &Path, presets: &Presets, deps: &BuildDeps) -> Res
     Ok(json!({
         "recording": path.display().to_string(), "ok": ok, "until_ns": until, "horizon_ns": horizon,
         "feeds": 1 + usize::from(engine.twin().is_some()), "actions": engine.actions().len(),
-        "rows": rows, "wall_s": began.elapsed().as_secs_f64(),
+        "rows": rows, "reference": reference, "wall_s": began.elapsed().as_secs_f64(),
     }))
 }
 

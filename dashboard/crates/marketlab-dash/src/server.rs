@@ -7,7 +7,10 @@
 //! | `GET /api/sessions`, `POST /api/sessions`, `DELETE /api/sessions/{id}` | live sessions (and comparison sessions, `compare: true`) |
 //! | `POST /api/real` | a span of a real tape converted into a recording of the library |
 //! | `POST /api/sessions/{id}/save` | the recording of a session into the library |
-//! | `GET /api/recordings`, `GET /api/recordings/{name}` | the library, downloads with ranges |
+//! | `GET /api/recordings`, `GET /api/recordings/{name}` | the library ([`crate::library`]), downloads with ranges |
+//! | `POST /api/recordings` | a recording imported into the library (`application/octet-stream`) |
+//! | `PATCH /api/recordings/{name}`, `DELETE /api/recordings/{name}` | rename, describe, remove |
+//! | `GET /api/recordings/{name}/info`, `POST /api/recordings/{name}/verify` | one row; its verification |
 //! | `GET /ws/sessions/{id}` | binary frames to the client, JSON control messages from it |
 //! | `GET /api/sessions/{id}/debug/book` | the book of the kernel now (only with `--debug-api`, for tests) |
 //!
@@ -18,21 +21,26 @@
 //! `localhost:<port>` or `[::1]:<port>`, and an `Origin`, when there is one, must be the server's own
 //! (or one given with `--allow-origin`); anything else gets 403. That keeps a page of another site
 //! open in the same browser, or a name rebound to 127.0.0.1, from driving or reading the server. A
-//! `POST` must say `Content-Type: application/json` (415 otherwise), so it cannot be sent by a plain
-//! cross-site form either.
+//! `POST` or `PATCH` must say `Content-Type: application/json` (415 otherwise), so it cannot be sent by a
+//! plain cross-site form either; the one exception, the import of a recording, must say
+//! `application/octet-stream`, which a form cannot send either.
+//!
+//! Offline (`serve --offline`), everything that would simulate or convert is refused with `403` and the code
+//! `offline` (protocol §7); the library, its downloads and the front end are served.
 
 use crate::cache::Cache;
 use crate::engine::{EngineConfig, SECOND_NS, SERVER};
 use crate::hub::{HistPart, HubOptions, Msg};
+use crate::library::{self, LibError, Library};
 use crate::recording;
-use crate::refusal::Refused;
+use crate::refusal::{code, Refused};
 use crate::session::{self, Op, Options, Session, State as SessionState, MAX_SPEED};
 use crate::settings::{Presets, SessionRequest, Settings, ValidateRequest};
 use crate::wire::{self, Envelope};
 use anyhow::{bail, Context, Result};
 use axum::body::Body;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
-use axum::extract::{Path as UrlPath, Query, Request, State};
+use axum::extract::{DefaultBodyLimit, Path as UrlPath, Query, Request, State};
 use axum::http::{header, HeaderMap, HeaderValue, Method, StatusCode, Uri};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
@@ -48,6 +56,7 @@ use std::net::SocketAddr;
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU16, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
+use tokio::io::AsyncWriteExt;
 use tokio::sync::broadcast::error::RecvError;
 use tokio::sync::mpsc;
 
@@ -96,12 +105,15 @@ pub struct App {
     cache: std::sync::OnceLock<Arc<Cache>>,
     /// A conversion of `POST /api/real` is running (one at a time).
     converting: AtomicBool,
+    /// The saved recordings: their rows, side files and verification.
+    library: Arc<Library>,
 }
 
 impl App {
     /// The state of a server.
     pub fn new(settings: Settings, opts: ServeOptions) -> App {
         let port = opts.addr.port();
+        let library = Arc::new(Library::new(&settings.library_dir));
         App {
             presets: Presets::detect(&settings),
             settings,
@@ -117,6 +129,7 @@ impl App {
             port: AtomicU16::new(port),
             converting: AtomicBool::new(false),
             cache: std::sync::OnceLock::new(),
+            library,
         }
     }
 
@@ -153,8 +166,14 @@ impl App {
         format!("s-{secs:x}-{n}")
     }
 
-    /// Closes every session (at shutdown).
+    /// The library of saved recordings.
+    pub fn library(&self) -> &Arc<Library> {
+        &self.library
+    }
+
+    /// Closes every session (at shutdown) and stops a verification that is running.
     pub fn close_all(&self) {
+        self.library.cancel();
         let all: Vec<Arc<Session>> = std::mem::take(&mut *self.sessions()).into_values().collect();
         for s in all {
             s.close();
@@ -164,6 +183,33 @@ impl App {
 
 fn err(status: StatusCode, message: impl std::fmt::Display) -> Response {
     (status, Json(json!({"error": message.to_string()}))).into_response()
+}
+
+/// An error with a code of the protocol: `{error, code, data?}`.
+fn coded(status: StatusCode, code: &str, message: impl std::fmt::Display, data: Option<Value>) -> Response {
+    let mut body = json!({"error": message.to_string(), "code": code});
+    if let Some(d) = data {
+        body["data"] = d;
+    }
+    (status, Json(body)).into_response()
+}
+
+/// What an offline server answers to anything that would simulate or convert.
+fn offline() -> Response {
+    coded(
+        StatusCode::FORBIDDEN,
+        code::OFFLINE,
+        "the server runs offline: only recordings are available",
+        None,
+    )
+}
+
+fn lib_err(e: &LibError) -> Response {
+    (
+        StatusCode::from_u16(e.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
+        Json(e.body()),
+    )
+        .into_response()
 }
 
 /// Whether `host` (the value of a `Host` header) names this server on a loopback address.
@@ -185,7 +231,7 @@ fn loopback_host(host: &str, port: u16) -> bool {
 }
 
 /// The checks of `Host`, `Origin` and `Content-Type` described in the module documentation.
-fn refusal(app: &App, method: &Method, headers: &HeaderMap) -> Option<Response> {
+fn refusal(app: &App, method: &Method, path: &str, headers: &HeaderMap) -> Option<Response> {
     let host = headers.get(header::HOST).and_then(|v| v.to_str().ok()).unwrap_or("");
     if !app.opts.allow_remote && !loopback_host(host, app.port.load(Ordering::Relaxed)) {
         return Some(err(
@@ -209,16 +255,28 @@ fn refusal(app: &App, method: &Method, headers: &HeaderMap) -> Option<Response> 
             ));
         }
     }
-    if method == Method::POST {
-        let json = headers
+    if method == Method::POST || method == Method::PATCH {
+        let kind = headers
             .get(header::CONTENT_TYPE)
             .and_then(|v| v.to_str().ok())
             .and_then(|v| v.split(';').next())
-            .is_some_and(|v| v.trim().eq_ignore_ascii_case("application/json"));
-        if !json {
+            .map(|v| v.trim().to_ascii_lowercase())
+            .unwrap_or_default();
+        // the import of a recording sends its bytes; every other request, JSON
+        let import = method == Method::POST && path.trim_end_matches('/') == "/api/recordings";
+        let want = if import {
+            "application/octet-stream"
+        } else {
+            "application/json"
+        };
+        if kind != want {
             return Some(err(
                 StatusCode::UNSUPPORTED_MEDIA_TYPE,
-                "a POST must send Content-Type: application/json (an empty object when there is nothing to say)",
+                if import {
+                    "an import must send Content-Type: application/octet-stream (the bytes of the recording)"
+                } else {
+                    "a POST or PATCH must send Content-Type: application/json (an empty object when there is nothing to say)"
+                },
             ));
         }
     }
@@ -226,7 +284,7 @@ fn refusal(app: &App, method: &Method, headers: &HeaderMap) -> Option<Response> 
 }
 
 async fn check_request(State(app): State<Arc<App>>, request: Request, next: Next) -> Response {
-    match refusal(&app, request.method(), request.headers()) {
+    match refusal(&app, request.method(), request.uri().path(), request.headers()) {
         Some(r) => r,
         None => next.run(request).await,
     }
@@ -326,6 +384,9 @@ struct Validator {
 /// (a validation then takes some tens of ms instead of half a second) and freed when the thread ends.
 /// Its tapes go to a cache of their own, so that it does not let go of those of the sessions.
 async fn validate(State(app): State<Arc<App>>, body: Option<Json<ValidateRequest>>) -> Response {
+    if app.opts.offline {
+        return offline();
+    }
     let req = body.map(|Json(r)| r).unwrap_or_default();
     let _one = app.validating.lock().await;
     let preset = req.preset.clone();
@@ -420,10 +481,7 @@ async fn list_sessions(State(app): State<Arc<App>>) -> Response {
 
 async fn create_session(State(app): State<Arc<App>>, body: Option<Json<SessionRequest>>) -> Response {
     if app.opts.offline {
-        return err(
-            StatusCode::FORBIDDEN,
-            "the server runs offline: only recordings are available",
-        );
+        return offline();
     }
     let req = body.map(|Json(r)| r).unwrap_or_default();
     let _creating = app.creating.lock().await;
@@ -442,6 +500,24 @@ async fn create_session(State(app): State<Arc<App>>, body: Option<Json<SessionRe
         );
     }
     let id = app.new_id();
+    if let Some(rec) = req.from_recording.clone() {
+        if req.compare.is_some() {
+            return err(
+                StatusCode::BAD_REQUEST,
+                "a session from a recording takes from_recording, with_actions, name, speed, paused and warmup_s only",
+            );
+        }
+        let (app2, req2, id2) = (app.clone(), req.clone(), id.clone());
+        let built = tokio::task::spawn_blocking(move || from_recording(&app2, &req2, &rec, &id2)).await;
+        return match built {
+            Ok(Ok((desc, actions))) => start_session(&app, &req, desc, actions, &id).await,
+            Ok(Err(e)) => lib_err(&e),
+            Err(e) => err(StatusCode::INTERNAL_SERVER_ERROR, e),
+        };
+    }
+    if req.with_actions.is_some() {
+        return err(StatusCode::BAD_REQUEST, "with_actions needs from_recording");
+    }
     if req.compare == Some(true) {
         return create_compare(app.clone(), req, id).await;
     }
@@ -460,6 +536,99 @@ async fn create_session(State(app): State<Arc<App>>, body: Option<Json<SessionRe
         }
     };
     let actions = req.actions.clone().unwrap_or_default();
+    start_session(&app, &req, desc, actions, &id).await
+}
+
+/// The description and the action log of a session made from a simulated recording of the library
+/// (`from_recording`, protocol §7): its specification as `verify --recording` rebuilds it, its warm-up (or the
+/// request's `warmup_s`), its name (or the request's), and its action log with `with_actions`.
+fn from_recording(
+    app: &App,
+    req: &SessionRequest,
+    raw: &str,
+    id: &str,
+) -> std::result::Result<(crate::engine::SessionDesc, Vec<Value>), LibError> {
+    let other = req.preset.is_some()
+        || req.seed.is_some()
+        || req.duration_s.is_some()
+        || req.seats.is_some()
+        || req.overrides.is_some()
+        || req.probes.is_some()
+        || req.actions.is_some()
+        || req.from_s.is_some()
+        || req.to_s.is_some();
+    if other {
+        return Err(LibError::new(
+            400,
+            code::BAD_REQUEST,
+            "a session from a recording takes from_recording, with_actions, name, speed, paused and warmup_s only",
+        ));
+    }
+    let name = library::name_of(raw)?;
+    let path = app.library.path(&name);
+    if !path.is_file() {
+        return Err(LibError::new(404, code::NOT_FOUND, format!("no recording {name}")));
+    }
+    let header = recording::read_header(&path).map_err(|e| LibError::new(422, code::UNREADABLE, format!("{e:#}")))?;
+    let source = library::source_of(&header);
+    if source != "sim" {
+        return Err(LibError::new(
+            400,
+            code::NOT_APPLICABLE,
+            format!("a recording of source {source} has no specification to open as a live session"),
+        )
+        .with_data(json!({"source": source})));
+    }
+    let s = &header["hello"]["session"];
+    let Some(horizon) = s["horizon_ns"].as_i64() else {
+        return Err(LibError::new(422, code::UNREADABLE, "the recording has no horizon"));
+    };
+    let mut desc = crate::rerun::desc_of(&app.presets, &s["spec"], horizon, id).map_err(|e| {
+        let r = Refused::of(&e);
+        LibError {
+            status: 400,
+            code: r.code,
+            message: r.reason,
+            data: r.data,
+        }
+    })?;
+    let warmup_ns = match req.warmup_s {
+        Some(w) if w.is_finite() && w >= 0.0 => (w * SECOND_NS as f64).round() as i64,
+        Some(_) => return Err(LibError::new(400, code::BAD_REQUEST, "warmup_s must not be negative")),
+        None => s["warmup_ns"].as_i64().unwrap_or(0),
+    };
+    desc.warmup_ns = warmup_ns.clamp(0, horizon);
+    let title = req
+        .name
+        .clone()
+        .filter(|n| !n.trim().is_empty())
+        .or_else(|| s["name"].as_str().map(str::to_string));
+    if let Some(t) = title {
+        if t.chars().count() > 120 {
+            return Err(LibError::new(
+                400,
+                code::BAD_REQUEST,
+                "the name has at most 120 characters",
+            ));
+        }
+        desc.name = t;
+    }
+    let actions = if req.with_actions == Some(true) {
+        s["spec"]["actions"].as_array().cloned().unwrap_or_default()
+    } else {
+        Vec::new()
+    };
+    Ok((desc, actions))
+}
+
+/// Starts a live session (`POST /api/sessions`) from its description and an action log to replay first.
+async fn start_session(
+    app: &Arc<App>,
+    req: &SessionRequest,
+    desc: crate::engine::SessionDesc,
+    actions: Vec<Value>,
+    id: &str,
+) -> Response {
     let speed = req.speed.unwrap_or(1.0);
     if !(speed.is_finite() && (speed == 0.0 || (speed > 0.0 && speed <= MAX_SPEED))) {
         return err(
@@ -476,7 +645,7 @@ async fn create_session(State(app): State<Arc<App>>, body: Option<Json<SessionRe
         },
         speed,
         start_paused: req.paused.unwrap_or(false),
-        dir: app.settings.state_dir.join(&id),
+        dir: app.settings.state_dir.join(id),
         fault_at_q: None,
         keep_pace_stats: false,
     };
@@ -567,6 +736,9 @@ struct RealRequest {
 
 /// `POST /api/real`: converts a span of a real tape into a recording of the library (`convert-real`).
 async fn convert_real(State(app): State<Arc<App>>, body: Option<Json<RealRequest>>) -> Response {
+    if app.opts.offline {
+        return offline();
+    }
     let req = body.map(|Json(r)| r).unwrap_or_default();
     let Some(window) = req.window.clone() else {
         return err(
@@ -634,12 +806,19 @@ async fn convert_real(State(app): State<Arc<App>>, body: Option<Json<RealRequest
         if path.exists() && !req.overwrite {
             return Ok((
                 StatusCode::CONFLICT,
-                json!({"error": format!("{name} exists (pass \"overwrite\": true)")}),
+                json!({"error": format!("{name} exists (pass \"overwrite\": true)"), "code": code::EXISTS}),
+            ));
+        }
+        if app2.library.busy(&name) {
+            return Ok((
+                StatusCode::CONFLICT,
+                json!({"error": format!("{name} is being verified"), "code": code::BUSY}),
             ));
         }
         let part = dir.join(format!(".{name}.part"));
         let began = std::time::Instant::now();
         let (_, stats, bytes) = crate::realtape::convert_to_file(&tape, &opts, &path, &part)?;
+        app2.library.fresh_meta(&name, None)?;
         Ok((
             StatusCode::CREATED,
             json!({
@@ -684,6 +863,8 @@ async fn debug_book(State(app): State<Arc<App>>, UrlPath(id): UrlPath<String>) -
 struct SaveRequest {
     name: Option<String>,
     overwrite: bool,
+    /// The description of the recording in the library (protocol §7).
+    description: Option<String>,
 }
 
 async fn save_session(
@@ -691,10 +872,17 @@ async fn save_session(
     UrlPath(id): UrlPath<String>,
     body: Option<Json<SaveRequest>>,
 ) -> Response {
+    if app.opts.offline {
+        return offline();
+    }
     let Some(s) = app.session(&id) else {
         return err(StatusCode::NOT_FOUND, format!("no session {id}"));
     };
     let req = body.map(|Json(r)| r).unwrap_or_default();
+    let description = match library::clean_description(req.description.as_deref()) {
+        Ok(d) => d,
+        Err(e) => return lib_err(&e),
+    };
     let d = s.desc();
     let raw = req
         .name
@@ -712,12 +900,29 @@ async fn save_session(
     }
     let path = dir.join(&name);
     if path.exists() && !req.overwrite {
-        return err(
+        return coded(
             StatusCode::CONFLICT,
+            code::EXISTS,
             format!("{name} exists (pass \"overwrite\": true)"),
+            None,
         );
     }
-    let out = tokio::task::spawn_blocking(move || s.save_blocking(&path)).await;
+    if app.library.busy(&name) {
+        return lib_err(&LibError::new(409, code::BUSY, format!("{name} is being verified")));
+    }
+    let lib = app.library.clone();
+    let name2 = name.clone();
+    let out = tokio::task::spawn_blocking(move || {
+        // the description also travels in the header, so that a download or an export keeps it
+        let mut extra = serde_json::Map::new();
+        if let Some(d) = &description {
+            extra.insert("description".into(), Value::from(d.clone()));
+        }
+        let v = s.save_blocking_with(&path, extra)?;
+        lib.fresh_meta(&name2, description)?;
+        anyhow::Ok(v)
+    })
+    .await;
     match out {
         Ok(Ok(v)) => {
             Json(json!({"name": name, "bytes": v["bytes"], "url": format!("/api/recordings/{name}")})).into_response()
@@ -728,37 +933,259 @@ async fn save_session(
 }
 
 async fn list_recordings(State(app): State<Arc<App>>) -> Response {
-    let dir = app.settings.library_dir.clone();
-    let rows = tokio::task::spawn_blocking(move || {
-        recording::list_library(&dir)
-            .into_iter()
-            .map(|(name, path)| {
-                let meta = std::fs::metadata(&path).ok();
-                let bytes = meta.as_ref().map_or(0, std::fs::Metadata::len);
-                let modified = meta
-                    .and_then(|m| m.modified().ok())
-                    .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-                    .map_or(0, |d| d.as_secs());
-                match recording::read_header(&path) {
-                    Ok(h) => {
-                        let s = &h["hello"]["session"];
-                        json!({
-                            "name": name, "bytes": bytes, "modified_s": modified,
-                            "session": {"name": s["name"], "preset": s["spec"]["preset"], "window": s["spec"]["window"],
-                                        "seed": s["spec"]["seed"], "horizon_ns": s["horizon_ns"],
-                                        "quantum_ns": s["quantum_ns"]},
-                            "end_q": h["end_q"], "chunks": h["index"].as_array().map_or(0, Vec::len),
-                            "url": format!("/api/recordings/{name}"),
-                        })
-                    }
-                    Err(e) => json!({"name": name, "bytes": bytes, "error": format!("{e:#}")}),
-                }
-            })
-            .collect::<Vec<_>>()
-    })
-    .await
-    .unwrap_or_default();
+    let app2 = app.clone();
+    let rows = tokio::task::spawn_blocking(move || app2.library.rows(Some(&app2.presets), RECORDINGS_URL))
+        .await
+        .unwrap_or_default();
     Json(Value::Array(rows)).into_response()
+}
+
+/// Where the API serves the recordings of the library.
+const RECORDINGS_URL: &str = "/api/recordings/";
+
+/// The name of the library a route names, exactly (`404`-free: a name that is not one is a `bad_name`).
+fn route_name(raw: &str) -> std::result::Result<String, LibError> {
+    match library::name_of(raw) {
+        Ok(n) if n == raw => Ok(n),
+        Ok(_) => Err(LibError::new(
+            400,
+            code::BAD_NAME,
+            "not a recording name (it ends in .mlrec)",
+        )),
+        Err(e) => Err(e),
+    }
+}
+
+/// `GET /api/recordings/{name}/info`: the row of one recording.
+async fn recording_info(State(app): State<Arc<App>>, UrlPath(name): UrlPath<String>) -> Response {
+    let name = match route_name(&name) {
+        Ok(n) => n,
+        Err(e) => return lib_err(&e),
+    };
+    let app2 = app.clone();
+    let row = tokio::task::spawn_blocking(move || app2.library.row(&name, Some(&app2.presets), RECORDINGS_URL)).await;
+    match row {
+        Ok(Some(r)) => Json(r).into_response(),
+        Ok(None) => coded(StatusCode::NOT_FOUND, code::NOT_FOUND, "no such recording", None),
+        Err(e) => err(StatusCode::INTERNAL_SERVER_ERROR, e),
+    }
+}
+
+/// The query of `POST /api/recordings`.
+#[derive(Deserialize, Default)]
+#[serde(default, deny_unknown_fields)]
+struct ImportQuery {
+    name: Option<String>,
+    overwrite: Option<bool>,
+    description: Option<String>,
+}
+
+/// `POST /api/recordings`: imports the recording sent as the body into the library (protocol §7). The bytes
+/// go to a temporary file of the library, at most `max_import_mib`; the file is accepted only if it reads whole
+/// ([`recording::check_file`]), and only then takes its name.
+async fn import_recording(State(app): State<Arc<App>>, Query(q): Query<ImportQuery>, request: Request) -> Response {
+    let Some(raw) = q.name.as_deref() else {
+        return coded(
+            StatusCode::BAD_REQUEST,
+            code::BAD_NAME,
+            "`name` is required (?name=<file>.mlrec)",
+            None,
+        );
+    };
+    let name = match library::name_of(raw) {
+        Ok(n) => n,
+        Err(e) => return lib_err(&e),
+    };
+    let description = match library::clean_description(q.description.as_deref()) {
+        Ok(d) => d,
+        Err(e) => return lib_err(&e),
+    };
+    let overwrite = q.overwrite.unwrap_or(false);
+    let lib = app.library.clone();
+    let max = app.settings.max_import_mib.saturating_mul(1 << 20);
+    let too_large = || {
+        coded(
+            StatusCode::PAYLOAD_TOO_LARGE,
+            code::TOO_LARGE,
+            format!("a recording to import has at most {} MiB", app.settings.max_import_mib),
+            Some(json!({"max_bytes": max})),
+        )
+    };
+    let declared = request
+        .headers()
+        .get(header::CONTENT_LENGTH)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.parse::<u64>().ok());
+    if declared.is_some_and(|n| n > max) {
+        return too_large();
+    }
+    // what can be told before the upload is told before it
+    if lib.busy(&name) {
+        return lib_err(&LibError::new(409, code::BUSY, format!("{name} is being verified")));
+    }
+    if lib.path(&name).exists() && !overwrite {
+        return coded(
+            StatusCode::CONFLICT,
+            code::EXISTS,
+            format!("{name} exists (pass overwrite=true)"),
+            None,
+        );
+    }
+    if let Err(e) = tokio::fs::create_dir_all(lib.dir()).await {
+        return err(StatusCode::INTERNAL_SERVER_ERROR, format!("creating the library: {e}"));
+    }
+    let part = lib.import_part();
+    let written = async {
+        let mut file = tokio::fs::File::create(&part).await?;
+        let mut stream = request.into_body().into_data_stream();
+        let mut n = 0u64;
+        while let Some(chunk) = stream.next().await {
+            let chunk = chunk.map_err(std::io::Error::other)?;
+            n += chunk.len() as u64;
+            if n > max {
+                return Ok(None);
+            }
+            file.write_all(&chunk).await?;
+        }
+        file.sync_all().await?;
+        std::io::Result::Ok(Some(n))
+    }
+    .await;
+    match written {
+        Ok(Some(_)) => {}
+        Ok(None) => {
+            let _ = tokio::fs::remove_file(&part).await;
+            return too_large();
+        }
+        Err(e) => {
+            let _ = tokio::fs::remove_file(&part).await;
+            return coded(
+                StatusCode::BAD_REQUEST,
+                code::BAD_REQUEST,
+                format!("reading the upload: {e}"),
+                None,
+            );
+        }
+    }
+    let app2 = app.clone();
+    let out = tokio::task::spawn_blocking(move || {
+        lib.import(&part, &name, overwrite, description)?;
+        Ok::<_, LibError>(lib.row(&name, Some(&app2.presets), RECORDINGS_URL))
+    })
+    .await;
+    match out {
+        Ok(Ok(Some(row))) => (StatusCode::CREATED, Json(row)).into_response(),
+        Ok(Ok(None)) => err(StatusCode::INTERNAL_SERVER_ERROR, "the imported recording vanished"),
+        Ok(Err(e)) => lib_err(&e),
+        Err(e) => err(StatusCode::INTERNAL_SERVER_ERROR, e),
+    }
+}
+
+/// `DELETE /api/recordings/{name}`.
+async fn delete_recording(State(app): State<Arc<App>>, UrlPath(name): UrlPath<String>) -> Response {
+    let name = match route_name(&name) {
+        Ok(n) => n,
+        Err(e) => return lib_err(&e),
+    };
+    let lib = app.library.clone();
+    match tokio::task::spawn_blocking(move || lib.delete(&name)).await {
+        Ok(Ok(())) => StatusCode::NO_CONTENT.into_response(),
+        Ok(Err(e)) => lib_err(&e),
+        Err(e) => err(StatusCode::INTERNAL_SERVER_ERROR, e),
+    }
+}
+
+/// `PATCH /api/recordings/{name}` with `{name?, description?}`: renames the recording and/or changes its
+/// description (`null` or `""` clears it). Answers the row, under the name it has now.
+async fn patch_recording(
+    State(app): State<Arc<App>>,
+    UrlPath(name): UrlPath<String>,
+    body: Option<Json<Value>>,
+) -> Response {
+    let name = match route_name(&name) {
+        Ok(n) => n,
+        Err(e) => return lib_err(&e),
+    };
+    let body = body.map(|Json(v)| v).unwrap_or_else(|| json!({}));
+    let Some(fields) = body.as_object() else {
+        return coded(
+            StatusCode::BAD_REQUEST,
+            code::BAD_REQUEST,
+            "expected {name?, description?}",
+            None,
+        );
+    };
+    if let Some(k) = fields.keys().find(|k| !matches!(k.as_str(), "name" | "description")) {
+        return coded(
+            StatusCode::BAD_REQUEST,
+            code::BAD_REQUEST,
+            format!("unknown field {k:?}: a recording takes name and description"),
+            None,
+        );
+    }
+    let new_name = match fields.get("name") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(n)) => Some(n.clone()),
+        Some(_) => return coded(StatusCode::BAD_REQUEST, code::BAD_NAME, "`name` is a string", None),
+    };
+    let description = match fields.get("description") {
+        None => None,
+        Some(Value::Null) => Some(None),
+        Some(Value::String(d)) => match library::clean_description(Some(d)) {
+            Ok(d) => Some(d),
+            Err(e) => return lib_err(&e),
+        },
+        Some(_) => {
+            return coded(
+                StatusCode::BAD_REQUEST,
+                code::BAD_REQUEST,
+                "`description` is a string or null",
+                None,
+            )
+        }
+    };
+    let app2 = app.clone();
+    let out = tokio::task::spawn_blocking(move || {
+        let lib = &app2.library;
+        let now = lib.update(&name, new_name.as_deref(), description)?;
+        Ok::<_, LibError>(lib.row(&now, Some(&app2.presets), RECORDINGS_URL))
+    })
+    .await;
+    match out {
+        Ok(Ok(Some(row))) => Json(row).into_response(),
+        Ok(Ok(None)) => coded(StatusCode::NOT_FOUND, code::NOT_FOUND, "no such recording", None),
+        Ok(Err(e)) => lib_err(&e),
+        Err(e) => err(StatusCode::INTERNAL_SERVER_ERROR, e),
+    }
+}
+
+/// `POST /api/recordings/{name}/verify`: starts the verification of a recording in the background (one at a
+/// time) and answers its row (`202`), whose `verification` says `running` and its `progress` from then on.
+async fn verify_recording(State(app): State<Arc<App>>, UrlPath(name): UrlPath<String>) -> Response {
+    if app.opts.offline {
+        return offline();
+    }
+    let name = match route_name(&name) {
+        Ok(n) => n,
+        Err(e) => return lib_err(&e),
+    };
+    let deps = BuildDeps {
+        tape_cache: Some(app.tape_cache.clone()),
+        ..BuildDeps::default()
+    };
+    let app2 = app.clone();
+    let out = tokio::task::spawn_blocking(move || {
+        let lib = &app2.library;
+        lib.start_verify(&name, app2.presets.clone(), deps)?;
+        Ok::<_, LibError>(lib.row(&name, Some(&app2.presets), RECORDINGS_URL))
+    })
+    .await;
+    match out {
+        Ok(Ok(Some(row))) => (StatusCode::ACCEPTED, Json(row)).into_response(),
+        Ok(Ok(None)) => coded(StatusCode::NOT_FOUND, code::NOT_FOUND, "no such recording", None),
+        Ok(Err(e)) => lib_err(&e),
+        Err(e) => err(StatusCode::INTERNAL_SERVER_ERROR, e),
+    }
 }
 
 /// `(start, end_inclusive)` of a single `bytes=` range over a file of `len` bytes; `Err(())` when
@@ -1291,8 +1718,18 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/api/sessions/{id}", axum::routing::delete(delete_session))
         .route("/api/sessions/{id}/save", post(save_session))
         .route("/api/real", post(convert_real))
-        .route("/api/recordings", get(list_recordings))
-        .route("/api/recordings/{name}", get(get_recording))
+        .route(
+            "/api/recordings",
+            get(list_recordings)
+                .post(import_recording)
+                .layer(DefaultBodyLimit::disable()),
+        )
+        .route(
+            "/api/recordings/{name}",
+            get(get_recording).delete(delete_recording).patch(patch_recording),
+        )
+        .route("/api/recordings/{name}/info", get(recording_info))
+        .route("/api/recordings/{name}/verify", post(verify_recording))
         .route("/ws/sessions/{id}", get(ws_session))
         .fallback(static_file)
         .layer(middleware::from_fn_with_state(app.clone(), check_request))

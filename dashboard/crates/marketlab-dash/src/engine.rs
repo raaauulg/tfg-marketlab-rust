@@ -228,6 +228,40 @@ impl SessionDesc {
     }
 }
 
+/// Steps in which [`Engine::replay_observed`] advances a world when it reports progress: 10 s simulated.
+pub const OBSERVED_STEP_NS: i64 = 10 * SECOND_NS;
+
+/// What watches a replay ([`Engine::replay_observed`]): a callback for the share done and a flag that
+/// cancels it. The default watches nothing.
+#[derive(Default)]
+pub struct Observe<'a> {
+    /// Called with the share of the replay done, in [0, 1].
+    pub progress: Option<&'a dyn Fn(f64)>,
+    /// Raised to stop the replay (it then fails).
+    pub cancel: Option<&'a AtomicBool>,
+}
+
+impl Observe<'_> {
+    /// Replays `records` on `lane` up to `until_ns` (see [`Lane::replay_to`]), reporting `done + share ×` the
+    /// part of the lane replayed. Returns how many records were applied.
+    fn replay(&self, lane: &mut Lane, records: &[Value], until_ns: i64, done: f64, share: f64) -> Result<usize> {
+        let mut next = 0;
+        let Some(report) = self.progress else {
+            lane.replay_to(records, &mut next, until_ns, self.cancel)?;
+            return Ok(next);
+        };
+        let mut t = 0;
+        loop {
+            t = (t + OBSERVED_STEP_NS).min(until_ns);
+            lane.replay_to(records, &mut next, t, self.cancel)?;
+            report(done + share * if until_ns > 0 { t as f64 / until_ns as f64 } else { 1.0 });
+            if t >= until_ns {
+                return Ok(next);
+            }
+        }
+    }
+}
+
 /// The counterfactual twin of a session: feed `1`, labelled B.
 #[derive(Clone, Debug)]
 pub struct Twin {
@@ -1386,6 +1420,24 @@ impl Engine {
         deps: &BuildDeps,
         cfg: EngineConfig,
     ) -> Result<Engine> {
+        Engine::replay_observed(desc, records, twin, until_ns, deps, cfg, &Observe::default())
+    }
+
+    /// [`Engine::replay`] that reports its progress and can be cancelled ([`Observe`]). With a progress
+    /// callback each world is advanced in steps of [`OBSERVED_STEP_NS`] (the same worlds: a replay may be cut
+    /// anywhere), and the callback gets the share done, in [0, 1], after each.
+    ///
+    /// # Errors
+    /// As [`Engine::replay`], and when `observe.cancel` is raised.
+    pub fn replay_observed(
+        desc: &SessionDesc,
+        records: Vec<Value>,
+        twin: Option<Twin>,
+        until_ns: i64,
+        deps: &BuildDeps,
+        cfg: EngineConfig,
+        observe: &Observe<'_>,
+    ) -> Result<Engine> {
         check_cfg(&cfg)?;
         let horizon = desc.spec.duration_ns;
         ensure!(
@@ -1397,8 +1449,8 @@ impl Engine {
         let a_spec = lane_spec(desc, &records)?;
         let mut a = Lane::build(&a_spec, 0, deps, &cfg)
             .with_context(|| format!("building the world of session {}", desc.id))?;
-        let mut next = 0;
-        a.replay_to(&records, &mut next, until_ns, None)?;
+        let share = 1.0 / (1.0 + f64::from(u8::from(twin.is_some())));
+        let next = observe.replay(&mut a, &records, until_ns, 0.0, share)?;
         ensure!(
             next == records.len(),
             "{} action(s) of the log lie after {until_ns} ns",
@@ -1412,8 +1464,7 @@ impl Engine {
             ensure!(t.prefix <= records.len(), "the twin's log is longer than the session's");
             let prefix = &records[..t.prefix];
             let mut b = Lane::build(&lane_spec(&t.desc, prefix)?, 1, deps, &cfg).context("building the twin")?;
-            let mut next = 0;
-            b.replay_to(prefix, &mut next, until_ns, None)?;
+            observe.replay(&mut b, prefix, until_ns, share, share)?;
             b.go_live(next_q, &cfg);
             lanes.push(b);
         }

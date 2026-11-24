@@ -1,6 +1,8 @@
 # MarketLab feed protocol, version 1 (`mlf/1`)
 
-Status: draft 7 (adds §2.5, instruments, market phases and calendars, and the models of `/api/meta`, §5; nothing
+Status: draft 8 (adds §7, the library of recordings, the offline server and the static site: new HTTP routes and
+codes and an optional `description` key in the header of a recording, §4; nothing of draft 7 changes, and the
+frames, events and recordings of every session are those of draft 7, byte for byte). Draft 7 added §2.5, instruments, market phases and calendars, and the models of `/api/meta`, §5; nothing
 of draft 6 changes: the frames and events of a session that uses none of it are those of draft 6, byte for byte,
 and `hello` only gains optional keys). Its revision adds `hello.session.experimental` and the `model` of `verify`
 (§2.1, §2.3), the repetition of the phase in force and the chunks cut at key frames of instrument `0` (§2.5, §4),
@@ -440,7 +442,7 @@ is the effect of what was done to A.
 ```
 magic "MLREC1\n"
 u32 header_len, header (JSON): { proto, hello: <the hello message as JSON>, index: [ [q0, offset, length], ... ],
-                                 stats, end_q?, end_qs? }
+                                 stats, end_q?, end_qs?, description? }
 chunks: each chunk is a gzip member holding consecutive messages, each prefixed by a u32 length
 ```
 
@@ -453,6 +455,9 @@ chunks: each chunk is a gzip member holding consecutive messages, each prefixed 
   in `hello.session.spec.actions`.
 - `stats` is meant to carry, per series, the quantiles needed for relative alert thresholds; the server writes it
   empty (`{}`) for now.
+- `description` (draft 8, optional): the text given when the session was saved (§7); absent without one. The
+  library keeps the description it shows in a side file (§7), so this is the one the recording carries when it
+  is downloaded, imported elsewhere or exported.
 
 A chunk covers about 10 s of simulated time. The first frame of every chunk is a key frame of instrument `0`, so
 playback can start at any chunk; a chunk is cut only at such a key frame, and the frames of another instrument in
@@ -469,12 +474,14 @@ another machine through an SSH tunnel).
 
 **HTTP.** `GET /api/meta` (version, limits, models, presets, parameters), `POST /api/validate`, `GET|POST /api/sessions`,
 `DELETE /api/sessions/{id}`, `POST /api/real` (§6.4),
-`POST /api/sessions/{id}/save`, `GET /api/recordings`, `GET /api/recordings/{name}` (single `bytes=` ranges), and
-the files of the front end. Every request, the WebSocket included, is refused with `403` unless its `Host` is
+`POST /api/sessions/{id}/save`, `GET|POST /api/recordings`, `GET|PATCH|DELETE /api/recordings/{name}` (`GET` with single
+`bytes=` ranges), `GET /api/recordings/{name}/info`, `POST /api/recordings/{name}/verify` (§7), and the files of the
+front end. Every request, the WebSocket included, is refused with `403` unless its `Host` is
 `127.0.0.1:<port>`, `localhost:<port>` or `[::1]:<port>` (the port the server listens on) and its `Origin`, when
 there is one, is the server's own (`http://` and that `Host`; `serve --allow-origin <origin>` adds one, for a
-development server of the front end). A `POST` without `Content-Type: application/json` gets `415`; with nothing
-to say, its body is `{}`.
+development server of the front end). A `POST` or `PATCH` without `Content-Type: application/json` gets `415` (with nothing to
+say, its body is `{}`); the one exception is the import of a recording, `POST /api/recordings`, whose body is the
+file and whose type is `application/octet-stream` (§7).
 
 **WebSocket** `GET /ws/sessions/{id}` (`404` for a session that does not exist). Binary messages from the server
 are the messages of §2; text messages from the client are the control messages of §3. On connection the server
@@ -674,3 +681,141 @@ A refused window says why with its `code` (and `data: { window }`), in `POST /ap
 the windows of the study; `unknown_window` for a token that is not one of them (or not a token), and for a preset
 `ventana-<token>` the server does not offer. A client tells a sealed window from what the server answers, not
 from the date of the token.
+
+## 7. The library, the offline server and the static site (draft 8)
+
+The *library* is the directory of saved recordings of the server (`library_dir`). A recording enters it when a
+session is saved (`POST /api/sessions/{id}/save`), a span of a real tape is converted (§6.4) or a file is
+imported. Each recording `<name>` (letters, digits, `.`, `_` and `-`, ending in `.mlrec`) may have a side file
+`<name>.meta.json` with its description and the outcome of its verification.
+
+Every error of this section answers `{ error, code, data? }`: `error` is English text, `code` a stable code the
+front end translates (it shows `error` when it does not know the code), `data` details for the code.
+
+| `code` | Status | Meaning |
+|---|---|---|
+| `offline` | 403 | The server runs offline: nothing that simulates or converts is started. |
+| `not_found` | 404 | No recording of that name. |
+| `exists` | 409 | A recording of that name exists (an import or a save without `overwrite`, a rename onto it). |
+| `busy` | 409 | A verification is running: of this recording (it cannot be removed, renamed or overwritten meanwhile) or, for `verify`, of another one (`data: { name }`). |
+| `bad_name` | 400 | Not a name of the library. |
+| `too_large` | 413 | An import larger than the server takes (`data: { max_bytes }`). |
+| `unreadable` | 422 | An import that is not a complete recording (see below). |
+| `not_applicable` | 400 | A real tape or a comparison cannot be replayed from a specification (`data: { source }`, and `reason: "no_hashes"` for a recording without hashes). |
+| `bad_request` | 400 | Anything else (an unknown field, a description too long). |
+
+### 7.1 The rows (`GET /api/recordings`)
+
+An array of rows, one per file of the library, by name. A row is read from the header of the recording and from
+the events of its last chunks; no frame is decoded but, for a recording saved before its horizon, the last
+blocks of hashes. `GET /api/recordings/{name}/info` answers the row of one recording.
+
+```
+{ name, url, bytes, modified_s,                 # file name (the id), download path, size, last change (s since epoch)
+  title, description,                           # hello.session.name; the description (side file, else the header's), or null
+  source: "sim" | "real" | "compare",
+  model, experimental,                          # spec.model (absent: "c99h1"); hello.session.experimental
+  preset, window, window_t0_ns,                 # spec.preset, spec.window ("synthetic" or a token), start of the window in epoch ns or null
+  reference_tape: "real" | "synthetic" | null,  # the perpetual that drives the simulated world
+  seed, horizon_ns, quantum_ns, warmup_ns,      # seed null for a real tape
+  start_ns, end_ns, recorded_ns,                # what the recorded frames cover
+  desk: null | { seats, inbound_ns, outbound_ns },   # the latency of the first seat, each way
+  probes, twin,                                 # twin: the recording carries B
+  params: [ { id, value, default } ],           # the parameters changed; default null when the server does not know the preset
+  injections: [ Injection, ... ],               # the action log, structured
+  caveats: [ ... ],                             # as hello.session.caveats (§2.1)
+  compare: null | { from_ns, to_ns },           # a comparison session (§6.2)
+  span: null | { from_ns, to_ns },              # a converted real tape (§6.4)
+  hashes: null | { log_hash, econ_hash, events, at_ns, final, twin? },
+  verification: { state, ... },
+  chunks, end_q,
+  session: { name, preset, window, seed, horizon_ns, quantum_ns } }   # the row of draft 7, kept
+
+Injection = { t_ns, kind, held_ns?, inst?, ... }:
+  large_order           seat, side (+1 buy / -1 sell), qty_lots, qty_base (units of the base asset), limit_price? (absolute ticks), post_only?
+  cancel, cancel_all    seat, orders (how many orders it reached)
+  perp_shock            bp, duration_ns?, ramp_ns?
+  liquidity_withdrawal  groups, fraction, duration_ns
+```
+
+- `t_ns` is the instant the action took effect (its `at_ns`, else its boundary); `held_ns` the boundary at
+  which an action held for later was accepted (§3). The texts are the front end's: the row has no words.
+- `hashes`: `final: true` with the `verify` event of the session at its horizon (`econ_hash`, and `twin` with B);
+  otherwise the hash of the last slow block of feed `0` (`econ_hash` null, `at_ns` the end of that block).
+  `null` for a real tape and for a recording without either.
+- An unreadable file is a row `{ name, url, bytes, modified_s, error, verification: { state: "not_applicable",
+  reason: "unreadable" } }`; the rest of the list is not affected.
+- The session that is running is not a row: a client shows it from `GET /api/sessions` (its `recording` says
+  how much of it is recorded) next to the rows.
+
+**Verification.** `verification.state`:
+
+| `state` | Fields | Meaning |
+|---|---|---|
+| `unverified` | | Never verified, or the file changed since (its size or time of change). |
+| `running` | `progress` in [0, 1] | Being verified now. |
+| `reproducible` | `checked_s`, `wall_s`, `until_ns` | Replayed from its specification and action log (as `verify --recording`), it gives the hashes it carries. |
+| `identical_reference` | `reference`, `checked_s`, `wall_s`, `until_ns` | Reproducible, and a run of the reference model v1.0 (`c99h1`) without actions whose specification is one of its reference runs (`reference` names it), replayed to its horizon, with the pinned hashes of that run. An experimental model never gets this state. |
+| `mismatch` | `rows` (those of `verify --recording`: `feed`, `field`, `recorded`, `obtained`, `ok`, `detail?`) | The replay does not give the hashes it carries. |
+| `not_applicable` | `reason`: `real`, `compare`, `no_hashes`, `unreadable` | Nothing to replay. |
+| `error` | `message` | The replay could not run here (its preset or model is not available on this server). |
+
+`POST /api/recordings/{name}/verify` (body `{}`) starts it and answers `202` with the row (`running`). The
+recording is replayed on one thread of its own, one verification at a time: another one is refused with `busy`
+(`data: { name }` of the one running) while it runs. The outcome is written to the side file and holds while the
+file keeps its size and time of change. A client polls `GET /api/recordings/{name}/info` for the progress.
+
+### 7.2 Managing the library
+
+- **Import** `POST /api/recordings?name=<name>[&overwrite=true][&description=<text>]`, body the bytes of the file
+  (`Content-Type: application/octet-stream`). The server takes at most `max_import_mib` MiB (its settings, 1024 by
+  default; `too_large` before reading the body when `Content-Length` says more). The bytes go to a temporary file
+  inside the library, and the file is accepted only if it reads whole: the header (protocol version, `hello`
+  with a session), every chunk of its index inside the file and in order (a truncated recording is refused),
+  each chunk decompressed, every message a message of this protocol and every chunk with frames opened by a key
+  frame of instrument `0` at its quantum of the index. Then it takes its name (`201`, the row); otherwise
+  `unreadable` (`422`) and nothing is kept. The description is the one given or, without one, the header's
+  (§4). Nothing is ever written outside the library.
+- **Rename and describe** `PATCH /api/recordings/{name}` with `{ name?, description? }` (`description: null` or
+  `""` clears it; at most 500 characters, no control characters but line breaks and tabs). Answers the row under
+  the name the recording has now; the side file (and so the verification) follows the recording.
+- **Remove** `DELETE /api/recordings/{name}`: `204`, the recording and its side file.
+- **Save** `POST /api/sessions/{id}/save` takes `description` besides `name` and `overwrite`; it goes to the side
+  file and to the header of the recording (§4).
+- **Open again** `POST /api/sessions` with `{ from_recording: <name>, with_actions?, name?, speed?, paused?,
+  warmup_s? }` (any other field is refused, `bad_request`) creates a live session with the specification of a
+  simulated recording (preset, model, seed, horizon, parameters, seats and their latency, probes, warm-up unless
+  `warmup_s` says otherwise, and its title unless `name` does), as `verify --recording` rebuilds it; with
+  `with_actions: true` it replays its action log first, as `POST /api/sessions` with `actions` does (§5). The twin
+  of a recording is not recreated (a client may `fork`). A real tape or a comparison is refused with
+  `not_applicable`; a recording whose preset or model the server does not offer, with the code of that refusal.
+
+### 7.3 Offline (`serve --offline`)
+
+The server starts no simulation: `POST /api/sessions`, `POST /api/validate`, `POST /api/real`,
+`POST /api/sessions/{id}/save` and `POST /api/recordings/{name}/verify` answer `403` with `code: "offline"`, and
+`/api/meta` says `offline: true`. The front end, the library (rows, downloads with ranges, import, rename,
+description, removal) and the results, which are part of the front end, are served.
+
+### 7.4 The static site (`marketlab-dash export-static`)
+
+`marketlab-dash export-static --out <dir> [--recordings a,b | --all] [--web <dist>] [--data <settings>]` writes a
+site into a new or empty directory, and nothing else:
+
+```
+<dir>/                        the compiled front end (--web, by default web/dist of the workspace), as it is
+<dir>/recordings/<name>       the recordings chosen, as they are in the library
+<dir>/recordings/index.json   their rows, as GET /api/recordings gives them (§7.1), with url "recordings/<name>"
+<dir>/static.json             { static: true, proto: 1, server, exported_s, recordings: "recordings/index.json", count }
+```
+
+- The front end knows it is static because `static.json` exists (`web/dist` has no such file, and the export
+  refuses a front end that has one): it then
+  reads the recordings from `recordings/index.json` and plays them from their `url`, relative to the site, and
+  offers nothing that needs the server.
+- `--all` takes every readable recording (an unreadable one is left out and reported in the summary the command
+  prints); `--recordings` takes those named, and a missing or unreadable one stops the export before anything is
+  copied. Without either, the site has no recordings (the results only). A verification that was running is
+  written as `unverified`.
+- Any file server opens it. A file server may ignore range requests and answer a whole recording (`200`): a client
+  reads it that way as well.

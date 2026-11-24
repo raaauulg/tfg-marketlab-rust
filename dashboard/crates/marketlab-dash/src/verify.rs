@@ -66,6 +66,16 @@ fn check_recording(path: &Path, data: Option<&Path>) -> Result<bool> {
         }
     }
     let ok = out["ok"] == true;
+    if let Some(name) = out["reference"]["name"].as_str() {
+        println!(
+            "  reference run {name}: {}",
+            if out["reference"]["match"] == true {
+                "identical (its pinned hashes)"
+            } else {
+                "NOT identical"
+            }
+        );
+    }
     println!("  => {}", if ok { "OK" } else { "FAIL" });
     Ok(ok)
 }

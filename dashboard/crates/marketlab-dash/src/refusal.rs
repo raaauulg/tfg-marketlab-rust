@@ -38,6 +38,21 @@ pub mod code {
     pub const UNKNOWN_WINDOW: &str = "unknown_window";
     /// Anything else: a malformed message, a session that cannot do it now.
     pub const BAD_REQUEST: &str = "bad_request";
+    /// The server runs offline (`serve --offline`): nothing that simulates or converts is started (protocol §7).
+    pub const OFFLINE: &str = "offline";
+    /// No recording (or session) of that name (protocol §7).
+    pub const NOT_FOUND: &str = "not_found";
+    /// A recording of that name exists already (protocol §7).
+    pub const EXISTS: &str = "exists";
+    /// Not a name of the library: letters, digits, `.`, `_` and `-` (protocol §7).
+    pub const BAD_NAME: &str = "bad_name";
+    /// An imported file larger than the server takes: `data: {max_bytes}` (protocol §7).
+    pub const TOO_LARGE: &str = "too_large";
+    /// An imported file that is not a complete recording (protocol §7).
+    pub const UNREADABLE: &str = "unreadable";
+    /// What was asked does not apply to that recording (a real tape or a comparison cannot be replayed from a
+    /// specification): `data: {source}` (protocol §7).
+    pub const NOT_APPLICABLE: &str = "not_applicable";
 }
 
 /// A refusal. See the module documentation.

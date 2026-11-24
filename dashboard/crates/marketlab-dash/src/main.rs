@@ -6,6 +6,7 @@
 //! marketlab-dash serve      # the terminal: HTTP API, WebSocket and front end on 127.0.0.1:8501
 //! marketlab-dash record     # the recording of a whole session, at full speed
 //! marketlab-dash pace       # pacing of a live session: lag, CPU, bytes per minute
+//! marketlab-dash export-static --out site   # the front end and recordings as a static site
 //! ```
 
 mod measure;
@@ -49,6 +50,9 @@ enum Cmd {
     ConvertReal(cli::ConvertRealArgs),
     /// Check the real tapes: the touch rebuilt from their book rows equals their L1 series at every step.
     CheckReal(cli::CheckRealArgs),
+    /// Write a static site: the compiled front end, recordings of the library and their index, to open with any
+    /// file server. Nothing is published; only `--out` is written.
+    ExportStatic(cli::ExportStaticArgs),
 }
 
 /// Root of the simulator repository this binary was built from (`<root>/dashboard/crates/marketlab-dash`).
@@ -90,6 +94,10 @@ fn main() -> ExitCode {
             true
         }),
         Cmd::ConvertReal(args) => cli::convert_real(&args).map(|v| {
+            println!("{}", serde_json::to_string_pretty(&v).unwrap_or_default());
+            true
+        }),
+        Cmd::ExportStatic(args) => cli::export_static(&args).map(|v| {
             println!("{}", serde_json::to_string_pretty(&v).unwrap_or_default());
             true
         }),

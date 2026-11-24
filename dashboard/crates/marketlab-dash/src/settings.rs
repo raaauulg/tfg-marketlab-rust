@@ -60,6 +60,8 @@ pub struct Settings {
     /// Experimental models to offer besides the validated ones (ids of `marketlab_live::model`, such as
     /// `"v11"`); none by default, so their presets are neither listed nor accepted.
     pub experimental_models: Vec<String>,
+    /// Largest recording `POST /api/recordings` imports into the library, in MiB.
+    pub max_import_mib: u64,
 }
 
 /// Root of the simulator repository this binary was built from (`<root>/dashboard/crates/marketlab-dash`).
@@ -91,6 +93,7 @@ impl Default for Settings {
             cache_dir: home.join("sessions/cache"),
             cache_max_mib: 4096,
             experimental_models: Vec::new(),
+            max_import_mib: 1024,
             repo_root: repo,
         }
     }
@@ -421,6 +424,11 @@ pub struct SessionRequest {
     pub from_s: Option<f64>,
     /// Comparison: end of the span (default 1500).
     pub to_s: Option<f64>,
+    /// A session from a simulated recording of the library: its specification (preset, model, seed, horizon,
+    /// parameters, seats, probes, warm-up) and, with `with_actions`, its action log (protocol §7).
+    pub from_recording: Option<String>,
+    /// With `from_recording`: replay the recording's action log too (default false).
+    pub with_actions: Option<bool>,
 }
 
 /// A request of `POST /api/validate`.
