@@ -164,7 +164,7 @@ function computeCells(t: Translate, fmt: Formatters, storeA: FeedStore, a: FeedS
       name: t("lab.impact.depth1"),
       value: Number.isFinite(depthD[depthD.length - 1]) ? fmt.signed(depthD[depthD.length - 1] * lot, 1) : "–",
       unit: storeA.feed.base ?? t("unit.base"),
-      caption: Number.isFinite(depthLow.value) ? t("lab.impact.depth1.caption", { v: fmt.signed(depthLow.value * lot, 1), unit: storeA.feed.base ?? t("unit.base"), t: fmt.clock(depthLow.tNs, 0) }) : "",
+      caption: Number.isFinite(depthLow.value) ? t("lab.impact.depth1.caption", { v: fmt.signed(depthLow.value * lot, 1), t: fmt.clock(depthLow.tNs, 0) }) : "",
       bars: bars(recent(depthD), BAR_COUNT, niceLimit(recent(depthD), 1 / lot)),
       testId: "impact-depth",
     },

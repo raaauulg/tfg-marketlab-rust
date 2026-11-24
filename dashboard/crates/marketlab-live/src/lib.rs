@@ -62,6 +62,6 @@ pub use probe::{
 pub use seat::{ActionRecord, InjectAck, SeatOrder, SeatOrderKind, WorldAction};
 pub use spec::{Overrides, PerpShock, ProbeMode, SeatSpec, TapeTransform, WorldSpec};
 pub use tap::{merge_deltas, FlowCounts, LevelDelta, RefPrint, RejectEv, TapBatch, TapMode, TapTotals, Touch, TradeEv};
-pub use tape::TapeCache;
+pub use tape::{TapeCache, DEFAULT_CACHE_BYTES};
 pub use withdrawal::Withdrawal;
 pub use world::{AgentBalances, World};

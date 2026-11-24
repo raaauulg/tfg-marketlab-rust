@@ -27,6 +27,7 @@ import {
 import { useApp } from "./appState";
 import { LayoutPicker } from "./LayoutPicker";
 import { SourcePicker } from "./SourcePicker";
+import { DoubleBadge } from "../screens/lab/DoubleBadge";
 import { sortedSpeeds } from "./speeds";
 import { SCREEN_INFO, SCREENS, useUi } from "./uiState";
 import "./topbar.css";
@@ -304,6 +305,7 @@ export function TopBar(): ReactElement {
       </div>
       <div ref={sessionRef} className="ml-sessionbar">
         <SourcePicker />
+        <DoubleBadge />
         <div role="group" aria-label={t("transport.label")} className="ml-transport">
           <button
             type="button"

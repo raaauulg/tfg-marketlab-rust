@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ApiClient, DEFAULT_INJECT_LIMITS, injectLimitsOf, paramsOf, type FetchFn, type ServerMeta } from "./api";
+import { ApiClient, compareDefaultsOf, compareWindowsOf, DEFAULT_INJECT_LIMITS, injectLimitsOf, paramsOf, seedsOf, type FetchFn, type ServerMeta } from "./api";
 
 function server(routes: Record<string, (init?: RequestInit) => Response>): { fetch: FetchFn; calls: string[] } {
   const calls: string[] = [];
@@ -148,5 +148,69 @@ describe("the Laboratorio in /api/meta", () => {
     });
     await new ApiClient({ fetch }).createSession({ preset: "c99h1", overrides: { "population.zi": 200 }, probes: true, actions: [{ boundary_ns: 0 }] });
     expect(body).toEqual({ preset: "c99h1", overrides: { "population.zi": 200 }, probes: true, actions: [{ boundary_ns: 0 }] });
+  });
+});
+
+describe("comparison sessions (protocol §6)", () => {
+  const meta = {
+    presets: [
+      { id: "sintetico", seed: 1, compare: { available: false, missing: "no real tape", from_s: 600, to_s: 1500, grid_s: 5, max_s: 21600 } },
+      {
+        id: "ventana-20260921T12Z",
+        window: "20260921T12Z",
+        seed: 103,
+        seeds: [
+          { seed: 103, role: "reference", note: "original seed" },
+          { seed: 7502, role: "other", note: "campaign seed" },
+          { role: "other" },
+        ],
+        compare: { available: true, missing: null, from_s: 600, to_s: 1500, grid_s: 5, max_s: 21600 },
+      },
+      { id: "ventana-x", available: false, missing: "inputs missing", compare: { available: true } },
+      { id: "old" },
+    ],
+    compare: { from_s: 600, to_s: 1500, grid_s: 5, depth: { mode: "band", band_bp: 25 }, notes: ["a", 3] },
+  } as unknown as ServerMeta;
+
+  it("reads the windows, their seeds and the defaults of /api/meta", () => {
+    const windows = compareWindowsOf(meta);
+    expect(windows.map((window) => [window.id, window.compare.available, window.compare.missing])).toEqual([
+      ["sintetico", false, "no real tape"],
+      ["ventana-20260921T12Z", true, null],
+      ["ventana-x", false, "inputs missing"],
+    ]);
+    expect(windows[2].compare).toMatchObject({ from_s: 600, to_s: 1500, grid_s: 5, max_s: 21600 });
+    expect(seedsOf(windows[1])).toEqual([
+      { seed: 103, role: "reference", note: "original seed" },
+      { seed: 7502, role: "other", note: "campaign seed" },
+    ]);
+    expect(seedsOf(windows[0])).toEqual([{ seed: 1, role: "reference" }]);
+    expect(compareDefaultsOf(meta)).toEqual({ from_s: 600, to_s: 1500, grid_s: 5, depth: { mode: "band", band_bp: 25 }, notes: ["a"] });
+    expect(compareDefaultsOf(null)).toEqual({ from_s: 600, to_s: 1500, grid_s: 5 });
+  });
+
+  it("creates a comparison session with compare: true and a longer wait", async () => {
+    let body: unknown = null;
+    let aborted = false;
+    const client = new ApiClient({
+      timeoutMs: 5,
+      fetch: async (_input, init) => {
+        body = JSON.parse(String(init?.body));
+        // Slower than the ordinary timeout of the client: the comparison waits longer.
+        await new Promise((resolve) => setTimeout(resolve, 30));
+        aborted = init?.signal?.aborted === true;
+        return json({ id: "c1", compare: { from_ns: 600e9, to_ns: 1500e9, sim: { cached: false, end_ns: 0 }, real: { cached: true, end_ns: 1500e9 } } }, 201);
+      },
+    });
+    const created = await client.createCompareSession({ preset: "ventana-20260921T12Z", from_s: 600, to_s: 1500, seed: 7502 });
+    expect(body).toEqual({ preset: "ventana-20260921T12Z", from_s: 600, to_s: 1500, seed: 7502, compare: true });
+    expect(aborted).toBe(false);
+    expect(created.ok && created.data.compare?.real?.cached).toBe(true);
+  });
+
+  it("gives back the reason of a refusal of the guard", async () => {
+    const client = new ApiClient({ fetch: async () => json({ error: "window 20261108T00Z is sealed", code: "bad_request" }, 400) });
+    const refused = await client.createCompareSession({ preset: "ventana-20261108T00Z" });
+    expect(refused).toEqual({ ok: false, status: 400, error: "window 20261108T00Z is sealed" });
   });
 });

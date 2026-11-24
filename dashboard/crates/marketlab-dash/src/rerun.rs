@@ -6,6 +6,10 @@
 //! count at the horizon (`twin` for B). A session saved before its horizon carries the hash of every
 //! slow block: the replay goes to the last one and compares the event-log hash and the event count of
 //! each feed there.
+//!
+//! The stream is also compared with the log it claims: every `action` event with `ok: true` announced
+//! a record of the log, so those events, in order, must be the log as it grew after the stream began
+//! (its tail; a session started from a log replays its first records before its stream begins).
 
 use crate::engine::{Engine, EngineConfig, SessionDesc, Twin, SECOND_NS};
 use crate::recording::Reader;
@@ -61,6 +65,10 @@ struct Expected {
     verify: Option<Map<String, Value>>,
     /// Per feed: boundary of the last slow block, its event-log hash and its event count.
     last_slow: [Option<(i64, String, u64)>; 2],
+    /// The records of the accepted `action` events, in the order of the stream.
+    accepted: Vec<Value>,
+    /// Boundary of the first frame of the stream.
+    start_ns: Option<i64>,
 }
 
 fn expected_of(r: &Reader) -> Result<Expected> {
@@ -68,11 +76,14 @@ fn expected_of(r: &Reader) -> Result<Expected> {
     let mut out = Expected {
         verify: None,
         last_slow: [None, None],
+        accepted: Vec::new(),
+        start_ns: None,
     };
     for m in r.messages_from(0)? {
         match wire::peek(&m)? {
             Envelope::Frame { feed, .. } => {
                 let f = wire::decode_frame(&m)?;
+                out.start_ns.get_or_insert(f.q0 as i64 * quantum);
                 if let Some(h) = f.slow.as_ref().and_then(|s| s.hash.as_ref()) {
                     let end = (f.q0 + u64::from(f.n)) as i64 * quantum;
                     if let Some(slot) = out.last_slow.get_mut(usize::from(feed)) {
@@ -84,6 +95,9 @@ fn expected_of(r: &Reader) -> Result<Expected> {
                 let v = wire::decode_value(&m)?;
                 if v["kind"] == "verify" {
                     out.verify = v.as_object().cloned();
+                }
+                if v["kind"] == "action" && v["ok"] == true {
+                    out.accepted.push(v["action"].clone());
                 }
             }
             _ => {}
@@ -122,8 +136,9 @@ pub fn verify_recording(path: &Path, presets: &Presets, deps: &BuildDeps) -> Res
         (_, Some((t, _, _))) => *t,
         _ => bail!("the recording carries no hash to compare with"),
     };
+    let action_row = action_row(&exp, &actions);
     let engine = Engine::replay(&desc, actions, twin, until, deps, cfg)?;
-    let mut rows = Vec::new();
+    let mut rows = vec![action_row];
     let mut row = |feed: usize, field: &str, recorded: Value, obtained: Value| {
         let ok = recorded == obtained;
         rows.push(json!({"feed": feed, "field": field, "recorded": recorded, "obtained": obtained, "ok": ok}));
@@ -156,10 +171,46 @@ pub fn verify_recording(path: &Path, presets: &Presets, deps: &BuildDeps) -> Res
             }
         }
     }
-    let ok = !rows.is_empty() && rows.iter().all(|r| r["ok"] == true);
+    let ok = rows.len() > 1 && rows.iter().all(|r| r["ok"] == true);
     Ok(json!({
         "recording": path.display().to_string(), "ok": ok, "until_ns": until, "horizon_ns": horizon,
         "feeds": 1 + usize::from(engine.twin().is_some()), "actions": engine.actions().len(),
         "rows": rows, "wall_s": began.elapsed().as_secs_f64(),
     }))
+}
+
+/// The row that compares the accepted `action` events of the stream with the log: `recorded` the number
+/// of events, `obtained` how many of them are the record of the log at their place (the log's tail), `ok`
+/// when all are and the records before them were applied before the stream began.
+fn action_row(exp: &Expected, log: &[Value]) -> Value {
+    let n = exp.accepted.len();
+    let k = log.len().saturating_sub(n);
+    let tail = &log[k..];
+    let matched = exp.accepted.iter().zip(tail).filter(|(a, b)| a == b).count();
+    let start = exp.start_ns.unwrap_or(0);
+    let unannounced = log[..k]
+        .iter()
+        .filter(|r| r["boundary_ns"].as_i64().is_none_or(|b| b > start))
+        .count();
+    let ok = n <= log.len() && matched == n && unannounced == 0;
+    let mut row = json!({"feed": 0, "field": "actions", "recorded": n, "obtained": matched, "ok": ok});
+    if !ok {
+        let first = exp.accepted.iter().zip(tail).position(|(a, b)| a != b);
+        row["detail"] = Value::from(match (n > log.len(), first) {
+            (true, _) => format!(
+                "the stream accepted {n} action(s) and the log holds {}: an accepted action is missing from the log",
+                log.len()
+            ),
+            (false, Some(i)) => format!(
+                "accepted action {i} of the stream is not record {} of the log: {} against {}",
+                k + i,
+                exp.accepted[i],
+                tail[i]
+            ),
+            (false, None) => format!(
+                "{unannounced} record(s) of the log were applied after the stream began without an `action` event"
+            ),
+        });
+    }
+    row
 }

@@ -7,8 +7,9 @@
 
 import { create } from "zustand";
 import { useApp } from "../../app/appState";
+import { createSource, rememberChoice } from "../../app/sources";
 import { alignWorlds, seriesOf } from "./series";
-import { api as defaultApi, injectLimitsOf, paramsOf, type ApiClient, type InjectLimits, type ParamSpec, type ServerMeta } from "../../core/api";
+import { api as defaultApi, injectLimitsOf, paramsOf, type ApiClient, type CreateSessionRequest, type InjectLimits, type ParamSpec, type PresetInfo, type ServerMeta } from "../../core/api";
 import type { AckMessage, EventMessage, HelloMessage } from "../../core/protocol";
 import type { FeedSource } from "../../core/sources";
 import {
@@ -23,12 +24,25 @@ import {
   type WithdrawalForm,
 } from "./actions";
 import { localError, overridesOf, respecMessage, valuesOf, type LocalError } from "./params";
-import { refusalOf, type Refusal } from "./refusals";
+import { noAnswerOf, refusalOf, type NoAnswer, type Refusal } from "./refusals";
 
 /** Wait after the last keystroke before the values are sent to `POST /api/validate`, in ms. */
 export const VALIDATE_DELAY_MS = 350;
 
-export type Outcome = { state: "idle" } | { state: "sending" } | { state: "sent"; text?: string } | { state: "refused"; refusal: Refusal };
+export type Outcome =
+  | { state: "idle" }
+  | { state: "sending" }
+  | { state: "sent"; text?: string }
+  | { state: "refused"; refusal: Refusal }
+  /** The server did not answer: not a refusal (it may still be applied, except `offline`). */
+  | { state: "unanswered"; why: NoAnswer };
+
+/** What an `ack` says of a control message, for the page. */
+export function outcomeOf(ack: AckMessage, text?: string, context?: Refusal["context"]): Outcome {
+  if (ack.ok) return text === undefined ? { state: "sent" } : { state: "sent", text };
+  const why = noAnswerOf(ack);
+  return why ? { state: "unanswered", why } : { state: "refused", refusal: refusalOf(ack, context) };
+}
 
 /**
  * An action the server holds for later (protocol §3, `at_ns` of `large_order` and `liquidity_withdrawal`): it
@@ -47,6 +61,34 @@ export interface ScheduledItem {
   atNs: number;
   action: Record<string, unknown>;
   held: boolean;
+}
+
+/** Where a new session with the window and horizon of the Laboratorio stands. */
+export type NewSessionState =
+  | { state: "idle" }
+  | { state: "sending" }
+  /** The server keeps one live session at a time: the current one has to be closed first (asked for). */
+  | { state: "confirm" }
+  /** The server would refuse the values in the window chosen (its texts, in its words). */
+  | { state: "invalid"; errors: string[] }
+  | { state: "failed"; reason: string };
+
+/** The last day whose inputs a new session may take (the data after it are sealed). */
+export const LAST_OPEN_DAY = "2026-11-07";
+
+/** The day of a window token (`20260921T12Z` → `2026-09-21`); null for a window without one (synthetic). */
+export function windowDay(window: string | undefined): string | null {
+  const match = /^(\d{4})(\d{2})(\d{2})T/.exec(window ?? "");
+  return match ? `${match[1]}-${match[2]}-${match[3]}` : null;
+}
+
+/** The presets a new session may take: available, with their inputs on or before `LAST_OPEN_DAY`. */
+export function sessionWindows(meta: ServerMeta | null): PresetInfo[] {
+  return (meta?.presets ?? []).filter((preset) => {
+    if (preset.available === false) return false;
+    const day = windowDay(preset.window);
+    return day === null || day <= LAST_OPEN_DAY;
+  });
 }
 
 export interface Validation {
@@ -116,6 +158,7 @@ interface LabState {
   actionEvents: EventMessage[];
   /** Actions accepted for later and not applied yet. */
   held: HeldAction[];
+  newSession: NewSessionState;
 
   setApi(api: ApiClient): void;
   loadMeta(force?: boolean): Promise<void>;
@@ -135,6 +178,13 @@ interface LabState {
   send(action: Record<string, unknown>, what: string): Promise<AckMessage | null>;
   /** Withdraws an event that waits for its instant (`unschedule`). */
   unschedule(item: ScheduledItem, what: string): Promise<AckMessage | null>;
+  /**
+   * A new session with another window or horizon (they are fixed when a session is created): checked against the
+   * window first, then created and opened. `closeCurrent` closes the session on view first (the server keeps one
+   * live session at a time; it is asked for when the server says so).
+   */
+  startSession(request: CreateSessionRequest, closeCurrent?: boolean): Promise<void>;
+  cancelNewSession(): void;
 }
 
 let validateTimer: ReturnType<typeof setTimeout> | null = null;
@@ -159,6 +209,7 @@ export const useLab = create<LabState>((set, get) => ({
   inject: { state: "idle" },
   actionEvents: [],
   held: [],
+  newSession: { state: "idle" },
 
   setApi(api) {
     set({ api, meta: null, metaState: "idle" });
@@ -205,7 +256,7 @@ export const useLab = create<LabState>((set, get) => ({
     const overrides = overridesOf(catalog(), get().draft);
     set({ apply: { state: "sending" } });
     const ack = await control("respec", respecMessage(overrides, get().twin));
-    set({ apply: ack.ok ? { state: "sent" } : { state: "refused", refusal: refusalOf(ack) } });
+    set({ apply: outcomeOf(ack) });
   },
 
   async setFork(on) {
@@ -213,7 +264,7 @@ export const useLab = create<LabState>((set, get) => ({
     if (!source?.fork) return;
     set({ fork: { state: "sending" } });
     const ack = await source.fork(on);
-    set({ fork: ack.ok ? { state: "sent" } : { state: "refused", refusal: refusalOf(ack) } });
+    set({ fork: outcomeOf(ack) });
   },
 
   setKind(kind) {
@@ -247,7 +298,7 @@ export const useLab = create<LabState>((set, get) => ({
     if (building) set({ held: [...get().held, building] });
     const ack = await source.inject(action);
     if (building) set({ held: get().held.filter((item) => item !== building) });
-    set({ inject: ack.ok ? { state: "sent", text: what } : { state: "refused", refusal: refusalOf(ack) } });
+    set({ inject: outcomeOf(ack, what) });
     // A held action is answered at once with `data: { scheduled: true, at_ns }`; its `action` event comes when it
     // is applied. A server that does not say so is taken at its word when the instant is still ahead. A shock is
     // answered with the instant it takes (`data.at_ns`); if its `action` event has not come yet, the page keeps it
@@ -274,11 +325,54 @@ export const useLab = create<LabState>((set, get) => ({
     if (ack.ok) {
       set({ inject: { state: "sent", text: what }, held: get().held.filter((held) => !(held.kind === item.kind && held.atNs === item.atNs)) });
     } else {
-      set({ inject: { state: "refused", refusal: refusalOf(ack, item.kind === "perp_shock" ? "unschedule_perp_shock" : undefined) } });
+      set({ inject: outcomeOf(ack, undefined, item.kind === "perp_shock" ? "unschedule_perp_shock" : undefined) });
       // Nothing left to withdraw: it was applied meanwhile.
       if (ack.code === "not_scheduled") set({ held: get().held.filter((held) => !(held.kind === item.kind && held.atNs === item.atNs)) });
     }
     return ack;
+  },
+
+  async startSession(request, closeCurrent = false) {
+    const { api } = get();
+    const app = useApp.getState();
+    set({ newSession: { state: "sending" } });
+    // A source that makes its own sessions (the test double) takes the request itself.
+    const own = app.session?.source as { newSession?: (request: CreateSessionRequest) => void } | undefined;
+    if (typeof own?.newSession === "function") {
+      own.newSession(request);
+      set({ newSession: { state: "idle" } });
+      return;
+    }
+    // Nothing is closed for values the server would refuse in that window.
+    const checked = await api.validate(request.overrides ?? {}, request.preset);
+    if (checked.ok && !checked.data.ok) {
+      set({ newSession: { state: "invalid", errors: checked.data.errors.map((error) => (error.param ? `${error.param}: ${error.message}` : error.message)) } });
+      return;
+    }
+    const current = app.hello?.session.id;
+    if (!closeCurrent) {
+      // The server keeps `limits.max_live` live sessions: at the limit, ask before closing the current one.
+      const listed = await api.listSessions();
+      const live = listed.ok ? listed.data.filter((session) => session.state !== "finished" && session.state !== "failed").length : 0;
+      if (live >= (get().meta?.limits?.max_live ?? Number.POSITIVE_INFINITY)) {
+        set({ newSession: { state: "confirm" } });
+        return;
+      }
+    }
+    if (closeCurrent && current && app.kind === "live") await api.deleteSession(current);
+    const created = await api.createSession(request);
+    if (!created.ok) {
+      set({ newSession: created.status === 409 && !closeCurrent ? { state: "confirm" } : { state: "failed", reason: created.error } });
+      return;
+    }
+    const choice = { kind: "live" as const, sessionId: created.data.id };
+    rememberChoice(choice);
+    useApp.getState().start(await createSource(choice));
+    set({ newSession: { state: "idle" } });
+  },
+
+  cancelNewSession() {
+    set({ newSession: { state: "idle" } });
   },
 }));
 

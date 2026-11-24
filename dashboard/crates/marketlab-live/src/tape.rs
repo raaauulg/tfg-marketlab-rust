@@ -12,31 +12,127 @@ use marketlab_config::{Decimal, ReplayConfig};
 use marketlab_host::aggtrades::{load_replay_tape, resolve_replay_dir, ReplayTape};
 use std::collections::HashMap;
 use std::path::Path;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, Weak};
+
+/// What a [`TapeCache`] keeps by default: 512 MiB of tapes (a 6-hour window with its hour of
+/// look-back is some tens of MiB).
+pub const DEFAULT_CACHE_BYTES: usize = 512 << 20;
 
 /// Base tapes already loaded, keyed by everything [`load_replay_tape`] depends on (replay directory,
 /// files and digests, symbol, window start, tick and lot sizes, duration). A cached tape skips the
 /// digest verification and the parsing of the zips; the cache is `Send + Sync`, so a coordinator can
 /// share it with the simulation threads.
-#[derive(Default)]
+///
+/// The cache holds at most its capacity in bytes of tapes (the newest one always, whatever its size)
+/// and lets go of the least recently used ones beyond it. A tape it let go of that a world still uses
+/// is found again through a weak reference while that world lives, so it is never loaded twice at once;
+/// once no world uses it, its memory is freed.
 pub struct TapeCache {
-    tapes: Mutex<HashMap<String, Arc<ReplayTape>>>,
+    inner: Mutex<Lru>,
+    capacity: usize,
+}
+
+#[derive(Default)]
+struct Lru {
+    /// Tapes held, with the tick of their last use.
+    held: HashMap<String, (Arc<ReplayTape>, u64)>,
+    /// Every tape handed out, held or not.
+    seen: HashMap<String, Weak<ReplayTape>>,
+    tick: u64,
+}
+
+impl Lru {
+    fn bytes(&self) -> usize {
+        self.held.values().map(|(t, _)| tape_bytes(t)).sum()
+    }
+
+    fn get(&mut self, key: &str, capacity: usize) -> Option<Arc<ReplayTape>> {
+        self.tick += 1;
+        let tick = self.tick;
+        if let Some((t, used)) = self.held.get_mut(key) {
+            *used = tick;
+            return Some(t.clone());
+        }
+        let t = self.seen.get(key)?.upgrade()?;
+        self.held.insert(key.to_string(), (t.clone(), tick));
+        self.evict(capacity);
+        Some(t)
+    }
+
+    fn put(&mut self, key: String, tape: Arc<ReplayTape>, capacity: usize) {
+        self.tick += 1;
+        self.seen.retain(|_, w| w.strong_count() > 0);
+        self.seen.insert(key.clone(), Arc::downgrade(&tape));
+        self.held.insert(key, (tape, self.tick));
+        self.evict(capacity);
+    }
+
+    /// Lets go of the least recently used tapes while the held ones exceed `capacity` (the newest stays).
+    fn evict(&mut self, capacity: usize) {
+        while self.held.len() > 1 && self.bytes() > capacity {
+            let Some(oldest) = self
+                .held
+                .iter()
+                .min_by_key(|(_, (_, used))| *used)
+                .map(|(k, _)| k.clone())
+            else {
+                break;
+            };
+            self.held.remove(&oldest);
+        }
+    }
+}
+
+/// Bytes of the arrays of a tape.
+pub fn tape_bytes(t: &ReplayTape) -> usize {
+    t.t_ns.len() * 8 + t.price_ticks.len() * 8 + t.qty_lots.len() * 8 + t.count.len() * 8 + t.last_sign.len()
+}
+
+impl Default for TapeCache {
+    fn default() -> Self {
+        Self::with_capacity(DEFAULT_CACHE_BYTES)
+    }
 }
 
 impl TapeCache {
-    /// An empty cache.
+    /// An empty cache of [`DEFAULT_CACHE_BYTES`].
     pub fn new() -> Self {
         Self::default()
     }
 
+    /// An empty cache that holds at most `bytes` of tapes (and always the last one loaded).
+    pub fn with_capacity(bytes: usize) -> Self {
+        TapeCache {
+            inner: Mutex::new(Lru::default()),
+            capacity: bytes,
+        }
+    }
+
     /// Number of tapes held.
     pub fn len(&self) -> usize {
-        self.tapes.lock().map_or(0, |t| t.len())
+        self.inner.lock().map_or(0, |t| t.held.len())
     }
 
     /// Whether the cache holds no tape.
     pub fn is_empty(&self) -> bool {
         self.len() == 0
+    }
+
+    /// Bytes of the tapes held.
+    pub fn bytes(&self) -> usize {
+        self.inner.lock().map_or(0, |t| t.bytes())
+    }
+
+    /// The capacity in bytes.
+    pub fn capacity(&self) -> usize {
+        self.capacity
+    }
+
+    /// Forgets every tape (worlds that use one keep it).
+    pub fn clear(&self) {
+        if let Ok(mut t) = self.inner.lock() {
+            t.held.clear();
+        }
     }
 }
 
@@ -76,12 +172,12 @@ pub fn load_base_tape(
         return Ok(Arc::new(load_replay_tape(replay, tick, step, duration_ns, replay_dir)?));
     };
     let key = cache_key(replay, tick, step, duration_ns, &resolve_replay_dir(replay_dir));
-    if let Some(hit) = cache.tapes.lock().ok().and_then(|t| t.get(&key).cloned()) {
+    if let Some(hit) = cache.inner.lock().ok().and_then(|mut t| t.get(&key, cache.capacity)) {
         return Ok(hit);
     }
     let tape = Arc::new(load_replay_tape(replay, tick, step, duration_ns, replay_dir)?);
-    if let Ok(mut tapes) = cache.tapes.lock() {
-        tapes.insert(key, tape.clone());
+    if let Ok(mut t) = cache.inner.lock() {
+        t.put(key, tape.clone(), cache.capacity);
     }
     Ok(tape)
 }
@@ -157,6 +253,48 @@ mod tests {
             meta: Vec::new(),
             infos: Vec::new(),
         })
+    }
+
+    fn sized(n: usize) -> Arc<ReplayTape> {
+        let mut t = (*tape()).clone();
+        t.t_ns = vec![0; n].into();
+        Arc::new(t)
+    }
+
+    #[test]
+    fn the_cache_lets_go_of_the_least_recently_used_tapes_beyond_its_capacity() {
+        let cache = TapeCache::with_capacity(2_000);
+        let cap = cache.capacity;
+        let mut lru = cache.inner.lock().unwrap();
+        let (a, b, c) = (sized(100), sized(100), sized(100));
+        let base = tape_bytes(&a);
+        assert!(base > 800 && base < 1_000, "{base}");
+        // a world that uses c
+        let world = c.clone();
+        lru.put("a".into(), a.clone(), cap);
+        lru.put("b".into(), b, cap);
+        assert!(lru.get("a", cap).is_some());
+        lru.put("c".into(), c, cap);
+        // b was the least recently used: let go of, and freed (nothing else holds it)
+        assert_eq!(lru.held.len(), 2);
+        assert!(lru.held.contains_key("a") && lru.held.contains_key("c"));
+        assert!(lru.get("b", cap).is_none());
+        drop(a);
+        lru.put("d".into(), sized(100), cap);
+        lru.put("e".into(), sized(100), cap);
+        assert!(!lru.held.contains_key("a") && !lru.held.contains_key("c"));
+        assert!(lru.get("a", cap).is_none(), "freed");
+        // c, let go of while a world uses it, is found again (the same tape)
+        let again = lru.get("c", cap).unwrap();
+        assert!(Arc::ptr_eq(&again, &world));
+        assert_eq!(lru.held.len(), 2);
+        // the newest one stays whatever its size
+        lru.put("big".into(), sized(10_000), cap);
+        assert_eq!(lru.held.len(), 1);
+        drop(lru);
+        assert!(cache.bytes() > 2_000);
+        cache.clear();
+        assert!(cache.is_empty());
     }
 
     #[test]

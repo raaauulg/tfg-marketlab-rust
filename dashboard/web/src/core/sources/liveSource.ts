@@ -30,6 +30,14 @@
 //   - a connection refused at the handshake (it never opened) asks `GET /api/sessions` whether the session
 //     still exists. If the server answers that it does not, the source stops in `error` with `gone` set
 //     instead of trying again forever; if the server does not answer, it keeps trying;
+//   - a comparison session (protocol §6, `hello.session.compare`) can jump: `seek` sends the op `seek`, and the
+//     event `jump` that follows says that the key frames after it do not continue what was received. The source
+//     forgets the end of every feed and the events it has seen (the stream starts again at the target, earlier or
+//     later), and tells the sink (`discontinuity`), which empties its stores before the key frames are applied;
+//   - a control message that may rebuild the world (`respec`, `inject`: the server answers it at the swap, §3.1)
+//     waits for its `ack` as long as the rebuild goes on: when `ackTimeoutMs` runs out and `status`
+//     `materialising` came meanwhile, the wait starts again, up to `rebuildTimeoutMs` in all. Without progress,
+//     or past that, it resolves with `reason: "timeout"` (which does not say the server refused it);
 //   - with `?e2e=1` in the address of the page, the source and its sink are put on `window.__mlLive` for the
 //     end-to-end tests (`web/e2e/live/`), which read the book the page rebuilt.
 
@@ -70,6 +78,8 @@ export interface LiveSourceOptions {
   reconnect: { initialMs: number; factor: number; maxMs: number };
   /** How long a control message waits for its `ack`, in ms. */
   ackTimeoutMs: number;
+  /** How long a message that rebuilds the world waits for its `ack` while the rebuild reports progress, in ms. */
+  rebuildTimeoutMs: number;
   /** Simulated seconds of history asked for on the first connection; the server's default when absent. */
   historyS?: number;
   /** `fetch`, to ask the server whether the session still exists after a refused connection. */
@@ -80,6 +90,9 @@ export interface LiveSourceOptions {
 export const LIVE_SPEEDS: readonly number[] = [1, 2, 5, 10, 20, 0];
 
 const OPEN = 1;
+
+/** Control messages the server may answer only once a rebuild is swapped in (protocol §3, §3.1). */
+const REBUILDING_OPS = new Set(["respec", "inject"]);
 
 type ControlFields = Record<string, unknown>;
 
@@ -146,6 +159,8 @@ export class LiveSource implements FeedSource {
   repeatedEvents = 0;
   /** The server says the session does not exist (any more): the source stopped trying. */
   gone = false;
+  /** Jumps of a comparison session received (`jump` events, §6.2). */
+  jumps = 0;
 
   private readonly options: LiveSourceOptions;
   private sink: FeedSink | null = null;
@@ -168,6 +183,8 @@ export class LiveSource implements FeedSource {
   private repeatAt = new Set<string>();
   /** Whether the current connection is past its first status event (the server's state on connection). */
   private connectionStatusSeen = true;
+  /** `status` `materialising` events received: a rebuild that reports progress keeps its messages waiting. */
+  private rebuildProgress = 0;
 
   constructor(sessionId: string, options: Partial<LiveSourceOptions> = {}) {
     this.sessionId = sessionId;
@@ -177,6 +194,7 @@ export class LiveSource implements FeedSource {
       timers: options.timers ?? { set: (run, ms) => setTimeout(run, ms), clear: (handle) => clearTimeout(handle as number) },
       reconnect: options.reconnect ?? { initialMs: 500, factor: 2, maxMs: 10_000 },
       ackTimeoutMs: options.ackTimeoutMs ?? 10_000,
+      rebuildTimeoutMs: options.rebuildTimeoutMs ?? 2 * 3_600_000,
       historyS: options.historyS,
       fetch: options.fetch ?? (typeof fetch === "function" ? (url) => fetch(url, { headers: { Accept: "application/json" } }) : undefined),
     };
@@ -236,6 +254,20 @@ export class LiveSource implements FeedSource {
     void this.command("step", { quanta: Math.max(1, Math.floor(quanta)) });
   }
 
+  /**
+   * Jumps a comparison session to the key frame at or before `tNs` (protocol §6.2). Only comparison sessions take
+   * it (`capabilities.seek`); `prerollNs` is for sources that hold the history themselves and is not used here.
+   */
+  seek(tNs: number, _prerollNs?: number): void {
+    void this.seekTo(tNs);
+  }
+
+  /** `seek`, answered with its `ack` (refused with `out_of_range` outside the span). */
+  seekTo(tNs: number): Promise<AckMessage> {
+    if (!this.capabilities.seek) return Promise.resolve({ t: "ack", id: 0, ok: false, reason: "this session cannot jump" });
+    return this.command("seek", { t_ns: Math.max(0, Math.round(tNs)) });
+  }
+
   inject(action: Record<string, unknown>): Promise<AckMessage> {
     return this.command("inject", { action });
   }
@@ -258,12 +290,26 @@ export class LiveSource implements FeedSource {
     const id = this.nextId++;
     const socket = this.socket;
     if (!socket || socket.readyState !== OPEN) return Promise.resolve({ t: "ack", id, ok: false, reason: "not connected" });
+    const { ackTimeoutMs, rebuildTimeoutMs } = this.options;
+    const patient = REBUILDING_OPS.has(op);
     return new Promise((resolve) => {
-      const timer = this.options.timers.set(() => {
-        this.pending.delete(id);
-        resolve({ t: "ack", id, ok: false, reason: "timeout" });
-      }, this.options.ackTimeoutMs);
-      this.pending.set(id, { resolve, timer });
+      let waited = 0;
+      const arm = (): unknown => {
+        const progress = this.rebuildProgress;
+        return this.options.timers.set(() => {
+          const pending = this.pending.get(id);
+          if (!pending) return;
+          waited += ackTimeoutMs;
+          // A rebuild under way that keeps reporting progress: its answer comes at the swap.
+          if (patient && this.rebuildProgress !== progress && waited < rebuildTimeoutMs) {
+            pending.timer = arm();
+            return;
+          }
+          this.pending.delete(id);
+          resolve({ t: "ack", id, ok: false, reason: "timeout" });
+        }, ackTimeoutMs);
+      };
+      this.pending.set(id, { resolve, timer: arm() });
       socket.send(JSON.stringify({ id, op, ...fields }));
     });
   }
@@ -471,7 +517,9 @@ export class LiveSource implements FeedSource {
     this.error = null;
     const interactive = hello.session.feeds.some((feed) => feed.caps?.interactive);
     const live = hello.session.kind === "live";
-    this.capabilities = { pause: true, step: true, speeds: live ? LIVE_SPEEDS : [1, 5, 20, 100], seek: false, inject: live && interactive };
+    // A comparison session (§6.2) takes `seek`; its feeds are not interactive.
+    const compare = live && typeof (hello.session as { compare?: unknown }).compare === "object" && (hello.session as { compare?: unknown }).compare !== null;
+    this.capabilities = { pause: true, step: true, speeds: live ? LIVE_SPEEDS : [1, 5, 20, 100], seek: compare, inject: live && interactive };
     this.sink?.message(bytes);
     if (reconnected) {
       // The connection asked for the stream from the last quantum received (`from_q`); frames until the key
@@ -504,6 +552,10 @@ export class LiveSource implements FeedSource {
       return true;
     }
     const ts = typeof event.ts === "number" ? event.ts : Number.NaN;
+    if (event.kind === "jump") {
+      this.jumped(ts);
+      return true;
+    }
     // The first status of a connection is the server's state now, stamped now, ahead of the history.
     const connectionStatus = !this.connectionStatusSeen && event.kind === "status";
     if (event.kind === "status") this.connectionStatusSeen = true;
@@ -531,6 +583,7 @@ export class LiveSource implements FeedSource {
     const state = typeof event.state === "string" ? event.state : typeof event.status === "string" ? event.status : "";
     const progress = typeof event.progress === "number" ? event.progress : 0;
     this.materialising = state === "materialising" ? progress : null;
+    if (state === "materialising") this.rebuildProgress++;
     this.warming = state === "warming" ? progress : null;
     if (typeof event.speed === "number" && Number.isFinite(event.speed)) this.speed = event.speed;
     if (state === "running") this.setStatus("playing");
@@ -538,6 +591,23 @@ export class LiveSource implements FeedSource {
     else if (state === "finished") this.setStatus("finished");
     else this.sink?.status(this.status);
     return true;
+  }
+
+  /**
+   * A comparison session jumped (§6.2): the key frames that follow start the stream again at the target, earlier
+   * or later than what was received. Every feed forgets its end, the events seen so far no longer bound what may
+   * come (their stamps go back with a jump backwards), and the sink empties its stores.
+   */
+  private jumped(ts: number): void {
+    this.jumps++;
+    this.ends.clear();
+    this.awaitingKey.clear();
+    this.askedFrom.clear();
+    this.lastEventTs = Number.isFinite(ts) ? ts : Number.NEGATIVE_INFINITY;
+    this.eventsAtLast = new Set();
+    this.repeatBeforeTs = Number.NEGATIVE_INFINITY;
+    this.repeatAt = new Set();
+    this.sink?.discontinuity();
   }
 
   private failPending(reason: string): void {

@@ -78,7 +78,17 @@ pub struct App {
     opts: ServeOptions,
     sessions: Mutex<BTreeMap<String, Arc<Session>>>,
     creating: tokio::sync::Mutex<()>,
+    /// Tapes of the sessions (least recently used let go of beyond its capacity).
     tape_cache: Arc<TapeCache>,
+    /// Tapes of `POST /api/validate` (a second of each window, with its look-back), apart from those of
+    /// the sessions.
+    validate_cache: Arc<TapeCache>,
+    /// One validation at a time.
+    validating: tokio::sync::Mutex<()>,
+    /// The thread that validates, while it has work (see [`validate`]).
+    validator: Mutex<Option<Validator>>,
+    /// Ids of the threads that validate.
+    validators: AtomicU64,
     counter: AtomicU64,
     /// The port the server listens on (0 until it is bound): the one `Host` must name.
     port: AtomicU16,
@@ -97,6 +107,10 @@ impl App {
             sessions: Mutex::new(BTreeMap::new()),
             creating: tokio::sync::Mutex::new(()),
             tape_cache: Arc::new(TapeCache::new()),
+            validate_cache: Arc::new(TapeCache::with_capacity(VALIDATE_CACHE_BYTES)),
+            validating: tokio::sync::Mutex::new(()),
+            validator: Mutex::new(None),
+            validators: AtomicU64::new(0),
             counter: AtomicU64::new(0),
             port: AtomicU16::new(port),
             cache: std::sync::OnceLock::new(),
@@ -273,16 +287,114 @@ async fn meta(State(app): State<Arc<App>>) -> Response {
     Json(meta_json(&app.presets, &app.settings, &app.opts)).into_response()
 }
 
+/// Capacity of the tape cache of `POST /api/validate`.
+const VALIDATE_CACHE_BYTES: usize = 32 << 20;
+/// Wall time after which the thread that validates ends if no other validation came.
+const VALIDATOR_IDLE: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// A validation for the thread that validates: the request, its dependencies, where the answer goes.
+type ValidateJob = (ValidateRequest, BuildDeps, tokio::sync::oneshot::Sender<Value>);
+
+/// The thread that validates the overrides of one preset.
+struct Validator {
+    id: u64,
+    preset: Option<String>,
+    jobs: std::sync::mpsc::Sender<ValidateJob>,
+    thread: std::thread::JoinHandle<()>,
+}
+
+/// `POST /api/validate`, one at a time, on a thread of its own for one preset, which ends after
+/// [`VALIDATOR_IDLE`] without work or when a validation for another preset comes. The readers of the
+/// simulator keep the input documents they parsed for the life of the thread that parsed them (a few
+/// hundred MiB per window): on the threads of the runtime's pool every validation would leave a copy on
+/// whichever thread it ran on. Here there is one, of one preset, kept while its controls are being edited
+/// (a validation then takes some tens of ms instead of half a second) and freed when the thread ends.
+/// Its tapes go to a cache of their own, so that it does not let go of those of the sessions.
 async fn validate(State(app): State<Arc<App>>, body: Option<Json<ValidateRequest>>) -> Response {
     let req = body.map(|Json(r)| r).unwrap_or_default();
-    let app2 = app.clone();
+    let _one = app.validating.lock().await;
+    let preset = req.preset.clone();
     let deps = BuildDeps {
-        tape_cache: Some(app.tape_cache.clone()),
+        tape_cache: Some(app.validate_cache.clone()),
         ..BuildDeps::default()
     };
-    match tokio::task::spawn_blocking(move || app2.presets.validate(&req, &deps)).await {
+    // the thread of another preset ends first, so that the documents of one preset only are held
+    let other = {
+        let mut slot = app.validator.lock().unwrap_or_else(|p| p.into_inner());
+        if slot.as_ref().is_some_and(|v| v.preset != preset) {
+            slot.take()
+        } else {
+            None
+        }
+    };
+    if let Some(v) = other {
+        drop(v.jobs);
+        let _ = tokio::task::spawn_blocking(move || v.thread.join()).await;
+    }
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    let mut job = Some((req, deps, tx));
+    {
+        let mut slot = app.validator.lock().unwrap_or_else(|p| p.into_inner());
+        if let Some(v) = slot.as_ref() {
+            if let Err(std::sync::mpsc::SendError(back)) = v.jobs.send(job.take().expect("not sent yet")) {
+                job = Some(back);
+            }
+        }
+        if let Some(j) = job {
+            let (jobs, wrx) = std::sync::mpsc::channel::<ValidateJob>();
+            let id = app.validators.fetch_add(1, Ordering::Relaxed);
+            let app2 = app.clone();
+            let spawned = std::thread::Builder::new()
+                .name("validate".into())
+                .spawn(move || validator_main(&app2, id, &wrx));
+            let thread = match spawned {
+                Ok(t) => t,
+                Err(e) => {
+                    *slot = None;
+                    return err(StatusCode::INTERNAL_SERVER_ERROR, e);
+                }
+            };
+            let _ = jobs.send(j);
+            *slot = Some(Validator {
+                id,
+                preset,
+                jobs,
+                thread,
+            });
+        }
+    }
+    match rx.await {
         Ok(v) => Json(v).into_response(),
         Err(e) => err(StatusCode::INTERNAL_SERVER_ERROR, e),
+    }
+}
+
+/// The thread that validates: answers the validations it gets and ends when its channel closes or after
+/// [`VALIDATOR_IDLE`] without any (under the lock senders take, so that none is lost).
+fn validator_main(app: &App, id: u64, jobs: &std::sync::mpsc::Receiver<ValidateJob>) {
+    loop {
+        let job = match jobs.recv_timeout(VALIDATOR_IDLE) {
+            Ok(j) => j,
+            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => return,
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
+                let mut slot = app.validator.lock().unwrap_or_else(|p| p.into_inner());
+                match jobs.try_recv() {
+                    Ok(j) => j,
+                    Err(_) => {
+                        if slot.as_ref().is_some_and(|v| v.id == id) {
+                            *slot = None;
+                        }
+                        return;
+                    }
+                }
+            }
+        };
+        let (req, deps, tx) = job;
+        let out = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| app.presets.validate(&req, &deps)))
+            .unwrap_or_else(
+                |_| json!({"ok": false, "errors": [{"message": "the validation panicked"}], "outside": []}),
+            );
+        let _ = tx.send(out);
     }
 }
 

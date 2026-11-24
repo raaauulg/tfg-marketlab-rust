@@ -183,10 +183,11 @@ reports = [ { ts, order_id, cid, status, qty, price?, remaining, reason? } ]   #
 exception: right after every `hello` the server sends the state of the session now (a `status`, or the `error`
 of a failed session), stamped now, before the history (§5).
 
-**Action record.** An accepted action is recorded as `{ boundary_ns, at_ns, action, cid?, order_ids?, cids? }`:
-`boundary_ns` the boundary at which it was applied (`at_ns` the same, for actions that take effect later),
-`action` the control message's `action` as sent, `cid` the desk's id of a `large_order`, `order_ids` the exchange
-ids a `cancel` or `cancel_all` reached and `cids` the desk's ids of the same orders, in the same order. A replay
+**Action record.** An accepted action is recorded as `{ boundary_ns, at_ns, action, held_ns?, cid?, order_ids?,
+cids? }`: `boundary_ns` the boundary at which it was applied (`at_ns` the same, for actions that take effect
+later), `action` the control message's `action` as sent, `held_ns` the boundary at which an action held for
+later (`at_ns` ahead, §3) was accepted, `cid` the desk's id of a `large_order`, `order_ids` the exchange ids a
+`cancel` or `cancel_all` reached and `cids` the desk's ids of the same orders, in the same order. A replay
 resolves a cancel by `cids` (the exchange ids of a rebuilt world need not be the same; `order_ids` is the
 fallback of records without `cids`). A refused action is reported as `{ action }` with `ok: false` and
 `reason`. The accepted records, in order, are the session's action log (`hello.session.spec.actions` of a saved
@@ -215,7 +216,7 @@ Control messages are JSON text frames: `{ id, op, ... }`.
 Actions follow the names of the strategy protocol of the ranking study:
 
 ```
-{ kind: "large_order", seat, side, qty, limit_price?, at_ns? }      # qty in lots; limit_price in absolute ticks
+{ kind: "large_order", seat, side, qty, limit_price?, post_only?, at_ns? }   # qty in lots; limit_price in absolute ticks
 { kind: "cancel", seat, order_id } | { kind: "cancel_all", seat }   # order_id as reported in `seats.open`
 { kind: "perp_shock", at_ns?, bp, duration_ns?, ramp_ns? }
 { kind: "liquidity_withdrawal", at_ns?, groups, fraction, duration_ns }
@@ -223,12 +224,22 @@ Actions follow the names of the strategy protocol of the ranking study:
 
 Every accepted action is appended to the action log of the session with the boundary at which it was applied.
 The pair (specification, action log) reproduces the session: `POST /api/sessions` with `actions` (§5) and
-`marketlab-dash verify --recording <file>` replay it and must give the same `log_hash`.
+`marketlab-dash verify --recording <file>` replay it and must give the same `log_hash`; `verify --recording` also
+checks that the accepted `action` events of the stream, in order, are the records of the log applied after the
+stream began.
 
 - **`large_order`**: `qty` travels in lots of the feed; its range in `/api/meta` `limits.inject.large_order` is
   `qty_base`, in units of the base asset (BTC), so that it does not depend on the feed: the front end sends
   `round(qty_base / lot_size)` and the server refuses a `qty` outside the range (`out_of_range` with `field: "qty"`
   and the bounds in lots).
+- **`large_order`** with `post_only: true` (it needs `limit_price`; without it the order is refused,
+  `bad_request` with `field: "post_only"`) is a passive limit: it must not take liquidity. If at the boundary it
+  is applied at it would cross the book (a buy at or above the best ask, a sell at or below the best bid), it is
+  refused there with `code: "would_cross"` and `data: { field: "limit_price", touch }` (`touch` the opposite best
+  price, in absolute ticks), and nothing is sent; a held one is refused when it falls due, in its `action`
+  event. Otherwise it goes to the exchange as a post-only GTC limit: if the book has moved by the time it arrives
+  (the desk's latency) and it would take, the exchange rejects it, and `seats.reports` carries `REJECTED` with
+  `reason: "POST_ONLY_WOULD_TAKE"`. Without `post_only` a limit order may cross and take liquidity.
 - **`large_order`** in a session without seats: the server first rebuilds it with one seat (§3.1, `twin` false,
   the default seat of `/api/meta`), checks that the market trajectory is unchanged (`trajectory_digest`), swaps,
   and then applies the order; the `ack` comes after the order is applied, or with `ok: false` and the reason.
@@ -246,19 +257,31 @@ The pair (specification, action log) reproduces the session: `POST /api/sessions
   required (the default of `limits.inject` is the front end's to send). The agents taken are deterministic: within
   each group they are ranked by a hash of their agent id (with salt `0`) and the first `round(fraction × count)`
   are taken, so the same withdrawal takes the same agents in every world and every replay (and two withdrawals of
-  a group take the same agents, the smaller fraction a subset of the larger).
+  a group take the same agents, the smaller fraction a subset of the larger). Hence two withdrawals that share a
+  group must not overlap: a withdrawal whose span `[start, start + duration_ns]` (`start` the boundary it is
+  applied at) meets, ends included, that of another one of the session on a group they share, applied or held,
+  is refused with `code: "overlap"` and `data: { field: "at_ns", other: { at_ns, until_ns, groups } }` (the span
+  and groups of the other one). Withdrawals of different groups may overlap.
 - **`at_ns`** of `large_order` and `liquidity_withdrawal`: absent = the next boundary; later = the server holds
   the action and applies it at the first boundary at or after `at_ns` (it is recorded then). A held action can be
   withdrawn with `{ op: "unschedule", at_ns, kind }` while it has not been applied; a `perp_shock` already built
   into the world cannot (the `ack` says so: `code: "not_scheduled"`, `data: { built: true }`). A held action is
   answered at once with `ack` `ok: true` and `data: { scheduled: true, at_ns }`; its `action` event comes when it
-  is applied (or refused then). An accepted `perp_shock` is answered with `data: { at_ns }`, the instant it takes
-  (the one the server picked when `at_ns` was absent).
+  is applied (or refused then), and its record carries `held_ns`. An accepted `perp_shock` is answered with
+  `data: { at_ns }`, the instant it takes (the one the server picked when `at_ns` was absent).
+- **Held actions and rebuilds.** Every accepted action ends in the action log and in the world the session shows,
+  and a replay of the log gives the same worlds. While a rebuild runs (§3.1), the session does not step past the
+  boundary at which a held action falls due: it stops there (the wall clock goes on without it, as before a
+  pending shock; `status` stays `materialising`), the rebuild catches up with it, the session swaps, and the world
+  that stays applies the action at that boundary, the one it would have taken without the rebuild. Its `action`
+  event and its record come then. If the rebuild fails instead, the world the session had applies it at the
+  same boundary. Nothing held can be added or withdrawn during a rebuild (`busy`).
 - Validation: every field is checked (ranges of `/api/meta` `limits.inject`); a refusal says which field and why.
 - **Refusals** (`ack` and the `action` event with `ok: false`) carry, besides `reason` (English text), a stable
   `code` and, when useful, `data`: `out_of_range` (`field`, `min`, `max`), `too_late` (`earliest_ns`),
   `needs_probes`, `needs_seat`, `busy` (a rebuild is running), `invalid_overrides` (`errors` as
-  `/api/validate`), `not_scheduled`, `unknown_seat`, `unknown_order`, `bad_request`. The front end translates by
+  `/api/validate`), `not_scheduled`, `unknown_seat`, `unknown_order`, `would_cross` (`field`, `touch`), `overlap`
+  (`field`, `other`), `bad_request`. The front end translates by
   `code` and shows `reason` when it does not know the code.
 
 ### 3.1 Rebuilding (`respec`)
@@ -293,14 +316,24 @@ the log keeps its boundaries, so a replay reaches the same worlds. A seat swap a
 that quantum, at the boundary of the swap.
 
 Overrides are validated first (as `POST /api/validate`); an
-invalid set is refused with the errors of every field and nothing is rebuilt. A `respec` while another rebuild
-runs is refused.
+invalid set is refused with the errors of every field and nothing is rebuilt. A fixed parameter (`fixed` in
+`/api/meta`) is accepted with its own value, which changes nothing; any other value of it is refused. A
+`respec` while another rebuild runs is refused.
+
+**Held actions during a rebuild** stop the session at the boundary where they fall due, and the world that
+stays applies them after the swap (§3, "Held actions and rebuilds"). **A failed takeover** (the rebuilt worlds
+cannot be assembled at the boundary of the swap) ends the session as a failure of the simulation does: an
+`error` event, the session `failed`, and the `ack` of what asked for the rebuild with `ok: false`; a rebuild
+that fails before the swap leaves the session going on with its world, and that `ack` says why.
 
 ### 3.2 Counterfactual twin (`fork`)
 
 `{ op: "fork", on: true }` clones feed `0` at the next boundary into feed `1`, labelled B: from then on,
 injections and `respec` apply to A (feed `0`) only, and B runs the same specification without them, in step
-with A. `on: false` drops B. `hello` lists the feeds; frames and `slow` blocks of B carry `feed: 1` and B's own
+with A. Actions held before the `fork` that fall due after it are applied to A only: B is A without anything
+applied to A after the fork (its log is the first `actions_prefix` records of A's), and the record of such an
+action says so by its `held_ns`, before the fork, and its `boundary_ns`, after it. To have it in both worlds,
+apply it before the fork. `on: false` drops B. `hello` lists the feeds; frames and `slow` blocks of B carry `feed: 1` and B's own
 agents, hashes and trades. A recording of a forked session keeps both feeds. The difference A − B of any series
 is the effect of what was done to A.
 

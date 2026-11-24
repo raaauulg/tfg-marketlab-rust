@@ -20,9 +20,15 @@ export function caveatTexts(t: Translate, ids: readonly string[]): string[] {
   return ids.map((id) => optionalText(t, `lab.caveat.${id}`) ?? t("lab.caveat.other", { id }));
 }
 
+/**
+ * The test double of the Laboratorio is only in development and in a build for the tests (`VITE_LAB_DOUBLE=1`):
+ * a production build leaves its module out.
+ */
+const loadDouble = import.meta.env.DEV || import.meta.env.VITE_LAB_DOUBLE === "1" ? () => import("./double") : null;
+
 /** `?labdouble=1`: the Laboratorio runs on its test double (the e2e tests and the screenshots). */
 function wantsDouble(): boolean {
-  return typeof window !== "undefined" && new URLSearchParams(window.location.search).get("labdouble") === "1";
+  return loadDouble !== null && typeof window !== "undefined" && new URLSearchParams(window.location.search).get("labdouble") === "1";
 }
 
 let doubleStarted = false;
@@ -67,9 +73,9 @@ export function LabScreen(): ReactElement {
   // On the double, the panels wait for its API client, so that nothing asks the page's own server first.
   const [ready, setReady] = useState(!wantsDouble() || doubleReady);
   useEffect(() => {
-    if (ready || doubleStarted) return;
+    if (ready || doubleStarted || !loadDouble) return;
     doubleStarted = true;
-    void import("./double").then((module) => {
+    void loadDouble().then((module) => {
       useLab.getState().setApi(module.doubleApi());
       doubleReady = true;
       setReady(true);

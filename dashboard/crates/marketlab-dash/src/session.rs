@@ -31,9 +31,12 @@
 //! pacing) to the rebuild thread, which becomes the simulation thread of the session: it publishes
 //! `swap`, a new `hello` and key frames, applies the action that asked for the rebuild and goes on; the
 //! old thread ends. There are never more than two simulation threads per session. While a rebuild runs
-//! the session does not pass the instant of a pending shock, does not reach its horizon, and does not
-//! run during its warm-up or at maximum speed (the rebuild would never catch up); injections, `fork` and
-//! another `respec` are refused with `busy`.
+//! the session does not pass the instant of a pending shock, does not step past the boundary where a held
+//! action falls due (the world that stays applies it there, after the swap, so that it ends in the log
+//! and in the world shown), does not reach its horizon, and does not run during its warm-up or at maximum
+//! speed (the rebuild would never catch up); injections, `fork`, `unschedule` and another `respec` are
+//! refused with `busy`. If the handover cannot be completed, the thread that holds the session ends it
+//! with an `error` event (the old thread, if the rebuild thread is gone, keeps it and its world).
 
 use crate::engine::{quantum_at, Engine, EngineConfig, Lane, LaneDigest, SessionDesc, Twin, SECOND_NS};
 use crate::hub::{Hub, HubOptions, Msg, Snapshot};
@@ -198,7 +201,8 @@ pub struct Options {
     pub start_paused: bool,
     /// Directory the session records into (created; removed by [`Session::close`]).
     pub dir: PathBuf,
-    /// Make the engine panic at this quantum (tests).
+    /// Make the engine panic at this quantum (tests); a rebuild that swaps at that quantum panics while
+    /// it takes the session over instead.
     pub fault_at_q: Option<u64>,
     /// Keep the lag of every paced frame (measurements).
     pub keep_pace_stats: bool,
@@ -652,7 +656,7 @@ struct Handover {
 struct Pending {
     purpose: Purpose,
     reply: Option<oneshot::Sender<Reply>>,
-    scheduled: Vec<(i64, Value)>,
+    scheduled: Vec<crate::engine::Held>,
     /// `since_q` of the engine replaced, and whether a `respec` (and which twin) changes it.
     since_q: [u64; 2],
     swap_asked: Instant,
@@ -689,12 +693,15 @@ struct Runner {
     core: Core,
     engine: Option<Engine>,
     rebuild: Option<Rebuild>,
+    /// The boundary events are stamped with when there is no world (finished, or a takeover failed).
+    last_ns: i64,
 }
 
 impl Runner {
     fn new(core: Core, engine: Engine) -> Runner {
         let r = Runner {
             core,
+            last_ns: engine.now_ns(),
             engine: Some(engine),
             rebuild: None,
         };
@@ -703,7 +710,7 @@ impl Runner {
     }
 
     fn now_ns(&self) -> i64 {
-        self.engine.as_ref().map_or(0, Engine::now_ns)
+        self.engine.as_ref().map_or(self.last_ns, Engine::now_ns)
     }
 
     fn publish_frame(&mut self, mut f: Frame) {
@@ -827,6 +834,7 @@ impl Runner {
             self.publish_frame(f);
         }
         if let Some(e) = self.engine.take() {
+            self.last_ns = e.now_ns();
             // a world that panicked may panic again on drop
             let _ = catch_unwind(AssertUnwindSafe(move || drop(e)));
         }
@@ -838,11 +846,14 @@ impl Runner {
         self.core.hub.finish();
     }
 
-    /// Whether the session may simulate the quantum that ends at `next_end` (a rebuild holds it).
+    /// Whether the session may simulate the quantum that ends at `next_end` (a rebuild holds it). While a
+    /// rebuild runs, the session stops at the boundary where a held action falls due: the action is
+    /// applied there, after the swap, by the world that stays (protocol §3.1).
     fn may_step(&self, next_end: i64) -> bool {
         let Some(r) = &self.rebuild else { return true };
         let fast = self.core.state == State::WarmingUp || self.core.speed == 0.0;
-        !r.frozen && !fast && r.hold_ns.is_none_or(|h| next_end <= h) && next_end < self.core.horizon_ns
+        let due = self.engine.as_ref().is_some_and(Engine::has_due);
+        !r.frozen && !fast && !due && r.hold_ns.is_none_or(|h| next_end <= h) && next_end < self.core.horizon_ns
     }
 
     /// Applies the actions held for the current boundary and publishes their `action` events.
@@ -943,6 +954,7 @@ impl Runner {
             }
         }
         self.core.hub.finish();
+        self.last_ns = self.now_ns();
         self.engine = None;
     }
 
@@ -1104,6 +1116,10 @@ impl Runner {
             return self.start_rebuild(plan, Purpose::Shock(record), Some(at), reply);
         }
         if engine.needs_seat(&action) {
+            if let Err(e) = engine.check_crossing(&action) {
+                return Some(self.refuse_action(action, q, Refused::of(&e)));
+            }
+            let engine = self.engine.as_ref().expect("checked");
             let desc = engine.desc();
             let values = current_values(desc);
             let new = match desc.derive(&values, 1, desc.probes) {
@@ -1320,14 +1336,20 @@ impl Runner {
         let Some(mut r) = self.rebuild.take() else { return };
         r.cancel.store(true, Ordering::Relaxed);
         let _ = r.to.send(ToRebuild::Abort);
+        self.refuse_purpose(r.purpose.take(), r.reply.take(), message);
+    }
+
+    /// Answers the action or `respec` a rebuild was for with a refusal (its `action` event too) and lets
+    /// the session go on with the world it has.
+    fn refuse_purpose(&mut self, purpose: Option<Purpose>, reply: Option<oneshot::Sender<Reply>>, message: String) {
         let refusal = Refused::bad(message);
         let q = self.engine.as_ref().map_or(0, Engine::next_q);
-        let out = match r.purpose.take() {
+        let out = match purpose {
             Some(Purpose::Seat(action)) => self.refuse_action(action, q, refusal),
             Some(Purpose::Shock(record)) => self.refuse_action(record["action"].clone(), q, refusal),
             _ => Err(refusal),
         };
-        if let Some(tx) = r.reply.take() {
+        if let Some(tx) = reply {
             let _ = tx.send(out);
         }
         self.reanchor();
@@ -1414,9 +1436,55 @@ impl Runner {
         if self.core.state == State::WarmingUp {
             self.warm_round();
         }
-        let handover = loop {
+        loop {
+            let Some((r, pending)) = self.run_until_handover() else {
+                self.abort_rebuild();
+                if self.engine.is_some() {
+                    self.flush();
+                    self.core.hub.finish();
+                }
+                self.engine = None;
+                return;
+            };
+            // the worlds of this thread stay here; the rest goes to the rebuild thread
+            let Runner {
+                core, engine, last_ns, ..
+            } = self;
+            match r.to.send(ToRebuild::Takeover(Box::new(Handover { core, pending }))) {
+                Ok(()) => {
+                    if let Some(e) = engine {
+                        let _ = catch_unwind(AssertUnwindSafe(move || drop(e)));
+                    }
+                    return;
+                }
+                Err(mpsc::SendError(msg)) => {
+                    // the rebuild thread is gone: this thread keeps the session and its world
+                    let ToRebuild::Takeover(h) = msg else {
+                        unreachable!("the message sent was a takeover")
+                    };
+                    let Handover { core, pending } = *h;
+                    self = Runner {
+                        core,
+                        engine,
+                        rebuild: None,
+                        last_ns,
+                    };
+                    self.refuse_purpose(
+                        Some(pending.purpose),
+                        pending.reply,
+                        "the rebuild thread ended before the swap".into(),
+                    );
+                }
+            }
+        }
+    }
+
+    /// The loop of the simulation thread, until the session stops (`None`) or a rebuild is ready to
+    /// take it over.
+    fn run_until_handover(&mut self) -> Option<(Rebuild, Pending)> {
+        loop {
             if self.core.stop {
-                break None;
+                return None;
             }
             // control messages: wait while nothing runs
             let idle = matches!(self.core.state, State::Paused | State::Finished | State::Failed);
@@ -1433,7 +1501,7 @@ impl Runner {
                 Some(w) if !w.is_zero() => match self.core.rx.recv_timeout(w) {
                     Ok(cmd) => self.handle(cmd),
                     Err(RecvTimeoutError::Timeout) => {}
-                    Err(RecvTimeoutError::Disconnected) => break None,
+                    Err(RecvTimeoutError::Disconnected) => return None,
                 },
                 _ => {}
             }
@@ -1448,35 +1516,17 @@ impl Runner {
                 }
             }
             if self.core.stop {
-                break None;
+                return None;
             }
             if self.rebuild.is_some() {
                 if let Some(h) = self.poll_rebuild() {
-                    break Some(h);
+                    return Some(h);
                 }
             }
             match self.core.state {
                 State::WarmingUp => self.warm_round(),
                 State::Running => self.run_round(),
                 _ => {}
-            }
-        };
-        match handover {
-            Some((r, pending)) => {
-                // the worlds of this thread stay here; the rest goes to the rebuild thread
-                let Runner { core, engine, .. } = self;
-                if let Some(e) = engine {
-                    let _ = catch_unwind(AssertUnwindSafe(move || drop(e)));
-                }
-                let _ = r.to.send(ToRebuild::Takeover(Box::new(Handover { core, pending })));
-            }
-            None => {
-                self.abort_rebuild();
-                if self.engine.is_some() {
-                    self.flush();
-                    self.core.hub.finish();
-                }
-                self.engine = None;
             }
         }
     }
@@ -1664,8 +1714,14 @@ fn lag_ms(c: &Core, t_ns: i64) -> f64 {
     c.anchor_wall.elapsed().as_secs_f64() * 1e3 - due
 }
 
+/// What a rebuild has when the session hands itself over: every world replayed to the boundary of the
+/// swap (with its log and how much of it was applied), that boundary, the session, how fast it went.
+type Replayed = (Vec<(Lane, Vec<Value>, usize)>, i64, Box<Handover>, Speed);
+
 /// The rebuild thread: builds and replays the worlds of `plan`, chases the boundary the session shows,
-/// steps to the one it stops at, and, given the session's state, becomes its simulation thread.
+/// steps to the one it stops at, and, given the session's state, becomes its simulation thread. Once it
+/// holds the session, a failure to take it over (the worlds cannot be assembled at the boundary, or a
+/// panic) ends the session with an `error` event, as a failure of the simulation does.
 fn rebuild_main(
     plan: Plan,
     visible: Arc<AtomicI64>,
@@ -1675,113 +1731,144 @@ fn rebuild_main(
     tx: mpsc::Sender<FromRebuild>,
 ) {
     let began = Instant::now();
-    let built = catch_unwind(AssertUnwindSafe(
-        || -> Result<Option<(Engine, Box<Handover>, Speed)>> {
-            let Plan {
-                desc,
-                actions,
-                twin,
-                cfg,
-                deps,
-                ..
-            } = plan;
-            let mut lanes = vec![(
-                Lane::build(&crate::engine::lane_spec(&desc, &actions)?, 0, &deps, &cfg)?,
-                actions.clone(),
+    let Plan {
+        desc,
+        actions,
+        twin,
+        cfg,
+        deps,
+        ..
+    } = plan;
+    let replayed = catch_unwind(AssertUnwindSafe(|| -> Result<Option<Replayed>> {
+        let mut lanes = vec![(
+            Lane::build(&crate::engine::lane_spec(&desc, &actions)?, 0, &deps, &cfg)?,
+            actions.clone(),
+            0usize,
+        )];
+        if let Some(t) = &twin {
+            let prefix = actions[..t.prefix.min(actions.len())].to_vec();
+            lanes.push((
+                Lane::build(&crate::engine::lane_spec(&t.desc, &prefix)?, 1, &deps, &cfg)?,
+                prefix,
                 0usize,
-            )];
-            if let Some(t) = &twin {
-                let prefix = actions[..t.prefix.min(actions.len())].to_vec();
-                lanes.push((
-                    Lane::build(&crate::engine::lane_spec(&t.desc, &prefix)?, 1, &deps, &cfg)?,
-                    prefix,
-                    0usize,
-                ));
-            }
-            // chase the session
-            loop {
-                let target = visible.load(Ordering::Relaxed);
-                let at = lanes[0].0.now_ns();
-                if at >= target {
-                    break;
-                }
-                let to = (at + CHASE_SLICE_NS).min(target);
-                for (lane, records, next) in &mut lanes {
-                    lane.replay_to(records, next, to, Some(&cancel))?;
-                }
-                progress.store(
-                    (lanes[0].0.now_ns() as f64 / visible.load(Ordering::Relaxed).max(1) as f64)
-                        .min(1.0)
-                        .to_bits(),
-                    Ordering::Relaxed,
-                );
-            }
-            let speed = Speed {
-                replayed_ns: lanes[0].0.now_ns(),
-                wall_s: began.elapsed().as_secs_f64(),
-                worlds: lanes.len(),
-            };
-            let _ = tx.send(FromRebuild::Ready);
-            let goto = match rx.recv() {
-                Ok(ToRebuild::Goto(v)) => v,
-                _ => return Ok(None),
-            };
-            for (lane, records, next) in &mut lanes {
-                lane.replay_to(records, next, goto, Some(&cancel))?;
-            }
-            progress.store(1f64.to_bits(), Ordering::Relaxed);
-            let digests = lanes.iter().map(|(l, _, _)| l.digest()).collect::<Result<Vec<_>>>()?;
-            let _ = tx.send(FromRebuild::Digests(digests));
-            let handover = match rx.recv() {
-                Ok(ToRebuild::Takeover(h)) => h,
-                _ => return Ok(None),
-            };
-            let next_q = quantum_at(goto, cfg.quantum_ns);
-            let mut out = Vec::new();
-            for (mut lane, records, next) in lanes {
-                anyhow::ensure!(
-                    next == records.len(),
-                    "{} action(s) were not replayed before the swap",
-                    records.len() - next
-                );
-                lane.go_live(next_q, &cfg);
-                out.push(lane);
-            }
-            let mut engine = Engine::assemble(desc, actions, out, twin, next_q, cfg)?;
-            engine.set_fault_at(handover.core.fault_at_q);
-            Ok(Some((engine, handover, speed)))
-        },
-    ));
-    match built {
-        Ok(Ok(Some((mut engine, handover, speed)))) => {
-            let Handover { core, mut pending } = *handover;
-            engine.set_scheduled(std::mem::take(&mut pending.scheduled));
-            // a seat or a shock leaves the market before the swap as it was; a respec does not: from the
-            // swap the frames of A are of the new world, and B (the old world, or the twin) has its own
-            let q = engine.next_q();
-            let since = match pending.purpose {
-                Purpose::Respec { twin: true } => [q, q],
-                Purpose::Respec { twin: false } => [q, pending.since_q[1]],
-                _ => pending.since_q,
-            };
-            engine.set_since_q(since);
-            let mut runner = Runner {
-                core,
-                engine: Some(engine),
-                rebuild: None,
-            };
-            runner.after_swap(pending, &speed, began);
-            runner.run();
+            ));
         }
-        Ok(Ok(None)) => {}
+        // chase the session
+        loop {
+            let target = visible.load(Ordering::Relaxed);
+            let at = lanes[0].0.now_ns();
+            if at >= target {
+                break;
+            }
+            let to = (at + CHASE_SLICE_NS).min(target);
+            for (lane, records, next) in &mut lanes {
+                lane.replay_to(records, next, to, Some(&cancel))?;
+            }
+            progress.store(
+                (lanes[0].0.now_ns() as f64 / visible.load(Ordering::Relaxed).max(1) as f64)
+                    .min(1.0)
+                    .to_bits(),
+                Ordering::Relaxed,
+            );
+        }
+        let speed = Speed {
+            replayed_ns: lanes[0].0.now_ns(),
+            wall_s: began.elapsed().as_secs_f64(),
+            worlds: lanes.len(),
+        };
+        let _ = tx.send(FromRebuild::Ready);
+        let goto = match rx.recv() {
+            Ok(ToRebuild::Goto(v)) => v,
+            _ => return Ok(None),
+        };
+        for (lane, records, next) in &mut lanes {
+            lane.replay_to(records, next, goto, Some(&cancel))?;
+        }
+        progress.store(1f64.to_bits(), Ordering::Relaxed);
+        let digests = lanes.iter().map(|(l, _, _)| l.digest()).collect::<Result<Vec<_>>>()?;
+        let _ = tx.send(FromRebuild::Digests(digests));
+        match rx.recv() {
+            Ok(ToRebuild::Takeover(h)) => Ok(Some((lanes, goto, h, speed))),
+            _ => Ok(None),
+        }
+    }));
+    let (lanes, goto, handover, speed) = match replayed {
+        Ok(Ok(Some(x))) => x,
+        Ok(Ok(None)) => return,
         Ok(Err(e)) => {
             let _ = tx.send(FromRebuild::Failed(format!("{e:#}")));
+            return;
         }
         Err(p) => {
             let _ = tx.send(FromRebuild::Failed(format!(
                 "the rebuild panicked: {}",
                 panic_text(&*p)
             )));
+            return;
         }
-    }
+    };
+    // from here this thread holds the session: a failure is the session's
+    let Handover { core, mut pending } = *handover;
+    let next_q = quantum_at(goto, cfg.quantum_ns);
+    let fault_at_q = core.fault_at_q;
+    let assembled = catch_unwind(AssertUnwindSafe(|| -> Result<Engine> {
+        if fault_at_q == Some(next_q) {
+            panic!("fault injected at the swap, quantum {next_q}");
+        }
+        let mut out = Vec::new();
+        for (mut lane, records, next) in lanes {
+            anyhow::ensure!(
+                next == records.len(),
+                "{} action(s) were not replayed before the swap",
+                records.len() - next
+            );
+            lane.go_live(next_q, &cfg);
+            out.push(lane);
+        }
+        let mut engine = Engine::assemble(desc, actions, out, twin, next_q, cfg)?;
+        engine.set_fault_at(fault_at_q);
+        Ok(engine)
+    }));
+    let mut engine = match assembled {
+        Ok(Ok(e)) => e,
+        failed => {
+            let why = match failed {
+                Ok(Err(e)) => format!("{e:#}"),
+                Err(p) => format!("the rebuild panicked: {}", panic_text(&*p)),
+                Ok(Ok(_)) => unreachable!("matched above"),
+            };
+            let message = format!("the session could not take over the rebuilt world: {why}");
+            let mut runner = Runner {
+                core,
+                engine: None,
+                rebuild: None,
+                last_ns: goto,
+            };
+            runner.fail(message.clone());
+            if let Some(r) = pending.reply.take() {
+                let _ = r.send(Err(Refused::bad(message)));
+            }
+            // a failed session answers its control messages until it is closed
+            runner.run();
+            return;
+        }
+    };
+    engine.set_scheduled(std::mem::take(&mut pending.scheduled));
+    // a seat or a shock leaves the market before the swap as it was; a respec does not: from the swap
+    // the frames of A are of the new world, and B (the old world, or the twin) has its own
+    let q = engine.next_q();
+    let since = match pending.purpose {
+        Purpose::Respec { twin: true } => [q, q],
+        Purpose::Respec { twin: false } => [q, pending.since_q[1]],
+        _ => pending.since_q,
+    };
+    engine.set_since_q(since);
+    let mut runner = Runner {
+        core,
+        last_ns: engine.now_ns(),
+        engine: Some(engine),
+        rebuild: None,
+    };
+    runner.after_swap(pending, &speed, began);
+    runner.run();
 }

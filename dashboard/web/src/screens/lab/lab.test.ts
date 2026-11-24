@@ -80,15 +80,29 @@ describe("injections → actions", () => {
   const units = { seat: 0, tickSize: 0.01, lotSize: 1e-5 };
 
   it("builds an own order in lots and absolute ticks", () => {
-    expect(buildOrder(DEFAULT_ORDER, units, DEFAULT_INJECT_LIMITS)).toEqual({ ok: true, action: { kind: "large_order", seat: 0, side: -1, qty: 500_000 } });
-    expect(buildOrder(DEFAULT_ORDER, units, DEFAULT_INJECT_LIMITS, 990e9)).toEqual({ ok: true, action: { kind: "large_order", seat: 0, side: -1, qty: 500_000, at_ns: 990e9 } });
+    expect(buildOrder(DEFAULT_ORDER, units, DEFAULT_INJECT_LIMITS)).toEqual({ ok: true, action: { kind: "large_order", seat: 0, side: 1, qty: 500_000 } });
+    expect(buildOrder(DEFAULT_ORDER, units, DEFAULT_INJECT_LIMITS, 990e9)).toEqual({ ok: true, action: { kind: "large_order", seat: 0, side: 1, qty: 500_000, at_ns: 990e9 } });
     const limit = buildOrder({ side: 1, qty: 0.5, type: "limit", limitPrice: 84885 }, units, DEFAULT_INJECT_LIMITS);
-    expect(limit).toEqual({ ok: true, action: { kind: "large_order", seat: 0, side: 1, qty: 50_000, limit_price: 8_488_500 } });
+    expect(limit).toEqual({ ok: true, action: { kind: "large_order", seat: 0, side: 1, qty: 50_000, limit_price: 8_488_500, post_only: true } });
     const big = buildOrder({ ...DEFAULT_ORDER, qty: 60 }, units, DEFAULT_INJECT_LIMITS);
     expect(big.ok).toBe(false);
     expect(!big.ok && big.errors[0]).toMatchObject({ field: "qty", key: "lab.error.range" });
     const noPrice = buildOrder({ side: 1, qty: 1, type: "limit", limitPrice: Number.NaN }, units, DEFAULT_INJECT_LIMITS);
     expect(!noPrice.ok && noPrice.errors.map((e) => e.field)).toEqual(["limitPrice"]);
+  });
+
+  it("keeps a limit passive: at the touch of its side by default, and never across the book", () => {
+    const touch = { bid: 84_884.5, ask: 84_885.5 };
+    const at = (side: 1 | -1, limitPrice: number, atNs: number | null = null) => buildOrder({ side, qty: 1, type: "limit", limitPrice }, units, DEFAULT_INJECT_LIMITS, atNs, touch);
+    // No price typed: the bid for a buy, the ask for a sell.
+    expect(at(1, Number.NaN)).toMatchObject({ ok: true, action: { side: 1, limit_price: 8_488_450, post_only: true } });
+    expect(at(-1, Number.NaN)).toMatchObject({ ok: true, action: { side: -1, limit_price: 8_488_550, post_only: true } });
+    // A buy at or above the ask, or a sell at or below the bid, would take: refused here, with the touch.
+    expect(at(1, 84_885.5)).toMatchObject({ ok: false, errors: [{ field: "limitPrice", key: "lab.error.crossBuy", params: { price: 84_885.5 } }] });
+    expect(at(-1, 84_884)).toMatchObject({ ok: false, errors: [{ field: "limitPrice", key: "lab.error.crossSell", params: { price: 84_884.5 } }] });
+    expect(at(1, 84_885.49).ok).toBe(true);
+    // Held for later, the touch then is the server's to check.
+    expect(at(1, 84_890, 990e9).ok).toBe(true);
   });
 
   it("builds a shock: step or ramp, temporary or permanent, now or at an instant", () => {

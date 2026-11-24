@@ -503,6 +503,54 @@
         "ab-comparison"
       ]
     },
+    "compare-real": {
+      "title": "Real column",
+      "what": "The tape of the window replayed step by step: the book rebuilt every 100 ms, the trades of the exchange and the perpetual. Above, the heat map of the book with the trades on it and the ladder of 7 levels a side; below, the price with the mid and the perpetual at spot level, and the tape of trades.",
+      "how": "Compare it with the simulated column, which moves on the same clock; with the columns in sync both also share the window of time, the price axis and the colour scale of the map. Stretches without a valid book are shaded and left out of the comparison.",
+      "units": "Price in USDT, quantities in BTC and session time since the start of the window. The ladder is the snapshot of the book at the end of every 100 ms step, within the band around the touch the server declares (±25 bp).",
+      "note": "The tape has no agent groups, accounts or hash: there is none of that to show here, and it is not filled with zeros. Trades come with millisecond resolution and the perpetual is the one that drives the simulation.",
+      "terms": [
+        "tape",
+        "valid-step",
+        "order-book",
+        "touch",
+        "perpetual",
+        "basis-point"
+      ]
+    },
+    "compare-sim": {
+      "title": "Simulated column",
+      "what": "The v1.0 of the same window with the chosen seed, driven by the real perpetual: heat map of the book with the trades, ladder, price with the mid and the perpetual at spot level, and the tape.",
+      "how": "The model starts at the start of the window and warms up until the beginning of the span; from there it moves at the pace of the real tape. Do not expect the price to follow the real one tick by tick: compare the shape of the book, the rhythm of the tape and the measures below. Another seed is another realisation of the same model.",
+      "units": "Price in USDT, quantities in BTC and session time since the start of the window. The perpetual is drawn minus the basis the model sets for the window, so that it falls at spot level.",
+      "note": "Here the book is the full book of the engine, without a band. The simulation does not react to the real tape: it only shares the perpetual with it.",
+      "terms": [
+        "seed-and-determinism",
+        "perpetual",
+        "basis",
+        "warm-up",
+        "order-book"
+      ]
+    },
+    "compare-measures": {
+      "title": "Comparison of the span",
+      "what": "Twelve measures of the span for the real tape and for the simulation, with the ratio simulated / real on a log scale from ÷16 to ×16 centred on the real value. «Show table» gives the values with the number of samples of each.",
+      "how": "They are computed in the browser over what has been played since the start of the span, or since the last jump, and grow as it moves on: they are measures of the span, not those of the validation, which uses whole windows. Steps that touch a stretch without a valid book of the real tape are left out on both columns.",
+      "units": "Share with a 1-tick spread, in %; queue at the touch (median of bid and ask) and trade size (median), in BTC; depth within 1, 5 and 10 bp of the mid, in BTC (mean of both sides); volatility at 60 s (deviation of the minute-by-minute returns of the mid), in bp. Without units: mean |imb1|, sign autocorrelation (mean of the lags from 10 to 100 trades), beta at 1 s (slope of the return of the mid on that of the perpetual over the same second), live VPIN (mean) and orders per trade.",
+      "note": "Orders per trade is the proxy common to real and simulated, levels changed within 5 bp of the mid per trade, because the real tape does not count orders. The live VPIN uses the fast preset of the study (50 volume buckets), not the one of the validation. With few minutes played, volatility, autocorrelation and beta rest on few samples.",
+      "terms": [
+        "spread",
+        "queue",
+        "depth",
+        "book-imbalance",
+        "sign-acf",
+        "volatility-60s",
+        "beta",
+        "vpin",
+        "order-to-trade-ratio",
+        "valid-step"
+      ]
+    },
     "res-validation-criteria": {
       "title": "Stylised-fact criteria",
       "what": "The score of the model in the design evaluation: how many of the 21 stylised-fact criteria stay within their band over the 8 six-hour design windows, and a card for each criterion the model card names (those that fail and the one at the limit).",

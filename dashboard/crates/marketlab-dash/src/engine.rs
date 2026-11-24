@@ -212,6 +212,17 @@ pub struct Twin {
     pub prefix: usize,
 }
 
+/// An action held for later (protocol §3, `at_ns`).
+#[derive(Clone, Debug)]
+pub struct Held {
+    /// The instant it is held for: it is applied at the first boundary at or after it.
+    pub at_ns: i64,
+    /// The boundary at which it was accepted and held (`held_ns` of its record once applied).
+    pub held_ns: i64,
+    /// The action as sent.
+    pub action: Value,
+}
+
 /// The hashes of one world at a boundary, to check that a rebuilt world is the one it replaces.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LaneDigest {
@@ -244,6 +255,9 @@ enum Injection {
         side: Side,
         qty: i64,
         limit_price: Option<i64>,
+        /// A limit order that must not take liquidity: refused (`would_cross`) if it crosses the touch at
+        /// the boundary it is applied at, rejected by the exchange if it would when it arrives.
+        post_only: bool,
     },
     Cancel {
         seat: usize,
@@ -317,6 +331,11 @@ fn parse_injection(a: &Value) -> Result<Injection> {
             side: parse_side(a)?,
             qty: field_i64(a, "qty")?.ok_or_else(|| anyhow!("`qty` (lots) is required"))?,
             limit_price: field_i64(a, "limit_price")?,
+            post_only: match a.get("post_only") {
+                None | Some(Value::Null) => false,
+                Some(Value::Bool(b)) => *b,
+                Some(_) => bail!("`post_only` must be true or false"),
+            },
         },
         "cancel" => {
             // `order_id` as reported in `seats.open` (a number, or its text); a text that is no number is
@@ -684,7 +703,14 @@ impl Lane {
         Ok(())
     }
 
-    fn place_order(&mut self, seat: usize, side: Side, qty: i64, limit_price: Option<i64>) -> Result<String> {
+    fn place_order(
+        &mut self,
+        seat: usize,
+        side: Side,
+        qty: i64,
+        limit_price: Option<i64>,
+        post_only: bool,
+    ) -> Result<String> {
         let boundary = self.world.now();
         self.desk_seq += 1;
         let cid = format!("desk-{seat}-{}", self.desk_seq);
@@ -697,7 +723,7 @@ impl Lane {
                 Some(p) => SeatOrderKind::Limit {
                     price_ticks: p,
                     time_in_force: TimeInForce::Gtc,
-                    post_only: false,
+                    post_only,
                 },
             },
         };
@@ -756,14 +782,45 @@ impl Lane {
         Ok(())
     }
 
+    /// Refuses a `post_only` limit at `price` that would take liquidity from the book at this boundary:
+    /// a buy at or above the best ask, a sell at or below the best bid.
+    fn refuse_crossing(&self, side: Side, price: i64) -> Result<()> {
+        let book = self.world.book();
+        let touch = match side {
+            Side::Buy => book.best_ask().filter(|&a| price >= a),
+            Side::Sell => book.best_bid().filter(|&b| price <= b),
+        };
+        if let Some(t) = touch {
+            let what = if side == Side::Buy { "best ask" } else { "best bid" };
+            refuse!(Refused::new(
+                code::WOULD_CROSS,
+                format!("a post_only limit at {price} ticks would take liquidity: the {what} is at {t} ticks"),
+                Some(json!({"field": "limit_price", "touch": t}))
+            ));
+        }
+        Ok(())
+    }
+
     /// Checks a live injection against the ranges of `limits.inject` and what the session has, without
     /// applying it (also for an action held for later).
     fn check_injection(&self, inj: &Injection) -> Result<()> {
         match inj {
             Injection::LargeOrder {
-                seat, qty, limit_price, ..
+                seat,
+                qty,
+                limit_price,
+                post_only,
+                ..
             } => {
                 self.need_seat(*seat)?;
+                require!(
+                    !*post_only || limit_price.is_some(),
+                    Refused::new(
+                        code::BAD_REQUEST,
+                        "`post_only` needs a limit order (`limit_price`)",
+                        Some(json!({"field": "post_only"}))
+                    )
+                );
                 let (lo, hi) = ORDER_BASE;
                 let (min, max) = ((lo * self.lots_per_base).round(), (hi * self.lots_per_base).round());
                 let base = *qty as f64 / self.lots_per_base;
@@ -855,8 +912,12 @@ impl Lane {
                 side,
                 qty,
                 limit_price,
+                post_only,
             } => {
-                let cid = self.place_order(seat, side, qty, limit_price)?;
+                if let (true, Some(p)) = (post_only, limit_price) {
+                    self.refuse_crossing(side, p)?;
+                }
+                let cid = self.place_order(seat, side, qty, limit_price, post_only)?;
                 record.insert("cid".into(), Value::from(cid));
             }
             Injection::Cancel { seat, cid, order_id } => {
@@ -917,9 +978,10 @@ impl Lane {
                 side,
                 qty,
                 limit_price,
+                post_only,
             } => {
                 self.need_seat(seat)?;
-                let cid = self.place_order(seat, side, qty, limit_price)?;
+                let cid = self.place_order(seat, side, qty, limit_price, post_only)?;
                 if let Some(logged) = r.get("cid").and_then(Value::as_str) {
                     ensure!(
                         logged == cid,
@@ -1246,8 +1308,8 @@ pub struct Engine {
     /// A, and B when there is a twin.
     lanes: Vec<Lane>,
     twin: Option<Twin>,
-    /// Actions held for later: `(at_ns, action)`, applied at the first boundary at or after `at_ns`.
-    scheduled: Vec<(i64, Value)>,
+    /// Actions held for later, applied at the first boundary at or after their `at_ns`.
+    scheduled: Vec<Held>,
     /// Per feed, the first quantum whose frames in the stream are of this world (`hello` `since_q`).
     since_q: [u64; 2],
     // tests
@@ -1625,38 +1687,101 @@ impl Engine {
                 )
             );
             self.lanes[0].check_injection(&inj)?;
-            self.scheduled.push((t, action.clone()));
+            self.check_overlap(&inj, t)?;
+            self.scheduled.push(Held {
+                at_ns: t,
+                held_ns: self.now_ns(),
+                action: action.clone(),
+            });
             return Ok(json!({"scheduled": true, "at_ns": t, "action": action}));
         }
+        self.lanes[0].check_injection(&inj)?;
+        self.check_overlap(&inj, self.now_ns())?;
         let record = self.lanes[0].inject_live(inj, action)?;
         self.actions.push(record.clone());
         Ok(record)
     }
 
     /// Applies the held actions that are due (`at_ns` at or before the current boundary), in the order
-    /// of their instants; returns, for each, its record or the action and why it was refused.
+    /// of their instants; returns, for each, its record (with `held_ns`) or the action and why it was
+    /// refused.
     pub fn apply_scheduled(&mut self) -> Vec<std::result::Result<Value, (Value, anyhow::Error)>> {
-        let now = self.now_ns();
-        if self.finished() || !self.scheduled.iter().any(|(t, _)| *t <= now) {
+        if self.finished() || !self.has_due() {
             return Vec::new();
         }
+        let now = self.now_ns();
         let (mut due, keep): (Vec<_>, Vec<_>) = std::mem::take(&mut self.scheduled)
             .into_iter()
-            .partition(|(t, _)| *t <= now);
+            .partition(|h| h.at_ns <= now);
         self.scheduled = keep;
-        due.sort_by_key(|(t, _)| *t);
+        due.sort_by_key(|h| h.at_ns);
         due.into_iter()
-            .map(|(_, action)| {
-                let out = parse_injection(&action).and_then(|inj| self.lanes[0].inject_live(inj, &action));
+            .map(|h| {
+                let out = parse_injection(&h.action).and_then(|inj| self.lanes[0].inject_live(inj, &h.action));
                 match out {
-                    Ok(record) => {
+                    Ok(mut record) => {
+                        record["held_ns"] = Value::from(h.held_ns);
                         self.actions.push(record.clone());
                         Ok(record)
                     }
-                    Err(e) => Err((action, e)),
+                    Err(e) => Err((h.action, e)),
                 }
             })
             .collect()
+    }
+
+    /// Whether a held action is due at the current boundary (the next step applies it first).
+    pub fn has_due(&self) -> bool {
+        let now = self.now_ns();
+        self.scheduled.iter().any(|h| h.at_ns <= now)
+    }
+
+    /// The boundary at which an action held for `t_ns` is applied: the first one at or after it.
+    fn boundary_of(&self, t_ns: i64) -> i64 {
+        let q = self.cfg.quantum_ns;
+        (quantum_at(t_ns, q) as i64 * q).min(self.desc.spec.duration_ns)
+    }
+
+    /// Refuses a `liquidity_withdrawal` applied at the boundary of `at_ns` whose span `[start, start +
+    /// duration]` meets that of another withdrawal of the session, applied or held, on a group they share:
+    /// the agents taken would be frozen twice, and the first resume would end both (protocol §3).
+    fn check_overlap(&self, inj: &Injection, at_ns: i64) -> Result<()> {
+        let Injection::LiquidityWithdrawal {
+            groups, duration_ns, ..
+        } = inj
+        else {
+            return Ok(());
+        };
+        let start = self.boundary_of(at_ns);
+        let end = start.saturating_add(*duration_ns);
+        let applied = self
+            .actions
+            .iter()
+            .filter_map(|r| Some((r.get("at_ns")?.as_i64()?, r.get("action")?)));
+        let held = self.scheduled.iter().map(|h| (self.boundary_of(h.at_ns), &h.action));
+        for (s, a) in applied.chain(held) {
+            let Ok(Injection::LiquidityWithdrawal {
+                groups: g,
+                duration_ns: d,
+                ..
+            }) = parse_injection(a)
+            else {
+                continue;
+            };
+            let e = s.saturating_add(d);
+            let shared: Vec<&String> = g.iter().filter(|x| groups.contains(x)).collect();
+            if s <= end && start <= e && !shared.is_empty() {
+                refuse!(Refused::new(
+                    code::OVERLAP,
+                    format!(
+                        "this withdrawal ({start} to {end} ns) meets another one ({s} to {e} ns) on the group(s) \
+                         {shared:?}: withdrawals of the same group must not overlap"
+                    ),
+                    Some(json!({"field": "at_ns", "other": {"at_ns": s, "until_ns": e, "groups": g}}))
+                ));
+            }
+        }
+        Ok(())
     }
 
     /// Withdraws the actions of `kind` held for `at_ns`; returns how many. A `perp_shock` is part of the
@@ -1674,7 +1799,7 @@ impl Engine {
         }
         let before = self.scheduled.len();
         self.scheduled
-            .retain(|(t, a)| !(*t == at_ns && a["kind"].as_str() == Some(kind)));
+            .retain(|h| !(h.at_ns == at_ns && h.action["kind"].as_str() == Some(kind)));
         let n = before - self.scheduled.len();
         require!(
             n > 0,
@@ -1683,14 +1808,34 @@ impl Engine {
         Ok(n)
     }
 
-    /// The actions held for later, `(at_ns, action)`.
-    pub fn scheduled(&self) -> &[(i64, Value)] {
+    /// The actions held for later.
+    pub fn scheduled(&self) -> &[Held] {
         &self.scheduled
     }
 
     /// Replaces the actions held for later (a rebuilt engine takes those of the one it replaces).
-    pub fn set_scheduled(&mut self, held: Vec<(i64, Value)>) {
+    pub fn set_scheduled(&mut self, held: Vec<Held>) {
         self.scheduled = held;
+    }
+
+    /// Refuses, before anything is rebuilt for it, a `post_only` limit applied now that would take
+    /// liquidity (`would_cross`); a held one is checked when it falls due.
+    ///
+    /// # Errors
+    /// The refusal, or why the action is malformed.
+    pub fn check_crossing(&self, action: &Value) -> Result<()> {
+        if let Injection::LargeOrder {
+            side,
+            limit_price: Some(p),
+            post_only: true,
+            ..
+        } = parse_injection(action)?
+        {
+            if field_i64(action, "at_ns")?.is_none_or(|t| t <= self.now_ns()) {
+                self.lanes[0].refuse_crossing(side, p)?;
+            }
+        }
+        Ok(())
     }
 
     /// Whether `action` is a `large_order` and the session has no seat.

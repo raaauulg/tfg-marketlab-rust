@@ -39,7 +39,8 @@ export interface WithdrawalForm {
   groups: string[];
 }
 
-export const DEFAULT_ORDER: OrderForm = { side: -1, qty: 5, type: "market", limitPrice: Number.NaN };
+/** As `limits.inject.large_order.default` of the server: a buy of 5 at market. */
+export const DEFAULT_ORDER: OrderForm = { side: 1, qty: 5, type: "market", limitPrice: Number.NaN };
 export const DEFAULT_SHOCK: ShockForm = { bp: -20, durationS: 60, permanent: false, shape: "step", rampS: 10 };
 export const DEFAULT_WITHDRAWAL: WithdrawalForm = { percent: 50, durationS: 10, groups: ["mm", "mmq"] };
 
@@ -63,11 +64,24 @@ function inRange(value: number, [lo, hi]: readonly [number, number]): boolean {
   return Number.isFinite(value) && value >= lo - 1e-9 && value <= hi + 1e-9;
 }
 
+/** The best prices of the book, in quote units (NaN for a side that is empty or not known). */
+export interface Touch {
+  bid: number;
+  ask: number;
+}
+
+/** Where a passive limit rests unless a price is typed: the best price of its own side. */
+export function touchPrice(side: 1 | -1, touch: Touch): number {
+  return side > 0 ? touch.bid : touch.ask;
+}
+
 /**
- * A `large_order` (protocol §3): size in lots, an optional limit in absolute ticks; `atNs` null means the next
- * boundary, an instant the server holds it until.
+ * A `large_order` (protocol §3): size in lots; `atNs` null means the next boundary, an instant the server holds
+ * it until. A limit is passive (`post_only`: the server refuses it if it would cross, and the exchange if it would
+ * take on arrival): at the price typed, or at the touch of its side when none was typed (`limitPrice` NaN). An
+ * order for now that would cross the touch the page sees is refused here first.
  */
-export function buildOrder(form: OrderForm, units: FeedUnits, limits: InjectLimits, atNs: number | null = null): Built {
+export function buildOrder(form: OrderForm, units: FeedUnits, limits: InjectLimits, atNs: number | null = null, touch: Touch | null = null): Built {
   const errors: FormError[] = [];
   const lots = Math.round(form.qty / units.lotSize);
   const [lo, hi] = limits.large_order.qty_base;
@@ -76,13 +90,20 @@ export function buildOrder(form: OrderForm, units: FeedUnits, limits: InjectLimi
   }
   let limitTicks: number | undefined;
   if (form.type === "limit") {
-    limitTicks = Math.round(form.limitPrice / units.tickSize);
-    if (!Number.isFinite(form.limitPrice) || form.limitPrice <= 0) errors.push({ field: "limitPrice", key: "lab.error.price" });
+    const price = Number.isFinite(form.limitPrice) ? form.limitPrice : touch ? touchPrice(form.side, touch) : Number.NaN;
+    limitTicks = Math.round(price / units.tickSize);
+    const half = units.tickSize / 2;
+    if (!Number.isFinite(price) || price <= 0) errors.push({ field: "limitPrice", key: "lab.error.price" });
+    else if (atNs === null && touch && form.side > 0 && price >= touch.ask - half) errors.push({ field: "limitPrice", key: "lab.error.crossBuy", params: { price: touch.ask } });
+    else if (atNs === null && touch && form.side < 0 && price <= touch.bid + half) errors.push({ field: "limitPrice", key: "lab.error.crossSell", params: { price: touch.bid } });
   }
   if (atNs !== null && !(atNs >= 0)) errors.push({ field: "at", key: "lab.error.at" });
   if (errors.length > 0) return { ok: false, errors };
   const action: Record<string, unknown> = { kind: "large_order", seat: units.seat, side: form.side, qty: lots };
-  if (limitTicks !== undefined) action.limit_price = limitTicks;
+  if (limitTicks !== undefined) {
+    action.limit_price = limitTicks;
+    action.post_only = true;
+  }
   if (atNs !== null) action.at_ns = Math.round(atNs);
   return { ok: true, action };
 }

@@ -24,6 +24,12 @@ pub mod code {
     pub const UNKNOWN_SEAT: &str = "unknown_seat";
     /// The order is not open.
     pub const UNKNOWN_ORDER: &str = "unknown_order";
+    /// A `post_only` limit order that would take liquidity at the boundary it is applied at:
+    /// `data: {field: "limit_price", touch}` (the opposite best price, in absolute ticks).
+    pub const WOULD_CROSS: &str = "would_cross";
+    /// A withdrawal that meets another one on a group they share: `data: {field: "at_ns", other: {at_ns,
+    /// until_ns, groups}}`.
+    pub const OVERLAP: &str = "overlap";
     /// Anything else: a malformed message, a session that cannot do it now.
     pub const BAD_REQUEST: &str = "bad_request";
 }

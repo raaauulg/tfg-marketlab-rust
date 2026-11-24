@@ -15,27 +15,54 @@
 
 import { useApp } from "../../app/appState";
 import REAL_META from "../../../../protocol/fixtures/meta.json";
-import { ApiClient, injectLimitsOf, paramsOf, type ParamSpec, type ServerMeta, type ValidateResult } from "../../core/api";
+import { ApiClient, injectLimitsOf, paramsOf, type CreateSessionRequest, type ParamSpec, type ServerMeta, type ValidateResult } from "../../core/api";
 import { encodeMessage, GROUP_OWN_DESK, type AckMessage, type FrameMessage, type HelloMessage, type SeatBlock } from "../../core/protocol";
 import type { FeedSink, FeedSource, SourceCapabilities, SourceStatus } from "../../core/sources";
 import { SyntheticMarket } from "../../core/sources/syntheticMarket";
+import { DOUBLE_SERVER } from "./DoubleBadge";
 import { useLab } from "./labState";
 
 const QUANTUM_NS = 100_000_000;
 const PRICE_BASE = 8_500_000;
 /** Seed of the double's own synthetic world (not the model's). */
 const SEED = 7;
-/** The preset the double says it runs, one of the server's: its catalog is the one the page shows. */
-const PRESET = "referencia-26sep";
+/** The preset the double runs: its own, with the catalog of a server preset (that of `CATALOG_OF`). */
+const PRESET = "doble";
+const CATALOG_OF = "referencia-26sep";
+/** The made-up window of the double (no real tape behind it). */
+const WINDOW = "double";
 /** Ticks from the touch the thinning of the book reaches. */
 const THIN_TICKS = 60;
 
 /**
  * `/api/meta` as the server answers it (`protocol/fixtures/meta.json`, written by the server's tests): the
- * catalog of every preset, with its ranges, calibrated domains and fixed parameters, and the ranges of the
- * injections.
+ * catalog of a server preset, with its ranges, calibrated domains and fixed parameters, and the ranges of the
+ * injections, under a preset of the double's own (its seed, a made-up window), listed first; the server's
+ * presets follow, for the windows a new session may take.
  */
-export const DOUBLE_META: ServerMeta = { ...(REAL_META as unknown as ServerMeta), server: "marketlab-dash (double)" };
+const REAL = REAL_META as unknown as ServerMeta;
+export const DOUBLE_META: ServerMeta = {
+  ...REAL,
+  server: DOUBLE_SERVER,
+  presets: [
+    {
+      id: PRESET,
+      window: WINDOW,
+      label: "test double (made-up data)",
+      role: "test double of the Laboratorio: a synthetic market, not the model",
+      seed: SEED,
+      duration_s: 21_600,
+      max_duration_s: 21_600,
+      warmup_s: 0,
+      default: false,
+      available: true,
+      missing: null,
+      seeds: [{ seed: SEED, role: "reference", note: "seed of the double" }],
+    },
+    ...(REAL.presets ?? []),
+  ] as ServerMeta["presets"],
+  params: { ...REAL.params, [PRESET]: paramsOf(REAL, CATALOG_OF).map((spec) => (spec.id === "seed" ? { ...spec, default: SEED } : spec)) },
+};
 
 export const DOUBLE_PARAMS: ParamSpec[] = paramsOf(DOUBLE_META, PRESET);
 
@@ -131,8 +158,11 @@ interface PendingOrder {
   side: 1 | -1;
   qty: number;
   limit: number | null;
+  /** A passive limit: refused (`crossed`, with the opposite best price) if it would take at its boundary. */
+  postOnly: boolean;
   cid: string;
   done(fills: number, boundaryNs: number): void;
+  crossed(touch: number, boundaryNs: number): void;
 }
 
 /** A small hash of a price, in [0, 1), so a thinned level stays thinned from one quantum to the next. */
@@ -266,6 +296,10 @@ export class World {
     let fills = 0;
     const limit = order.limit === null ? null : order.limit - PRICE_BASE;
     const ts = tNs + QUANTUM_NS / 2;
+    if (order.postOnly && limit !== null && book.best === book.best && (book.best - limit) * order.side <= 0) {
+      order.crossed(PRICE_BASE + book.best, tNs);
+      return;
+    }
     for (let walked = 0; walked < 2000 && remaining > 0 && book.size > 1; walked++) {
       const price = book.best;
       if (limit !== null && (price - limit) * order.side > 0) break;
@@ -312,6 +346,9 @@ export interface LabDoubleOptions {
   scenario: "none" | "shock";
   /** How many times faster than real time a rebuild runs. */
   rebuildSpeed: number;
+  /** Overrides and horizon of a session made with them (`newSession`). */
+  overrides?: Record<string, number>;
+  horizonS?: number;
 }
 
 /** Wall time of a rebuild that catches up with `sessionNs` of session time, in ms. */
@@ -349,7 +386,8 @@ export class LabDoubleSource implements FeedSource {
   constructor(options: Partial<LabDoubleOptions> = {}) {
     this.options = { prefillSeconds: 240, twin: false, seats: 0, scenario: "none", rebuildSpeed: 25, ...options };
     this.seats = this.options.seats;
-    this.a = new World(SEED, 0, this.seats);
+    this.overrides = { ...(this.options.overrides ?? {}) };
+    this.a = new World(SEED, thinningOf(this.overrides), this.seats);
     if (this.options.twin || this.options.scenario === "shock") this.b = this.twinOf(this.a);
   }
 
@@ -367,7 +405,7 @@ export class LabDoubleSource implements FeedSource {
 
   hello(): HelloMessage {
     const hello = this.a.market.hello();
-    const feed0 = { ...hello.session.feeds[0], label: "A", caps: { ...hello.session.feeds[0].caps, interactive: true }, window: { label: "2026-10-02" }, since_q: this.sinceQ[0] };
+    const feed0 = { ...hello.session.feeds[0], label: "A", caps: { ...hello.session.feeds[0].caps, interactive: true }, window: { label: "made-up" }, since_q: this.sinceQ[0] };
     const feeds = [feed0];
     if (this.b) feeds.push({ ...feed0, feed: 1, label: "B", since_q: this.sinceQ[1], caps: { ...feed0.caps, interactive: false } });
     // As the server (§2.1): the shock in the log, values outside the validated domain, and a stress test (a
@@ -379,15 +417,16 @@ export class LabDoubleSource implements FeedSource {
       ...(validateOverrides(this.overrides).outside.length > 0 ? ["outside_domain"] : []),
       ...(changed.length > 0 || kinds.includes("perp_shock") || kinds.includes("liquidity_withdrawal") ? ["stress"] : []),
     ];
-    hello.server = "marketlab-dash (double)";
+    hello.server = DOUBLE_SERVER;
+    if (this.options.horizonS !== undefined) hello.session.horizon_ns = this.options.horizonS * 1e9;
     hello.session = {
       ...hello.session,
       id: "lab-double",
-      name: "laboratorio",
+      name: "test-double",
       spec: {
         ...hello.session.spec,
         preset: PRESET,
-        window: DOUBLE_META.presets.find((preset) => preset.id === PRESET)?.window ?? PRESET,
+        window: WINDOW,
         seed: DOUBLE_PARAMS.find((spec) => spec.id === "seed")?.default ?? SEED,
         seats: this.seats > 0 ? [{ inbound_ns: 2e6, outbound_ns: 2e6 }] : [],
         overrides: { ...this.overrides },
@@ -415,6 +454,24 @@ export class LabDoubleSource implements FeedSource {
     this.emit(prefill - this.a.q, 10);
     this.setStatus("playing");
     this.startTimer();
+  }
+
+  /**
+   * A new session (`POST /api/sessions` of the server): the double starts over, from t = 0, with the overrides,
+   * the horizon and the seats asked for, and without a twin. Its window is always its own.
+   */
+  newSession(request: CreateSessionRequest): void {
+    const overrides: Record<string, number> = {};
+    for (const [id, value] of Object.entries(request.overrides ?? {})) if (typeof value === "number") overrides[id] = value;
+    const next = new LabDoubleSource({
+      ...this.options,
+      twin: false,
+      scenario: "none",
+      seats: request.seats ?? this.seats,
+      overrides,
+      ...(typeof request.duration_s === "number" ? { horizonS: request.duration_s } : {}),
+    });
+    useApp.getState().start(next);
   }
 
   close(): void {
@@ -560,6 +617,7 @@ export class LabDoubleSource implements FeedSource {
       const lots: [number, number] = [Math.round(lo / lotSize), Math.round(hi / lotSize)];
       if (!Number.isInteger(action.qty) || !inRange(action.qty, lots)) return outOfRange("qty", lots, " lots");
       if (action.side !== 1 && action.side !== -1) return this.refuse(action, "side must be +1 or -1", "bad_request");
+      if (action.post_only === true && typeof action.limit_price !== "number") return this.refuse(action, "post_only needs limit_price", "bad_request", { field: "post_only" });
       const cid = `desk-0-${this.cidSeq++}`;
       const place = (): Promise<AckMessage> =>
         new Promise((resolve) => {
@@ -567,11 +625,13 @@ export class LabDoubleSource implements FeedSource {
             side: action.side as 1 | -1,
             qty: action.qty as number,
             limit: typeof action.limit_price === "number" ? action.limit_price : null,
+            postOnly: action.post_only === true,
             cid,
             done: (_fills, boundary) => {
               this.record({ boundary_ns: boundary, at_ns: boundary, action, cid });
               resolve(this.ack(true));
             },
+            crossed: (touch) => resolve(this.refuse(action, `the passive limit would cross the book (best opposite price ${touch} ticks)`, "would_cross", { field: "limit_price", touch })),
           });
         });
       if (this.seats > 0) {

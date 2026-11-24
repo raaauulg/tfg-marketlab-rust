@@ -47,10 +47,14 @@ describe("the Laboratorio's double", () => {
     const meta = await api.meta();
     expect(meta.ok).toBe(true);
     if (!meta.ok) return;
-    const specs = paramsOf(meta.data, "referencia-26sep");
+    // A preset of its own, listed first, with the catalog of a server preset and its own seed and window.
+    expect(meta.data.server).toBe("marketlab-dash (double)");
+    expect(meta.data.presets[0]).toMatchObject({ id: "doble", window: "double", seed: 7 });
+    const specs = paramsOf(meta.data, "doble");
     expect(specs.length).toBe(32);
     expect(specs.find((spec) => spec.id === "population.arb")?.fixed).toBe(true);
-    const answer = await api.validate({ "latency.perp_high": 300 }, "referencia-26sep");
+    expect(specs.find((spec) => spec.id === "seed")?.default).toBe(7);
+    const answer = await api.validate({ "latency.perp_high": 300 }, "doble");
     expect(answer.ok && answer.data.outside).toEqual(["latency.perp_high"]);
   });
 
@@ -67,6 +71,23 @@ describe("the Laboratorio's double", () => {
     const record = actions(messages).at(-1)!;
     expect(record.ok).toBe(true);
     expect((record.action as { cid?: string }).cid).toMatch(/^desk-0-/);
+  });
+
+  it("keeps a passive limit passive: refused if it would cross, resting otherwise", async () => {
+    const { source, messages } = open({ prefillSeconds: 20, seats: 1 });
+    const crossing = source.inject({ kind: "large_order", seat: 0, side: 1, qty: 100_000, limit_price: 9_000_000, post_only: true });
+    source.step(2);
+    const refused = await crossing;
+    expect(refused).toMatchObject({ ok: false, code: "would_cross", data: { field: "limit_price" } });
+    expect((refused.data as { touch: number }).touch).toBeLessThan(9_000_000);
+    const resting = source.inject({ kind: "large_order", seat: 0, side: 1, qty: 100_000, limit_price: 8_000_000, post_only: true });
+    source.step(2);
+    expect((await resting).ok).toBe(true);
+    const seats = frames(messages).flatMap((frame) => frame.slow?.seats ?? []);
+    source.step(15);
+    const later = frames(messages).flatMap((frame) => frame.slow?.seats ?? []);
+    expect([...seats, ...later].at(-1)?.pos).toBe(0);
+    expect((await source.inject({ kind: "large_order", seat: 0, side: 1, qty: 100_000, post_only: true })).code).toBe("bad_request");
   });
 
   it("refuses a shock it cannot reach in time, with the earliest instant", async () => {

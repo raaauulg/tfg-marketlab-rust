@@ -8,6 +8,7 @@ import { useI18n, type Formatters, type Translate } from "../../i18n";
 import { describeAction, type ActionRecord } from "../../screens/lab/actions";
 import { useLabSession, useRefusalText } from "../../screens/lab/hooks";
 import { appliedOverrides, catalog, sessionActions, useLab } from "../../screens/lab/labState";
+import { noAnswerText } from "../../screens/lab/refusals";
 import { seriesOf, type FeedSeries } from "../../screens/lab/series";
 import "../../screens/lab/lab.css";
 import { Button, Select } from "../../ui";
@@ -143,11 +144,11 @@ function AbPanel(): ReactElement {
         <>
           <span data-collapse="2">{t("lab.ab.foot", { size: bucketSize, quote })}</span>
           <span className="ml-legend__item">
-            <span className="ml-muted">bid</span>
+            <span className="ml-muted">{t("lab.ab.bid")}</span>
             <span className="ml-legend__swatch ml-legend__swatch--ramp ml-legend__swatch--heat-bid" />
           </span>
           <span className="ml-legend__item">
-            <span className="ml-muted">ask</span>
+            <span className="ml-muted">{t("lab.ab.ask")}</span>
             <span className="ml-legend__swatch ml-legend__swatch--ramp ml-legend__swatch--heat-ask" />
           </span>
           {lo && <span className="ml-muted">{t("lab.ab.scale", { lo, hi, unit: base })}</span>}
@@ -194,6 +195,7 @@ function AbPanel(): ReactElement {
                   {t("lab.ab.forkRefused", { reason: refusal(forkOutcome.refusal) })}
                 </p>
               )}
+              {forkOutcome.state === "unanswered" && <p className="ml-lab-note">{noAnswerText(forkOutcome.why, t)}</p>}
               {!interactive && <p className="ml-lab-note">{t("lab.needsLive")}</p>}
             </div>
           )}

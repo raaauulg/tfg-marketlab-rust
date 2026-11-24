@@ -81,8 +81,9 @@ impl Checked {
 
 /// Checks a set of overrides (`{id: value}`) against the catalogue and the defaults of a preset: every
 /// entry is a known, editable parameter that the preset has, with a number of the right kind inside the
-/// range of the controls. Values equal to the default are dropped. Only the catalogue is consulted: the
-/// reader of the simulator is the other half of the validation.
+/// range of the controls. Values equal to the default are dropped. A fixed parameter is accepted with
+/// its own value (no change; any other value is refused). Only the catalogue is consulted: the reader of
+/// the simulator is the other half of the validation.
 pub fn check_overrides(defaults: &BTreeMap<String, f64>, raw: &Map<String, Value>) -> Checked {
     let mut out = Checked::default();
     for (id, v) in raw {
@@ -91,6 +92,9 @@ pub fn check_overrides(defaults: &BTreeMap<String, f64>, raw: &Map<String, Value
                 .push((Some(id.clone()), format!("{id} must be a number, got {v}")));
             continue;
         };
+        if catalog::def(id).is_some_and(|d| d.fixed.is_some()) && defaults.get(id) == Some(&x) {
+            continue;
+        }
         if let Err(m) = catalog::check(id, x) {
             out.errors.push((Some(id.clone()), m));
             continue;
@@ -211,6 +215,13 @@ mod tests {
         let c = check_overrides(&d, json!({"population.zi": 300}).as_object().unwrap());
         assert!(c.errors.is_empty() && c.outside == ["population.zi"]);
         assert_eq!(world_patches(&c.values).len(), 1);
+        // a fixed parameter with its own value is no change; with another, it is refused
+        pv.insert("population.arb".to_string(), 1.0);
+        let d = defaults(&pv, 1);
+        let c = check_overrides(&d, json!({"population.arb": 1}).as_object().unwrap());
+        assert!(c.errors.is_empty() && c.values.is_empty(), "{:?}", c.errors);
+        let c = check_overrides(&d, json!({"population.arb": 2}).as_object().unwrap());
+        assert_eq!(c.errors.len(), 1);
     }
 
     #[test]

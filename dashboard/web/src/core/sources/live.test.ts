@@ -219,6 +219,60 @@ describe("LiveSource", () => {
     expect((await forked).reason).toBe("not available yet");
   });
 
+  it("waits for the answer to a rebuild while the server reports its progress", async () => {
+    const { source, last, hello, timers } = setup();
+    last().accept();
+    last().push(hello);
+    const progress = (ts: number, value: number): EventMessage => ({ t: "ev", ts, kind: "status", state: "materialising", progress: value });
+    const answers: AckMessage[] = [];
+    void source.command("respec", { overrides: { "population.zi": 160 }, twin: true }).then((ack) => answers.push(ack));
+    void source.inject({ kind: "perp_shock", bp: 20 }).then((ack) => answers.push(ack));
+    void source.command("unschedule", { at_ns: 1, kind: "large_order" }).then((ack) => answers.push(ack));
+    const [respec, shock, unschedule] = last().sent;
+    // Six waits of the ack timeout (a minute) with progress in each: the rebuild is still under way.
+    for (let i = 1; i <= 6; i++) {
+      last().push(progress(i * 1e9, i / 10));
+      timers.fire((ms) => ms === ACK_TIMEOUT);
+      await settle();
+    }
+    // A message that does not rebuild timed out at the first wait; the two that rebuild still wait.
+    expect(answers).toEqual([{ t: "ack", id: unschedule.id, ok: false, reason: "timeout" }]);
+    last().ack(respec.id);
+    await settle();
+    expect(answers.at(-1)).toMatchObject({ id: respec.id, ok: true });
+    // Without progress in a whole wait, the shock times out (the server went quiet).
+    timers.fire((ms) => ms === ACK_TIMEOUT);
+    await settle();
+    expect(answers.at(-1)).toEqual({ t: "ack", id: shock.id, ok: false, reason: "timeout" });
+    expect(timers.waiting.size).toBe(0);
+  });
+
+  it("gives up waiting for a rebuild at the safety limit", async () => {
+    const timers = new ManualTimers();
+    const sockets: FakeSocket[] = [];
+    const source = new LiveSource("s1", {
+      baseUrl: "http://127.0.0.1:8501",
+      socket: (url) => {
+        const socket = new FakeSocket(url);
+        sockets.push(socket);
+        return socket;
+      },
+      timers,
+      ackTimeoutMs: 1000,
+      rebuildTimeoutMs: 3000,
+    });
+    source.open(new Sink());
+    sockets[0].accept();
+    const answers: AckMessage[] = [];
+    void source.command("respec", { overrides: {} }).then((ack) => answers.push(ack));
+    for (let i = 1; i <= 3; i++) {
+      sockets[0].push({ t: "ev", ts: i, kind: "status", state: "materialising", progress: i / 10 });
+      timers.fire((ms) => ms === 1000);
+      await settle();
+    }
+    expect(answers).toMatchObject([{ ok: false, reason: "timeout" }]);
+  });
+
   it("follows the status events of the session", () => {
     const { source, last, hello } = setup();
     last().accept();

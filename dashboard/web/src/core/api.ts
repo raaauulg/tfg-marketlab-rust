@@ -5,8 +5,9 @@
 // whether there is a server at all. The shapes below are what `marketlab-dash serve` answers (checked against
 // the server in `web/e2e/live/`); fields the client does not know are kept as they come.
 //
-// `POST /api/real` belongs to a later milestone: until the server has it, it answers 404, which comes back as
-// `{ ok: false, status: 404 }`. The parameters of the Laboratorio (`params`, `limits.inject`, `POST
+// `POST /api/real` converts a span of a real tape into a recording (§6.4). Comparison sessions (§6) are created
+// with `createCompareSession`; `compareWindowsOf` and `compareDefaultsOf` read the windows, seeds and spans of
+// `/api/meta`. The parameters of the Laboratorio (`params`, `limits.inject`, `POST
 // /api/validate`) follow §5 of the protocol; `paramsOf` and `injectLimitsOf` read them in the shapes the contract
 // leaves open.
 
@@ -39,8 +40,64 @@ export interface PresetInfo {
   /** Whether its inputs are on this machine; `missing` says what is not. */
   available?: boolean;
   missing?: string | null;
+  /** Seeds of the window, the one of reference first (§6.1). */
+  seeds?: SeedInfo[];
+  /** Whether the real tape of the window can be played against its simulation (§6.1). */
+  compare?: CompareAvailability;
   [key: string]: unknown;
 }
+
+/** A seed of a window (protocol §6.1): `reference` is the run of the study, `other` is not a reference run. */
+export interface SeedInfo {
+  seed: number;
+  role: "reference" | "other" | (string & {});
+  note?: string;
+}
+
+/** Whether a preset can be compared with its real tape, and its default span (protocol §6.1), in seconds. */
+export interface CompareAvailability {
+  available: boolean;
+  missing?: string | null;
+  from_s: number;
+  to_s: number;
+  grid_s: number;
+  max_s: number;
+}
+
+/** `meta.compare`: the defaults of every comparison and the depth of the real book (protocol §6.1). */
+export interface CompareDefaults {
+  from_s: number;
+  to_s: number;
+  grid_s: number;
+  depth?: { mode: string; band_bp?: number };
+  notes?: string[];
+}
+
+/** `POST /api/sessions` with `compare: true` (protocol §6.2). */
+export interface CompareSessionRequest {
+  preset: string;
+  from_s?: number;
+  to_s?: number;
+  seed?: number;
+  name?: string;
+  speed?: number;
+  paused?: boolean;
+}
+
+/** `compare` of a comparison session as `GET /api/sessions` lists it: how far each track is written. */
+export interface CompareSessionInfo {
+  from_ns: number;
+  to_ns: number;
+  sim?: { cached?: boolean; end_ns?: number };
+  real?: { cached?: boolean; end_ns?: number };
+  [key: string]: unknown;
+}
+
+/**
+ * How long the creation of a comparison may take, in ms: the server answers once the simulated world is built
+ * (a few seconds) and the real span converted (about a second), not after the warm-up.
+ */
+export const COMPARE_CREATE_TIMEOUT_MS = 180_000;
 
 /**
  * A control of the Laboratorio (protocol §5, `params`): `default` is the preset's value (v1.0 for the C99H1
@@ -145,6 +202,8 @@ export interface SessionInfo {
   published?: { messages?: number; bytes?: number; frames?: number; end_q?: number };
   /** Path of the WebSocket of the session (`/ws/sessions/{id}`). */
   ws?: string;
+  /** A comparison session (protocol §6.2). */
+  compare?: CompareSessionInfo | null;
   [key: string]: unknown;
 }
 
@@ -246,6 +305,56 @@ export function injectLimitsOf(meta: ServerMeta | null | undefined): InjectLimit
   };
 }
 
+function isNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+/** The seeds of a preset, in the order of the server (reference first); entries that cannot be read are left out. */
+export function seedsOf(preset: PresetInfo | null | undefined): SeedInfo[] {
+  const raw = preset?.seeds;
+  if (!Array.isArray(raw)) return isNumber(preset?.seed) ? [{ seed: preset.seed, role: "reference" }] : [];
+  return raw
+    .filter((entry): entry is SeedInfo => !!entry && typeof entry === "object" && isNumber((entry as SeedInfo).seed))
+    .map((entry) => ({ seed: entry.seed, role: typeof entry.role === "string" ? entry.role : "other", ...(typeof entry.note === "string" ? { note: entry.note } : {}) }));
+}
+
+/** The comparison defaults of `/api/meta` (`meta.compare`), with the ones of the protocol for what it does not give. */
+export function compareDefaultsOf(meta: ServerMeta | null | undefined): CompareDefaults {
+  const raw = (meta?.compare ?? {}) as Partial<CompareDefaults>;
+  return {
+    from_s: isNumber(raw.from_s) ? raw.from_s : 600,
+    to_s: isNumber(raw.to_s) ? raw.to_s : 1500,
+    grid_s: isNumber(raw.grid_s) && raw.grid_s > 0 ? raw.grid_s : 5,
+    ...(raw.depth && typeof raw.depth === "object" ? { depth: raw.depth } : {}),
+    ...(Array.isArray(raw.notes) ? { notes: raw.notes.filter((note): note is string => typeof note === "string") } : {}),
+  };
+}
+
+/**
+ * The presets that carry a comparison description (§6.1), in the order of the server: those that can be compared
+ * and those that cannot, with the reason. A preset without `compare` (an older server) is left out.
+ */
+export function compareWindowsOf(meta: ServerMeta | null | undefined): Array<PresetInfo & { compare: CompareAvailability }> {
+  const defaults = compareDefaultsOf(meta);
+  const out: Array<PresetInfo & { compare: CompareAvailability }> = [];
+  for (const preset of meta?.presets ?? []) {
+    const raw = preset.compare as Partial<CompareAvailability> | undefined;
+    if (!raw || typeof raw !== "object") continue;
+    out.push({
+      ...preset,
+      compare: {
+        available: raw.available === true && preset.available !== false,
+        missing: typeof raw.missing === "string" ? raw.missing : preset.available === false ? (preset.missing ?? null) : null,
+        from_s: isNumber(raw.from_s) ? raw.from_s : defaults.from_s,
+        to_s: isNumber(raw.to_s) ? raw.to_s : defaults.to_s,
+        grid_s: isNumber(raw.grid_s) && raw.grid_s > 0 ? raw.grid_s : defaults.grid_s,
+        max_s: isNumber(raw.max_s) ? raw.max_s : 21_600,
+      },
+    });
+  }
+  return out;
+}
+
 export class ApiClient {
   readonly options: ApiOptions;
   private availability: Promise<boolean> | null = null;
@@ -328,9 +437,18 @@ export class ApiClient {
     return this.request<RecordingInfo>("POST", "/api/real", request);
   }
 
-  private async request<T>(method: string, path: string, body?: unknown): Promise<ApiResult<T>> {
+  /**
+   * Creates a comparison session (protocol §6.2). The server answers once the simulated world is built and the
+   * real span converted, so the request may take longer than the others (`COMPARE_CREATE_TIMEOUT_MS`); a window,
+   * span or seed the guard refuses comes back as `{ ok: false, status: 400, error }` with the reason.
+   */
+  createCompareSession(request: CompareSessionRequest, timeoutMs = COMPARE_CREATE_TIMEOUT_MS): Promise<ApiResult<SessionInfo>> {
+    return this.request<SessionInfo>("POST", "/api/sessions", { ...request, compare: true }, timeoutMs);
+  }
+
+  private async request<T>(method: string, path: string, body?: unknown, timeoutMs = this.options.timeoutMs): Promise<ApiResult<T>> {
     const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-    const timer = controller ? setTimeout(() => controller.abort(), this.options.timeoutMs) : null;
+    const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
     try {
       const response = await this.options.fetch(this.url(path), {
         method,
@@ -357,7 +475,7 @@ export class ApiClient {
       return { ok: true, data: data as T };
     } catch (error) {
       const aborted = error instanceof Error && error.name === "AbortError";
-      return { ok: false, error: aborted ? `${method} ${path}: no answer in ${this.options.timeoutMs} ms` : `${method} ${path}: no server (${error instanceof Error ? error.message : String(error)})` };
+      return { ok: false, error: aborted ? `${method} ${path}: no answer in ${timeoutMs} ms` : `${method} ${path}: no server (${error instanceof Error ? error.message : String(error)})` };
     } finally {
       if (timer !== null) clearTimeout(timer);
     }

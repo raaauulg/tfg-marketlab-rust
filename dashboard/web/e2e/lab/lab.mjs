@@ -11,7 +11,8 @@
 //            one), an injection refused with its reason, the impact A − B and the ticket of the desk.
 // --shots    captures the states of the screen in every language and size, and audits each capture for text
 //            that does not fit (overflow.mjs, header-wrap included). Without either flag it does both.
-// The page must be served from a build (`vite build` then `vite preview`); the double is `?labdouble=1`.
+// The page must be served from a build for the tests (`VITE_LAB_DOUBLE=1 vite build`, then `vite preview`): a
+// production build leaves the double out. The double is `?labdouble=1`, and the session bar marks it.
 import { mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { launchBrowser, parseArgs } from "../browser.mjs";
@@ -77,6 +78,21 @@ async function nowSeconds(page) {
 function clock(seconds) {
   const pad = (n) => String(n).padStart(2, "0");
   return `${pad(Math.floor(seconds / 3600))}:${pad(Math.floor(seconds / 60) % 60)}:${pad(Math.floor(seconds % 60))}`;
+}
+
+/**
+ * Types a passive buy price 20 USDT below the touch the field shows: the double's market falls fast after its
+ * shock, and a price nearer the touch would cross before the next boundary.
+ */
+async function restBelowTouch(page, scope) {
+  const price = page.locator(`${scope} [data-testid="order-price"]`);
+  const raw = ((await price.inputValue()) ?? "").replace(/[\s\u202f]/g, "");
+  const decimal = raw.lastIndexOf(",") > raw.lastIndexOf(".") ? "," : ".";
+  const touch = Number(raw.split(decimal === "," ? "." : ",").join("").replace(decimal, "."));
+  await price.click();
+  await price.press("Control+A");
+  await price.type((touch - 20).toFixed(2).replace(".", decimal));
+  await price.press("Enter");
 }
 
 async function closeToasts(page) {
@@ -185,6 +201,35 @@ async function flow(context) {
   await page.locator('[data-testid="desk-ticket-toggle"]').click();
   await page.waitForSelector('[data-testid="order-ticket"]', { timeout: 5_000 });
   check(true, "the ticket opens in the desk");
+  // A passive limit: at the touch of its side, refused here if typed across the book, resting once sent.
+  const ticket = '[data-testid="order-ticket"]';
+  await page.locator(`${ticket} [data-testid="order-type"] button`).nth(1).click();
+  check((await page.locator(`${ticket} [data-testid="order-price-touch"]`).count()) === 1, "a passive limit starts at the touch of its side");
+  const price = page.locator(`${ticket} [data-testid="order-price"]`);
+  await price.click();
+  await price.press("Control+A");
+  await price.type("99999");
+  await price.press("Enter");
+  await page.locator(`${ticket} [data-testid="ticket-send"]`).click();
+  const cross = await page.locator(`${ticket} .ml-lab-row__error`).first().textContent({ timeout: 5_000 }).catch(() => "");
+  check(/Cruzaría el libro/.test(cross ?? ""), `a passive buy above the ask is refused before it is sent: «${cross}»`);
+  await page.locator(`${ticket} [data-testid="order-price-reset"]`).click();
+  // Below the bid, so that the market moving before the next boundary does not make it cross.
+  await restBelowTouch(page, ticket);
+  const before = await page.locator('[data-testid="desk-orders"] [role="row"]').count();
+  await page.locator(`${ticket} [data-testid="ticket-send"]`).click();
+  await until(page, (n) => document.querySelectorAll('[data-testid="desk-orders"] [role="row"]').length > n, before, 15_000).catch(() => undefined);
+  const restingText = `${await page.locator(`${ticket} [data-testid="inject-outcome"]`).textContent().catch(() => "")} ${await page.locator(`${ticket} .ml-lab-row__error`).allTextContents()}`;
+  check((await page.locator('[data-testid="desk-orders"] [role="row"]').count()) > before, `a little below the touch it rests in the book as a live order: «${restingText.trim()}»`);
+  check((await textOf(page, "lab-double-badge")).includes("Doble de prueba"), `the session bar marks the double: «${await textOf(page, "lab-double-badge")}»`);
+
+  // Another horizon: a new session with the values of the list (on the double, it starts over).
+  await page.locator('[data-testid="lab-section-general"] .ml-lab-section__head').click();
+  await page.waitForSelector('[data-testid="lab-new-session-block"]', { timeout: 5_000 });
+  await setValue(page, "lab-new-horizon", "30");
+  await page.locator('[data-testid="lab-new-create"]').click();
+  await until(page, () => /30 min/.test(document.querySelector('[data-testid="lab-section-general"] .ml-lab-section__sub')?.textContent ?? ""), undefined, 15_000).catch(() => undefined);
+  check(/30 min/.test(await page.locator('[data-testid="lab-section-general"] .ml-lab-section__sub').textContent()), `a new session with a horizon of 30 min: «${await page.locator('[data-testid="lab-section-general"] .ml-lab-section__sub').textContent()}»`);
 
   check(errors.length === 0, `no page errors${errors.length ? `: ${errors.join(" | ")}` : ""}`);
   await page.close();
@@ -245,6 +290,7 @@ const STATES = [
       await page.waitForSelector('[data-testid="order-ticket"]', { timeout: 5_000 });
       // A passive limit resting in the book, with its bound of the queue ahead.
       await page.locator('[data-testid="order-ticket"] [data-testid="order-type"] button').nth(1).click();
+      await restBelowTouch(page, '[data-testid="order-ticket"]');
       await page.locator('[data-testid="ticket-send"]').click();
       await page.waitForSelector('[data-testid="desk-orders"] [role="row"]', { timeout: 10_000 });
       await closeToasts(page);

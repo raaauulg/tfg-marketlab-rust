@@ -186,3 +186,11 @@
     display: none;
   }
 }
+
+/* With the ticket open on a short screen, the figures keep position and PnL only, so that the latest fills still
+   show below the live orders. */
+@media (max-height: 960px) {
+  .ml-ag-desk--ticket .ml-ag-desk__line {
+    display: none;
+  }
+}

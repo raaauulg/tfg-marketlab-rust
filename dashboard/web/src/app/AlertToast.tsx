@@ -57,8 +57,10 @@ export function AlertToast(): ReactElement | null {
   // a plot that matters least. In «Línea de tiempo», over the lanes left of «now» and below the time axis; in
   // «Terminal denso», at the bottom left of the depth over time (the oldest history), above its time axis; in
   // «Libro protagonista», at the bottom left of the zone «Antes», above the notice of the frozen book. Without
-  // that plot on screen it keeps its place under the first headers.
+  // that plot on screen it keeps its place under the first headers. In the Laboratorio it sits at the bottom left
+  // of the plots of A and B (the oldest history of A), away from the controls of the injections and the desk.
   const market = useLayoutChoice((state) => state.market);
+  const screen = useUi((state) => state.screen);
   const [anchor, setAnchor] = useState<CSSProperties | undefined>(undefined);
   useLayoutEffect(() => {
     if (!shown) {
@@ -69,7 +71,9 @@ export function AlertToast(): ReactElement | null {
     let target: Element | null = null;
     const place = (): void => {
       const theme = readTheme();
-      if (market === "linea-de-tiempo") {
+      const lab = screen === "laboratorio" ? document.querySelector('[data-testid="ab-plot"]') : null;
+      const labBox = lab?.getBoundingClientRect();
+      if (market === "linea-de-tiempo" && !(labBox && labBox.width > 0)) {
         const lanes = document.querySelector('[data-testid="panel-timeline"] .ml-timeline__plots') ?? document.querySelector('[data-testid="panel-timeline"]');
         target = lanes;
         if (!lanes) return setAnchor(undefined);
@@ -78,7 +82,11 @@ export function AlertToast(): ReactElement | null {
       }
       // The box of the plot (left, right, bottom above its time axis) whose bottom left corner the notice takes.
       let plot: { left: number; right: number; top: number; bottom: number } | null = null;
-      if (market === "terminal-denso") {
+      if (lab && labBox && labBox.width > 0) {
+        target = lab;
+        // From the left edge of A; where A is narrower than the notice, it reaches into the history of B.
+        plot = { left: labBox.left, right: labBox.right - theme.space5, top: labBox.top, bottom: labBox.bottom - theme.axisHeight };
+      } else if (market === "terminal-denso") {
         const canvas = document.querySelector('[data-testid="panel-heatmap"] .ml-panel__overlay-canvas');
         target = canvas;
         const box = canvas?.getBoundingClientRect();
@@ -111,7 +119,7 @@ export function AlertToast(): ReactElement | null {
       mutations.disconnect();
       window.removeEventListener("resize", place);
     };
-  }, [shown, market]);
+  }, [shown, market, screen]);
   if (!current) return null;
 
   const rule = rules.find((candidate) => candidate.id === current.ruleId);

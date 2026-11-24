@@ -57,6 +57,9 @@ fn check_recording(path: &Path, data: Option<&Path>) -> Result<bool> {
             r["obtained"],
             if r["ok"] == true { "OK" } else { "FAIL" }
         );
+        if let Some(d) = r["detail"].as_str() {
+            println!("    {d}");
+        }
     }
     let ok = out["ok"] == true;
     println!("  => {}", if ok { "OK" } else { "FAIL" });

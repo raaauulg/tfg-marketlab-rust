@@ -7,11 +7,13 @@ import type { ReactElement } from "react";
 import { useApp } from "../../app/appState";
 import type { FeedStore } from "../../core/store";
 import { useI18n, type Formatters, type Translate } from "../../i18n";
-import { buildOrder, describeAction, type FormError, type OrderForm } from "../../screens/lab/actions";
+import { buildOrder, describeAction, touchPrice, type FormError, type Touch } from "../../screens/lab/actions";
 import { FormRow, NumberField } from "../../screens/lab/controls";
 import { durationText, useRefusalText } from "../../screens/lab/hooks";
 import { injectLimits, useLab } from "../../screens/lab/labState";
+import { noAnswerText } from "../../screens/lab/refusals";
 import { Button, Segmented } from "../../ui";
+import { usePolled } from "../shared/context";
 
 /** Rebuilds run about 25 times faster than real time (protocol §3.1). */
 export const REBUILD_SPEED = 25;
@@ -21,13 +23,18 @@ export function errorFor(errors: readonly FormError[], field: string, t: Transla
   return error ? t(error.key, error.params) : null;
 }
 
-/** Ranges written with the separators of the interface. */
-export function rangeParams(fmt: Formatters, params: Record<string, string | number> | undefined, decimals = 2): Record<string, string | number> | undefined {
+/** Ranges written with the separators of the interface (a `price` with its two decimals). */
+export function rangeParams(fmt: Formatters, params: Record<string, string | number> | undefined): Record<string, string | number> | undefined {
   if (!params) return params;
   const out: Record<string, string | number> = {};
-  for (const [key, value] of Object.entries(params)) out[key] = typeof value === "number" ? fmt.compact(value, 6) : value;
-  void decimals;
+  for (const [key, value] of Object.entries(params)) out[key] = typeof value === "number" ? (key === "price" ? fmt.fixed(value, 2) : fmt.compact(value, 6)) : value;
   return out;
+}
+
+/** The touch of a store in quote units. */
+export function touchOf(store: FeedStore): Touch {
+  const price = (offset: number): number => (Number.isFinite(offset) ? store.priceOf(offset) : Number.NaN);
+  return { bid: price(store.touch.bid.last()), ask: price(store.touch.ask.last()) };
 }
 
 /** The fields of an order. */
@@ -42,15 +49,11 @@ export function OrderFields({ store, errors, disabled }: { store: FeedStore; err
     const error = errors.find((candidate) => candidate.field === field);
     return error ? t(error.key, rangeParams(fmt, error.params)) : null;
   };
-  const setType = (type: OrderForm["type"]): void => {
-    // A limit starts at the touch of the side the order rests on.
-    if (type === "limit" && !Number.isFinite(order.limitPrice)) {
-      const touch = order.side > 0 ? store.touch.bid.last() : store.touch.ask.last();
-      const mid = store.touch.mid.last();
-      const offset = Number.isFinite(touch) ? touch : mid;
-      setOrder({ type, limitPrice: Number.isFinite(offset) ? store.priceOf(offset) : Number.NaN });
-    } else setOrder({ type });
-  };
+  // A passive limit rests at the touch of its side, and follows it as the market moves, until a price is typed;
+  // a change of side goes back to the touch of the new side.
+  const touch = usePolled(() => touchOf(store), 500);
+  const following = !Number.isFinite(order.limitPrice);
+  const shownPrice = following ? touchPrice(order.side, touch) : order.limitPrice;
   return (
     <>
       <FormRow label={t("lab.inject.side")}>
@@ -62,7 +65,7 @@ export function OrderFields({ store, errors, disabled }: { store: FeedStore; err
             { value: 1, label: t("lab.inject.buy") },
             { value: -1, label: t("lab.inject.sell") },
           ]}
-          onChange={(side) => setOrder({ side: side > 0 ? 1 : -1 })}
+          onChange={(side) => setOrder({ side: side > 0 ? 1 : -1, limitPrice: Number.NaN })}
           testId="order-side"
         />
       </FormRow>
@@ -79,13 +82,22 @@ export function OrderFields({ store, errors, disabled }: { store: FeedStore; err
             { value: "market", label: t("lab.inject.market") },
             { value: "limit", label: t("lab.inject.limit") },
           ]}
-          onChange={(type) => setType(type === "limit" ? "limit" : "market")}
+          onChange={(type) => setOrder({ type: type === "limit" ? "limit" : "market", limitPrice: Number.NaN })}
           testId="order-type"
         />
       </FormRow>
       {order.type === "limit" && (
         <FormRow label={t("lab.inject.price")} error={errorText("limitPrice")}>
-          <NumberField label={t("lab.inject.price")} value={order.limitPrice} decimals={2} unit={quote} onChange={(limitPrice) => setOrder({ limitPrice })} invalid={errorText("limitPrice") !== null} disabled={disabled} testId="order-price" />
+          <NumberField label={t("lab.inject.price")} value={shownPrice} decimals={2} unit={quote} onChange={(limitPrice) => setOrder({ limitPrice })} invalid={errorText("limitPrice") !== null} disabled={disabled} testId="order-price" />
+          {following ? (
+            <span className="ml-lab-range" title={t("lab.inject.priceTouchTitle")} data-testid="order-price-touch">
+              {t("lab.inject.priceTouch")}
+            </span>
+          ) : (
+            <button type="button" className="ml-link" title={t("lab.inject.priceTouchTitle")} onClick={() => setOrder({ limitPrice: Number.NaN })} disabled={disabled} data-testid="order-price-reset">
+              {t("lab.inject.priceToTouch")}
+            </button>
+          )}
         </FormRow>
       )}
     </>
@@ -115,7 +127,7 @@ export function PureNote({ store }: { store: FeedStore }): ReactElement {
  */
 export function sendOrder(store: FeedStore, t: Translate, fmt: Formatters, atNs: number | null = null): FormError[] {
   const { seat } = deskSeat();
-  const built = buildOrder(useLab.getState().order, { seat, tickSize: store.feed.tick_size, lotSize: store.feed.lot_size }, injectLimits(), atNs);
+  const built = buildOrder(useLab.getState().order, { seat, tickSize: store.feed.tick_size, lotSize: store.feed.lot_size }, injectLimits(), atNs, touchOf(store));
   if (!built.ok) return built.errors;
   const what = describeAction(built.action, store.feed.lot_size);
   void useLab.getState().send(built.action, t("lab.inject.sent", { what: t(what.key, rangeParams(fmt, what.params)) }));
@@ -149,7 +161,13 @@ export function Outcome(): ReactElement | null {
   const refusal = useRefusalText();
   if (outcome.state === "idle") return null;
   const text =
-    outcome.state === "sending" ? t("lab.inject.sending") : outcome.state === "sent" ? (outcome.text ?? "") : t("lab.inject.refused", { reason: refusal(outcome.refusal) });
+    outcome.state === "sending"
+      ? t("lab.inject.sending")
+      : outcome.state === "sent"
+        ? (outcome.text ?? "")
+        : outcome.state === "unanswered"
+          ? noAnswerText(outcome.why, t)
+          : t("lab.inject.refused", { reason: refusal(outcome.refusal) });
   return (
     <span className={`ml-lab-outcome ml-lab-outcome--${outcome.state}`} role={outcome.state === "refused" ? "alert" : "status"} data-testid="inject-outcome">
       {text}

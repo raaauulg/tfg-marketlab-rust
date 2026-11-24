@@ -116,6 +116,13 @@ function DeskPanel(): ReactElement {
   const modelFees = usePoll(() => agents?.accounts.hasFee ?? false, 500);
   const schedule = effectiveSchedule(chosen, modelFees);
 
+  // The latest passive limit the exchange rejected because it would have taken on arrival (`POST_ONLY_WOULD_TAKE`):
+  // the reports only come in the block after it, so the page keeps its instant.
+  const postOnlyRejectedNs = useRef<number | null>(null);
+  for (const report of seat?.reports ?? []) {
+    if (report.status === "REJECTED" && report.reason === "POST_ONLY_WOULD_TAKE" && typeof report.ts === "number") postOnlyRejectedNs.current = Math.max(postOnlyRejectedNs.current ?? 0, report.ts);
+  }
+
   const view = useMemo(() => {
     if (!tracker || seatCount === 0) return null;
     const midOffset = store.touch.mid.last();
@@ -155,7 +162,9 @@ function DeskPanel(): ReactElement {
       ? formatDuration(latency.inbound, fmt, t)
       : t("agents.desk.latencyBoth", { entry: formatDuration(latency.inbound, fmt, t), exit: formatDuration(latency.outbound, fmt, t) });
 
-  const status = message ?? (seatCount === 0 ? t("agents.desk.statusPure") : interactive ? t("agents.desk.statusInteractive") : t("agents.desk.statusReadOnly"));
+  const rejectedNs = postOnlyRejectedNs.current;
+  const rejected = rejectedNs !== null && store.timeNs - rejectedNs < 30e9 ? t("lab.desk.postOnlyRejected", { t: fmt.clock(rejectedNs, 0) }) : null;
+  const status = message ?? rejected ?? (seatCount === 0 ? t("agents.desk.statusPure") : interactive ? t("agents.desk.statusInteractive") : t("agents.desk.statusReadOnly"));
   const quote = (tickLots: number) => signed(fmt, store.quoteOf(tickLots), 2);
 
   return (
@@ -196,7 +205,7 @@ function DeskPanel(): ReactElement {
       {seatCount === 0 || !view ? (
         <PureSession t={t} store={store} interactive={interactive} />
       ) : (
-        <div className="ml-ag-desk" data-testid="desk-seat">
+        <div className={`ml-ag-desk${ticketOpen && interactive ? " ml-ag-desk--ticket" : ""}`} data-testid="desk-seat">
           {ticketOpen && interactive && <OrderTicket store={store} interactive={interactive} errors={ticketErrors} onErrors={setTicketErrors} />}
           <div className="ml-ag-desk__figures">
             <Figure label={t("agents.desk.position")} value={signed(fmt, store.qtyOf(view.figures.position), 3)} unit={t("unit.base")} />

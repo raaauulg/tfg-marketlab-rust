@@ -503,6 +503,54 @@
         "ab-comparison"
       ]
     },
+    "compare-real": {
+      "title": "Columna real",
+      "what": "La cinta de la ventana reproducida paso a paso: el libro reconstruido cada 100 ms, las operaciones del exchange y el perpetuo. Arriba, el mapa de calor del libro con las operaciones encima y la escalera de 7 niveles por lado; abajo, el precio con el mid y el perpetuo al nivel del spot, y la cinta de operaciones.",
+      "how": "Compárala con la columna simulada, que avanza con el mismo reloj; con las columnas sincronizadas las dos comparten además la ventana de tiempo, el eje de precio y la escala de color del mapa. Los tramos sin libro válido salen sombreados y quedan fuera de la comparativa.",
+      "units": "Precio en USDT, cantidades en BTC y tiempo de sesión desde el inicio de la ventana. La escalera es la instantánea del libro al final de cada paso de 100 ms, dentro de la banda alrededor del toque que declara el servidor (±25 pb).",
+      "note": "La cinta no trae grupos de agentes, cuentas ni hash: aquí no hay nada de eso que mostrar y no se rellena con ceros. Las operaciones llegan con resolución de milisegundo y el perpetuo es el mismo que mueve la simulación.",
+      "terms": [
+        "tape",
+        "valid-step",
+        "order-book",
+        "touch",
+        "perpetual",
+        "basis-point"
+      ]
+    },
+    "compare-sim": {
+      "title": "Columna simulada",
+      "what": "La v1.0 de la misma ventana con la semilla elegida, movida por el perpetuo real: mapa de calor del libro con las operaciones, escalera, precio con el mid y el perpetuo al nivel del spot, y la cinta.",
+      "how": "El modelo arranca al inicio de la ventana y se calienta hasta el comienzo del tramo; desde ahí avanza al ritmo de la cinta real. No esperes que el precio siga al real tick a tick: compara la forma del libro, el ritmo de la cinta y las medidas de abajo. Otra semilla es otra realización del mismo modelo.",
+      "units": "Precio en USDT, cantidades en BTC y tiempo de sesión desde el inicio de la ventana. El perpetuo se dibuja restándole la base que el modelo fija para la ventana, para que caiga al nivel del spot.",
+      "note": "Aquí el libro es el completo del motor, sin banda. La simulación no reacciona a la cinta real: solo comparte con ella el perpetuo.",
+      "terms": [
+        "seed-and-determinism",
+        "perpetual",
+        "basis",
+        "warm-up",
+        "order-book"
+      ]
+    },
+    "compare-measures": {
+      "title": "Comparativa del tramo",
+      "what": "Doce medidas del tramo para la cinta real y para la simulación, con el cociente simulado / real en escala logarítmica de ÷16 a ×16 centrada en el real. «Ver tabla» da los valores con el número de muestras de cada uno.",
+      "how": "Se calculan en el navegador sobre lo reproducido desde el inicio del tramo, o desde el último salto, y crecen a medida que avanza: son medidas del tramo, no las de la validación, que usa ventanas enteras. Los pasos que tocan un tramo sin libro válido de la cinta real se dejan fuera en las dos columnas.",
+      "units": "Fracción con spread de 1 tick, en %; cola en el toque (mediana de bid y ask) y tamaño de operación (mediana), en BTC; profundidad a 1, 5 y 10 pb del mid, en BTC (media de los dos lados); volatilidad a 60 s (desviación de los rendimientos del mid minuto a minuto), en pb. Sin unidades: |imb1| medio, autocorrelación del signo (media de los retardos de 10 a 100 operaciones), beta a 1 s (pendiente del rendimiento del mid sobre el del perpetuo en el mismo segundo), VPIN en vivo (media) y órdenes por operación.",
+      "note": "Órdenes por operación es el sustituto común a real y simulado, niveles cambiados a 5 pb del mid por operación, porque la cinta real no cuenta órdenes. El VPIN en vivo usa el preajuste rápido del estudio (50 cubos de volumen), no el de la validación. Con pocos minutos reproducidos, la volatilidad, la autocorrelación y la beta descansan en pocas muestras.",
+      "terms": [
+        "spread",
+        "queue",
+        "depth",
+        "book-imbalance",
+        "sign-acf",
+        "volatility-60s",
+        "beta",
+        "vpin",
+        "order-to-trade-ratio",
+        "valid-step"
+      ]
+    },
     "res-validation-criteria": {
       "title": "Criterios de hechos estilizados",
       "what": "La nota del modelo en la evaluación de diseño: cuántos de los 21 criterios de hechos estilizados quedan dentro de su banda en las 8 ventanas de 6 h de diseño, y una ficha por cada criterio que la ficha del modelo nombra (los que fallan y el que queda al límite).",

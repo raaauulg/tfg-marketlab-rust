@@ -11,16 +11,21 @@
 //          ✕, a shock of the perpetual «as soon as possible» with the countdown of its rebuild, a withdrawal of
 //          liquidity, A and B on screen with the impact; then the session runs to its horizon, is saved, and
 //          `marketlab-dash verify --recording` replays the recording from its specification and action log:
-//          a session with injections gives the same hashes (A and B) when it is run again.
+//          a session with injections gives the same hashes (A and B) when it is run again. Then another
+//          session, run to t ≥ 600 s, takes a rebuild that lasts longer than the 10 s an answer waits by default
+//          (the change applied with the twin, and a shock): the page waits for it and says it was accepted, not
+//          refused. Last, «New session with these parameters» opens a session of another window and horizon with
+//          the changes of the list (closing the current one, as the server keeps one live session at a time).
 // --shots  per language and size, a real session captured rebuilding, after the shock with its twin, and with
 //          the ticket of the desk and a live order with the bound of its queue (`real-*`), each audited for
 //          text that does not fit (overflow.mjs). Without either flag it does both.
 //
-// The front end must be built first (`npx vite build --outDir <dist>`, `tmp/dist-lab` by default). The server
-// runs with its sessions and library in a scratch directory that is removed at the end.
+// The front end must be built first (`npm run build`, which writes `web/dist`, or `--dist` with another build).
+// The server runs with its sessions and library in a scratch directory that is removed at the end.
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { launchBrowser, parseArgs } from "../browser.mjs";
 import { api, DASH_HOME, DEFAULTS, openPage, scratch, startServer } from "../live/lib.mjs";
 import { ALLOW, auditOverflow, formatOverflow } from "../overflow.mjs";
@@ -28,7 +33,7 @@ import { ALLOW, auditOverflow, formatOverflow } from "../overflow.mjs";
 const args = parseArgs(process.argv.slice(2));
 const port = Number(args.port ?? 8541);
 const bin = String(args.bin ?? DEFAULTS.bin);
-const dist = resolve(String(args.dist ?? join(DASH_HOME, "tmp", "dist-lab")));
+const dist = resolve(String(args.dist ?? join(dirname(fileURLToPath(import.meta.url)), "..", "..", "dist")));
 const durationS = Number(args["duration-s"] ?? 1200);
 const presetArg = typeof args.preset === "string" ? args.preset : "referencia-26sep";
 const both = !args.flow && !args.shots;
@@ -55,6 +60,18 @@ async function textOf(page, testId, scope = "") {
 
 async function until(page, predicate, arg, timeout = 30_000) {
   await page.waitForFunction(predicate, arg, { timeout, polling: 200 });
+}
+
+/** Types a passive buy price 2 USDT below the touch the field shows (the market may move before the boundary). */
+async function restBelowTouch(page, scope) {
+  const price = page.locator(`${scope} [data-testid="order-price"]`);
+  const raw = ((await price.inputValue()) ?? "").replace(/[\s\u202f]/g, "");
+  const decimal = raw.lastIndexOf(",") > raw.lastIndexOf(".") ? "," : ".";
+  const touch = Number(raw.split(decimal === "," ? "." : ",").join("").replace(decimal, "."));
+  await price.click();
+  await price.press("Control+A");
+  await price.type((touch - 2).toFixed(2).replace(".", decimal));
+  await price.press("Enter");
 }
 
 async function closeToasts(page) {
@@ -95,7 +112,8 @@ const OUTCOME = '[data-testid="lab-injections"] [data-testid="inject-outcome"]';
 async function outcome(page, timeout = 30_000) {
   await until(page, (selector) => !document.querySelector(selector)?.className.includes("sending") && (document.querySelector(selector)?.textContent ?? "").length > 0, OUTCOME, timeout);
   const element = page.locator(OUTCOME).first();
-  return { ok: (await element.getAttribute("role")) !== "alert", text: (await element.textContent()) ?? "" };
+  // Accepted only: a refusal is an alert, and «no answer in time» is not an acceptance either.
+  return { ok: ((await element.getAttribute("class")) ?? "").includes("ml-lab-outcome--sent"), text: (await element.textContent()) ?? "" };
 }
 
 async function newSession(server, name, extra = {}) {
@@ -126,6 +144,8 @@ async function applyWithTwin(page, params, onRebuild) {
   if (onRebuild) await onRebuild();
   await page.waitForSelector('[data-testid="lab-rebuild"]', { state: "detached", timeout: REBUILD_MS });
   await until(page, () => document.querySelector('[data-testid="ab-notwin"]') === null, undefined, 60_000);
+  // What «Apply» says once the rebuild is swapped in.
+  return textOf(page, "lab-params-status");
 }
 
 /**
@@ -154,7 +174,8 @@ async function flow(server, catalogs) {
     await page.waitForTimeout(8000);
 
     // A parameter, applied with the twin: A is rebuilt, B is the world it replaced.
-    await applyWithTwin(page, params, async () => check(true, `rebuild: «${await textOf(page, "lab-rebuild")}»`));
+    const applied = await applyWithTwin(page, params, async () => check(true, `rebuild: «${await textOf(page, "lab-rebuild")}»`));
+    check(applied.startsWith("Aceptado"), `«Apply» says it was accepted: «${applied}»`);
     const since = await sinceQ(page);
     check(since.length === 2 && since[0] > 0 && since[0] === since[1], `A and B start at the swap: since_q ${JSON.stringify(since)}`);
     check((await textOf(page, "lab-ab")).includes("zi"), "A is labelled with its change");
@@ -250,6 +271,79 @@ async function flow(server, catalogs) {
   }
 }
 
+/**
+ * Rebuilds that take longer than the 10 s an answer waits by default (B1 of the review of H3): a session at
+ * t ≥ 600 s rebuilds 600 s of session at some 25× (more than 20 s). The change applied with the twin and a
+ * shock «as soon as possible» are answered when their worlds are swapped in, and the page says they were
+ * accepted. Then a new session of another window and horizon from the section «Seed, window and desk».
+ */
+async function longRebuilds(server, catalogs) {
+  const { context, close } = await launchBrowser({ viewport: { width: 1440, height: 900 }, locale: "es-ES" });
+  let id = null;
+  let next = null;
+  try {
+    const params = catalogs[presetArg] ?? [];
+    id = await newSession(server, "lab-long", { speed: 0 });
+    const { page, errors, warnings } = await openLab(context, server, id, "es");
+    await until(page, () => (window.__mlLive?.sink?.store?.(0)?.timeNs ?? 0) >= 600e9, undefined, 300_000);
+    await page.evaluate(() => window.__mlLive.source.setSpeed(1));
+    await page.waitForTimeout(1500);
+    const t0 = await nowSeconds(page);
+    let started = Date.now();
+    const seen = [];
+    const watch = setInterval(() => {
+      void textOf(page, "lab-params-status")
+        .then((text) => text && seen.push(text))
+        .catch(() => undefined);
+    }, 1000);
+    const applied = await applyWithTwin(page, params);
+    clearInterval(watch);
+    const applySeconds = (Date.now() - started) / 1000;
+    check(applySeconds > 12, `the rebuild of a change at t = ${clock(t0)} lasts ${applySeconds.toFixed(1)} s, longer than the 10 s an answer waits by default`);
+    check(applied.startsWith("Aceptado") && !seen.some((text) => /Rechazad|timeout/i.test(text)), `«Apply» after a long rebuild says it was accepted, never refused: «${applied}»`);
+    const since = await sinceQ(page);
+    check(since.length === 2 && since[0] >= 6000 && since[0] === since[1], `A and B start at the swap: since_q ${JSON.stringify(since)}`);
+
+    started = Date.now();
+    const shock = await shockSoon(page);
+    const shockSeconds = (Date.now() - started) / 1000;
+    check(shock.ok && shockSeconds > 12, `a shock with a long rebuild (${shockSeconds.toFixed(1)} s) is accepted when its world is swapped in: «${shock.text}»`);
+    await until(page, () => document.querySelector('[data-testid="lab-rebuild"]') === null, undefined, REBUILD_MS);
+
+    // Another window and horizon: a new session with the changes of the list.
+    await page.locator('[data-testid="lab-section-general"] .ml-lab-section__head').click();
+    await page.waitForSelector('[data-testid="lab-new-session-block"]', { timeout: 10_000 });
+    await page.locator('[data-testid="lab-new-window"]').click();
+    const options = await page.locator('[role="option"]').allTextContents();
+    check(options.length > 1 && !options.some((text) => /2026-11-(0[89]|[1-3]\d)|2026-12/.test(text)), `windows offered: ${options.join(" | ")}`);
+    await page.locator('[role="option"]', { hasText: "Synthetic" }).click();
+    await setValue(page, "lab-new-horizon", "30");
+    await page.locator('[data-testid="lab-new-create"]').click();
+    await page.waitForSelector('[data-testid="lab-new-confirm"]', { timeout: 30_000 });
+    check(true, `the server keeps one live session: «${await textOf(page, "lab-new-status")}»`);
+    await page.locator('[data-testid="lab-new-confirm"]').click();
+    await until(page, (old) => (window.__mlLive?.sink?.hello?.session?.id ?? old) !== old, id, 120_000);
+    const hello = await page.evaluate(() => window.__mlLive.sink.hello.session);
+    next = hello.id;
+    const zi = params.find((spec) => spec.id === "population.zi");
+    check(
+      hello.spec.preset === "sintetico" && hello.horizon_ns === 1800e9 && hello.spec.overrides?.["population.zi"] === zi.default + 10,
+      `a new session of the synthetic window, 30 min, with the change of the list: ${hello.spec.preset}, ${hello.horizon_ns / 60e9} min, ${JSON.stringify(hello.spec.overrides)}`,
+    );
+    const listed = await api(server.origin, "GET", "/api/sessions");
+    const ids = (Array.isArray(listed.body) ? listed.body : (listed.body?.sessions ?? [])).map((session) => session.id);
+    check(!ids.includes(id) && ids.includes(next), `the previous session was closed: ${JSON.stringify(ids)}`);
+    check(errors.length === 0, `no page errors${errors.length ? `: ${errors.join(" | ")}` : ""}`);
+    check(warnings.length === 0, `no console warnings${warnings.length ? `: ${warnings.join(" | ")}` : ""}`);
+    await page.close();
+  } catch (error) {
+    check(false, `long rebuilds: ${error.message}`);
+  } finally {
+    for (const session of [id, next]) if (session) await api(server.origin, "DELETE", `/api/sessions/${encodeURIComponent(session)}`).catch(() => undefined);
+    await close();
+  }
+}
+
 async function capture(page, dir, name, lang, [width, height], errors, warnings) {
   const file = join(dir, `real-${name}-${lang}-${width}x${height}.png`);
   let report = null;
@@ -305,6 +399,7 @@ async function shots(server, catalogs, dir, langs, sizes) {
         await page.locator('[data-testid="desk-ticket-toggle"]').click();
         await page.waitForSelector('[data-testid="order-ticket"]', { timeout: 5_000 });
         await page.locator('[data-testid="order-ticket"] [data-testid="order-type"] button').nth(1).click();
+        await restBelowTouch(page, '[data-testid="order-ticket"]');
         await page.locator('[data-testid="ticket-send"]').click();
         await page.waitForSelector('[data-testid="desk-orders"] [role="row"]', { timeout: 30_000 });
         await page.waitForTimeout(1500);
@@ -331,7 +426,10 @@ try {
   const catalogs = meta.body.params ?? {};
   check((catalogs[presetArg] ?? []).length > 0, `the catalog of parameters of ${presetArg}: ${(catalogs[presetArg] ?? []).length}`);
   check(Array.isArray(meta.body.limits?.inject?.large_order?.qty_base), `the ranges of the injections (own order in units of the base: ${JSON.stringify(meta.body.limits?.inject?.large_order?.qty_base)})`);
-  if (args.flow || both) await flow(server, catalogs);
+  if (args.flow || both) {
+    await flow(server, catalogs);
+    await longRebuilds(server, catalogs);
+  }
   if (args.shots || both) {
     const dir = resolve(String(typeof args.shots === "string" ? args.shots : join(DASH_HOME, "shots", "h3-laboratorio")));
     const langs = String(args.langs ?? "es,en").split(",");

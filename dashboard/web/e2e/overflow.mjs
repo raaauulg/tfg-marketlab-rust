@@ -121,6 +121,16 @@ function audit({ width: VW, height: VH, allow }) {
     const s = getComputedStyle(el);
     return /pretty|balance/.test(s.textWrapStyle || s.textWrap || "");
   };
+  // How much wider the text of an element is than its content box, in px (an ellipsis may hide a single pixel,
+  // which the integer scrollWidth does not show).
+  const textOverWidth = (el, cs) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const text = range.getBoundingClientRect().width;
+    const box = el.getBoundingClientRect().width;
+    const edges = ["paddingLeft", "paddingRight", "borderLeftWidth", "borderRightWidth"].reduce((sum, key) => sum + (parseFloat(cs[key]) || 0), 0);
+    return Math.max(0, text - (box - edges));
+  };
   const lineCount = (rects) => {
     const tops = [];
     for (const q of rects) if (!tops.some((t) => Math.abs(t - q.top) < 3)) tops.push(q.top);
@@ -256,8 +266,9 @@ function audit({ width: VW, height: VH, allow }) {
     }
     // Clipped by the element itself.
     const cs = getComputedStyle(el);
-    if (cs.textOverflow === "ellipsis" && el.scrollWidth > el.clientWidth + 1) {
-      push("clipped", el, t, `ellipsis: scrollWidth ${el.scrollWidth} > clientWidth ${el.clientWidth}`);
+    const overText = cs.textOverflow === "ellipsis" ? textOverWidth(el, cs) : 0;
+    if (cs.textOverflow === "ellipsis" && (el.scrollWidth > el.clientWidth + 1 || overText > 0.5)) {
+      push("clipped", el, t, `ellipsis: scrollWidth ${el.scrollWidth} > clientWidth ${el.clientWidth}, text ${overText.toFixed(1)} px wider than its box`);
     } else if (clips(cs) && !scrolls(cs)) {
       if (el.scrollWidth > el.clientWidth + 1 && cs.overflowX !== "visible") push("clipped", el, t, `scrollWidth ${el.scrollWidth} > clientWidth ${el.clientWidth}`);
       else if (el.scrollHeight > el.clientHeight + 1 && cs.overflowY !== "visible") push("clipped", el, t, `scrollHeight ${el.scrollHeight} > clientHeight ${el.clientHeight}`);

@@ -936,7 +936,9 @@ async fn the_laboratory_over_the_wire_twin_three_injections_save_and_verify() {
         .unwrap();
     let text = String::from_utf8_lossy(&out.stdout);
     assert!(out.status.success(), "{text}{}", String::from_utf8_lossy(&out.stderr));
-    assert_eq!(text.matches(" OK").count(), 7, "{text}");
+    // six hashes, the accepted action events against the log, and the verdict
+    assert_eq!(text.matches(" OK").count(), 8, "{text}");
+    assert!(text.contains("feed 0 actions    recorded 3  obtained 3  OK"), "{text}");
     drop(srv);
     let _ = std::fs::remove_dir_all(&dir);
 }

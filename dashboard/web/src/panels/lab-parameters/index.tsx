@@ -10,6 +10,8 @@ import type { ParamSpec } from "../../core/api";
 import { useI18n, type Formatters, type Translate } from "../../i18n";
 import { durationText, optionalText, useLabSession, useRebuild, useRefusalText } from "../../screens/lab/hooks";
 import { appliedOverrides, catalog, localErrors, useLab } from "../../screens/lab/labState";
+import { noAnswerText } from "../../screens/lab/refusals";
+import { NewSessionBlock } from "./NewSession";
 import {
   decimalsOf,
   differences,
@@ -208,11 +210,13 @@ interface RowProps {
   spec: ParamSpec;
   value: number;
   error: string | null;
+  /** The server's text behind the error, for its title. */
+  detail?: string;
   outside: boolean;
   disabled: boolean;
 }
 
-function ParamRow({ spec, value, error, outside, disabled }: RowProps): ReactElement {
+function ParamRow({ spec, value, error, detail, outside, disabled }: RowProps): ReactElement {
   const { t, fmt } = useI18n();
   const setValue = useLab((state) => state.setValue);
   const resetValue = useLab((state) => state.resetValue);
@@ -257,7 +261,7 @@ function ParamRow({ spec, value, error, outside, disabled }: RowProps): ReactEle
         </span>
       )}
       {error && (
-        <span className="ml-lab-param__error" role="alert" data-testid={`param-error-${spec.id}`}>
+        <span className="ml-lab-param__error" role="alert" title={detail} data-testid={`param-error-${spec.id}`}>
           {error}
         </span>
       )}
@@ -333,7 +337,8 @@ function ParametersPanel(): ReactElement {
   const applied = valuesOf(specs, appliedOverrides(hello));
   const local = localErrors(specs, values);
   const outsideOf = (spec: ParamSpec): boolean => (validation.outside && !validation.pending ? validation.outside.includes(spec.id) : isOutside(spec, values[spec.id]));
-  const errorOf = (spec: ParamSpec): string | null => (local[spec.id] ? errorText(t, fmt, spec, local[spec.id]) : (validation.errors[spec.id] ?? null));
+  // The server's own words (in English) for what the page's checks do not see go in the title of a text of the page.
+  const errorOf = (spec: ParamSpec): string | null => (local[spec.id] ? errorText(t, fmt, spec, local[spec.id]) : validation.errors[spec.id] ? t("lab.error.server") : null);
   const changes = Object.keys(overridesOf(specs, values)).length;
   const outsideCount = specs.filter((spec) => !spec.fixed && outsideOf(spec)).length;
   const pending = differences(specs, values, applied);
@@ -355,12 +360,14 @@ function ParametersPanel(): ReactElement {
       ? null
       : apply.state === "refused"
         ? t("lab.params.refused", { reason: refusal(apply.refusal) })
+        : apply.state === "unanswered"
+          ? noAnswerText(apply.why, t)
         : apply.state === "sent"
           ? t("lab.params.sent")
           : validation.failed
             ? t("lab.params.validateFailed", { reason: validation.failed })
             : validation.general.length > 0
-              ? validation.general.join(" · ")
+              ? t("lab.params.serverInvalid")
               : errors > 0
                 ? t("lab.params.invalid")
                 : validation.pending
@@ -425,8 +432,9 @@ function ParametersPanel(): ReactElement {
                 {isOpen && (
                   <div className="ml-lab-section__rows">
                     {section.params.map((spec) => (
-                      <ParamRow key={spec.id} spec={spec} value={values[spec.id] ?? spec.default} error={errorOf(spec)} outside={!spec.fixed && outsideOf(spec)} disabled={false} />
+                      <ParamRow key={spec.id} spec={spec} value={values[spec.id] ?? spec.default} error={errorOf(spec)} detail={local[spec.id] ? undefined : validation.errors[spec.id]} outside={!spec.fixed && outsideOf(spec)} disabled={false} />
                     ))}
+                    {section.id === "general" && <NewSessionBlock disabled={!interactive} />}
                     {section.id === "fees" && (
                       <div className="ml-lab-fees">
                         <span className="ml-lab-fees__line">
@@ -483,7 +491,11 @@ function ParametersPanel(): ReactElement {
           {rebuild !== null ? (
             <RebuildBar fraction={rebuild.fraction} etaS={rebuild.etaS} />
           ) : (
-            <p className={`ml-lab-params__note${status && (apply.state === "refused" || errors > 0 || validation.failed) ? " ml-lab-params__note--alert" : ""}`} data-testid="lab-params-status">
+            <p
+              className={`ml-lab-params__note${status && (apply.state === "refused" || errors > 0 || validation.failed) ? " ml-lab-params__note--alert" : ""}`}
+              title={status !== null && validation.general.length > 0 ? validation.general.join(" · ") : undefined}
+              data-testid="lab-params-status"
+            >
               {status ?? (twinOption ? t("lab.params.noteTwin") : t("lab.params.notePlain"))}
             </p>
           )}
