@@ -69,9 +69,12 @@ function LatencyPanel(): ReactElement {
       bodyRef={bodyRef}
       requires={["groups"]}
       status={
-        <span className="ml-ag-lat__footer" data-multiline>
-          {t("agents.latency.footer")}
-        </span>
+        // The notes read the rows: without any (a source without agents, or none sampled yet) they are left out.
+        empty ? undefined : (
+          <span className="ml-ag-lat__footer" data-multiline>
+            {t("agents.latency.footer")}
+          </span>
+        )
       }
       toolbar={
         <>

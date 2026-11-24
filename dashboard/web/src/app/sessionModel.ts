@@ -44,6 +44,42 @@ export function modelShort(id: string, meta: ServerMeta | null, t: Translate): s
   return modelsOf(meta).find((candidate) => candidate.id === id)?.label ?? id;
 }
 
+/** What the simulator's server writes in `hello.server`: its name and version («marketlab-dash 0.1.0»). */
+const SIMULATOR_SERVER = /^marketlab-dash \d/;
+
+/**
+ * Whether the session on screen is one of the simulator: a live session of the server or a recording of one (the
+ * recording keeps the server's `hello`) whose first feed is simulated. The synthetic source of the page, the
+ * stand-in of the server used by the tests, a converted span of the real market and hand-made fixtures are not.
+ */
+export function simulatorSession(hello: HelloMessage | null): boolean {
+  if (!hello || typeof hello.server !== "string" || !SIMULATOR_SERVER.test(hello.server)) return false;
+  return hello.session.feeds[0]?.source === "sim" && hello.session.spec.preset !== "real";
+}
+
+/**
+ * The name of the model a session without desk, injections or changes is identical to («v1.0», «v1.1»), or `null`
+ * when the page cannot say it is identical to any: a source that is not the simulator, or a model without a
+ * readable name (neither the dictionary nor the server's label knows it; its id is never written).
+ */
+export function identicalTo(hello: HelloMessage | null, model: SessionModel, meta: ServerMeta | null, t: Translate): string | null {
+  if (!simulatorSession(hello)) return null;
+  const key = `model.short.${model.id}`;
+  if (key in DICTIONARIES.es) return t(key as MessageKey);
+  const label = modelsOf(meta).find((candidate) => candidate.id === model.id)?.label;
+  return typeof label === "string" && label !== "" && label !== model.id ? label : null;
+}
+
+/**
+ * What the desk says of a session without seats: identical to its model (`identical`, from `identicalTo`) when
+ * nothing changed it, no longer identical when something did; and, when the page cannot name a model, what the
+ * session is without any claim of identity.
+ */
+export function pureStatus(identical: string | null, altered: boolean, t: Translate): string {
+  if (identical === null) return t(altered ? "agents.desk.statusPureAlteredOther" : "agents.desk.statusPureOther");
+  return t(altered ? "agents.desk.statusPureAltered" : "agents.desk.statusPure", { model: identical });
+}
+
 /** The short name with «experimental» when the model is one («v1.1 experimental»). */
 export function modelTag(model: SessionModel, meta: ServerMeta | null, t: Translate): string {
   const short = modelShort(model.id, meta, t);
@@ -55,7 +91,7 @@ export function modelTag(model: SessionModel, meta: ServerMeta | null, t: Transl
  * models once (the same `/api/meta` the Laboratorio reads), to know whether it is experimental; a recording, which
  * may be played without a server, says so itself (`hello.session.experimental`, its `verify` event).
  */
-export function useSessionModel(): SessionModel & { short: string; tag: string } {
+export function useSessionModel(): SessionModel & { short: string; tag: string; identical: string | null } {
   const t = useI18n((state) => state.t);
   const hello = useApp((state) => state.hello);
   const verify = useApp((state) => state.verify);
@@ -65,7 +101,7 @@ export function useSessionModel(): SessionModel & { short: string; tag: string }
   useEffect(() => {
     if (!model.reference && live) void useLab.getState().loadMeta();
   }, [model.reference, live]);
-  return { ...model, short: modelShort(model.id, meta, t), tag: modelTag(model, meta, t) };
+  return { ...model, short: modelShort(model.id, meta, t), tag: modelTag(model, meta, t), identical: identicalTo(hello, model, meta, t) };
 }
 
 /** Label of a preset: the dictionary's (`preset.<id>`), else the server's, else its id. */

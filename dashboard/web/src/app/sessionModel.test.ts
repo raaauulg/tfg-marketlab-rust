@@ -4,7 +4,7 @@ import type { EventMessage, HelloMessage } from "../core/protocol";
 import { SyntheticMarket } from "../core/sources";
 import { translate, type Lang } from "../i18n";
 import { horizonUnitOf } from "../panels/lab-parameters/NewSession";
-import { modelShort, modelTag, presetLabel, sessionModelOf, sessionName, windowText } from "./sessionModel";
+import { identicalTo, modelShort, modelTag, presetLabel, pureStatus, sessionModelOf, sessionName, simulatorSession, windowText } from "./sessionModel";
 
 const tr = (lang: Lang) => (key: Parameters<typeof translate>[1], params?: Record<string, string | number>) => translate(lang, key, params);
 const es = tr("es");
@@ -67,6 +67,44 @@ describe("the model of the session on screen", () => {
     expect(en("lab.ab.a.base", { model: "v1.0" })).toBe("v1.0 unchanged");
     expect(es("lab.params.resetAll", { model: "v1.1" })).toBe("Restablecer v1.1");
     expect(es("lab.ab.a.base", { model: "v1.1" })).toBe("v1.1 sin cambios");
+  });
+
+  it("says a pure session is identical to its model only for the simulator, and never writes a raw id", () => {
+    const server = (hello: HelloMessage, name = "marketlab-dash 0.1.0"): HelloMessage => ({ ...hello, server: name });
+    const pure = (hello: HelloMessage, meta: ServerMeta | null, t = es, altered = false) =>
+      pureStatus(identicalTo(hello, sessionModelOf(hello, null, meta), meta, t), altered, t);
+    // a session of the server (live, or its recording) with the reference model, and one of an earlier draft
+    expect(simulatorSession(server(c99h1))).toBe(true);
+    expect(pure(server(c99h1), null)).toBe("Sesión pura, idéntica a la v1.0");
+    expect(pure(server(c99h1), META, en)).toBe("Pure session, identical to v1.0");
+    expect(pure(server(c99h1), null, es, true)).toBe("Sin mesa, pero con inyecciones o parámetros cambiados: ya no es idéntica a la v1.0");
+    const legacy = helloOf({ preset: "sintetico", window: "synthetic", label: "Synthetic perpetual", name: "x", seed: 1 });
+    expect(pure(server(legacy), null)).toBe("Sesión pura, idéntica a la v1.0");
+    // another model of the server, by its readable name
+    expect(pure(server(v11), META)).toBe("Sesión pura, idéntica a la v1.1");
+    const other = helloOf({ preset: "otro", model: "x-raw", window: "synthetic", label: "Synthetic perpetual", name: "x", seed: 1 });
+    expect(pure(server(other), { presets: [], models: [{ id: "x-raw", label: "Hybrid" }] })).toBe("Sesión pura, idéntica a la Hybrid");
+    // a model nobody names: no identity, and its id is not written
+    for (const meta of [null, { presets: [], models: [{ id: "x-raw" }] }] as (ServerMeta | null)[]) {
+      expect(identicalTo(server(other), sessionModelOf(server(other), null, meta), meta, es)).toBeNull();
+      expect(pure(server(other), meta)).toBe("Sesión pura: sin posición, PnL ni órdenes vivas");
+    }
+    // the synthetic source of the page (what it opens by default): not the simulator, whatever its model says
+    expect(simulatorSession(c99h1)).toBe(false);
+    expect(pure(c99h1, null)).toBe("Sesión pura: sin posición, PnL ni órdenes vivas");
+    expect(pure(c99h1, null, en)).toBe("Pure session: no position, PnL or live orders");
+    expect(pure(c99h1, null, en, true)).toBe("No desk, but with injections or changed parameters");
+    // a hand-made fixture with a model called «none», the stand-in of the server, a converted span of the real market
+    const seams = helloOf({ preset: "synthetic-seams", model: "none", window: "synthetic", label: "x", name: "Two instruments", seed: 1 });
+    const fixture = server(seams, "synthetic fixture");
+    expect(pure(fixture, null)).toBe("Sesión pura: sin posición, PnL ni órdenes vivas");
+    expect(pure(server(seams), null)).not.toContain("none");
+    expect(simulatorSession(server(c99h1, "marketlab-dash (double)"))).toBe(false);
+    const real = server(helloOf({ preset: "real", window: "20260921T12Z", label: "2026-09-21 12:00 UTC", name: "x", seed: 1 }));
+    expect(simulatorSession(real)).toBe(false);
+    const realFeed = { ...c99h1.session.feeds[0], source: "real" as const };
+    expect(simulatorSession({ ...server(c99h1), session: { ...c99h1.session, feeds: [realFeed] } })).toBe(false);
+    expect(simulatorSession(null)).toBe(false);
   });
 
   it("labels presets, windows and default names in the language of the page", () => {

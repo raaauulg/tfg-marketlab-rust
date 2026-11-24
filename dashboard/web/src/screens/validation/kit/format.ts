@@ -2,7 +2,7 @@
 // qualifiers and units, in the conventions of the interface language (the formatters of `i18n/format.ts`).
 
 import type { Datum, Estimate, Interval, UnitId } from "../../../data/results";
-import type { Formatters, Translate } from "../../../i18n";
+import { translate, type Formatters, type MessageKey, type Translate } from "../../../i18n";
 
 /** Decimals of a figure as published (0.443 → 3, 15.72 → 2, 8670 → 0), at most `max`. */
 export function decimalsOf(value: number, max = 4): number {
@@ -104,12 +104,20 @@ export function dataText(
     .join(" · ");
 }
 
+/**
+ * «21 sep», «16 Oct 2026» from an ISO date («2026-09-21…»): the day and the month with the abbreviations of the
+ * rest of the interface (`compare.month.<n>`, «21-sep 12Z» in the windows), not those of the browser's locale data,
+ * which vary between versions («sept», «Sept»).
+ */
+export function shortDate(lang: "es" | "en", iso: string, withYear = false): string {
+  const [year, month, day] = iso.slice(0, 10).split("-").map(Number);
+  const text = `${day} ${translate(lang, `compare.month.${month}` as MessageKey)}`;
+  return withYear ? `${text} ${year}` : text;
+}
+
 /** «16 oct – 7 nov 2026» from two ISO dates, in the interface language. */
 export function period(lang: "es" | "en", from: string, to: string, withYear = true): string {
-  const locale = lang === "es" ? "es-ES" : "en-GB";
-  const day = (iso: string, year: boolean) =>
-    new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: year ? "numeric" : undefined, timeZone: "UTC" }).format(new Date(`${iso.slice(0, 10)}T00:00:00Z`)).replace(".", "");
-  return `${day(from, false)} – ${day(to, withYear)}`;
+  return `${shortDate(lang, from)} – ${shortDate(lang, to, withYear)}`;
 }
 
 /** Percentage of a fraction with one decimal: `0,446 → 44,7 %`. */

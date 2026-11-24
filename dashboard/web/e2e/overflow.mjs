@@ -3,7 +3,7 @@
 //   import { auditOverflow, formatOverflow } from "./overflow.mjs";
 //   const warnings = await auditOverflow(page, { allow });   // [] when everything fits
 //
-// The logic follows the checker used on the design canvas,
+// The logic follows the checker the approved design was drawn with,
 // with the selector of every element and its measurements in the report. What counts as a warning (always on
 // visible text nodes; what an ancestor hides completely, like the rows of a list beyond its end, does not count):
 //   clipped   the text shows only in part through an ancestor that clips (overflow other than visible), or the

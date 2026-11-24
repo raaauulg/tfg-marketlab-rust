@@ -79,6 +79,8 @@ export class TimelineRenderer implements PanelRenderer {
   private dpr = 1;
   private lanes: LaneBox[] = [];
   private axisHeight = 28;
+  /** Horizontal extent of the clock labels of the time axis drawn last (left edge and width, CSS px). */
+  private axisLabels: { x: number; w: number }[] = [];
   private seenVersion = -1;
   private dirty = true;
   private overDirty = true;
@@ -370,6 +372,7 @@ export class TimelineRenderer implements PanelRenderer {
       rightLimit = plotW - theme.space3 - w - theme.space6;
     }
     ctx.textAlign = "center";
+    this.axisLabels = [];
     for (let s = Math.floor(headS / step) * step; s > headS - spanS; s -= step) {
       if (s < 0) break;
       const x = plotW - ((headS - s) / spanS) * plotW;
@@ -381,6 +384,7 @@ export class TimelineRenderer implements PanelRenderer {
       ctx.fillStyle = theme.ink2;
       ctx.fillText(text, x, y);
       painted.push({ text, x: x - w / 2, y: 0, width: w, height: h });
+      this.axisLabels.push({ x: x - w / 2, w });
     }
     // The head of the scale column.
     const scaleText = this.t("panel.timeline.scale");
@@ -778,6 +782,12 @@ export class TimelineRenderer implements PanelRenderer {
         const bx = Math.max(0, x - theme.space2 - boxW);
         const h = theme.rowHeight;
         const by = this.axisHeight / 2 - h / 2;
+        // A clock label of the axis the plate would only half cover is hidden whole, not left peeping out.
+        ctx.fillStyle = theme.surface1;
+        for (const label of this.axisLabels) {
+          if (label.x + label.w < bx - theme.space2 || label.x > bx + boxW + theme.space2) continue;
+          ctx.fillRect(label.x - theme.hairline, 0, label.w + 2 * theme.hairline, this.axisHeight - theme.space2);
+        }
         ctx.fillStyle = theme.surface2;
         ctx.fillRect(bx, by, boxW, h);
         ctx.strokeStyle = theme.accent;

@@ -12,6 +12,7 @@ import type { FeedStore } from "../../core/store";
 import type { Formatters } from "../../i18n";
 import { canvasFont, readTheme, type Theme } from "../../ui";
 import { setCanvasLabels, type CanvasLabel } from "../shared/canvasLabels";
+import { lotDecimals, quantityText } from "../shared/quantity";
 import { createCanvas, forceRaster, renderFlags, sizeCanvas, type PanelRenderer } from "../shared/renderer";
 
 /** How fast the bar scale follows the visible maximum (share of the gap closed per frame). */
@@ -299,6 +300,9 @@ export class LadderRenderer implements PanelRenderer {
 
     const tick = store.feed.tick_size;
     const lot = store.feed.lot_size;
+    // A level of dust keeps its digits («0,00006», as the tape) instead of a «0,000» that reads as an empty level;
+    // a quantity wider than its column is left out, as any other.
+    const qtyDecimals = lotDecimals(lot);
     const base = store.feed.price_base;
     const priceDecimals = Math.max(0, Math.round(-Math.log10(tick * group)));
     const barScale = this.barScale > 0 ? this.barScale : 1;
@@ -344,8 +348,8 @@ export class LadderRenderer implements PanelRenderer {
         painted.push({ text: price, x: px, y, width: wHead + wTail, height: ROW });
       }
       if (qty > 0) {
-        const q = fmt.fixed(qty * lot, 3);
-        const c = fmt.fixed(s.cum[depth] * lot, 3);
+        const q = quantityText(fmt, qty * lot, qtyDecimals);
+        const c = quantityText(fmt, s.cum[depth] * lot, qtyDecimals);
         if (isBid) {
           if (text(q, xPrice - pad, cy, "right", theme.ink1, sideW - 2 * pad) > 0) fields[2] = q;
           if (text(c, pad, cy, "left", theme.ink2, cumW - pad) > 0) fields[3] = c;

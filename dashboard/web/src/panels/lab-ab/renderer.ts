@@ -354,7 +354,9 @@ export class AbRenderer implements PanelRenderer {
     const stepS = [5, 10, 15, 30, 60, 120, 300, 600, 900, 1800].find((s) => seconds / s <= 6) ?? 3600;
     const stepQ = Math.round((stepS * 1e9) / quantumNs);
     const out: number[] = [];
-    for (let q = Math.ceil(fromQ / stepQ) * stepQ; q < endQ; q += stepQ) if (q > fromQ) out.push(q);
+    // No mark before the start of the session (a window that reaches back past it while A rebuilds): its clock
+    // would read 00:00:00 again.
+    for (let q = Math.ceil(fromQ / stepQ) * stepQ; q < endQ; q += stepQ) if (q > fromQ && q >= 0) out.push(q);
     return out;
   }
 

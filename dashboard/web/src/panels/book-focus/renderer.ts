@@ -8,6 +8,7 @@ import type { Formatters, Translate } from "../../i18n";
 import { canvasFont, readTheme, type Theme } from "../../ui";
 import { HeatmapRenderer } from "../heatmap/renderer";
 import { setCanvasLabels, type CanvasLabel } from "../shared/canvasLabels";
+import { lotDecimals, quantityText } from "../shared/quantity";
 import { createCanvas, forceRaster, niceStep, renderFlags, sizeCanvas, type PanelRenderer } from "../shared/renderer";
 
 /** Smallest bar, as a share of its column, so that a level that exists is always seen. */
@@ -325,8 +326,8 @@ export class BookFocusRenderer implements PanelRenderer {
       if (bid > 0 && ask > 0) {
         // A bucket that holds both sides (a coarse grouping): both quantities, each after its swatch.
         const sw = theme.swatchDot + theme.hairline;
-        const text = `${fmt.fixed(bid * lot, 3)}`;
-        const text2 = `${fmt.fixed(ask * lot, 3)}`;
+        const text = quantityText(fmt, bid * lot, lotDecimals(lot));
+        const text2 = quantityText(fmt, ask * lot, lotDecimals(lot));
         let x = priceW;
         ctx.fillStyle = theme.sideBid;
         ctx.fillRect(x, cy - sw / 2, sw, sw);
@@ -352,7 +353,7 @@ export class BookFocusRenderer implements PanelRenderer {
       const barLen = Math.max(MIN_BAR, Math.min(1, qty / scale)) * barW;
       ctx.fillStyle = bid > 0 ? theme.sideBidBar : theme.sideAskBar;
       ctx.fillRect(priceW, top + theme.hairline, barLen, rowH - 2 * theme.hairline);
-      const text = fmt.fixed(qty * lot, 3);
+      const text = quantityText(fmt, qty * lot, lotDecimals(lot));
       ctx.fillStyle = theme.ink1;
       ctx.fillText(text, priceW + theme.space2, cy);
       if (touch) {
@@ -454,17 +455,23 @@ export class BookFocusRenderer implements PanelRenderer {
     const line = theme.rowHeight;
     const labelBox = (y: number, colour: string, title: string, note: string): void => {
       const sw = theme.swatchDot + theme.hairline;
+      const tw = ctx.measureText(title).width;
+      const nw = ctx.measureText(note).width;
+      const showTitle = pad + sw + theme.space2 + tw <= w - theme.space2;
+      const showNote = pad + nw <= w - theme.space2;
+      // The label sits on a backing of the panel's surface, so the outline of the curve never runs through it.
+      const backW = Math.max(sw + (showTitle ? theme.space2 + tw : 0), showNote ? nw : 0);
+      ctx.fillStyle = theme.surface0;
+      ctx.fillRect(pad - theme.space1, y - line / 2, backW + 2 * theme.space1, showNote ? 2 * line : line);
       ctx.fillStyle = colour;
       ctx.fillRect(pad, y - sw / 2, sw, sw);
       ctx.fillStyle = theme.ink1;
-      const tw = ctx.measureText(title).width;
-      if (pad + sw + theme.space2 + tw <= w - theme.space2) {
+      if (showTitle) {
         ctx.fillText(title, pad + sw + theme.space2, y);
         painted.push({ text: title, x: pad + sw + theme.space2, y: y - line / 2, width: tw, height: line });
       }
       ctx.fillStyle = theme.ink2;
-      const nw = ctx.measureText(note).width;
-      if (pad + nw <= w - theme.space2) {
+      if (showNote) {
         ctx.fillText(note, pad, y + line);
         painted.push({ text: note, x: pad, y: y + line / 2, width: nw, height: line });
       }

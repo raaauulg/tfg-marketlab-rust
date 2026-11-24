@@ -1,9 +1,8 @@
 /*
  * Design tokens: the only file where a colour, a type size, a radius or a spacing is written down.
  *
- * The values follow the token sheet of the approved design («Hoja de tokens») and the
- * interface design contract (which lists the name each variable of the design canvas
- * has here). The roles:
+ * The values follow the token sheet of the approved design («Hoja de tokens»), which also
+ * gives the name each of its variables has here. The roles:
  *   plane, surfaces   the page; sunken (charts, fields), panel, raised (menus, cards, dialogs), pressed
  *   ink               text; text never wears a data colour
  *   side              bid and ask, a reserved pair: nothing else may use these two colours
@@ -11,7 +10,7 @@
  *   heat              sequential ramps of the book heat map, one hue per side, dark (little) to light (a lot)
  *   status            reserved for states, always next to an icon and a label
  *   accent            focus and selection in the chrome, the own desk, injections; never a data series
- * Text contrast (WCAG, computed; see the interface design contract, §1): every ink is at least 4.5:1 on every surface it
+ * Text contrast (WCAG, computed as the approved design asks): every ink is at least 4.5:1 on every surface it
  * sits on, the muted ink included (4.62 on the accent wash, the worst case); the disabled ink is only used on
  * disabled controls.
  */

@@ -14,13 +14,15 @@
 // where the due instant is the wall-clock time at which the server's pacing wanted the end of that frame shown
 // (`due_ms` of the frame, protocol §2.2; server and browser run on this machine and share the clock). It is the
 // figure the session bar shows as lag: transport, decoding, the queue of the page and the wait for the paint are
-// all in it, and it keeps growing while the screen is frozen, so a freeze shows in it. The run fails when, at
-// 1x, its p99 passes `--max-p99-ms` (250 ms by default), or when there is no figure at all.
+// all in it, and it keeps growing while the screen is frozen, so a freeze shows in it. From the paints it takes
+// the same lag weighted by wall time («on screen»: between two paints the screen keeps showing the last one, so the
+// lag of what is on screen keeps growing until the next paint; sampled every 10 ms of wall time, it counts a
+// freeze for as long as it lasts). That one is the criterion of the plan: the run fails when, at 1x, the p99 on
+// screen passes `--max-p99-ms` (250 ms by default), or when there is no figure at all. The p99 of the bar (one
+// sample per paint) is reported beside it.
 //
 // It also records, for reference: the gaps between two animation frames longer than `--stall-ms` (freezes of the
-// painting, 250 ms by default); the same lag weighted by wall time («on screen»: between two paints the screen
-// keeps showing the last one, so the lag of what is on screen keeps growing until the next paint; sampled every
-// 10 ms of wall time, it counts a freeze for as long as it lasts); the older figure of this script, «shown lag» = (now − w0) − (shown simulated
+// painting, 250 ms by default); the older figure of this script, «shown lag» = (now − w0) − (shown simulated
 // time − s0) / speed, taken only when the simulated clock of the page moved; the same figure when the page
 // applies each quantum (`onQuantum`); the lag the server reports in `slow.perf.lag_ms` (its pacing against its
 // target, once per simulated second); and the animation frames per second the page managed.
@@ -166,9 +168,11 @@ try {
     console.log(`  applied lag: ${fmt(result.applied)}`);
     console.log(`  server lag: ${fmt(result.server)}`);
     if (speed === 1) {
-      const ok = result.e2e.n > 0 && result.e2e.p99 <= maxP99Ms;
-      result.criterion = { maxP99Ms, ok };
-      console.log(`${ok ? "ok  " : "FAIL"} 1x: end-to-end lag p99 ${result.e2e.n > 0 ? `${result.e2e.p99.toFixed(1)} ms` : "not measured"} (limit ${maxP99Ms} ms)`);
+      // The criterion is the lag on screen, weighted by wall time; the bar's figure (per paint) is only reported.
+      const ok = result.onScreen.n > 0 && result.onScreen.p99 <= maxP99Ms;
+      result.criterion = { maxP99Ms, on: "onScreen", ok };
+      const p99 = (q) => (q.n > 0 ? `${q.p99.toFixed(1)} ms` : "not measured");
+      console.log(`${ok ? "ok  " : "FAIL"} 1x: end-to-end lag p99 on screen ${p99(result.onScreen)} (limit ${maxP99Ms} ms); in the bar ${p99(result.e2e)}`);
       if (!ok) code = 1;
     }
   }

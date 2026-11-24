@@ -10,6 +10,7 @@ import type { FeedStore } from "../../core/store";
 import type { Formatters } from "../../i18n";
 import { canvasFont, readTheme, type Theme } from "../../ui";
 import { setCanvasLabels, type CanvasLabel } from "../shared/canvasLabels";
+import { lotDecimals, quantityText } from "../shared/quantity";
 import { createCanvas, forceRaster, renderFlags, sizeCanvas, type PanelRenderer } from "../shared/renderer";
 
 export interface TapeLabels {
@@ -158,15 +159,11 @@ export class TapeRenderer implements PanelRenderer {
     this.selectRows();
     const rows = this.rowSeq;
     const { ts, p, q, a, tg, mask } = trades;
-    // Quantities with three decimals, as the design; one under a thousandth takes the decimals of two
-    // significant figures, never more than the lot has («0,00012» rather than a «0,000» that reads as an empty
-    // trade). The column widens to the widest one on screen.
+    // Quantities as every panel writes them (`quantityText`: «0,00012» rather than a «0,000» that reads as an
+    // empty trade). The column widens to the widest one on screen.
     const lot = store.feed.lot_size;
-    const lotDecimals = Math.min(8, Math.max(0, Math.round(-Math.log10(lot))));
-    const qtyText = (value: number): string => {
-      if (value >= 0.001 || value <= 0 || lotDecimals <= 3) return fmt.fixed(value, 3);
-      return fmt.fixed(value, Math.min(lotDecimals, 1 - Math.floor(Math.log10(value))));
-    };
+    const qtyDecimals = lotDecimals(lot);
+    const qtyText = (value: number): string => quantityText(fmt, value, qtyDecimals);
     ctx.font = canvasFont(theme, theme.textSm);
     const qtys = new Array<string>(rows.length);
     let qtyWidth = theme.tapeQtyWidth;

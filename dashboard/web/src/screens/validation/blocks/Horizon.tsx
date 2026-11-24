@@ -7,15 +7,12 @@ import type { ValidationBlock } from "../../../data/results";
 import { useI18n } from "../../../i18n";
 import { Block, Fig, Prose } from "../kit/Block";
 import { useText } from "../kit/data";
-import { num, period, unitSuffix } from "../kit/format";
+import { num, period, shortDate, unitSuffix } from "../kit/format";
 import { VerdictMark } from "../kit/icons";
 
 /** «14 oct 00Z» from «2026-10-14T00Z». */
 function startLabel(lang: "es" | "en", iso: string): string {
-  const day = new Intl.DateTimeFormat(lang === "es" ? "es-ES" : "en-GB", { day: "numeric", month: "short", timeZone: "UTC" })
-    .format(new Date(`${iso.slice(0, 10)}T00:00:00Z`))
-    .replace(".", "");
-  return `${day} ${iso.slice(11)}`;
+  return `${shortDate(lang, iso)} ${iso.slice(11)}`;
 }
 
 export function HorizonBlock({ v }: { v: ValidationBlock }): ReactElement {

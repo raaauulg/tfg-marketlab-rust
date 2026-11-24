@@ -130,6 +130,8 @@ export const agentsEs = {
   "agents.desk.refused": "Rechazado: {reason}",
   "agents.desk.statusPure": "Sesión pura, idéntica a la {model}",
   "agents.desk.statusPureAltered": "Sin mesa, pero con inyecciones o parámetros cambiados: ya no es idéntica a la {model}",
+  "agents.desk.statusPureOther": "Sesión pura: sin posición, PnL ni órdenes vivas",
+  "agents.desk.statusPureAlteredOther": "Sin mesa, pero con inyecciones o parámetros cambiados",
   "agents.desk.statusInteractive": "Las órdenes entran con la latencia declarada de la mesa",
   "agents.desk.statusReadOnly": "Solo lectura: esta fuente no acepta órdenes",
 } as const;

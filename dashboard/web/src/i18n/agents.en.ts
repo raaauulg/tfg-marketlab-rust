@@ -131,6 +131,8 @@ export const agentsEn: Record<keyof typeof agentsEs, string> = {
   "agents.desk.refused": "Refused: {reason}",
   "agents.desk.statusPure": "Pure session, identical to {model}",
   "agents.desk.statusPureAltered": "No desk, but with injections or changed parameters: no longer identical to {model}",
+  "agents.desk.statusPureOther": "Pure session: no position, PnL or live orders",
+  "agents.desk.statusPureAlteredOther": "No desk, but with injections or changed parameters",
   "agents.desk.statusInteractive": "Orders enter with the declared latency of the desk",
   "agents.desk.statusReadOnly": "Read only: this source takes no orders",
 };
