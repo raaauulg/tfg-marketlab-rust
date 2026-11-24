@@ -318,7 +318,7 @@ points at another checkout of the simulator; by default it is the one the binary
 | `serve` | serves the terminal (front end, HTTP API, WebSocket) on `127.0.0.1:8501` (`--addr`, loopback only). `--data <dashboard.toml>` the settings; `--offline` serves only the recordings and the results, no simulation; `--max-live <n>` most live sessions at a time (1 by default); `--web <dir>` another build of the front end; `--allow-origin <origin>` another origin allowed to call it (the development server of the front end, `http://127.0.0.1:8502`) |
 | `record` | runs a session to its horizon at full speed and writes its recording: `--preset`, `--seed`, `--duration` (`120s`, `10m`, `1h`), `--seats`, `--actions <log.json>`, `--data`, `--out <file.mlrec>`. The same arguments give the same file, byte for byte |
 | `convert-real` | converts a span of a real tape into a recording, through the seal guard: `--window 20260921T12Z`, `--from 600s --to 1500s`, `--depth full` or `band:<bp>` (`band:25` by default), `--data`, `--out` (without it, converts and measures only) |
-| `verify` | runs the reference runs and compares `log_hash`, `economic_hash` and event count with the pinned values; non-zero exit status on any difference. `--model v11` the run of model 1.1; `--recording <file.mlrec>` instead rebuilds that recording from its header and compares its hashes; `--skip-real`, `--no-probes` |
+| `verify` | runs the reference runs and compares `log_hash`, `economic_hash` and event count with the pinned values; non-zero exit status on any difference. `--model v11` the run of model 1.1; `--recording <file.mlrec>` instead rebuilds that recording from its header and compares its hashes; `--skip-real`, `--no-probes`, `--data <dashboard.toml>` (the data roots of the guard and the presets of `--recording`) |
 | `export-static` | writes a static site (below): `--out <new or empty dir>`, `--recordings a.mlrec,b.mlrec` or `--all` (from the library), `--web`, `--data` |
 | `measure`, `pace`, `check-real` | the measurements the design was decided with, the pacing of a live session, and a check of the real tapes |
 
@@ -385,8 +385,8 @@ c99h1-20260926T00Z-600s-seed101  (600 s simulated, seed 101, probes on, 20.5 s o
 
 Without them the third run is reported as `SKIPPED (the location of the real window is not configured …)` and the
 summary says `2 of 2 reference runs match`. These paths pass through the seal guard with the data roots of the
-built-in settings (the repository and the default locations; `--data` is not read here): elsewhere, keep the inputs
-inside the repository checkout. The whole check takes about half a minute. `verify --model v11` checks the one
+settings: those of `--data <dashboard.toml>` when given, else the built-in ones (the repository and the default
+locations). The whole check takes about half a minute. `verify --model v11` checks the one
 90 s run of model 1.1.
 
 **«Identical to v1.0» and «reproducible».** These are the two good outcomes of verifying a recording (in Sessions

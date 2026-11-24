@@ -325,7 +325,7 @@ hashes; los estados se explican en [Reproducibilidad](#reproducibilidad).
 | `serve` | sirve el terminal (front, API HTTP, WebSocket) en `127.0.0.1:8501` (`--addr`, solo bucle local). `--data <dashboard.toml>` los ajustes; `--offline` sirve solo las grabaciones y los resultados, sin simular; `--max-live <n>` máximo de sesiones en directo a la vez (1 por defecto); `--web <dir>` otro build del front; `--allow-origin <origen>` otro origen al que se permite llamarlo (el servidor de desarrollo del front, `http://127.0.0.1:8502`) |
 | `record` | corre una sesión hasta su horizonte a velocidad máxima y escribe su grabación: `--preset`, `--seed`, `--duration` (`120s`, `10m`, `1h`), `--seats`, `--actions <registro.json>`, `--data`, `--out <fichero.mlrec>`. Los mismos argumentos dan el mismo fichero, byte a byte |
 | `convert-real` | convierte un tramo de una cinta real en una grabación, pasando por la guarda de sellado: `--window 20260921T12Z`, `--from 600s --to 1500s`, `--depth full` o `band:<pb>` (`band:25` por defecto), `--data`, `--out` (sin él, solo convierte y mide) |
-| `verify` | ejecuta las corridas de referencia y compara `log_hash`, `economic_hash` y número de eventos con los valores fijados; termina con estado distinto de cero ante cualquier diferencia. `--model v11` la corrida del modelo 1.1; `--recording <fichero.mlrec>` en su lugar reconstruye esa grabación desde su cabecera y compara sus hashes; `--skip-real`, `--no-probes` |
+| `verify` | ejecuta las corridas de referencia y compara `log_hash`, `economic_hash` y número de eventos con los valores fijados; termina con estado distinto de cero ante cualquier diferencia. `--model v11` la corrida del modelo 1.1; `--recording <fichero.mlrec>` en su lugar reconstruye esa grabación desde su cabecera y compara sus hashes; `--skip-real`, `--no-probes`, `--data <dashboard.toml>` (las raíces de la guarda y los preajustes de `--recording`) |
 | `export-static` | escribe un sitio estático (abajo): `--out <directorio nuevo o vacío>`, `--recordings a.mlrec,b.mlrec` o `--all` (de la biblioteca), `--web`, `--data` |
 | `measure`, `pace`, `check-real` | las mediciones con las que se decidió el diseño, el ritmo de una sesión en directo y una comprobación de las cintas reales |
 
@@ -393,9 +393,9 @@ c99h1-20260926T00Z-600s-seed101  (600 s simulated, seed 101, probes on, 20.5 s o
 ```
 
 Sin ellas, la tercera sale como `SKIPPED (the location of the real window is not configured …)` y el resumen dice
-`2 of 2 reference runs match`. Estas rutas pasan por la guarda de sellado con las raíces de datos de los ajustes por
-defecto (el repositorio y las ubicaciones por defecto; aquí no se lee `--data`): en otra máquina, deja los insumos
-dentro de la copia del repositorio. La comprobación entera tarda cerca de medio minuto. `verify --model v11`
+`2 of 2 reference runs match`. Estas rutas pasan por la guarda de sellado con las raíces de datos de los ajustes:
+las de `--data <dashboard.toml>` si se pasa, y si no las incorporadas (el repositorio y las ubicaciones por
+defecto). La comprobación entera tarda cerca de medio minuto. `verify --model v11`
 comprueba la única corrida, de 90 s, del modelo 1.1.
 
 **«Idéntica a la v1.0» y «reproducible».** Son los dos resultados buenos de verificar una grabación (en Sesiones o
