@@ -32,6 +32,8 @@ const PANELS = [
   'study-vpin', 'study-book-imbalance', 'study-resilience', 'study-order-trade-ratio', 'study-ti', 'study-ofi', 'study-volatility', 'study-depth', 'study-mid-v',
   'alerts', 'desk', 'parameters', 'injections', 'ab-compare', 'real-vs-sim', 'studies-strip', 'timeline', 'impact', 'sessions',
   'book-focus', 'rewinder', 'market-drawer', 'lab-timeline', 'lab-studies',
+  // The columns and the comparison of «Real frente a simulado».
+  'compare-real', 'compare-sim', 'compare-measures',
   // The blocks of the results screens (Validación, Cruce R1/R2/R3, Filtrado).
   'res-validation-criteria', 'res-validation-pass-through', 'res-validation-real-vs-model', 'res-validation-claims',
   'res-validation-moments', 'res-validation-horizon', 'res-validation-segments', 'res-validation-segment-detail',
