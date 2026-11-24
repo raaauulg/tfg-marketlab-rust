@@ -3,14 +3,14 @@
 // its arrow downloads the recording.
 
 import type { KeyboardEvent, ReactElement } from "react";
-import { sessionName } from "../../app/sessionModel";
+import { sessionInfoName, sessionName } from "../../app/sessionModel";
 import { useApp } from "../../app/appState";
 import { modelShort } from "../../app/sessionModel";
 import { shortHash } from "../../app/TopBar";
 import type { RecordingRow } from "../../core/api";
 import { useI18n, type Formatters, type Translate } from "../../i18n";
 import { ClockIcon, CriticalIcon, DownloadIcon, GoodIcon, InfoIcon, PlayIcon, WarningIcon } from "../../ui";
-import { hasDesk, injectionsOf, logHashOf, recordedNs, seedOf, sourceOf, verificationOf, windowOf, type LiveRow, type VerificationView } from "./library";
+import { descriptionSummary, hasDesk, injectionsOf, liveInjectionsOf, logHashOf, recordedNs, seedOf, sourceOf, verificationOf, windowOf, type LiveRow, type VerificationView } from "./library";
 import { openLive, playRecording, useLibrary, type Selection } from "./libraryState";
 import { durationText, rowName, sizeText, verificationReason, verificationWord, windowShort } from "./present";
 import { downloadRecording } from "./exportRunner";
@@ -76,7 +76,8 @@ function onRowKey(event: KeyboardEvent<HTMLTableRowElement>, select: () => void)
 function RecordingLine({ row, selected }: { row: RecordingRow; selected: boolean }): ReactElement {
   const { t, fmt } = useI18n();
   const name = rowName(row, t);
-  const description = typeof row.description === "string" && row.description.trim() !== "" ? row.description : row.name;
+  const described = typeof row.description === "string" && row.description.trim() !== "";
+  const description = described ? descriptionSummary(row.description as string) : row.name;
   const hash = logHashOf(row);
   const injections = injectionsOf(row).length;
   const seed = seedOf(row);
@@ -111,7 +112,9 @@ function RecordingLine({ row, selected }: { row: RecordingRow; selected: boolean
       </td>
       <td className="ml-sess-cell ml-sess-cell--name" data-multiline="">
         <span className="ml-sess-name">{name}</span>
-        <span className="ml-sess-sub">{description}</span>
+        <span className="ml-sess-sub" title={described && description !== row.description ? (row.description as string) : undefined}>
+          {description}
+        </span>
       </td>
       <td className="ml-sess-cell">
         <SourceBadges row={row} />
@@ -158,8 +161,10 @@ function LiveLine({ live, selected, fmt, t }: { live: LiveRow; selected: boolean
   const store = useApp((state) => (live.onView ? state.store : null));
   const info = live.info;
   const name = t(live.onView ? "sessions.live.current" : "sessions.live.other");
-  const label = live.onView ? (sessionName(hello, t) ?? info.name ?? info.id) : (info.name ?? info.id);
-  const actions = Array.isArray((info.spec as { actions?: unknown } | null | undefined)?.actions) ? ((info.spec as { actions: unknown[] }).actions.length) : 0;
+  const label = (live.onView ? sessionName(hello, t) : undefined) ?? sessionInfoName(info, t) ?? info.id;
+  // The injections the server lists (protocol §5); else the records of the action log of its specification.
+  const listed = liveInjectionsOf(info).length;
+  const actions = listed > 0 ? listed : Array.isArray((info.spec as { actions?: unknown } | null | undefined)?.actions) ? (info.spec as { actions: unknown[] }).actions.length : 0;
   const hash = store?.slow?.hash?.log ?? null;
   const recording = info.recording?.state === "recording";
   const select = () => useLibrary.getState().select({ kind: "live", id: live.id });

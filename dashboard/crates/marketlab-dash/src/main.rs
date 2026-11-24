@@ -63,11 +63,11 @@ fn built_repo_root() -> PathBuf {
 
 /// `verify` and `measure` take the inputs of the real reference window from the environment
 /// (`MARKETLAB_LIVE_REF_*`); they pass through the same guard as the inputs of a session (the data roots
-/// of the default settings, the sealed prefixes and dates) before anything reads them.
-fn guard_reference_env() -> anyhow::Result<()> {
+/// of the settings, `data` or the defaults, the sealed prefixes and dates) before anything reads them.
+fn guard_reference_env(data: Option<&std::path::Path>) -> anyhow::Result<()> {
     use anyhow::Context;
     use marketlab_live::reference::{REAL_BASE_DIR_ENV, REAL_CONFIG_ENV, REAL_REPLAY_DIR_ENV};
-    let guard = marketlab_dash::settings::Settings::load(None)?.guard();
+    let guard = marketlab_dash::settings::Settings::load(data)?.guard();
     for var in [REAL_CONFIG_ENV, REAL_BASE_DIR_ENV, REAL_REPLAY_DIR_ENV] {
         if let Some(value) = std::env::var_os(var).filter(|v| !v.is_empty()) {
             guard
@@ -82,8 +82,8 @@ fn main() -> ExitCode {
     let cli = Cli::parse();
     let repo_root = cli.repo_root.unwrap_or_else(built_repo_root);
     let outcome = match cli.cmd {
-        Cmd::Verify(args) => guard_reference_env().and_then(|()| verify::run(&repo_root, &args)),
-        Cmd::Measure(args) => guard_reference_env().and_then(|()| measure::run(&repo_root, &args).map(|()| true)),
+        Cmd::Verify(args) => guard_reference_env(args.data.as_deref()).and_then(|()| verify::run(&repo_root, &args)),
+        Cmd::Measure(args) => guard_reference_env(None).and_then(|()| measure::run(&repo_root, &args).map(|()| true)),
         Cmd::Serve(args) => cli::serve(&args).map(|()| true),
         Cmd::Record(args) => cli::record(&args).map(|v| {
             println!("{}", serde_json::to_string_pretty(&v).unwrap_or_default());

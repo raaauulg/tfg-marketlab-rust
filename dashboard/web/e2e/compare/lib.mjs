@@ -19,7 +19,7 @@ export const DEFAULTS = {
  * Resolves once it listens; `stop()` ends it (SIGTERM, then SIGKILL after 5 s).
  */
 export async function startCompareServer({ bin = DEFAULTS.bin, dist = DEFAULTS.dist, port = DEFAULTS.port, dir, log = false }) {
-  if (!existsSync(bin)) throw new Error(`no server binary at ${bin} (heavy cargo build --release --offline -p marketlab-dash)`);
+  if (!existsSync(bin)) throw new Error(`no server binary at ${bin} (cargo build --release --offline -p marketlab-dash)`);
   if (!existsSync(join(dist, "index.html"))) throw new Error(`no front end at ${dist} (npx vite build --outDir ${dist})`);
   const settings = join(dir, "dashboard.toml");
   writeFileSync(settings, [`state_dir = "${join(dir, "live")}"`, `library_dir = "${join(dir, "library")}"`, `cache_dir = "${join(dir, "cache")}"`, ""].join("\n"));

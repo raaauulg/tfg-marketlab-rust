@@ -243,15 +243,17 @@
   padding-right: 0;
   padding-left: var(--space-5);
 }
+/* The name and the line under it wrap rather than cut: a long description (shortened to a paragraph by the table)
+   or the label of a session of the server takes a second line, and the row grows. */
 .ml-sess-cell--name {
+  padding-block: var(--space-2);
   line-height: 1.35;
+  white-space: normal;
 }
 .ml-sess-name,
 .ml-sess-sub {
   display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
 }
 .ml-sess-name {
   color: var(--ink-1);
@@ -521,6 +523,9 @@
 .ml-sess-detail__body {
   display: flex;
   flex-direction: column;
+  /* Room after the last block (the export button): when the detail is only a little taller than the pane, what
+     the pane cuts at its foot is this room, never half a line of text. */
+  padding-bottom: calc(4 * var(--space-7));
 }
 .ml-sess-detail__head {
   display: flex;

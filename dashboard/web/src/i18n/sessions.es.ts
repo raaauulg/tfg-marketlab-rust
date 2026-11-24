@@ -210,6 +210,8 @@ export const sessionsEs = {
   "sessions.error.busySelf": "Se está verificando esta grabación: espera a que termine.",
   "sessions.error.not_applicable": "Una cinta real o una comparación no se reejecutan.",
   "sessions.error.offline": "El servidor funciona sin conexión: no simula.",
+  "sessions.error.max_live": "El servidor ya tiene abiertas las sesiones en directo que admite ({n}): cierra una antes.",
+  "sessions.error.max_live_unknown": "El servidor ya tiene abiertas las sesiones en directo que admite: cierra una antes.",
   "sessions.error.bad_request": "El servidor no admite la petición: {reason}",
   "sessions.error.other": "{reason}",
 

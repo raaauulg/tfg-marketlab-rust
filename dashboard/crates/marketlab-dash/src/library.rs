@@ -203,7 +203,7 @@ pub fn write_meta(dir: &Path, name: &str, meta: &Meta) -> Result<()> {
 }
 
 /// Size and time of change (ns since the epoch) of a file.
-fn stamp(path: &Path) -> Option<(u64, u64)> {
+pub fn stamp(path: &Path) -> Option<(u64, u64)> {
     let m = std::fs::metadata(path).ok().filter(std::fs::Metadata::is_file)?;
     let t = m
         .modified()
@@ -211,6 +211,42 @@ fn stamp(path: &Path) -> Option<(u64, u64)> {
         .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
         .map_or(0, |d| u64::try_from(d.as_nanos()).unwrap_or(u64::MAX));
     Some((m.len(), t))
+}
+
+/// The name of the recording `path` in the library of `dir`: `Some` when the file lies in that directory (both
+/// resolved, links followed) and its file name is a name of the library.
+pub fn name_in(dir: &Path, path: &Path) -> Option<String> {
+    let name = path.file_name()?.to_str()?;
+    let parent = match path.parent() {
+        Some(p) if !p.as_os_str().is_empty() => p,
+        _ => Path::new("."),
+    };
+    let same = parent.canonicalize().ok()? == dir.canonicalize().ok()?;
+    (same && name_of(name).ok().as_deref() == Some(name)).then(|| name.to_string())
+}
+
+/// Writes the outcome of a verification of the recording `name` of the library `dir` to its side file (its
+/// description is kept), as the verification of the server does: `out` is the answer of
+/// [`rerun::verify_recording_observed`], `stamp` the size and time of change the recording had when it began
+/// ([`stamp`]), `wall_s` how long it took. Returns the state written (without the stamp).
+///
+/// # Errors
+/// Fails on an I/O error.
+pub fn write_verification(dir: &Path, name: &str, stamp: (u64, u64), out: Result<Value>, wall_s: f64) -> Result<Value> {
+    let mut v = outcome(out);
+    v["checked_s"] = Value::from(
+        std::time::SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs()),
+    );
+    v["wall_s"] = Value::from(wall_s);
+    let state = v.clone();
+    v["bytes"] = Value::from(stamp.0);
+    v["modified_ns"] = Value::from(stamp.1);
+    let mut meta = read_meta(dir, name);
+    meta.verification = Some(v);
+    write_meta(dir, name, &meta)?;
+    Ok(state)
 }
 
 /// What a recording is: `"real"` (a converted tape), `"compare"` (a comparison session: a simulated world and a
@@ -765,18 +801,8 @@ impl Library {
                 }))
                 .unwrap_or_else(|_| Err(anyhow::anyhow!("the verification panicked")));
                 if !run.cancel.load(Ordering::Relaxed) {
-                    let mut v = outcome(out);
-                    v["checked_s"] = Value::from(
-                        std::time::SystemTime::now()
-                            .duration_since(UNIX_EPOCH)
-                            .map_or(0, |d| d.as_secs()),
-                    );
-                    v["wall_s"] = Value::from(began.elapsed().as_secs_f64());
-                    v["bytes"] = Value::from(bytes);
-                    v["modified_ns"] = Value::from(modified);
-                    let mut meta = read_meta(&lib.dir, &run.name);
-                    meta.verification = Some(v);
-                    if let Err(e) = write_meta(&lib.dir, &run.name, &meta) {
+                    let wall_s = began.elapsed().as_secs_f64();
+                    if let Err(e) = write_verification(&lib.dir, &run.name, (bytes, modified), out, wall_s) {
                         eprintln!("verification of {}: {e:#}", run.name);
                     }
                 }

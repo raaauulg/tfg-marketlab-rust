@@ -28,6 +28,9 @@ const shots = resolve(String(args.shots ?? join(tmp, "shots")));
 const langs = String(args.langs ?? "es,en").split(",");
 const sizes = String(args.sizes ?? "1440x900,1920x1080").split(",").map((size) => size.split("x").map(Number));
 const FIXTURE = resolve(here, "..", "..", "..", "protocol", "fixtures", "synthetic-2s-seed1.mlrec");
+/** A description longer than the table shows: the row gives its first words, the detail all of it. */
+const LONG_DESCRIPTION =
+  "Referencia sin mesa ni inyecciones, para contrastar con la grabación del escalón del perpetuo: veinte segundos con la semilla 2 bastan para ver el libro, la cinta y los estudios sin esperar a la ventana entera.";
 
 const dir = join(tmp, "server");
 rmSync(dir, { recursive: true, force: true });
@@ -51,7 +54,7 @@ try {
   // The library: a session with a desk and a shock of the perpetual, and a pure one.
   const shock = await recordSession(origin, { preset: "sintetico", seed: 3, duration_s: 30, seats: 1, actions: [{ boundary_ns: 5e9, at_ns: 5e9, action: { kind: "perp_shock", bp: -20, duration_ns: 10e9 } }] }, "choque-perp.mlrec", "escalón de 10 s, una vez");
   check(shock.injections?.length === 1 && shock.desk?.seats === 1, "the session with a shock is in the library with its injection and its desk");
-  await recordSession(origin, { preset: "sintetico", seed: 2, duration_s: 20 }, "pura.mlrec");
+  await recordSession(origin, { preset: "sintetico", seed: 2, duration_s: 20 }, "pura.mlrec", LONG_DESCRIPTION);
 
   if (!args["no-flow"]) {
     const live = await liveSession(1);
@@ -62,6 +65,11 @@ try {
       const { page, errors } = await openPage(context, `${origin}/?session=${encodeURIComponent(live)}&lang=es&tour=0#sesiones`, expected);
       await byId(page, "library-row").first().waitFor({ timeout: 30_000 });
       check((await rowNames(page)).join() === "choque-perp.mlrec,pura.mlrec", "the library lists the two recordings");
+      const pureSub = page.locator('[data-testid="library-row"][data-name="pura.mlrec"] .ml-sess-sub');
+      const pureText = ((await pureSub.textContent()) ?? "").trim();
+      check(pureText.endsWith("…") && LONG_DESCRIPTION.startsWith(pureText.slice(0, -1)) && (await pureSub.getAttribute("title")) === LONG_DESCRIPTION, `a long description is shortened in the table, whole in its title: ${pureText}`);
+      await select(page, "pura.mlrec");
+      check(((await byId(page, "detail").textContent()) ?? "").includes(LONG_DESCRIPTION), "and whole in the detail");
       const liveRow = page.locator(`[data-testid="live-row"][data-id="${live}"]`);
       await liveRow.waitFor({ timeout: 20_000 });
       check(/Sesión actual/.test(await liveRow.textContent()) && /grabando/.test(await liveRow.textContent()), "«Sesión actual · grabando» heads the table");
@@ -164,7 +172,8 @@ try {
       await byId(page, "reopen-confirm").click();
       await byId(page, "screen-laboratorio").waitFor({ timeout: 120_000 });
       const sessions = (await api(origin, "GET", "/api/sessions")).body.filter((s) => s.state !== "finished" && s.state !== "failed");
-      // `GET /api/sessions` gives the specification it was created with; the action log replayed shows in a recording.
+      // `GET /api/sessions` lists the action log it replayed, and its injections as the rows do (protocol §5).
+      check(sessions.length === 1 && sessions[0].spec?.actions?.length === 1 && sessions[0].injections?.[0]?.kind === "perp_shock", "the live session lists the action log it replayed");
       const reopened = sessions.length === 1 ? await api(origin, "POST", `/api/sessions/${sessions[0].id}/save`, { name: "reabierta.mlrec" }) : null;
       const reopenedRow = reopened ? (await api(origin, "GET", "/api/recordings/reabierta.mlrec/info")).body : null;
       check(sessions.length === 1 && sessions[0].id !== live && sessions[0].seed === 3 && reopenedRow?.injections?.length === 1, "the recording is open again in the Laboratorio with its injection");
@@ -173,9 +182,22 @@ try {
       // «Duplicar» a recording without injections: straight to Mercado (closing the open one).
       await page.goto(`${origin}/?session=${encodeURIComponent(sessions[0].id)}&lang=es&tour=0#sesiones`, { waitUntil: "load" });
       await byId(page, "library-row").first().waitFor({ timeout: 30_000 });
+      // «Sesión actual» shows what was done to it: its injections, in the row and in its detail.
+      const current = page.locator(`[data-testid="live-row"][data-id="${sessions[0].id}"]`);
+      await current.waitFor({ timeout: 20_000 });
+      const count = ((await current.locator("td").nth(6).textContent()) ?? "").trim();
+      check(count === "1", `the row of «Sesión actual» counts its injection: ${count}`);
+      await current.click();
+      const liveDetail = page.locator(`[data-testid="detail-live"][data-id="${sessions[0].id}"] [data-testid="detail-injections"]`);
+      await liveDetail.waitFor({ timeout: 10_000 });
+      const liveText = (await liveDetail.textContent()) ?? "";
+      check(/Inyecciones · 1/.test(liveText) && /Choque en el perp/i.test(liveText), `«Sesión actual» lists its injection: ${liveText}`);
       await select(page, "pura.mlrec");
       await byId(page, "detail-duplicate").click();
-      await byId(page, "reopen-confirm").click();
+      // The session open again from «choque-perp» lasts 30 s: once it has ended there is nothing to close, and no question.
+      const confirm = byId(page, "reopen-confirm");
+      await until(async () => (await confirm.isVisible()) || (await page.evaluate(() => location.hash)) === "", 60_000, "the question or Mercado");
+      if (await confirm.isVisible()) await confirm.click();
       await until(async () => (await page.evaluate(() => location.hash)) === "", 120_000, "Mercado");
       const dup = (await api(origin, "GET", "/api/sessions")).body.filter((s) => s.state !== "finished" && s.state !== "failed");
       check(dup.length === 1 && dup[0].seed === 2 && dup[0].seats === 0, "duplicated: the pure recording is a live session again");
@@ -259,11 +281,43 @@ try {
           await byId(page, "topbar-help").click();
           await byId(page, "help-menu").waitFor();
           await capture(page, shots, `server-help-menu-${tag}`);
+          // A session of the server that is not on view («Sesión abierta en el servidor»), named in the language of the page.
+          await page.goto(`${origin}/?source=synthetic&lang=${lang}&tour=0#sesiones`, { waitUntil: "load" });
+          const other = page.locator(`[data-testid="live-row"][data-id="${live}"]`);
+          await other.waitFor({ timeout: 30_000 });
+          const otherText = ((await other.locator(".ml-sess-sub").textContent()) ?? "").trim();
+          check(otherText.startsWith(lang === "es" ? "Perpetuo sintético · semilla 1 · " : "Synthetic perpetual · seed 1 · "), `${tag}: the session not on view is named in the language of the page: ${otherText}`);
+          await select(page, "pura.mlrec");
+          await capture(page, shots, `server-other-${tag}`);
           check(errors.length === 0, `${tag}: no page or console errors${errors.length ? `: ${errors.join(" | ")}` : ""}`);
         } finally {
           await close();
         }
       }
+    }
+    // A comparison session of the server, not on view: the subtitle of its row wraps rather than being cut.
+    for (const s of (await api(origin, "GET", "/api/sessions")).body) await api(origin, "DELETE", `/api/sessions/${s.id}`);
+    const compare = await api(origin, "POST", "/api/sessions", { preset: "referencia-26sep", compare: true, from_s: 0, to_s: 20, paused: true });
+    check(compare.status === 201, `a comparison session for the captures (${compare.status} ${compare.body?.error ?? ""})`);
+    if (compare.status === 201) {
+      for (const lang of langs) {
+        for (const [width, height] of sizes) {
+          const { context, close } = await launchBrowser({ viewport: { width, height }, locale: LOCALES[lang] ?? lang });
+          try {
+            const { page, errors } = await openPage(context, `${origin}/?source=synthetic&lang=${lang}&tour=0#sesiones`);
+            const tag = `${lang}-${width}x${height}`;
+            const row = page.locator(`[data-testid="live-row"][data-id="${compare.body.id}"]`);
+            await row.waitFor({ timeout: 30_000 });
+            await row.click();
+            await page.locator(`[data-testid="detail-live"][data-id="${compare.body.id}"]`).waitFor({ timeout: 10_000 });
+            await capture(page, shots, `server-compare-${tag}`);
+            check(errors.length === 0, `${tag}: no page or console errors with a comparison session${errors.length ? `: ${errors.join(" | ")}` : ""}`);
+          } finally {
+            await close();
+          }
+        }
+      }
+      await api(origin, "DELETE", `/api/sessions/${compare.body.id}`);
     }
   }
 } catch (error) {

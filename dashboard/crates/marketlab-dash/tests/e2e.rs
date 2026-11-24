@@ -233,10 +233,11 @@ async fn a_client_drives_a_live_session() {
     let id = session["id"].as_str().unwrap().to_string();
     // one live session at a time
     let again = json!({"preset": "sintetico", "duration_s": 10});
-    let (st, _, _) = tokio::task::spawn_blocking(move || http(addr, "POST", "/api/sessions", Some(&again), &[]))
+    let (st, _, body) = tokio::task::spawn_blocking(move || http(addr, "POST", "/api/sessions", Some(&again), &[]))
         .await
         .unwrap();
     assert_eq!(st, 409);
+    assert_eq!(json_of(&body)["code"], "max_live");
     // the guard: a bad preset, an unknown field
     let bad = json!({"preset": "ventana-20261108T00Z"});
     let (st, _, _) = tokio::task::spawn_blocking(move || http(addr, "POST", "/api/sessions", Some(&bad), &[]))
@@ -927,6 +928,20 @@ async fn the_laboratory_over_the_wire_twin_three_injections_save_and_verify() {
         .unwrap();
     assert_eq!(st, 200, "{saved}");
     let file = dir.join("library").join(saved["name"].as_str().unwrap());
+    // the list of sessions carries the action log the recording does, with its injections as the row has them
+    let log = marketlab_dash::recording::read_header(&file).unwrap()["hello"]["session"]["spec"]["actions"].clone();
+    assert!(log.as_array().is_some_and(|a| !a.is_empty()), "{log}");
+    let (st, list) = call("GET", "/api/sessions".into(), None).await.unwrap();
+    assert_eq!(st, 200);
+    let live = list
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|s| s["id"] == id.as_str())
+        .unwrap();
+    assert_eq!(live["spec"]["actions"], log);
+    assert_eq!(live["injections"], saved["injections"]);
+    assert_eq!(saved["verification"]["state"], "unverified", "{saved}");
     let out = Command::new(env!("CARGO_BIN_EXE_marketlab-dash"))
         .args(["verify", "--recording"])
         .arg(&file)

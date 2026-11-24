@@ -1,10 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { RecordingRow, SessionInfo } from "../../core/api";
 import { formattersFor, translate, type MessageKey } from "../../i18n";
+import { sessionInfoName } from "../../app/sessionModel";
 import {
   canVerify,
+  descriptionSummary,
   filterCounts,
   filterRows,
+  isLibraryRow,
+  liveDeskInboundNs,
+  liveInjectionsOf,
   liveRows,
   matches,
   notIdenticalReasons,
@@ -104,6 +109,45 @@ describe("library rows", () => {
     ]);
   });
 
+  it("reads the injections and the desk of a live session; nothing from a server before them", () => {
+    const info = {
+      id: "s-1",
+      spec: { seats: [{ inbound_ns: 2e6, outbound_ns: 3e6 }], actions: [{ boundary_ns: 1e9, action: { kind: "large_order" } }] },
+      injections: [{ t_ns: 1e9, kind: "large_order", seat: 0, side: 1, qty_lots: 100000, qty_base: 1 }, { kind: 3 }, null],
+    } as unknown as SessionInfo;
+    expect(liveInjectionsOf(info)).toEqual([{ t_ns: 1e9, kind: "large_order", seat: 0, side: 1, qty_lots: 100000, qty_base: 1 }]);
+    expect(liveDeskInboundNs(info)).toBe(2e6);
+    const older = { id: "s-2", spec: { seats: [], actions: [] } } as unknown as SessionInfo;
+    expect(liveInjectionsOf(older)).toEqual([]);
+    expect(liveDeskInboundNs(older)).toBeNull();
+  });
+
+  it("shortens a long description for the table, at a space, on one paragraph", () => {
+    expect(descriptionSummary("compra a mercado")).toBe("compra a mercado");
+    expect(descriptionSummary("dos\nlíneas\t de texto ")).toBe("dos líneas de texto");
+    const long = "Referencia sin mesa ni inyecciones, para contrastar con la grabación del escalón del perpetuo: veinte segundos con la semilla 2 bastan";
+    const short = descriptionSummary(long);
+    expect([...short].length).toBeLessThanOrEqual(111);
+    expect(short.endsWith("…")).toBe(true);
+    expect(long.startsWith(short.slice(0, -1))).toBe(true);
+    expect(long[[...short].length - 1]).toMatch(/[\s,;:.]/);
+    expect(descriptionSummary("x".repeat(200), 20)).toBe(`${"x".repeat(20)}…`);
+  });
+
+  it("names a session of the server in the language of the page; a name given by hand as it is", () => {
+    const info = { id: "s-1", name: "Synthetic perpetual · seed 1", preset: "sintetico", seed: 1 };
+    expect(sessionInfoName(info, tEs)).toBe("Perpetuo sintético · semilla 1");
+    expect(sessionInfoName(info, tEn)).toBe("Synthetic perpetual · seed 1");
+    expect(sessionInfoName({ ...info, name: "Mi prueba" }, tEs)).toBe("Mi prueba");
+    expect(sessionInfoName({ ...info, seed: 2 }, tEs)).toBe("Synthetic perpetual · seed 1");
+    expect(sessionInfoName({}, tEs)).toBeUndefined();
+  });
+
+  it("tells a whole row from the answer of a save of an older server", () => {
+    expect(isLibraryRow(ROWS[0])).toBe(true);
+    expect(isLibraryRow({ name: "x.mlrec", bytes: 10, url: "/api/recordings/x.mlrec" })).toBe(false);
+  });
+
   it("makes a file name from what was typed", () => {
     expect(recordingFileName("Orden de 10 BTC")).toBe("Orden-de-10-BTC.mlrec");
     expect(recordingFileName("Retirada de liquidez 50 %")).toBe("Retirada-de-liquidez-50.mlrec");
@@ -187,6 +231,9 @@ describe("refusals of the server, by their code", () => {
     expect(refusalText({ code: "bad_name", error: "x" }, fmtEs, tEs)).toMatch(/^Ese nombre no vale/);
     expect(refusalText({ code: "busy", error: "x", data: { name: "otra.mlrec" } }, fmtEs, tEs, "esta.mlrec")).toBe("Se está verificando «otra.mlrec»: espera a que termine.");
     expect(refusalText({ code: "offline", error: "x" }, fmtEn, tEn)).toBe("The server runs offline: it does not simulate.");
+    expect(refusalText({ code: "max_live", error: "x", data: { max_live: 1, live: 1 } }, fmtEs, tEs)).toBe("El servidor ya tiene abiertas las sesiones en directo que admite (1): cierra una antes.");
+    expect(refusalText({ code: "max_live", error: "x", data: { max_live: 2, live: 2 } }, fmtEn, tEn)).toBe("The server already has as many live sessions open as it takes (2): close one first.");
+    expect(refusalText({ code: "max_live", error: "x" }, fmtEn, tEn)).toBe("The server already has as many live sessions open as it takes: close one first.");
     // A code the page does not know: the server's own text.
     expect(refusalText({ code: "teapot", error: "I am a teapot" }, fmtEs, tEs)).toBe("I am a teapot");
   });

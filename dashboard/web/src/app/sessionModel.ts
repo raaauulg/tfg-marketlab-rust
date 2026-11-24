@@ -100,3 +100,17 @@ export function sessionName(hello: HelloMessage | null, t: Translate): string | 
   }
   return name;
 }
+
+/**
+ * The same for a session of the server not on view (`GET /api/sessions`, protocol §5): the default name the server
+ * gave it («<label of its preset> · seed N») is written again in the language of the page, a name given by hand
+ * is shown as it is.
+ */
+export function sessionInfoName(info: { name?: unknown; preset?: unknown; seed?: unknown }, t: Translate): string | undefined {
+  const name = typeof info.name === "string" ? info.name : undefined;
+  const seed = info.seed;
+  if (name === undefined || typeof info.preset !== "string" || typeof seed !== "number" || !Number.isFinite(seed)) return name;
+  const suffix = ` · seed ${seed}`;
+  if (!name.endsWith(suffix) || name.length === suffix.length) return name;
+  return `${presetLabel(info.preset, name.slice(0, -suffix.length), t)} · ${t("source.seed", { seed })}`;
+}

@@ -237,6 +237,11 @@ export interface SessionInfo {
   ws?: string;
   /** A comparison session (protocol §6.2). */
   compare?: CompareSessionInfo | null;
+  /**
+   * The action log so far, as the library lists the injections of a recording (protocol §5, §7.1); `spec.actions`
+   * carries the records themselves. Absent from a server before the revision of draft 8 that added it.
+   */
+  injections?: RecordingInjection[];
   [key: string]: unknown;
 }
 
@@ -523,12 +528,16 @@ export class ApiClient {
    * Saves the recording of a session into the library; an existing name is kept unless `overwrite`. A
    * `description` goes to the library and to the header of the recording (protocol §7.2).
    */
-  saveSession(id: string, name?: string, overwrite = false, description?: string): Promise<ApiResult<RecordingInfo>> {
+  /**
+   * Saves the recording of a session into the library. The server answers the row of the recording (protocol §7.2),
+   * the one of `GET /api/recordings/{name}/info`; a server before that answers its `name`, `bytes` and `url` only.
+   */
+  saveSession(id: string, name?: string, overwrite = false, description?: string): Promise<ApiResult<RecordingRow>> {
     const body: { name?: string; overwrite?: boolean; description?: string } = {};
     if (name) body.name = name;
     if (overwrite) body.overwrite = true;
     if (description) body.description = description;
-    return this.request<RecordingInfo>("POST", `/api/sessions/${encodeURIComponent(id)}/save`, body);
+    return this.request<RecordingRow>("POST", `/api/sessions/${encodeURIComponent(id)}/save`, body);
   }
 
   /** The row of one recording of the library (`GET /api/recordings/{name}/info`), to follow its verification. */

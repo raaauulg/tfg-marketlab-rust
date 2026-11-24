@@ -612,6 +612,86 @@ fn a_simulated_recording_opens_as_a_live_session_and_the_others_are_refused() {
 }
 
 #[test]
+fn a_live_session_lists_its_actions_its_save_answers_the_row_and_the_limit_has_a_code() {
+    let dir = tmp("lib-live");
+    std::fs::create_dir_all(dir.join("library")).unwrap();
+    with_desk(&dir.join("library/desk.mlrec"), 3.0);
+    let log =
+        recording::read_header(&dir.join("library/desk.mlrec")).unwrap()["hello"]["session"]["spec"]["actions"].clone();
+    assert_eq!(log.as_array().map(Vec::len), Some(1), "{log}");
+    let srv = start(&dir, false, 64);
+    let (_, rows) = get(srv.addr, "/api/recordings");
+    let injections = by_name(&rows)["desk.mlrec"]["injections"].clone();
+    assert_eq!(injections[0]["kind"], "large_order", "{injections}");
+    assert_eq!(injections[0]["qty_lots"], 100_000);
+    assert_eq!(injections[0]["qty_base"], 1.0);
+    // opened with its actions: the session lists its action log and its injections as the row does
+    let (st, s) = send_json(
+        srv.addr,
+        "POST",
+        "/api/sessions",
+        &json!({"from_recording": "desk.mlrec", "with_actions": true, "paused": true}),
+    );
+    assert_eq!(st, 201, "{s}");
+    assert_eq!(s["spec"]["actions"], log);
+    assert_eq!(s["injections"], injections);
+    let id = s["id"].as_str().unwrap().to_string();
+    let (st, list) = get(srv.addr, "/api/sessions");
+    assert_eq!(st, 200);
+    assert_eq!(list[0]["id"], id.as_str());
+    assert_eq!(list[0]["spec"]["actions"], log);
+    assert_eq!(list[0]["injections"], injections);
+    // past `max_live` (1 here): a code of its own, with the limit
+    let (st, e) = send_json(srv.addr, "POST", "/api/sessions", &json!({"paused": true}));
+    assert_eq!(st, 409, "{e}");
+    assert_eq!(e["code"], "max_live", "{e}");
+    assert_eq!(e["data"], json!({"max_live": 1, "live": 1}));
+    assert!(e["error"].as_str().is_some_and(|t| t.contains("limit is 1")), "{e}");
+    // saved: the answer is the row of the library (with the fields of the answer before draft 8)
+    let (st, saved) = send_json(
+        srv.addr,
+        "POST",
+        &format!("/api/sessions/{id}/save"),
+        &json!({"name": "copia", "description": "guardada"}),
+    );
+    assert_eq!(st, 200, "{saved}");
+    assert_eq!(saved["name"], "copia.mlrec");
+    assert_eq!(saved["url"], "/api/recordings/copia.mlrec");
+    let bytes = std::fs::metadata(dir.join("library/copia.mlrec")).unwrap().len();
+    assert_eq!(saved["bytes"], bytes);
+    assert_eq!(saved["description"], "guardada");
+    assert_eq!(saved["source"], "sim");
+    assert_eq!(saved["injections"], injections);
+    // paused just after its last action, before its first block of hashes: nothing to verify yet
+    assert_eq!(
+        saved["verification"],
+        json!({"state": "not_applicable", "reason": "no_hashes"})
+    );
+    let (_, row) = get(srv.addr, "/api/recordings/copia.mlrec/info");
+    assert_eq!(saved, row);
+    assert_eq!(http(srv.addr, "DELETE", &format!("/api/sessions/{id}"), None).0, 204);
+    // created with an action log (`actions`): the same
+    let (st, s) = send_json(
+        srv.addr,
+        "POST",
+        "/api/sessions",
+        &json!({"preset": "sintetico", "seed": 3, "duration_s": 3, "seats": 1, "paused": true, "actions": log}),
+    );
+    assert_eq!(st, 201, "{s}");
+    assert_eq!(s["spec"]["actions"], log);
+    assert_eq!(s["injections"], injections);
+    let id = s["id"].as_str().unwrap().to_string();
+    assert_eq!(http(srv.addr, "DELETE", &format!("/api/sessions/{id}"), None).0, 204);
+    // and without any: empty
+    let (st, s) = send_json(srv.addr, "POST", "/api/sessions", &json!({"paused": true}));
+    assert_eq!(st, 201, "{s}");
+    assert_eq!(s["spec"]["actions"], json!([]));
+    assert_eq!(s["injections"], json!([]));
+    drop(srv);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn offline_the_library_is_served_and_whatever_simulates_is_refused_with_its_code() {
     let dir = tmp("lib-offline");
     library_of_each(&dir.join("library"));

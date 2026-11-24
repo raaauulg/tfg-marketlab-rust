@@ -25,24 +25,44 @@ pub struct VerifyArgs {
     /// action log in its header and compare the hashes it carries (both feeds of a session with a twin).
     #[arg(long, value_name = "FILE")]
     recording: Option<PathBuf>,
-    /// Settings file for `--recording` (the presets); without it, the defaults of this machine.
+    /// Settings file (`dashboard.toml`, as `serve --data`): its data roots are those the seal guard checks the
+    /// inputs of the real reference window against (`MARKETLAB_LIVE_REF_*`), and with `--recording` it gives the
+    /// presets and the library. Without it, the defaults of this machine.
     #[arg(long)]
-    data: Option<PathBuf>,
+    pub data: Option<PathBuf>,
     /// The model whose reference runs are checked (`c99h1`, the reference model, by default; `v11`, the
     /// experimental model 1.1, has one run of 90 s).
     #[arg(long, value_name = "ID")]
     model: Option<String>,
 }
 
-/// `--recording`: prints the comparison; returns whether every hash matched.
+/// `--recording`: prints the comparison; returns whether every hash matched. A recording of the library of the
+/// settings gets the outcome in its side file, as a verification of the server writes it (protocol §7.1).
 fn check_recording(path: &Path, data: Option<&Path>) -> Result<bool> {
+    use marketlab_dash::library;
     let settings = marketlab_dash::settings::Settings::load(data)?;
     let presets = marketlab_dash::settings::Presets::detect(&settings);
     let deps = BuildDeps {
         tape_cache: Some(std::sync::Arc::new(marketlab_live::TapeCache::new())),
         ..BuildDeps::default()
     };
+    // the size and time of change before the replay: a file changed meanwhile reads as unverified
+    let in_library = library::name_in(&settings.library_dir, path).zip(library::stamp(path));
+    let began = Instant::now();
     let out = marketlab_dash::rerun::verify_recording(path, &presets, &deps)?;
+    let written = match &in_library {
+        Some((name, stamp)) => Some((
+            name,
+            library::write_verification(
+                &settings.library_dir,
+                name,
+                *stamp,
+                Ok(out.clone()),
+                began.elapsed().as_secs_f64(),
+            )?,
+        )),
+        None => None,
+    };
     println!(
         "{}  (replayed to {} s of {} s, {} feed(s), {} action(s), {:.1} s of wall time)",
         path.display(),
@@ -75,6 +95,9 @@ fn check_recording(path: &Path, data: Option<&Path>) -> Result<bool> {
                 "NOT identical"
             }
         );
+    }
+    if let Some((name, v)) = written {
+        println!("  library: {name} is now {}", v["state"].as_str().unwrap_or(""));
     }
     println!("  => {}", if ok { "OK" } else { "FAIL" });
     Ok(ok)

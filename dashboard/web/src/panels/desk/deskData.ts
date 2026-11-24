@@ -109,3 +109,19 @@ export function queueAheadBound(levelLots: number, remainingLots: number): numbe
   if (!(levelLots > 0)) return Number.NaN;
   return Math.max(0, levelLots - remainingLots);
 }
+
+/**
+ * Whether a session was changed by hand, so that a session without a desk is no longer the reference run of its
+ * model: parameters changed (`spec.overrides`), an action log (`spec.actions`, as a recording carries it), the
+ * warnings of a manual scenario or of a parameter outside the validated domain (`caveats`), or an injection seen
+ * on the stream (`injectionSeen`).
+ */
+export function sessionAltered(session: { spec?: { overrides?: unknown; actions?: unknown }; caveats?: unknown } | null | undefined, injectionSeen: boolean): boolean {
+  if (injectionSeen) return true;
+  const overrides = session?.spec?.overrides;
+  if (overrides && typeof overrides === "object" && Object.keys(overrides).length > 0) return true;
+  const actions = session?.spec?.actions;
+  if (Array.isArray(actions) && actions.length > 0) return true;
+  const caveats = session?.caveats;
+  return Array.isArray(caveats) && caveats.some((caveat) => caveat === "stress" || caveat === "outside_domain" || caveat === "intensity_fixed");
+}

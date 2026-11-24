@@ -6,9 +6,9 @@
 import { Popover } from "radix-ui";
 import { useEffect, useState, type ReactElement, type ReactNode } from "react";
 import { canManageLibrary, canSimulate, useDeployment, type DeploymentMode } from "../../app/deployment";
-import { modelShort, sessionName } from "../../app/sessionModel";
+import { modelShort, sessionInfoName, sessionName } from "../../app/sessionModel";
 import { useApp } from "../../app/appState";
-import type { RecordingRow } from "../../core/api";
+import type { RecordingInjection, RecordingRow } from "../../core/api";
 import { useI18n, type Formatters, type MessageKey, type Translate } from "../../i18n";
 import { usePanelHelpContent } from "../../panels/shared/PanelFrame";
 import { modelName } from "../lab/models";
@@ -22,6 +22,8 @@ import {
   hasDesk,
   horizonNs,
   injectionsOf,
+  liveDeskInboundNs,
+  liveInjectionsOf,
   MAX_DESCRIPTION,
   paramsChanged,
   quantumNs,
@@ -87,6 +89,28 @@ function useOpenStudies(): StudyChoice[] {
 function msOf(ns: number, fmt: Formatters): string {
   const ms = ns / 1e6;
   return Number.isInteger(ms) ? fmt.integer(ms) : fmt.fixed(ms, 1);
+}
+
+/** The injections of a recording or of a live session, in order; `inboundNs` the latency of its desk, if it has one. */
+function InjectionList({ injections, inboundNs }: { injections: readonly RecordingInjection[]; inboundNs: number | null }): ReactElement {
+  const { t, fmt } = useI18n();
+  return (
+    <Section title={t("sessions.detail.injections", { n: fmt.integer(injections.length) })} testId="detail-injections">
+      {injections.length === 0 ? (
+        <p className="ml-sess-note">{t("sessions.detail.noInjections")}</p>
+      ) : (
+        <ul className="ml-sess-injections">
+          {injections.map((injection, i) => (
+            <li key={`${injection.t_ns}-${i}`} className="ml-sess-injection">
+              <span className="ml-sess-injection__time">{fmt.clock(injection.t_ns, 1)}</span>
+              <span className="ml-sess-injection__text">{injectionText(injection, fmt, t)}</span>
+              {injection.kind === "large_order" && inboundNs !== null && <span className="ml-sess-injection__latency">{t("sessions.injection.latency", { ms: msOf(inboundNs, fmt) })}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Section>
+  );
 }
 
 function pairsOf(row: RecordingRow, fmt: Formatters, t: Translate): Array<[string, string]> {
@@ -460,23 +484,7 @@ function RecordingDetail({ row, mode }: { row: RecordingRow; mode: DeploymentMod
       {editing && <EditForm row={row} onDone={() => setEditing(false)} />}
       {deleting && <DeleteConfirm row={row} onDone={() => setDeleting(false)} />}
       {!row.error && <Pairs items={pairsOf(row, fmt, t)} />}
-      {source !== "real" && !row.error && (
-        <Section title={t("sessions.detail.injections", { n: fmt.integer(injections.length) })} testId="detail-injections">
-          {injections.length === 0 ? (
-            <p className="ml-sess-note">{t("sessions.detail.noInjections")}</p>
-          ) : (
-            <ul className="ml-sess-injections">
-              {injections.map((injection, i) => (
-                <li key={`${injection.t_ns}-${i}`} className="ml-sess-injection">
-                  <span className="ml-sess-injection__time">{fmt.clock(injection.t_ns, 1)}</span>
-                  <span className="ml-sess-injection__text">{injectionText(injection, fmt, t)}</span>
-                  {injection.kind === "large_order" && row.desk && <span className="ml-sess-injection__latency">{t("sessions.injection.latency", { ms: msOf(row.desk.inbound_ns, fmt) })}</span>}
-                </li>
-              ))}
-            </ul>
-          )}
-        </Section>
-      )}
+      {source !== "real" && !row.error && <InjectionList injections={injections} inboundNs={row.desk ? row.desk.inbound_ns : null} />}
       {!row.error && <Hashes row={row} mode={mode} />}
       <Exports row={row} />
     </div>
@@ -501,7 +509,7 @@ function LiveDetail({ live }: { live: LiveRow }): ReactElement {
     <div className="ml-sess-detail__body" data-testid="detail-live" data-id={live.id}>
       <div className="ml-sess-detail__head">
         <h2 className="ml-sess-detail__title">{t(live.onView ? "sessions.live.current" : "sessions.live.other")}</h2>
-        <p className="ml-sess-detail__subtitle">{live.onView ? (sessionName(hello, t) ?? info.name ?? info.id) : (info.name ?? info.id)}</p>
+        <p className="ml-sess-detail__subtitle">{(live.onView ? sessionName(hello, t) : undefined) ?? sessionInfoName(info, t) ?? info.id}</p>
       </div>
       <div className="ml-sess-actions">
         <button type="button" className="ml-btn ml-btn--bar ml-btn--primary" onClick={() => void openLive(live)} data-testid="detail-play">
@@ -510,6 +518,7 @@ function LiveDetail({ live }: { live: LiveRow }): ReactElement {
         </button>
       </div>
       <Pairs items={items} />
+      {live.source !== "compare" && <InjectionList injections={liveInjectionsOf(info)} inboundNs={liveDeskInboundNs(info)} />}
       <p className="ml-sess-note ml-sess-detail__none">{t("sessions.export.notSaved")}</p>
     </div>
   );

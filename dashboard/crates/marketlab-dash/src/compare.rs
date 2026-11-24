@@ -257,6 +257,7 @@ pub fn start(
         achieved_speed: 0.0,
         rebuild: None,
         spec: hello["session"]["spec"].clone(),
+        injections: Vec::new(),
         feeds: 2,
         last_rebuild: None,
         compare: None,

@@ -130,6 +130,7 @@ export const agentsEn: Record<keyof typeof agentsEs, string> = {
   "agents.desk.sent": "Sent: the server applies it at the next quantum.",
   "agents.desk.refused": "Refused: {reason}",
   "agents.desk.statusPure": "Pure session, identical to {model}",
+  "agents.desk.statusPureAltered": "No desk, but with injections or changed parameters: no longer identical to {model}",
   "agents.desk.statusInteractive": "Orders enter with the declared latency of the desk",
   "agents.desk.statusReadOnly": "Read only: this source takes no orders",
 };

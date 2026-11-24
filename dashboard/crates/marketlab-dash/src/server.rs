@@ -299,7 +299,8 @@ fn session_json(s: &Session) -> Value {
         "seed": info.spec.get("seed").cloned().unwrap_or_else(|| Value::from(d.spec.seed)),
         "seats": info.spec.get("seats").and_then(Value::as_array).map_or(d.spec.seats.len(), Vec::len),
         "horizon_ns": info.compare.as_ref().and_then(|c| c["to_ns"].as_i64()).unwrap_or(d.spec.duration_ns),
-        "warmup_ns": d.warmup_ns, "spec": info.spec, "feeds": info.feeds, "compare": info.compare,
+        "warmup_ns": d.warmup_ns, "spec": info.spec, "injections": info.injections, "feeds": info.feeds,
+        "compare": info.compare,
         "rebuild": info.rebuild, "last_rebuild": info.last_rebuild,
         "state": info.state, "now_ns": info.now_ns, "speed": info.speed, "achieved_speed": info.achieved_speed,
         "error": info.error, "verify": info.verify, "clients": s.hub().receivers(),
@@ -491,12 +492,14 @@ async fn create_session(State(app): State<Arc<App>>, body: Option<Json<SessionRe
         .filter(|s| !matches!(s.info().state, SessionState::Finished | SessionState::Failed))
         .count();
     if live >= app.opts.max_live {
-        return err(
+        return coded(
             StatusCode::CONFLICT,
+            code::MAX_LIVE,
             format!(
                 "{live} live session(s) already: the limit is {} (close one first)",
                 app.opts.max_live
             ),
+            Some(json!({"max_live": app.opts.max_live, "live": live})),
         );
     }
     let id = app.new_id();
@@ -910,7 +913,7 @@ async fn save_session(
     if app.library.busy(&name) {
         return lib_err(&LibError::new(409, code::BUSY, format!("{name} is being verified")));
     }
-    let lib = app.library.clone();
+    let app2 = app.clone();
     let name2 = name.clone();
     let out = tokio::task::spawn_blocking(move || {
         // the description also travels in the header, so that a download or an export keeps it
@@ -919,14 +922,15 @@ async fn save_session(
             extra.insert("description".into(), Value::from(d.clone()));
         }
         let v = s.save_blocking_with(&path, extra)?;
-        lib.fresh_meta(&name2, description)?;
-        anyhow::Ok(v)
+        app2.library.fresh_meta(&name2, description)?;
+        // the row of the library (protocol §7.1), which carries the fields of the answer before draft 8
+        let before = json!({"name": &name2, "bytes": v["bytes"], "url": format!("{RECORDINGS_URL}{name2}")});
+        let row = app2.library.row(&name2, Some(&app2.presets), RECORDINGS_URL);
+        anyhow::Ok(row.unwrap_or(before))
     })
     .await;
     match out {
-        Ok(Ok(v)) => {
-            Json(json!({"name": name, "bytes": v["bytes"], "url": format!("/api/recordings/{name}")})).into_response()
-        }
+        Ok(Ok(row)) => Json(row).into_response(),
         Ok(Err(e)) => err(StatusCode::INTERNAL_SERVER_ERROR, format!("{e:#}")),
         Err(e) => err(StatusCode::INTERNAL_SERVER_ERROR, e),
     }
@@ -1986,6 +1990,7 @@ mod tests {
             achieved_speed: 0.0,
             rebuild: None,
             spec: Value::Null,
+            injections: Vec::new(),
             feeds: 1,
             last_rebuild: None,
             compare: None,

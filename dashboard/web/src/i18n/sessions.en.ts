@@ -211,6 +211,8 @@ export const sessionsEn: Record<keyof typeof sessionsEs, string> = {
   "sessions.error.busySelf": "This recording is being verified: wait for it to finish.",
   "sessions.error.not_applicable": "A real tape or a comparison is not run again.",
   "sessions.error.offline": "The server runs offline: it does not simulate.",
+  "sessions.error.max_live": "The server already has as many live sessions open as it takes ({n}): close one first.",
+  "sessions.error.max_live_unknown": "The server already has as many live sessions open as it takes: close one first.",
   "sessions.error.bad_request": "The server does not take the request: {reason}",
   "sessions.error.other": "{reason}",
 

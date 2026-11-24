@@ -168,8 +168,11 @@ pub struct Info {
     pub achieved_speed: f64,
     /// Progress of the rebuild that runs, in [0, 1].
     pub rebuild: Option<f64>,
-    /// The specification now (`hello.session.spec` without the action log).
+    /// The specification now: `hello.session.spec` with the action log so far in `actions` (the records a
+    /// saved recording carries; protocol §5).
     pub spec: Value,
+    /// The action log so far as the library lists the injections of a recording (protocol §7.1).
+    pub injections: Vec<Value>,
     /// Number of feeds (2 with a twin).
     pub feeds: usize,
     /// Figures of the last rebuild: `{kind, wall_s, replayed_s, rate, worlds, swap_wait_s}`.
@@ -272,6 +275,7 @@ impl Session {
             achieved_speed: 0.0,
             rebuild: None,
             spec: Value::Null,
+            injections: Vec::new(),
             feeds: 1,
             last_rebuild: None,
             compare: None,
@@ -307,7 +311,12 @@ impl Session {
                         return;
                     }
                 };
-                lock(&info2).now_ns = engine.now_ns();
+                {
+                    // the session is handed out with its specification and action log
+                    let mut i = lock(&info2);
+                    i.now_ns = engine.now_ns();
+                    world_info(&mut i, &engine);
+                }
                 let _ = ready_tx.send(Ok(hub.clone()));
                 let core = Core::new(&engine, hub, rx, info2, pace2, threads2, deps, &opts);
                 let mut runner = Runner::new(core, engine);
@@ -698,6 +707,28 @@ struct Rebuild {
     swap_asked: Option<Instant>,
 }
 
+/// What the public state says of the world of a session: its specification with the action log so far, the
+/// injections of that log and the number of feeds.
+fn world_info(i: &mut Info, e: &Engine) {
+    let session = &e.hello()["session"];
+    let mut spec = session["spec"].clone();
+    let actions = e.actions();
+    // the log only grows (a swap keeps it), so its structured form is redone only when it changes
+    let last = i.spec["actions"].as_array().and_then(|a| a.last());
+    if i.injections.len() != actions.len() || last != actions.last() {
+        let lot_size = session["feeds"][0]["lot_size"].as_f64();
+        i.injections = actions
+            .iter()
+            .map(|r| crate::library::injection_of(r, lot_size))
+            .collect();
+    }
+    if spec.is_object() {
+        spec["actions"] = Value::Array(actions.to_vec());
+    }
+    i.spec = spec;
+    i.feeds = 1 + usize::from(e.twin().is_some());
+}
+
 /// The simulation thread.
 struct Runner {
     core: Core,
@@ -820,8 +851,7 @@ impl Runner {
             .as_ref()
             .map(|r| f64::from_bits(r.progress.load(Ordering::Relaxed)));
         if let Some(e) = &self.engine {
-            i.spec = e.hello()["session"]["spec"].clone();
-            i.feeds = 1 + usize::from(e.twin().is_some());
+            world_info(&mut i, e);
         }
     }
 

@@ -190,6 +190,10 @@ export function refusalText(refusal: Refusal, fmt: Formatters, t: Translate, nam
       const other = typeof refusal.data?.name === "string" ? refusal.data.name : null;
       return other && other !== name ? t("sessions.error.busy", { name: other }) : t("sessions.error.busySelf");
     }
+    case "max_live": {
+      const max = typeof refusal.data?.max_live === "number" ? refusal.data.max_live : null;
+      return max !== null ? t("sessions.error.max_live", { n: fmt.integer(max) }) : t("sessions.error.max_live_unknown");
+    }
     case "bad_request":
       return t("sessions.error.bad_request", { reason: refusal.error });
     default:

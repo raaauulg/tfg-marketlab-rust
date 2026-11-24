@@ -9,7 +9,7 @@ import { useDeployment, type DeploymentMode } from "../../app/deployment";
 import { createSource, rememberChoice, type SourceChoice } from "../../app/sources";
 import { useUi } from "../../app/uiState";
 import { api as defaultApi, type ApiClient, type ApiResult, type RecordingRow, type SessionInfo } from "../../core/api";
-import { liveRows, sourceOf, type LibraryFilter, type LiveRow } from "./library";
+import { isLibraryRow, liveRows, sourceOf, type LibraryFilter, type LiveRow } from "./library";
 
 /** How often a running verification is asked about, in ms. */
 export const VERIFY_POLL_MS = 500;
@@ -168,7 +168,9 @@ export const useLibrary = create<LibraryState>((set, get) => ({
       set({ notice: { kind: "refused", action: "save", refusal: refusalOf(saved), name } });
       return false;
     }
-    await get().refresh();
+    // The server answers the row of the recording (protocol §7.2); an older one, its name only: the list is read again.
+    if (isLibraryRow(saved.data)) set({ rows: replaceRow(get().rows, saved.data.name, saved.data) });
+    else await get().refresh();
     set({ selection: { kind: "recording", name: saved.data.name }, notice: { kind: "info", key: "save", name: saved.data.name } });
     return true;
   },
@@ -232,8 +234,8 @@ export const useLibrary = create<LibraryState>((set, get) => ({
     const created = await api.createSessionFromRecording({ from_recording: name, with_actions: withActions });
     if (!created.ok) {
       if (created.code === "offline") useDeployment.getState().markOffline();
-      // A full server answers 409 without a code: offer to close the session that is open.
-      if (created.status === 409 && !created.code && !closeOpen) set({ notice: { kind: "confirmReopen", name, withActions, target } });
+      // A full server answers 409 with the code `max_live` (an older one, without a code): offer to close the session that is open.
+      if (created.status === 409 && (created.code === "max_live" || !created.code) && !closeOpen) set({ notice: { kind: "confirmReopen", name, withActions, target } });
       else set({ notice: { kind: "refused", action: "reopen", refusal: refusalOf(created), name } });
       return;
     }

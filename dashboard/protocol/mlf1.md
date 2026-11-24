@@ -2,7 +2,10 @@
 
 Status: draft 8 (adds §7, the library of recordings, the offline server and the static site: new HTTP routes and
 codes and an optional `description` key in the header of a recording, §4; nothing of draft 7 changes, and the
-frames, events and recordings of every session are those of draft 7, byte for byte). Draft 7 added §2.5, instruments, market phases and calendars, and the models of `/api/meta`, §5; nothing
+frames, events and recordings of every session are those of draft 7, byte for byte). Its revision fills
+`spec.actions` and adds `injections` in the sessions of `GET /api/sessions`, gives the code `max_live` to a session
+past the limit (§5), answers a save with the row of the library (§7.2) and has `verify --recording` write its
+outcome next to a recording of the library (§7.1); only keys are added. Draft 7 added §2.5, instruments, market phases and calendars, and the models of `/api/meta`, §5; nothing
 of draft 6 changes: the frames and events of a session that uses none of it are those of draft 6, byte for byte,
 and `hello` only gains optional keys). Its revision adds `hello.session.experimental` and the `model` of `verify`
 (§2.1, §2.3), the repetition of the phase in force and the chunks cut at key frames of instrument `0` (§2.5, §4),
@@ -516,6 +519,18 @@ outside: [ <param id>, ... ] }`. `POST /api/sessions` takes `overrides`, `probes
 log to replay) besides the fields of a plain session; with an `actions` log the session is rebuilt up to its last
 action before it is handed out.
 
+**Sessions** (`GET /api/sessions`, and the `201` of `POST /api/sessions`): `{ id, name, preset, window, seed,
+seats, horizon_ns, warmup_ns, spec, injections, feeds, compare, rebuild, last_rebuild, state, now_ns, speed,
+achieved_speed, error, verify, clients, recording, published, ws }`. `spec` is `hello.session.spec` now with the
+action log so far in `actions`: the records a saved recording carries (§4), so that the pair reproduces the session
+as §3 says; `injections` is that log as the library lists the injections of a recording (`Injection` of §7.1, one
+per record, in order; their number is that of the log). A session opened with `actions` or with `from_recording` and
+`with_actions` lists the log it replayed from its `201` on, and every action accepted later joins both. (Before
+this revision `spec.actions` was always `[]` and `injections` absent.) A server keeps at most `limits.max_live`
+sessions that have not finished or failed: one more is refused with `409` and `{ error, code: "max_live", data: {
+max_live, live } }` (the limit and the sessions that count), before its preset, window or recording is looked at
+(an offline server answers `offline` first, §7.3); the front end translates the code and may offer to close one.
+
 `subscribe` does the same on an open connection (`from_q` as above; `feeds` names the feeds wanted, `0` and, with a twin, `1`) and is answered with `ack`. A client that falls behind by more than the server's queue
 (`client_queue` messages) loses messages: the server stops sending it ordinary frames and sends it the next key
 frame of the live stream; the client, seeing a gap before that key frame, asks with `subscribe` for the stream
@@ -702,6 +717,7 @@ front end translates (it shows `error` when it does not know the code), `data` d
 | `too_large` | 413 | An import larger than the server takes (`data: { max_bytes }`). |
 | `unreadable` | 422 | An import that is not a complete recording (see below). |
 | `not_applicable` | 400 | A real tape or a comparison cannot be replayed from a specification (`data: { source }`, and `reason: "no_hashes"` for a recording without hashes). |
+| `max_live` | 409 | `POST /api/sessions` (also with `from_recording`) past the live sessions the server keeps (`data: { max_live, live }`; §5). |
 | `bad_request` | 400 | Anything else (an unknown field, a description too long). |
 
 ### 7.1 The rows (`GET /api/recordings`)
@@ -746,7 +762,7 @@ Injection = { t_ns, kind, held_ns?, inst?, ... }:
 - An unreadable file is a row `{ name, url, bytes, modified_s, error, verification: { state: "not_applicable",
   reason: "unreadable" } }`; the rest of the list is not affected.
 - The session that is running is not a row: a client shows it from `GET /api/sessions` (its `recording` says
-  how much of it is recorded) next to the rows.
+  how much of it is recorded, its `injections` what was done to it, in the form above; §5) next to the rows.
 
 **Verification.** `verification.state`:
 
@@ -764,6 +780,10 @@ Injection = { t_ns, kind, held_ns?, inst?, ... }:
 recording is replayed on one thread of its own, one verification at a time: another one is refused with `busy`
 (`data: { name }` of the one running) while it runs. The outcome is written to the side file and holds while the
 file keeps its size and time of change. A client polls `GET /api/recordings/{name}/info` for the progress.
+`marketlab-dash verify --recording <file> [--data <settings>]` writes its outcome to the side file in the same way
+when the file lies in the library of those settings (`reproducible`, `identical_reference` or `mismatch`; a replay
+that cannot run is an error of the command and writes nothing), so that a recording verified from the command line
+is not listed as `unverified`.
 
 ### 7.2 Managing the library
 
@@ -781,7 +801,10 @@ file keeps its size and time of change. A client polls `GET /api/recordings/{nam
   the name the recording has now; the side file (and so the verification) follows the recording.
 - **Remove** `DELETE /api/recordings/{name}`: `204`, the recording and its side file.
 - **Save** `POST /api/sessions/{id}/save` takes `description` besides `name` and `overwrite`; it goes to the side
-  file and to the header of the recording (§4).
+  file and to the header of the recording (§4). It answers `200` with the row of the recording just written
+  (§7.1), the one `GET /api/recordings/{name}/info` gives: its `name`, `bytes` and `url` are the keys of the answer
+  before this revision, so a client of then reads it as it did. A session saved before its first block of hashes
+  has `verification: { state: "not_applicable", reason: "no_hashes" }`; one saved at its horizon, `unverified`.
 - **Open again** `POST /api/sessions` with `{ from_recording: <name>, with_actions?, name?, speed?, paused?,
   warmup_s? }` (any other field is refused, `bad_request`) creates a live session with the specification of a
   simulated recording (preset, model, seed, horizon, parameters, seats and their latency, probes, warm-up unless

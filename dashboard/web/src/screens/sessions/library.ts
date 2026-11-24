@@ -12,6 +12,18 @@ export const LIBRARY_FILTERS: readonly LibraryFilter[] = ["all", "sim", "real", 
 export const RECORDING_NAME = /^[A-Za-z0-9._-]+\.mlrec$/;
 /** The longest description the server takes (protocol §7.2). */
 export const MAX_DESCRIPTION = 500;
+/** The longest description the table shows, in characters; the detail shows it whole. */
+export const TABLE_DESCRIPTION = 110;
+
+/** A description as the table shows it, on one paragraph: whole up to `max` characters, else cut at the last space before and closed with «…». */
+export function descriptionSummary(text: string, max = TABLE_DESCRIPTION): string {
+  const flat = text.replace(/\s+/g, " ").trim();
+  const chars = [...flat];
+  if (chars.length <= max) return flat;
+  const head = chars.slice(0, max).join("");
+  const space = head.lastIndexOf(" ");
+  return `${(space > max / 2 ? head.slice(0, space) : head).replace(/[\s,;:.·-]+$/, "")}…`;
+}
 
 /** The source of a row (`sim` for the rows of draft 7, which only knew simulated sessions); null when unreadable. */
 export function sourceOf(row: RecordingRow): SourceKind | null {
@@ -62,8 +74,30 @@ export function quantumNs(row: RecordingRow): number {
   return finite(quantum) && quantum > 0 ? quantum : 100_000_000;
 }
 
+function validInjections(list: unknown): RecordingInjection[] {
+  return Array.isArray(list) ? list.filter((item): item is RecordingInjection => !!item && typeof item === "object" && typeof (item as RecordingInjection).kind === "string") : [];
+}
+
 export function injectionsOf(row: RecordingRow): RecordingInjection[] {
-  return Array.isArray(row.injections) ? row.injections.filter((item) => item && typeof item === "object" && typeof item.kind === "string") : [];
+  return validInjections(row.injections);
+}
+
+/** The injections of a live session (`GET /api/sessions`, protocol §5), in the form of a row's; none from an older server. */
+export function liveInjectionsOf(info: SessionInfo): RecordingInjection[] {
+  return validInjections(info.injections);
+}
+
+/** The latency of the first seat of a live session, each way, in ns; null without a desk. */
+export function liveDeskInboundNs(info: SessionInfo): number | null {
+  const seats = (info.spec as { seats?: unknown } | null | undefined)?.seats;
+  const first: unknown = Array.isArray(seats) ? seats[0] : undefined;
+  const inbound = first && typeof first === "object" ? (first as { inbound_ns?: unknown }).inbound_ns : undefined;
+  return finite(inbound) ? inbound : null;
+}
+
+/** Whether what a save answered is a whole row of the library (protocol §7.2) rather than the `name`, `bytes` and `url` of an older server. */
+export function isLibraryRow(row: RecordingRow): boolean {
+  return typeof row.name === "string" && typeof row.source === "string" && !!row.verification && typeof row.verification === "object" && typeof row.verification.state === "string";
 }
 
 export function paramsChanged(row: RecordingRow): Array<{ id: string; value: number; default: number | null }> {

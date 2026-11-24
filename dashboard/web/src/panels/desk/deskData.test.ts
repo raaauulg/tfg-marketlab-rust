@@ -3,7 +3,7 @@ import { FEE_SCHEDULES, type SeatState } from "../../core/agents";
 import { GROUP_OWN_DESK } from "../../core/protocol";
 import { acct, testFeed, testFrame, testStore } from "../flow-by-agent/testing";
 import { trackerOf } from "../inventory-pnl/tracker";
-import { deskFigures, openOrders, queueAheadBound, seatLatency, seatModelFee } from "./deskData";
+import { deskFigures, openOrders, queueAheadBound, seatLatency, seatModelFee, sessionAltered } from "./deskData";
 
 function seat(partial: Partial<SeatState>): SeatState {
   return { seat: "0", position: Number.NaN, cash: Number.NaN, open: [], reports: [], ...partial };
@@ -101,5 +101,18 @@ describe("own desk", () => {
     expect(queueAheadBound(50_000, 100_000)).toBe(0);
     expect(queueAheadBound(Number.NaN, 100_000)).toBeNaN();
     expect(queueAheadBound(0, 100_000)).toBeNaN();
+  });
+});
+
+describe("a session without a desk", () => {
+  it("is the reference run only without injections, changed parameters or warnings of a manual scenario", () => {
+    const pure = { spec: { overrides: {}, actions: [] }, caveats: [] };
+    expect(sessionAltered(pure, false)).toBe(false);
+    expect(sessionAltered(null, false)).toBe(false);
+    expect(sessionAltered(pure, true)).toBe(true);
+    expect(sessionAltered({ spec: { overrides: { "mm.d_ticks": 150 }, actions: [] } }, false)).toBe(true);
+    expect(sessionAltered({ spec: { overrides: {}, actions: [{ boundary_ns: 1e9, action: { kind: "perp_shock", bp: 20 } }] } }, false)).toBe(true);
+    expect(sessionAltered({ spec: {}, caveats: ["stress"] }, false)).toBe(true);
+    expect(sessionAltered({ spec: {}, caveats: ["outside_domain"] }, false)).toBe(true);
   });
 });

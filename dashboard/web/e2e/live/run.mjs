@@ -1,12 +1,11 @@
 #!/usr/bin/env node
 // End-to-end test of the live terminal: the server, the front end it serves and a headless browser.
 //
-//   source tools/env.sh
-//   heavy cargo build --release --offline -p marketlab-dash          # the server
-//   (cd web && heavy npx vite build)                                  # the front end, in web/dist
-//   node repo/dashboard/web/e2e/live/run.mjs [--shots <dir>] [--port 8510] [--static-port 8511] [--bin <server>]
-//                                            [--dist <dir>] [--require-badge] [--strict-overflow] [--skip-reference]
-//                                            [--log]
+//   cargo build --release --offline -p marketlab-dash                # the server
+//   (cd web && npx vite build)                                        # the front end, in web/dist
+//   node web/e2e/live/run.mjs [--shots <dir>] [--port 8510] [--static-port 8511] [--bin <server>]
+//                             [--dist <dir>] [--require-badge] [--strict-overflow] [--skip-reference]
+//                             [--log]
 //
 // What it does, in about two minutes (it fails past four):
 //   0. the reference session (`referencia-26sep`, the 600 s window of version 1.0) in the page: live at 1x and

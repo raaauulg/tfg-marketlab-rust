@@ -201,6 +201,49 @@ describe("the library", () => {
     expect(useLibrary.getState().notice).toBeNull();
   });
 
+  it("on a 409 max_live asks before closing the open session; any other refusal is shown", async () => {
+    let code = "max_live";
+    const { api } = server(ok(META), {
+      listRecordings: async () => ok([ROW("s.mlrec")]),
+      // Nothing open when it looks, and full when it asks (a session opened elsewhere meanwhile).
+      listSessions: async () => ok([]),
+      createSessionFromRecording: async () => refused(409, code, { max_live: 1, live: 1 }),
+    });
+    use(api);
+    await useLibrary.getState().refresh();
+    await useLibrary.getState().reopen("s.mlrec", false, "mercado");
+    expect(useLibrary.getState().notice).toMatchObject({ kind: "confirmReopen", name: "s.mlrec", withActions: false, target: "mercado" });
+    code = "busy";
+    await useLibrary.getState().reopen("s.mlrec", false, "mercado");
+    expect(useLibrary.getState().notice).toMatchObject({ kind: "refused", action: "reopen", refusal: { code: "busy" } });
+  });
+
+  it("after a save takes the row the server answers, and reads the list again from an older server", async () => {
+    const before = useApp.getState();
+    useApp.setState({ kind: "live", hello: { session: { id: "s-1" } } } as never);
+    let answer: RecordingRow = ROW("guardada.mlrec", { description: "nota", injections: [{ t_ns: 1e9, kind: "perp_shock", bp: 50 }] });
+    const { api, calls } = server(ok(META), {
+      listRecordings: async () => ok([ROW("vieja.mlrec")]),
+      saveSession: async () => ok(answer),
+    });
+    use(api);
+    await useLibrary.getState().refresh();
+    const lists = () => calls.filter((call) => call === "listRecordings").length;
+    expect(lists()).toBe(1);
+    expect(await useLibrary.getState().saveCurrent("guardada.mlrec", " nota ")).toBe(true);
+    expect(lists()).toBe(1);
+    expect(useLibrary.getState().rows.map((r) => r.name)).toEqual(["guardada.mlrec", "vieja.mlrec"]);
+    expect(useLibrary.getState().rows[0]).toEqual(answer);
+    expect(useLibrary.getState().selection).toEqual({ kind: "recording", name: "guardada.mlrec" });
+    expect(useLibrary.getState().notice).toMatchObject({ kind: "info", key: "save", name: "guardada.mlrec" });
+    // The answer of a server before the row: its name, size and url only.
+    answer = { name: "otra.mlrec", bytes: 10, url: "/api/recordings/otra.mlrec" };
+    expect(await useLibrary.getState().saveCurrent("otra.mlrec", "")).toBe(true);
+    expect(lists()).toBe(2);
+    expect(useLibrary.getState().selection).toEqual({ kind: "recording", name: "otra.mlrec" });
+    useApp.setState({ kind: before.kind, hello: before.hello } as never);
+  });
+
   it("does not open a real tape again", async () => {
     const { api, calls } = server(ok(META), { listRecordings: async () => ok([ROW("r.mlrec", { source: "real" })]) });
     use(api);

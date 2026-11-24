@@ -53,6 +53,9 @@ pub mod code {
     /// What was asked does not apply to that recording (a real tape or a comparison cannot be replayed from a
     /// specification): `data: {source}` (protocol §7).
     pub const NOT_APPLICABLE: &str = "not_applicable";
+    /// A new session past the live sessions the server keeps (`limits.max_live` of `/api/meta`): `data:
+    /// {max_live, live}` (protocol §5).
+    pub const MAX_LIVE: &str = "max_live";
 }
 
 /// A refusal. See the module documentation.
