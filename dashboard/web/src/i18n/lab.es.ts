@@ -345,6 +345,7 @@ export const labEs = {
   "lab.error.crossSell": "Cruzaría el libro: una venta pasiva va por encima del mejor bid ({price}).",
   "lab.refusal.wouldCross": "Cruzaría el libro al aplicarse (el mejor precio contrario estaba en {price}): una límite pasiva no toma liquidez.",
   "lab.refusal.wouldCrossBare": "Cruzaría el libro al aplicarse: una límite pasiva no toma liquidez.",
+  "lab.refusal.held": "Al llegar su instante ({t}): {reason}",
   "lab.refusal.overlap": "Se solapa con otra retirada de {groups} ({from}–{to}): dos retiradas de un mismo grupo no pueden pisarse.",
   "lab.refusal.overlapBare": "Se solapa con otra retirada de los mismos grupos: dos retiradas de un grupo no pueden pisarse.",
   "lab.desk.postOnlyRejected": "El mercado rechazó una límite pasiva a las {t}: al llegar habría tomado liquidez.",

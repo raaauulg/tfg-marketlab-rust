@@ -505,16 +505,33 @@ useApp.subscribe((state, previous) => {
       // A held action that is applied enters the log: it is no longer the page's to keep.
       const applied = actionLog([], fresh as unknown as Array<Record<string, unknown>>, state.hello?.session.quantum_ns ?? 1e8);
       // ... and one refused when its instant came is not waiting any more either.
-      const refused = fresh
-        .filter((event) => event.ok === false)
-        .map((event) => (event.action as { action?: Record<string, unknown> } | undefined)?.action ?? (event.action as Record<string, unknown> | undefined))
-        .filter((action): action is Record<string, unknown> => typeof action === "object" && action !== null);
+      const actionOf = (event: EventMessage): Record<string, unknown> | null => {
+        const action = (event.action as { action?: Record<string, unknown> } | undefined)?.action ?? (event.action as Record<string, unknown> | undefined);
+        return typeof action === "object" && action !== null ? action : null;
+      };
+      const refused = fresh.filter((event) => event.ok === false && actionOf(event) !== null);
+      const refusedHeld = refused.filter((event) => held.some((item) => item.kind === actionOf(event)?.kind && item.atNs === actionOf(event)?.at_ns));
       const left = held.filter(
         (item) =>
           !applied.some((record) => record.kind === item.kind && (record.action.at_ns === item.atNs || record.boundaryNs >= item.atNs)) &&
-          !refused.some((action) => action.kind === item.kind && action.at_ns === item.atNs),
+          !refused.some((event) => actionOf(event)?.kind === item.kind && actionOf(event)?.at_ns === item.atNs),
       );
-      useLab.setState({ actionEvents: [...actionEvents, ...fresh], ...(left.length !== held.length ? { held: left } : {}) });
+      // What the server held and refused when its instant came (a passive limit that would cross then) is said
+      // where the injections answer, with its instant.
+      const last = refusedHeld.at(-1);
+      const late: Partial<LabState> = last
+        ? {
+            inject: {
+              state: "refused",
+              refusal: {
+                ...refusalOf({ t: "ack", id: 0, ok: false, reason: typeof last.reason === "string" ? last.reason : "", ...(typeof last.code === "string" ? { code: last.code } : {}), ...(last.data && typeof last.data === "object" ? { data: last.data as Record<string, unknown> } : {}) }),
+                context: "held",
+                atNs: Number(actionOf(last)?.at_ns),
+              },
+            },
+          }
+        : {};
+      useLab.setState({ actionEvents: [...actionEvents, ...fresh], ...(left.length !== held.length ? { held: left } : {}), ...late });
     }
   }
 });

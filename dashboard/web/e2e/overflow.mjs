@@ -110,6 +110,22 @@ function audit({ width: VW, height: VH, allow }) {
     return alpha(s.backgroundColor) > 0.5 || s.backgroundImage !== "none";
   };
   const clips = (s) => s.overflowX !== "visible" || s.overflowY !== "visible";
+  // A scrolling container whose content is taller than it by at most this many px «only just» overflows.
+  const NEAR_FIT = 64;
+  // A box cut at the foot of a scrolling container that only just overflows reads as a whole panel with its last
+  // line cut, not as something that scrolls. A box hidden there under what sticks to the foot is not cut. Says
+  // how, or null.
+  const cutAtFoot = (el, box, scroller) => {
+    const over = scroller.scrollHeight - scroller.clientHeight;
+    if (over <= 1 || over > NEAR_FIT) return null;
+    const sr = scroller.getBoundingClientRect();
+    const foot = sr.top + scroller.clientTop + scroller.clientHeight;
+    if (!(box.top < foot - 1 && box.bottom > foot + 1)) return null;
+    const x = (Math.max(box.left, sr.left) + Math.min(box.right, sr.right)) / 2;
+    const shown = document.elementFromPoint(x, (Math.max(box.top, sr.top) + foot) / 2);
+    if (shown && shown !== el && !el.contains(shown) && !shown.contains(el)) return null;
+    return `cut at the foot of ${selectorOf(scroller)}, which overflows by ${r0(over)} px only (${r0(box.top)}–${r0(box.bottom)}, foot at ${r0(foot)})`;
+  };
   const scrolls = (s) => /auto|scroll/.test(s.overflowX) || /auto|scroll/.test(s.overflowY);
   const clipAncestors = (el) => {
     const o = [];
@@ -217,6 +233,8 @@ function audit({ width: VW, height: VH, allow }) {
     if (rb.height > shown + 1) {
       push("clipped", row, short(row.textContent ?? ""), `a row ${r0(rb.height)} px tall in ${selectorOf(scroller)}, which shows ${r0(shown)} px below what sticks to its top`);
     }
+    const cut = cutAtFoot(row, rb, scroller);
+    if (cut) push("clipped", row, short(row.textContent ?? ""), `a row ${cut}`);
   }
 
   const leaves = [];
@@ -263,6 +281,10 @@ function audit({ width: VW, height: VH, allow }) {
     const scroller = ancestors.find((p) => scrolls(getComputedStyle(p)));
     if (scroller && bb.height > shownHeight(scroller) + 1) {
       push("clipped", el, t, `text ${r0(bb.height)} px tall in ${selectorOf(scroller)}, which shows ${r0(shownHeight(scroller))} px`);
+    }
+    if (scroller) {
+      const cut = cutAtFoot(el, bb, scroller);
+      if (cut) push("clipped", el, t, `text ${cut}`);
     }
     // Clipped by the element itself.
     const cs = getComputedStyle(el);

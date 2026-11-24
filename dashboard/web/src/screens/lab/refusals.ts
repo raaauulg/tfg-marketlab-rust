@@ -10,8 +10,12 @@ export interface Refusal {
   reason: string;
   code?: string;
   data?: Record<string, unknown>;
-  /** What was refused, when it changes the text (`unschedule` of a shock already built). */
-  context?: "unschedule_perp_shock";
+  /**
+   * What was refused, when it changes the text: `unschedule` of a shock already built, or an action the server
+   * held and refused when its instant (`atNs`) came.
+   */
+  context?: "unschedule_perp_shock" | "held";
+  atNs?: number;
 }
 
 /**
@@ -76,6 +80,11 @@ function bound(field: string, value: number, fmt: Formatters, units: RefusalUnit
 
 /** The text of a refusal. */
 export function refusalText(refusal: Refusal, t: Translate, fmt: Formatters, units: RefusalUnits): string {
+  const text = codeText(refusal, t, fmt, units);
+  return refusal.context === "held" && Number.isFinite(refusal.atNs) ? t("lab.refusal.held", { t: fmt.clock(refusal.atNs ?? 0, 0), reason: text }) : text;
+}
+
+function codeText(refusal: Refusal, t: Translate, fmt: Formatters, units: RefusalUnits): string {
   const data = refusal.data ?? {};
   const num = (key: string): number => (typeof data[key] === "number" ? (data[key] as number) : Number.NaN);
   // A shock already built into the world: the server says so with `data.built` (and the page knows what it asked).

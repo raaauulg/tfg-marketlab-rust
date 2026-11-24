@@ -28,6 +28,11 @@ describe("refusals of the session", () => {
     expect(text({ t: "ack", id: 1, ok: false, reason: "plain" })).toBe("plain");
   });
 
+  it("say when a held action was refused at its instant", () => {
+    const refusal = { ...refusalOf({ t: "ack", id: 0, ok: false, reason: "x", code: "would_cross", data: { field: "limit_price", touch: 8_488_550 } }), context: "held" as const, atNs: 250e9 };
+    expect(refusalText(refusal, t, fmt, units)).toBe("Al llegar su instante (00:04:10): Cruzaría el libro al aplicarse (el mejor precio contrario estaba en 84\u202f885,50): una límite pasiva no toma liquidez.");
+  });
+
   it("tell a missing answer from a refusal", () => {
     expect(noAnswerOf({ t: "ack", id: 1, ok: false, reason: "timeout" })).toBe("timeout");
     expect(noAnswerOf({ t: "ack", id: 1, ok: false, reason: "disconnected" })).toBe("lost");

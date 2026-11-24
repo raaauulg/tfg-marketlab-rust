@@ -722,11 +722,18 @@
   gap: var(--space-3);
   padding: 0 var(--space-5) var(--space-4) calc(var(--space-5) + var(--space-5) + var(--space-3));
 }
+/* When the panel is too short for everything, the forms of the kinds scroll under the instant, the buttons, the
+   answer and what is scheduled, which stay whole at the foot (with a rule above, so the cut is evident). */
 .ml-lab-inject__when {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
   padding: var(--space-4) var(--space-5);
+  border-top: var(--hairline) solid var(--border);
+  background: var(--surface-1);
 }
 .ml-lab-inject__buttons {
   display: flex;

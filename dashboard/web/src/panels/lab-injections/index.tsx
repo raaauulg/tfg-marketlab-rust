@@ -210,7 +210,7 @@ function InjectionsPanel(): ReactElement {
             // Until the server names the instant of a shock being built, what is left is the rebuild.
             const left = known ? Math.max(0, item.atNs - nowNs) / 1e9 : (rebuild?.etaS ?? Number.NaN);
             return (
-              <div key={`${item.kind}-${item.atNs}-${i}`} className="ml-lab-scheduled" data-testid="inject-scheduled">
+              <div key={`${item.kind}-${item.atNs}-${i}`} className="ml-lab-scheduled" data-row data-testid="inject-scheduled">
                 <FlagIcon size={11} />
                 <span className="ml-lab-scheduled__what" title={text}>
                   {text}

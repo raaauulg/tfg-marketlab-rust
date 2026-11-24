@@ -346,6 +346,7 @@ export const labEn: Record<keyof typeof labEs, string> = {
   "lab.error.crossSell": "It would cross the book: a passive sell goes above the best bid ({price}).",
   "lab.refusal.wouldCross": "It would cross the book when applied (the best opposite price was {price}): a passive limit does not take liquidity.",
   "lab.refusal.wouldCrossBare": "It would cross the book when applied: a passive limit does not take liquidity.",
+  "lab.refusal.held": "When its instant came ({t}): {reason}",
   "lab.refusal.overlap": "It overlaps another withdrawal of {groups} ({from}–{to}): two withdrawals of a group must not overlap.",
   "lab.refusal.overlapBare": "It overlaps another withdrawal of the same groups: two withdrawals of a group must not overlap.",
   "lab.desk.postOnlyRejected": "The market rejected a passive limit at {t}: on arrival it would have taken liquidity.",

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactElement } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { FEE_SCHEDULES, type FeeScheduleId } from "../../core/agents";
 import { useApp } from "../../app/appState";
 import type { FeedStore } from "../../core/store";
@@ -123,6 +123,33 @@ function DeskPanel(): ReactElement {
     if (report.status === "REJECTED" && report.reason === "POST_ONLY_WOULD_TAKE" && typeof report.ts === "number") postOnlyRejectedNs.current = Math.max(postOnlyRejectedNs.current ?? 0, report.ts);
   }
 
+  // The recent fills shown are those that fit whole below the orders: a list cut through a row at the foot of
+  // the panel would read as if that were all.
+  const tableRef = useRef<HTMLDivElement | null>(null);
+  const fillHeight = useRef(0);
+  const [fitFills, setFitFills] = useState(RECENT_FILLS);
+  const [tableSize, setTableSize] = useState(0);
+  useEffect(() => {
+    const table = tableRef.current;
+    if (!table || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => setTableSize(table.clientHeight));
+    observer.observe(table);
+    return () => observer.disconnect();
+  }, [tracker, seatCount]);
+  useLayoutEffect(() => {
+    const table = tableRef.current;
+    if (!table) return;
+    const row = table.querySelector<HTMLElement>(".ml-ag-desk__fill");
+    if (row) fillHeight.current = row.getBoundingClientRect().height;
+    const rowHeight = fillHeight.current;
+    if (rowHeight <= 0) return;
+    const content = Array.from(table.children).reduce((sum, child) => sum + (child as HTMLElement).offsetHeight, 0);
+    const slack = table.clientHeight - content;
+    if (slack < -0.5 && fitFills > 0) setFitFills(Math.max(0, fitFills - Math.ceil(-slack / rowHeight)));
+    else if (slack >= rowHeight && fitFills < RECENT_FILLS) setFitFills(Math.min(RECENT_FILLS, fitFills + Math.floor(slack / rowHeight)));
+  });
+  void tableSize;
+
   const view = useMemo(() => {
     if (!tracker || seatCount === 0) return null;
     const midOffset = store.touch.mid.last();
@@ -215,7 +242,7 @@ function DeskPanel(): ReactElement {
             <Line label={t("agents.desk.latency")} value={latencyText} />
             <Line label={t("agents.desk.fees")} value={Number.isFinite(view.figures.fees) ? quote(-view.figures.fees) : "–"} />
           </div>
-          <div className="ml-ag-desk__table">
+          <div className="ml-ag-desk__table" ref={tableRef}>
             <div className="ml-ag-desk__orders-head" role="row">
               <span role="columnheader">{t("agents.desk.col.order")}</span>
               <span className="ml-ag-num" role="columnheader">
@@ -261,7 +288,7 @@ function DeskPanel(): ReactElement {
               {view.fills.length === 0 ? (
                 <p className="ml-ag-desk__empty">{t("agents.desk.noFills")}</p>
               ) : (
-                view.fills.map((fill, i) => (
+                view.fills.slice(0, fitFills).map((fill, i) => (
                   <div key={`${fill.tsNs}-${i}`} className="ml-ag-desk__fill">
                     <span className="ml-ag-muted ml-ag-num">{fmt.clock(fill.tsNs, 1)}</span>
                     <span className="ml-ag-desk__kind">

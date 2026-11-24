@@ -62,15 +62,15 @@ async function until(page, predicate, arg, timeout = 30_000) {
   await page.waitForFunction(predicate, arg, { timeout, polling: 200 });
 }
 
-/** Types a passive buy price 2 USDT below the touch the field shows (the market may move before the boundary). */
-async function restBelowTouch(page, scope) {
+/** Types a passive buy price `below` USDT below the touch the field shows (the market may move before the boundary). */
+async function restBelowTouch(page, scope, below = 2) {
   const price = page.locator(`${scope} [data-testid="order-price"]`);
   const raw = ((await price.inputValue()) ?? "").replace(/[\s\u202f]/g, "");
   const decimal = raw.lastIndexOf(",") > raw.lastIndexOf(".") ? "," : ".";
   const touch = Number(raw.split(decimal === "," ? "." : ",").join("").replace(decimal, "."));
   await price.click();
   await price.press("Control+A");
-  await price.type((touch - 2).toFixed(2).replace(".", decimal));
+  await price.type((touch - below).toFixed(2).replace(".", decimal));
   await price.press("Enter");
 }
 
@@ -229,6 +229,37 @@ async function flow(server, catalogs) {
     await until(page, () => document.querySelectorAll('[data-testid="timeline-event"]').length >= 3, undefined, 60_000);
     check(true, "three injections on the timeline");
 
+    // Two withdrawals of the same groups must not overlap: the second is refused (`overlap`), translated. The first
+    // is held and applied at its instant (its record carries `held_ns`).
+    const t1 = (await nowSeconds(page)) + 30;
+    await page.locator('[data-testid="inject-when"] button').nth(1).click();
+    await setValue(page, "inject-at", clock(t1));
+    await page.locator('[data-testid="inject-schedule"]').click();
+    const first = await outcome(page, 10_000);
+    check(first.ok, `a withdrawal held for ${clock(t1)}: «${first.text}»`);
+    await setValue(page, "inject-at", clock(t1 + 5));
+    await page.locator('[data-testid="inject-schedule"]').click();
+    const overlap = await outcome(page, 10_000);
+    check(!overlap.ok && /Se solapa con otra retirada de mm, mmq/.test(overlap.text), `an overlapping withdrawal is refused, translated: «${overlap.text}»`);
+
+    // A passive limit held for later that crosses the book when its instant comes: refused then (`would_cross`).
+    await page.locator('[data-testid="kind-large_order"]').click();
+    await page.locator('[data-testid="inject-when"] button').nth(1).click();
+    const form = '[data-testid="lab-injections"]';
+    await page.locator(`${form} [data-testid="order-type"] button`).nth(1).click();
+    await restBelowTouch(page, form, -50);
+    const t2 = (await nowSeconds(page)) + 15;
+    await setValue(page, "inject-at", clock(t2));
+    await page.locator('[data-testid="inject-schedule"]').click();
+    const crossing = await outcome(page, 10_000);
+    check(crossing.ok, `a passive buy 50 USDT above the touch, held for ${clock(t2)}, is accepted for later: «${crossing.text}»`);
+    await until(page, (selector) => /Cruzaría/.test(document.querySelector(selector)?.textContent ?? ""), OUTCOME, 120_000).catch(() => undefined);
+    const crossed = (await page.locator(OUTCOME).first().textContent()) ?? "";
+    check(/Al llegar su instante .*Cruzaría el libro al aplicarse \(el mejor precio contrario estaba en [\d\u202f]+,\d\d\)/.test(crossed), `refused when its instant came, translated: «${crossed}»`);
+    await page.locator(`${form} [data-testid="order-type"] button`).nth(0).click();
+    await until(page, (n) => document.querySelectorAll('[data-testid="timeline-event"]').length >= n, 4, 60_000);
+    check(true, "the held withdrawal is applied at its instant");
+
     // A and B, and the impact.
     await page.waitForTimeout(5000);
     check(!/B\s*–/.test(await textOf(page, "ab-kpi-0")), `mid of A and of B: «${await textOf(page, "ab-kpi-0")}»`);
@@ -249,7 +280,12 @@ async function flow(server, catalogs) {
     const header = recordingHeader(file);
     const log = header.hello?.session?.spec?.actions ?? [];
     const kinds = log.map((record) => record.action?.kind);
-    check(["large_order", "perp_shock", "liquidity_withdrawal"].every((kind) => kinds.includes(kind)) && kinds.filter((kind) => kind === "large_order").length === 1, `the recording keeps the action log, without the order withdrawn: ${kinds.join(", ")}`);
+    check(
+      ["large_order", "perp_shock", "liquidity_withdrawal"].every((kind) => kinds.includes(kind)) && kinds.filter((kind) => kind === "large_order").length === 1 && kinds.filter((kind) => kind === "liquidity_withdrawal").length === 2,
+      `the recording keeps the action log, without the order withdrawn nor the refused ones: ${kinds.join(", ")}`,
+    );
+    const heldRecords = log.filter((record) => typeof record.held_ns === "number");
+    check(heldRecords.length === 1 && heldRecords[0].action?.kind === "liquidity_withdrawal" && heldRecords[0].held_ns < heldRecords[0].boundary_ns, `the held withdrawal carries held_ns: ${JSON.stringify(heldRecords.map((record) => [record.held_ns, record.boundary_ns]))}`);
     check(header.hello?.session?.feeds?.length === 2 && typeof header.hello.session.feeds[1].spec === "object", "the recording keeps both feeds and the specification of B");
 
     // A session with injections gives the same hashes when it is run again.
