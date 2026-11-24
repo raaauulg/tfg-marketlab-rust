@@ -10,7 +10,7 @@ import { useApp } from "../../app/appState";
 import { createSource, rememberChoice } from "../../app/sources";
 import { alignWorlds, seriesOf } from "./series";
 import { api as defaultApi, injectLimitsOf, paramsOf, type ApiClient, type CreateSessionRequest, type InjectLimits, type ParamSpec, type PresetInfo, type ServerMeta } from "../../core/api";
-import type { AckMessage, EventMessage, HelloMessage } from "../../core/protocol";
+import type { AckMessage, EventMessage, HelloMessage, SessionDescription } from "../../core/protocol";
 import type { FeedSource } from "../../core/sources";
 import {
   actionLog,
@@ -71,7 +71,37 @@ export type NewSessionState =
   | { state: "confirm" }
   /** The server would refuse the values in the window chosen (its texts, in its words). */
   | { state: "invalid"; errors: string[] }
-  | { state: "failed"; reason: string };
+  | { state: "failed"; reason: string }
+  /**
+   * The current session was closed and the new one could not be created: the page says so and offers to open the
+   * previous one again (its configuration, from the start: what it had run is gone unless it was saved).
+   */
+  | { state: "lost"; reason: string; previous: CreateSessionRequest | null };
+
+/** What opens again a session like the one described: its window, seed, horizon, changes, probes and seats. */
+export function requestOf(session: SessionDescription): CreateSessionRequest {
+  const overrides: Record<string, number> = {};
+  for (const [id, value] of Object.entries(session.spec.overrides ?? {})) if (typeof value === "number" && Number.isFinite(value)) overrides[id] = value;
+  return {
+    preset: session.spec.preset,
+    seed: session.spec.seed,
+    duration_s: Math.round(session.horizon_ns / 1e9),
+    overrides,
+    ...(session.spec.probes !== undefined ? { probes: session.spec.probes } : {}),
+    seats: session.spec.seats.length,
+  };
+}
+
+/** Why a request cannot open a session in its window, before anything is closed for it; null when it can. */
+export function requestProblem(request: CreateSessionRequest, meta: ServerMeta | null): string | null {
+  const preset = meta?.presets.find((candidate) => candidate.id === request.preset);
+  if (!preset) return `unknown preset ${request.preset ?? "(none)"}`;
+  if (preset.available === false) return `preset ${preset.id} is not available${preset.missing ? `: ${preset.missing}` : ""}`;
+  const longest = preset.max_duration_s ?? preset.duration_s;
+  const duration = request.duration_s;
+  if (duration !== undefined && (!Number.isFinite(duration) || duration <= 0 || (longest !== undefined && duration > longest))) return `preset ${preset.id} lasts at most ${longest ?? "?"} s`;
+  return null;
+}
 
 /** The last day whose inputs a new session may take (the data after it are sealed). */
 export const LAST_OPEN_DAY = "2026-11-07";
@@ -184,6 +214,8 @@ interface LabState {
    * live session at a time; it is asked for when the server says so).
    */
   startSession(request: CreateSessionRequest, closeCurrent?: boolean): Promise<void>;
+  /** After a `lost` new session: opens the previous one again. */
+  reopenPrevious(): Promise<void>;
   cancelNewSession(): void;
 }
 
@@ -343,9 +375,19 @@ export const useLab = create<LabState>((set, get) => ({
       set({ newSession: { state: "idle" } });
       return;
     }
-    // Nothing is closed for values the server would refuse in that window.
+    // Nothing is closed for a request the server would refuse: a window it does not have, a horizon longer than
+    // the window's, values it does not admit there, or values it could not check.
+    const problem = requestProblem(request, get().meta);
+    if (problem) {
+      set({ newSession: { state: "failed", reason: problem } });
+      return;
+    }
     const checked = await api.validate(request.overrides ?? {}, request.preset);
-    if (checked.ok && !checked.data.ok) {
+    if (!checked.ok) {
+      set({ newSession: { state: "failed", reason: checked.error } });
+      return;
+    }
+    if (!checked.data.ok) {
       set({ newSession: { state: "invalid", errors: checked.data.errors.map((error) => (error.param ? `${error.param}: ${error.message}` : error.message)) } });
       return;
     }
@@ -359,15 +401,48 @@ export const useLab = create<LabState>((set, get) => ({
         return;
       }
     }
-    if (closeCurrent && current && app.kind === "live") await api.deleteSession(current);
+    // With room for one more, the new session is made first and the current one closed after it.
+    let closed = false;
+    const previous = app.hello && app.kind === "live" ? requestOf(app.hello.session) : null;
+    if (closeCurrent && current && app.kind === "live") {
+      const listed = await api.listSessions();
+      const live = listed.ok ? listed.data.filter((session) => session.state !== "finished" && session.state !== "failed").length : Number.POSITIVE_INFINITY;
+      if (live >= (get().meta?.limits?.max_live ?? Number.POSITIVE_INFINITY)) {
+        const deleted = await api.deleteSession(current);
+        if (!deleted.ok && deleted.status !== 404) {
+          set({ newSession: { state: "failed", reason: deleted.error } });
+          return;
+        }
+        closed = true;
+      }
+    }
     const created = await api.createSession(request);
     if (!created.ok) {
-      set({ newSession: created.status === 409 && !closeCurrent ? { state: "confirm" } : { state: "failed", reason: created.error } });
+      set({
+        newSession: closed
+          ? { state: "lost", reason: created.error, previous }
+          : created.status === 409 && !closeCurrent
+            ? { state: "confirm" }
+            : { state: "failed", reason: created.error },
+      });
       return;
     }
-    const choice = { kind: "live" as const, sessionId: created.data.id };
-    rememberChoice(choice);
-    useApp.getState().start(await createSource(choice));
+    if (closeCurrent && !closed && current && app.kind === "live") await api.deleteSession(current);
+    await openSession(created.data.id);
+    set({ newSession: { state: "idle" } });
+  },
+
+  async reopenPrevious() {
+    const status = get().newSession;
+    if (status.state !== "lost" || !status.previous) return;
+    const previous = status.previous;
+    set({ newSession: { state: "sending" } });
+    const created = await get().api.createSession(previous);
+    if (!created.ok) {
+      set({ newSession: { state: "lost", reason: created.error, previous } });
+      return;
+    }
+    await openSession(created.data.id);
     set({ newSession: { state: "idle" } });
   },
 
@@ -375,6 +450,13 @@ export const useLab = create<LabState>((set, get) => ({
     set({ newSession: { state: "idle" } });
   },
 }));
+
+/** Puts a live session on view and remembers it as the source of the page. */
+async function openSession(sessionId: string): Promise<void> {
+  const choice = { kind: "live" as const, sessionId };
+  rememberChoice(choice);
+  useApp.getState().start(await createSource(choice));
+}
 
 /** The catalog of the session's preset. */
 export function catalog(): ParamSpec[] {

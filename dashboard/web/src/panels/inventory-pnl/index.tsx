@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useRef, useState, type ReactElement } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { FEE_SCHEDULES, type FeeScheduleId } from "../../core/agents";
 import { useApp } from "../../app/appState";
 import type { FeedStore } from "../../core/store";
@@ -159,6 +159,30 @@ function InventoryPnlPanel(): ReactElement {
   const schedule = effectiveSchedule(chosen, modelFees);
   const table = useMemo(() => readTable(store, schedule), [store, schedule, version]);
 
+  // A panel too short for the rows at their height packs them closer before it scrolls, so that the table does
+  // not end in a row cut through (it would read as if that were all). The height they need is noted when they
+  // are packed, to unpack them when the panel has it again.
+  const rowsRef = useRef<HTMLDivElement | null>(null);
+  const natural = useRef(0);
+  const [compact, setCompact] = useState(false);
+  const [rowsHeight, setRowsHeight] = useState(0);
+  useEffect(() => {
+    const element = rowsRef.current;
+    if (!element || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => setRowsHeight(element.clientHeight));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [table !== null]);
+  useLayoutEffect(() => {
+    const element = rowsRef.current;
+    if (!element) return;
+    if (!compact && element.scrollHeight > element.clientHeight + 0.5) {
+      natural.current = element.scrollHeight;
+      setCompact(true);
+    } else if (compact && element.clientHeight >= natural.current) setCompact(false);
+  });
+  void rowsHeight;
+
   const rows = table?.rows ?? [];
   const main = rows.filter((row) => row.kind !== "seeded");
   const seeded = rows.find((row) => row.kind === "seeded");
@@ -238,7 +262,7 @@ function InventoryPnlPanel(): ReactElement {
             {t("unit.quote")}
           </span>
         </div>
-        <div className="ml-ag-pnl__rows">
+        <div className={`ml-ag-pnl__rows${compact ? " ml-ag-pnl__rows--compact" : ""}`} ref={rowsRef}>
           {main.map((row) => (
             <Fragment key={row.key}>
               <Row

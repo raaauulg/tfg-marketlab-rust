@@ -122,6 +122,12 @@ async function newSession(server, name, extra = {}) {
   return created.body.id;
 }
 
+/** The ids of the server's sessions. */
+async function liveIds(server) {
+  const listed = await api(server.origin, "GET", "/api/sessions");
+  return (Array.isArray(listed.body) ? listed.body : (listed.body?.sessions ?? [])).map((session) => session.id);
+}
+
 async function openLab(context, server, id, lang) {
   const opened = await openPage(context, `${server.origin}/?session=${encodeURIComponent(id)}&lang=${lang}&labels=1&e2e=1#laboratorio`);
   const warnings = [];
@@ -317,6 +323,7 @@ async function longRebuilds(server, catalogs) {
   const { context, close } = await launchBrowser({ viewport: { width: 1440, height: 900 }, locale: "es-ES" });
   let id = null;
   let next = null;
+  let reopened = null;
   try {
     const params = catalogs[presetArg] ?? [];
     id = await newSession(server, "lab-long", { speed: 0 });
@@ -357,6 +364,48 @@ async function longRebuilds(server, catalogs) {
     await page.locator('[data-testid="lab-new-create"]').click();
     await page.waitForSelector('[data-testid="lab-new-confirm"]', { timeout: 30_000 });
     check(true, `the server keeps one live session: «${await textOf(page, "lab-new-status")}»`);
+
+    // A horizon the window does not admit, typed after the question: the question is withdrawn, nothing can be
+    // confirmed and nothing is closed.
+    await setValue(page, "lab-new-horizon", "120");
+    const withdrawn = (await page.locator('[data-testid="lab-new-confirm"]').count()) === 0 && (await page.locator('[data-testid="lab-new-create"]').isDisabled());
+    const stillThere = (await liveIds(server)).includes(id);
+    check(withdrawn && stillThere, `a horizon of 120 min after the question withdraws it and closes nothing: create disabled ${withdrawn}, session kept ${stillThere}`);
+    await setValue(page, "lab-new-horizon", "30");
+    await page.locator('[data-testid="lab-new-create"]').click();
+    await page.waitForSelector('[data-testid="lab-new-confirm"]', { timeout: 30_000 });
+
+    // The current session is closed and the new one fails after it (the creation is made to fail on its way): the
+    // page says so and opens the previous one again, with its configuration.
+    const previous = await page.evaluate(() => window.__mlLive.sink.hello.session);
+    await page.route("**/api/sessions", (route) =>
+      route.request().method() === "POST" ? route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "fallo provocado" }) }) : route.continue(),
+    );
+    await page.locator('[data-testid="lab-new-confirm"]').click();
+    await page.waitForSelector('[data-testid="lab-new-reopen"]', { timeout: 60_000 });
+    const lostText = (await textOf(page, "lab-new-status")) ?? "";
+    const gone = !(await liveIds(server)).includes(id);
+    check(gone && /La sesión actual se cerró y la nueva no se pudo crear: fallo provocado/.test(lostText), `a creation that fails after the close says so: «${lostText}» (closed ${gone})`);
+    // The failure was made on purpose: its line in the console is not an error of the page.
+    for (let i = errors.length - 1; i >= 0; i--) if (/status of 500/.test(errors[i])) errors.splice(i, 1);
+    await page.unroute("**/api/sessions");
+    await page.locator('[data-testid="lab-new-reopen"]').click();
+    await until(page, (old) => (window.__mlLive?.sink?.hello?.session?.id ?? old) !== old, id, 120_000);
+    const again = await page.evaluate(() => window.__mlLive.sink.hello.session);
+    reopened = again.id;
+    check(
+      again.spec.preset === previous.spec.preset && again.horizon_ns === previous.horizon_ns && again.spec.seed === previous.spec.seed && JSON.stringify(again.spec.overrides) === JSON.stringify(previous.spec.overrides),
+      `the previous one opens again with its configuration: ${again.spec.preset}, ${again.horizon_ns / 60e9} min, seed ${again.spec.seed}, ${JSON.stringify(again.spec.overrides)}`,
+    );
+    id = reopened;
+    await until(page, () => document.querySelector('[data-testid="lab-read-only"]') === null, undefined, 120_000);
+    if ((await page.locator('[data-testid="lab-new-session-block"]').count()) === 0) await page.locator('[data-testid="lab-section-general"] .ml-lab-section__head').click();
+    await page.waitForSelector('[data-testid="lab-new-session-block"]', { timeout: 60_000 });
+    await page.locator('[data-testid="lab-new-window"]').click();
+    await page.locator('[role="option"]', { hasText: "Synthetic" }).click();
+    await setValue(page, "lab-new-horizon", "30");
+    await page.locator('[data-testid="lab-new-create"]').click();
+    await page.waitForSelector('[data-testid="lab-new-confirm"]', { timeout: 30_000 });
     await page.locator('[data-testid="lab-new-confirm"]').click();
     await until(page, (old) => (window.__mlLive?.sink?.hello?.session?.id ?? old) !== old, id, 120_000);
     const hello = await page.evaluate(() => window.__mlLive.sink.hello.session);
@@ -375,7 +424,7 @@ async function longRebuilds(server, catalogs) {
   } catch (error) {
     check(false, `long rebuilds: ${error.message}`);
   } finally {
-    for (const session of [id, next]) if (session) await api(server.origin, "DELETE", `/api/sessions/${encodeURIComponent(session)}`).catch(() => undefined);
+    for (const session of [id, next, reopened]) if (session) await api(server.origin, "DELETE", `/api/sessions/${encodeURIComponent(session)}`).catch(() => undefined);
     await close();
   }
 }

@@ -60,6 +60,8 @@ export function NewSessionBlock({ disabled }: { disabled: boolean }): ReactEleme
         ? t("lab.newSession.invalid")
         : status.state === "failed"
           ? t("lab.newSession.failed", { reason: status.reason })
+          : status.state === "lost"
+            ? t(status.previous ? "lab.newSession.lost" : "lab.newSession.lostBare", { reason: status.reason })
           : status.state === "confirm"
             ? t("lab.newSession.confirm")
             : null;
@@ -104,14 +106,35 @@ export function NewSessionBlock({ disabled }: { disabled: boolean }): ReactEleme
         />
       </FormRow>
       <FormRow label={t("lab.newSession.horizon")} error={horizonOk ? null : t("lab.newSession.horizonRange", { lo: fmt.integer(1), hi: fmt.integer(maxMinutes) })}>
-        <NumberField label={t("lab.newSession.horizon")} value={minutes} decimals={0} unit={t("lab.newSession.minutes")} invalid={!horizonOk} onChange={setMinutes} testId="lab-new-horizon" />
+        <NumberField
+          label={t("lab.newSession.horizon")}
+          value={minutes}
+          decimals={0}
+          unit={t("lab.newSession.minutes")}
+          invalid={!horizonOk}
+          onChange={(value) => {
+            setMinutes(value);
+            // What was asked to be confirmed is no longer what would be created.
+            if (useLab.getState().newSession.state === "confirm") useLab.getState().cancelNewSession();
+          }}
+          testId="lab-new-horizon"
+        />
       </FormRow>
       <p className="ml-lab-param__note">{t("lab.newSession.note", { day: LAST_OPEN_DAY })}</p>
       <div className="ml-lab-newsession__actions">
         {status.state === "confirm" ? (
           <>
-            <Button label={t("lab.newSession.closeAndCreate")} variant="primary" size="bar" disabled={busy} onClick={() => void useLab.getState().startSession(request, true)} testId="lab-new-confirm">
+            <Button label={t("lab.newSession.closeAndCreate")} variant="primary" size="bar" disabled={disabled || busy || !horizonOk} onClick={() => void useLab.getState().startSession(request, true)} testId="lab-new-confirm">
               {t("lab.newSession.closeAndCreate")}
+            </Button>
+            <Button label={t("lab.newSession.cancel")} size="bar" onClick={() => useLab.getState().cancelNewSession()} testId="lab-new-cancel">
+              {t("lab.newSession.cancel")}
+            </Button>
+          </>
+        ) : status.state === "lost" && status.previous ? (
+          <>
+            <Button label={t("lab.newSession.reopen")} variant="primary" size="bar" onClick={() => void useLab.getState().reopenPrevious()} testId="lab-new-reopen">
+              {t("lab.newSession.reopen")}
             </Button>
             <Button label={t("lab.newSession.cancel")} size="bar" onClick={() => useLab.getState().cancelNewSession()} testId="lab-new-cancel">
               {t("lab.newSession.cancel")}
@@ -126,8 +149,8 @@ export function NewSessionBlock({ disabled }: { disabled: boolean }): ReactEleme
       </div>
       {statusText && (
         <p
-          className={`ml-lab-param__note${status.state === "invalid" || status.state === "failed" ? " ml-lab-params__note--alert" : ""}`}
-          role={status.state === "invalid" || status.state === "failed" ? "alert" : "status"}
+          className={`ml-lab-param__note${status.state === "invalid" || status.state === "failed" || status.state === "lost" ? " ml-lab-params__note--alert" : ""}`}
+          role={status.state === "invalid" || status.state === "failed" || status.state === "lost" ? "alert" : "status"}
           title={status.state === "invalid" ? status.errors.join(" · ") : undefined}
           data-testid="lab-new-status"
         >

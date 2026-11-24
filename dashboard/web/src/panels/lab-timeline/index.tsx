@@ -38,6 +38,8 @@ function TimelinePanel(): ReactElement {
   const horizonNs = hello?.session.horizon_ns ?? Math.max(nowNs, 1);
   const spanNs = Math.min(horizonNs, Math.max(nowNs * 1.25, lastNs * 1.1, warmupNs * 1.5, 120e9));
   const x = (ns: number): string => `${Math.max(0, Math.min(100, (ns / spanNs) * 100))}%`;
+  // A label is centred on its instant, except near an end of the axis, where it leans inwards so as not to be cut.
+  const lean = (ns: number): string => (ns / spanNs < 0.03 ? "none" : ns / spanNs > 0.97 ? "translateX(-100%)" : "translateX(-50%)");
   const lot = storeA?.feed.lot_size ?? 1e-5;
   const future = records.filter((record) => record.atNs > nowNs);
   const next = future[0];
@@ -89,12 +91,12 @@ function TimelinePanel(): ReactElement {
         )}
         {sessionTicks(spanNs / 1e9)
           .filter((s) => Math.abs(s * 1e9 - nowNs) / spanNs > 0.09)
-          .map((s, i) => (
-            <span key={s} className="ml-lab-tl__tick" style={{ left: x(s * 1e9), transform: s === 0 && i === 0 ? "none" : "translateX(-50%)" }}>
+          .map((s) => (
+            <span key={s} className="ml-lab-tl__tick" style={{ left: x(s * 1e9), transform: lean(s * 1e9) }}>
               {fmt.clock(s * 1e9, 0)}
             </span>
           ))}
-        <span className="ml-lab-tl__nowlabel" style={{ left: x(nowNs) }} data-testid="timeline-now">
+        <span className="ml-lab-tl__nowlabel" style={{ left: x(nowNs), transform: lean(nowNs) }} data-testid="timeline-now">
           {fmt.clock(nowNs, 0)}
         </span>
         {records.length === 0 && <span className="ml-lab-tl__empty">{t("lab.timeline.empty")}</span>}

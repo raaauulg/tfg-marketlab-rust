@@ -35,6 +35,17 @@
   padding: var(--space-1) 0;
   overflow: auto;
 }
+/* Packed closer when the panel is short for them (see the panel). */
+.ml-ag-pnl__rows--compact {
+  justify-content: flex-start;
+  padding: 0;
+}
+.ml-ag-pnl__rows--compact .ml-ag-pnl__row {
+  min-height: var(--space-5);
+}
+.ml-ag-pnl__rows--compact .ml-ag-pnl__divider {
+  margin: 0 var(--space-4);
+}
 .ml-ag-pnl__name {
   display: flex;
   align-items: center;
