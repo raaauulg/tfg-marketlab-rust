@@ -192,8 +192,17 @@ pub fn parse_header(bytes: &[u8]) -> Result<(Value, usize)> {
 /// Fails if the file cannot be read or is not a recording.
 pub fn read_header(path: &Path) -> Result<Value> {
     let mut f = std::fs::File::open(path).with_context(|| format!("opening {}", path.display()))?;
+    read_header_from(&mut f, path).map(|(h, _)| h)
+}
+
+/// The header of the recording `r` holds (read from its first byte), and the length of the header as
+/// written. `path` only names it in errors.
+///
+/// # Errors
+/// Fails if the stream is not a recording.
+pub fn read_header_from<R: Read>(r: &mut R, path: &Path) -> Result<(Value, u64)> {
     let mut pre = [0u8; PREAMBLE];
-    f.read_exact(&mut pre).context("reading the preamble")?;
+    r.read_exact(&mut pre).context("reading the preamble")?;
     ensure!(
         &pre[..MAGIC.len()] == MAGIC,
         "{} is not a recording (bad magic)",
@@ -202,8 +211,11 @@ pub fn read_header(path: &Path) -> Result<Value> {
     let n = u32::from_le_bytes(pre[MAGIC.len()..].try_into().expect("4 bytes")) as usize;
     ensure!(n <= MAX_HEADER, "the header of the recording is implausibly long");
     let mut head = vec![0u8; n];
-    f.read_exact(&mut head).context("reading the header")?;
-    serde_json::from_slice(&head).context("the header is not JSON")
+    r.read_exact(&mut head).context("reading the header")?;
+    Ok((
+        serde_json::from_slice(&head).context("the header is not JSON")?,
+        n as u64,
+    ))
 }
 
 /// A recording read into memory.

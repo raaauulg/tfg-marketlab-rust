@@ -169,7 +169,11 @@ export function TopBar(): ReactElement {
         const live = session?.source.kind === "live" ? (session.source as LiveSource) : null;
         if (live?.materialising != null) progress = t("progress.materialising", { pct: percent(live.materialising) });
         else if (backfill !== null) progress = t("progress.backfill", { pct: percent(backfill) });
-        else if (store && hello && hello.session.warmup_ns > 0 && store.timeNs < hello.session.warmup_ns) {
+        else if (hello && (hello.session as { compare?: unknown }).compare) {
+          // A comparison streams nothing before its span: how far the warm-up is comes from the server, the same
+          // figure as the card of the screen (protocol §6.2).
+          if (live?.warming != null) progress = t("progress.warmup", { pct: percent(Math.min(1, Math.max(0, live.warming))) });
+        } else if (store && hello && hello.session.warmup_ns > 0 && store.timeNs < hello.session.warmup_ns) {
           progress = t("progress.warmup", { pct: percent(store.timeNs / hello.session.warmup_ns) });
         }
         write(progressRef.current, progress);

@@ -4,13 +4,28 @@
 import type { Formatters, Translate } from "../../i18n";
 import type { MessageKey } from "../../i18n";
 import { MEASURE_UNITS, type MeasureId } from "./measures";
-import { parseWindowToken } from "./spans";
+import type { HelloMessage } from "../../core/protocol";
+import { clockOf, compareOfHello, parseWindowToken } from "./spans";
 
 /** `21-sep 12Z` (Spanish) or `21 Sep 12Z` (English); the token itself when it is not one. */
 export function windowLabel(token: string | null | undefined, t: Translate): string {
   const parts = parseWindowToken(token ?? undefined);
   if (!parts) return token ?? "";
   return t("compare.window.label", { day: parts.day, month: t(`compare.month.${parts.month}` as MessageKey), hour: String(parts.hour).padStart(2, "0") });
+}
+
+/**
+ * The label of a comparison session in the language of the page, from its `hello` (window, span and seed):
+ * `21-sep 12Z · real frente a simulado · 00:10:00–00:25:00 · semilla 103`; null for any other session. The `name`
+ * the server gives a comparison has no words (protocol §6.2) and is not shown.
+ */
+export function compareSessionLabel(hello: HelloMessage | null, t: Translate): string | null {
+  const compare = compareOfHello(hello);
+  if (!hello || !compare) return null;
+  const spec = hello.session.spec;
+  const window = typeof spec?.window === "string" ? spec.window : null;
+  const seed = Number.isFinite(spec?.seed) ? String(spec.seed) : "–";
+  return t("compare.session.label", { window: windowLabel(window, t), from: clockOf(compare.fromNs / 1e9), to: clockOf(compare.toNs / 1e9), seed });
 }
 
 /** `26 s`, `7 min 30 s`. */

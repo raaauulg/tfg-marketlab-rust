@@ -34,7 +34,8 @@ describe("the real column on a converted span of the tape", () => {
     const { reader, frames: list } = await frames();
     const feed = reader.hello.session.feeds[0];
     expect(feed.source).toBe("real");
-    expect(realFeedInfo(feed).depth).toEqual({ mode: "band", bandBp: 25, bandTicks: 21222 });
+    expect(realFeedInfo(feed).depth).toMatchObject({ mode: "band", bandBp: 25, bandTicks: 21222 });
+    expect(realFeedInfo(feed).depth.recentreTicks).toBeGreaterThan(0);
     const store = new FeedStore(feed, reader.quantumNs, { depth: false, agents: false });
     const touches: Array<[number, number, number, number]> = [];
     store.onQuantum(() => {

@@ -208,9 +208,11 @@ describe("comparison sessions (protocol §6)", () => {
     expect(created.ok && created.data.compare?.real?.cached).toBe(true);
   });
 
-  it("gives back the reason of a refusal of the guard", async () => {
-    const client = new ApiClient({ fetch: async () => json({ error: "window 20261108T00Z is sealed", code: "bad_request" }, 400) });
+  it("gives back the reason and the code of a refusal of the guard", async () => {
+    const client = new ApiClient({ fetch: async () => json({ error: "window 20261108T00Z: sealed data", code: "sealed", data: { window: "20261108T00Z" } }, 400) });
     const refused = await client.createCompareSession({ preset: "ventana-20261108T00Z" });
-    expect(refused).toEqual({ ok: false, status: 400, error: "window 20261108T00Z is sealed" });
+    expect(refused).toEqual({ ok: false, status: 400, error: "window 20261108T00Z: sealed data", code: "sealed" });
+    const plain = new ApiClient({ fetch: async () => json({ error: "no" }, 400) });
+    expect(await plain.createCompareSession({ preset: "x" })).toEqual({ ok: false, status: 400, error: "no" });
   });
 });

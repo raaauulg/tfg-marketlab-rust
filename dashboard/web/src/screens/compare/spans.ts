@@ -105,8 +105,22 @@ export function sessionChoice(hello: HelloMessage | null): { preset: string; see
 export interface RealFeedInfo {
   invalid: Interval[];
   validFraction: number | null;
-  depth: { mode: string; bandBp: number | null; bandTicks: number | null };
+  depth: { mode: string; bandBp: number | null; bandTicks: number | null; recentreTicks: number | null };
   span: { fromNs: number; toNs: number } | null;
+}
+
+/**
+ * How far from the best price of each side the band of a real feed reaches (§6.3), in ticks and in basis points of
+ * `priceBase`: at least `band − recentre` (the anchor of the side is at most `recentre` from its best price) and at
+ * most `band + recentre`. Null for a feed with the whole book.
+ */
+export function bandReach(info: RealFeedInfo | null, priceBase: number): { nearTicks: number; farTicks: number; nearBp: number; farBp: number } | null {
+  const band = info?.depth.mode === "band" ? info.depth.bandTicks : null;
+  if (band === null || band === undefined || !(band > 0) || !(priceBase > 0)) return null;
+  const recentre = Math.max(0, Math.min(band, info?.depth.recentreTicks ?? 0));
+  const nearTicks = band - recentre;
+  const farTicks = band + recentre;
+  return { nearTicks, farTicks, nearBp: (nearTicks / priceBase) * 1e4, farBp: (farTicks / priceBase) * 1e4 };
 }
 
 /** Sorted and merged intervals; malformed entries are left out. */
@@ -138,6 +152,7 @@ export function realFeedInfo(feed: FeedDescription | null | undefined): RealFeed
       mode: typeof depth.mode === "string" ? depth.mode : "full",
       bandBp: Number.isFinite(Number(depth.band_bp)) && depth.band_bp !== undefined ? Number(depth.band_bp) : null,
       bandTicks: Number.isFinite(Number(depth.band_ticks)) && depth.band_ticks !== undefined ? Number(depth.band_ticks) : null,
+      recentreTicks: Number.isFinite(Number(depth.recentre_ticks)) && depth.recentre_ticks !== undefined ? Number(depth.recentre_ticks) : null,
     },
     span: span && Number.isFinite(Number(span.from_ns)) && Number.isFinite(Number(span.to_ns)) ? { fromNs: Number(span.from_ns), toNs: Number(span.to_ns) } : null,
   };

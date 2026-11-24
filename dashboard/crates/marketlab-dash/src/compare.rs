@@ -289,7 +289,7 @@ pub fn start(
         achieved: 0.0,
         hello,
         stop: false,
-        published_once: false,
+        need_key: true,
     };
     player.sync_info();
     let thread = std::thread::Builder::new()
@@ -398,7 +398,9 @@ struct Player {
     achieved: f64,
     hello: Value,
     stop: bool,
-    published_once: bool,
+    /// The key frame of the position is still owed to the clients: at the start of the span, and after a jump
+    /// that had to wait for the simulation. A paused session sends it when the warm-up ends (§6.2).
+    need_key: bool,
 }
 
 impl Player {
@@ -562,7 +564,6 @@ impl Player {
                 }
             }
         }
-        self.published_once = true;
         self.last_flush = Instant::now();
     }
 
@@ -579,12 +580,14 @@ impl Player {
                 self.state = self.after_warmup;
                 self.reanchor();
                 self.status(None);
-                if self.state == State::Paused && !self.published_once {
-                    // a paused session shows the first quantum of the span
-                    if self.take().is_ok() {
-                        self.flush();
-                        self.sync_info();
+                // a paused session shows the quantum it waited for (the start of the span or the target of a
+                // jump); a running one sends it with its first round
+                if std::mem::take(&mut self.need_key) && self.state == State::Paused {
+                    if let Err(e) = self.take() {
+                        return self.fail(format!("{e:#}"));
                     }
+                    self.flush();
+                    self.sync_info();
                 }
             }
             Ok(_) => {
@@ -825,14 +828,16 @@ impl Player {
         let avail = self.available().map_err(|e| Refused::bad(format!("{e:#}")))?;
         if avail > target {
             self.state = resume;
+            self.need_key = false;
             self.reanchor();
             // the key frame of the target goes out at once, also when paused
             self.take().map_err(|e| Refused::bad(format!("{e:#}")))?;
             self.flush();
             self.status(None);
         } else {
-            // the simulation has not reached it yet
+            // the simulation has not reached it yet: the key frame goes out when it does
             self.after_warmup = resume;
+            self.need_key = true;
             self.state = State::WarmingUp;
             self.status(Some(("progress", Value::from(0.0))));
         }

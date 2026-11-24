@@ -481,8 +481,10 @@ impl Presets {
                 }
             }
             if presets.list[i].compare_missing.is_none() {
+                // the tape is opened and its `meta` checked (the window, its start, steps, length), as a session
+                // would: a tape whose `meta` does not match is not offered (the header is cheap to read)
                 let tapes = crate::realtape::RealTapes::new(&settings.real_tapes_dir, presets.guard.clone());
-                presets.list[i].compare_missing = match (&presets.list[i].missing, tapes.path_of(&p.window)) {
+                presets.list[i].compare_missing = match (&presets.list[i].missing, tapes.open(&p.window)) {
                     (Some(why), _) => Some(format!("the preset is not available: {why}")),
                     (None, Err(e)) => Some(format!("{e:#}")),
                     (None, Ok(_)) => None,
@@ -601,6 +603,16 @@ impl Presets {
                 .context("no preset is available")?,
         };
         let Some(p) = self.get(&pid) else {
+            // a preset of a window (`ventana-<token>`) the server does not offer: say whether the window is
+            // sealed or is not one of the study, with the code of protocol §6.5
+            if let Some(token) = pid.strip_prefix("ventana-") {
+                crate::realtape::check_token(token).with_context(|| format!("unknown preset {pid:?}"))?;
+                return Err(anyhow::Error::new(Refused::new(
+                    code::UNKNOWN_WINDOW,
+                    format!("unknown preset {pid:?}: this server offers no preset of window {token}"),
+                    Some(json!({"window": token})),
+                )));
+            }
             bail!("unknown preset {pid:?}");
         };
         if let Some(why) = &p.missing {
@@ -758,14 +770,13 @@ impl Presets {
         );
         let span = CompareSpan::of_seconds(from_s, to_s)?;
         let seed = req.seed.unwrap_or(p.default_seed);
-        let name = req.name.clone().filter(|n| !n.trim().is_empty()).unwrap_or_else(|| {
-            format!(
-                "{} · real vs sim · {}–{} s · seed {seed}",
-                p.label,
-                span.from_q / 10,
-                span.to_q / 10
-            )
-        });
+        // the default name has no words: a client labels the session in its own language from `spec`
+        // (window, seed) and `compare` (the span), protocol §6.2
+        let name = req
+            .name
+            .clone()
+            .filter(|n| !n.trim().is_empty())
+            .unwrap_or_else(|| format!("{} · {}–{} s · {seed}", p.label, span.from_q / 10, span.to_q / 10));
         let sub = SessionRequest {
             preset: Some(p.id.clone()),
             seed: Some(seed),

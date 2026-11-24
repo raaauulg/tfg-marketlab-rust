@@ -16,7 +16,7 @@ import { MEASURE_COLUMNS, MEASURE_IDS, ratioPosition, type MeasureId, type Measu
 import { HeatPane, PricePane, type PaneInputs } from "./panes";
 import { durationLabel, measureText, measureUnit, quantityText, splitPrice, windowLabel } from "./present";
 import { compareRuntime } from "./runtime";
-import { clipIntervals, clockOf, sessionChoice, spanKey, spanOptions, totalLength } from "./spans";
+import { bandReach, clipIntervals, clockOf, sessionChoice, spanKey, spanOptions, totalLength } from "./spans";
 import type { ColumnKind } from "./view";
 import "./compare.css";
 
@@ -85,7 +85,7 @@ export function CompareScreen(): ReactElement {
   else if (active && warm) body = <Warming progress={warm.progress} etaS={warm.etaS} fromNs={runtime.compare!.fromNs} />;
   else if (active && endQ <= 0) body = <Message testId="compare-waiting" busy>{t("compare.waiting")}</Message>;
   else if (active) body = <Comparison finished={status === "finished"} />;
-  else body = <Start source={kind} onOpen={() => void compare.open()} />;
+  else body = <Start source={t(kind === "live" ? "source.live" : kind === "recording" ? "source.recording" : "source.synthetic")} onOpen={() => void compare.open()} />;
 
   return (
     <main className="ml-compare" data-testid="screen-real-simulado" data-phase={compare.phase}>
@@ -373,7 +373,13 @@ function Column({ kind }: { kind: ColumnKind }): ReactElement {
   const help = usePanelHelpContent(kind === "real" ? "compare-real" : "compare-sim", title);
   const [helpOpen, setHelpOpen] = useState(false);
   const inputs = useMemo<PaneInputs>(
-    () => ({ kind, view: runtime.view, store: () => (kind === "real" ? runtime.real : runtime.sim), invalid: () => runtime.invalid() }),
+    () => ({
+      kind,
+      view: runtime.view,
+      store: () => (kind === "real" ? runtime.real : runtime.sim),
+      invalid: () => runtime.invalid(),
+      reach: () => (kind === "real" ? (bandReach(runtime.realInfo, runtime.real?.feed.price_base ?? 0)?.nearTicks ?? null) : null),
+    }),
     [kind, runtime],
   );
   const heat = useRenderer((container) => new HeatPane(container, inputs, t, fmt), [inputs, t, fmt]);
@@ -419,7 +425,7 @@ function Column({ kind }: { kind: ColumnKind }): ReactElement {
 
 function Ladder({ kind, store }: { kind: ColumnKind; store: FeedStore | null }): ReactElement {
   const { t, fmt } = useI18n();
-  const band = compareRuntime.realInfo?.depth;
+  const reach = kind === "real" && store ? bandReach(compareRuntime.realInfo, store.feed.price_base) : null;
   const rows: Array<{ side: "ask" | "bid"; ticks: number; lots: number }> = [];
   let max = 0;
   if (store) {
@@ -433,8 +439,8 @@ function Ladder({ kind, store }: { kind: ColumnKind; store: FeedStore | null }):
   }
   const note =
     kind === "real"
-      ? band?.mode === "band" && band.bandBp !== null
-        ? t("compare.ladder.realNote", { band: fmt.compact(band.bandBp, 3) })
+      ? reach
+        ? t("compare.ladder.realNote", { near: fmt.integer(Math.round(reach.nearBp)), far: fmt.integer(Math.round(reach.farBp)) })
         : t("compare.ladder.realNoteFull")
       : t("compare.ladder.simNote");
   const priceOf = (ticks: number) => (store ? fmt.fixed((store.feed.price_base + ticks) * store.feed.tick_size, 2) : "");
@@ -643,7 +649,7 @@ function MeasureRow({ id, real, sim, base, t, fmt }: { id: MeasureId; real: numb
         <span className="ml-compare-ratio__track" />
         <span className="ml-compare-ratio__centre" />
         {ratio && <span className="ml-compare-ratio__span" style={{ left: `${Math.min(50, x).toFixed(1)}%`, width: `${Math.abs(x - 50).toFixed(1)}%` }} />}
-        <span className="ml-compare-dot ml-compare-dot--real ml-compare-ratio__real" />
+        {Number.isFinite(real) && <span className="ml-compare-dot ml-compare-dot--real ml-compare-ratio__real" />}
         {ratio && <span className={`ml-compare-dot ml-compare-dot--sim ml-compare-ratio__sim${ratio.clamped ? " ml-compare-ratio__sim--clamped" : ""}`} style={{ left: `${x.toFixed(1)}%` }} />}
       </span>
     </div>

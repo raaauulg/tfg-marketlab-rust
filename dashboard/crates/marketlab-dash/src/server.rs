@@ -46,7 +46,7 @@ use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::net::SocketAddr;
 use std::path::{Component, Path, PathBuf};
-use std::sync::atomic::{AtomicU16, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU16, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use tokio::sync::broadcast::error::RecvError;
 use tokio::sync::mpsc;
@@ -94,6 +94,8 @@ pub struct App {
     port: AtomicU16,
     /// The cache of the comparison sessions, opened by the first one.
     cache: std::sync::OnceLock<Arc<Cache>>,
+    /// A conversion of `POST /api/real` is running (one at a time).
+    converting: AtomicBool,
 }
 
 impl App {
@@ -113,6 +115,7 @@ impl App {
             validators: AtomicU64::new(0),
             counter: AtomicU64::new(0),
             port: AtomicU16::new(port),
+            converting: AtomicBool::new(false),
             cache: std::sync::OnceLock::new(),
         }
     }
@@ -290,6 +293,17 @@ async fn meta(State(app): State<Arc<App>>) -> Response {
 
 /// Capacity of the tape cache of `POST /api/validate`.
 const VALIDATE_CACHE_BYTES: usize = 32 << 20;
+/// Longest span `POST /api/real` converts with the whole book (`depth: "full"`), in seconds.
+pub const MAX_FULL_DEPTH_S: u64 = 1800;
+
+/// The turn of the conversion of `POST /api/real` that is running; the next one may start when it is dropped.
+struct Converting(Arc<App>);
+
+impl Drop for Converting {
+    fn drop(&mut self) {
+        self.0.converting.store(false, Ordering::Release);
+    }
+}
 /// Wall time after which the thread that validates ends if no other validation came.
 const VALIDATOR_IDLE: std::time::Duration = std::time::Duration::from_secs(30);
 
@@ -564,18 +578,47 @@ async fn convert_real(State(app): State<Arc<App>>, body: Option<Json<RealRequest
         Ok(d) => d,
         Err(e) => return err(StatusCode::BAD_REQUEST, format!("{e:#}")),
     };
+    // one conversion at a time: a second one is told to wait rather than queued behind it
+    if app.converting.swap(true, Ordering::AcqRel) {
+        return err(
+            StatusCode::CONFLICT,
+            "another conversion is running; try again when it ends",
+        );
+    }
+    let turn = Converting(app.clone());
     let app2 = app.clone();
     let out = tokio::task::spawn_blocking(move || -> Result<(StatusCode, Value)> {
+        // the turn ends with the conversion, also when the client has gone
+        let _turn = turn;
+        let refused = |e: &anyhow::Error| {
+            let r = Refused::of(e);
+            let mut body = json!({"error": r.reason, "code": r.code});
+            if let Some(d) = r.data {
+                body["data"] = d;
+            }
+            Ok((StatusCode::BAD_REQUEST, body))
+        };
         let tape = match app2.real_tapes().open(&window) {
             Ok(t) => t,
-            Err(e) => return Ok((StatusCode::BAD_REQUEST, json!({"error": format!("{e:#}")}))),
+            Err(e) => return refused(&e),
         };
         let window_s = tape.meta.n_steps as f64 / 10.0;
         let mut opts =
             match crate::realtape::ConvertOptions::span(req.from_s.unwrap_or(0.0), req.to_s.unwrap_or(window_s)) {
                 Ok(o) => o,
-                Err(e) => return Ok((StatusCode::BAD_REQUEST, json!({"error": format!("{e:#}")}))),
+                Err(e) => return refused(&e),
             };
+        if depth == crate::realtape::Depth::Full && opts.to_q - opts.from_q > MAX_FULL_DEPTH_S * 10 {
+            return refused(&anyhow::Error::new(Refused::out_of_range(
+                "to_s",
+                Value::Null,
+                json!(opts.from_q as f64 / 10.0 + MAX_FULL_DEPTH_S as f64),
+                format!(
+                    "a span with the whole book (depth \"full\") lasts at most {MAX_FULL_DEPTH_S} s: the whole book of \
+                     a window takes about 35 MB per 15 minutes"
+                ),
+            )));
+        }
         opts.depth = depth;
         let raw = req
             .name

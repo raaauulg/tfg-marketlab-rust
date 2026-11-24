@@ -122,6 +122,11 @@ pub fn parse_dict(text: &str) -> Result<Header> {
         .filter(|s| !s.is_empty())
         .map(|s| s.parse::<usize>().with_context(|| format!("bad dimension {s:?}")))
         .collect::<Result<Vec<_>>>()?;
+    let bytes = shape
+        .iter()
+        .try_fold(dtype.size(), |n, &d| n.checked_mul(d))
+        .with_context(|| format!("shape {shape:?} is too large"))?;
+    ensure!(u64::try_from(bytes).is_ok(), "shape {shape:?} is too large");
     Ok(Header { dtype, shape })
 }
 
@@ -130,19 +135,24 @@ pub fn parse_dict(text: &str) -> Result<Header> {
 /// # Errors
 /// Fails if the stream is not a `.npy` array of a supported type.
 pub fn read_header<R: Read>(r: &mut R) -> Result<Header> {
+    read_header_len(r).map(|(h, _)| h)
+}
+
+/// [`read_header`], with the number of bytes the preamble and the header took.
+fn read_header_len<R: Read>(r: &mut R) -> Result<(Header, u64)> {
     let mut pre = [0u8; 8];
     r.read_exact(&mut pre).context("reading the .npy preamble")?;
     ensure!(&pre[..6] == b"\x93NUMPY", "not a .npy array (bad magic)");
-    let len = match pre[6] {
+    let (len, field) = match pre[6] {
         1 => {
             let mut b = [0u8; 2];
             r.read_exact(&mut b)?;
-            usize::from(u16::from_le_bytes(b))
+            (usize::from(u16::from_le_bytes(b)), 2)
         }
         2 | 3 => {
             let mut b = [0u8; 4];
             r.read_exact(&mut b)?;
-            u32::from_le_bytes(b) as usize
+            (u32::from_le_bytes(b) as usize, 4)
         }
         v => bail!(".npy version {v} is not supported"),
     };
@@ -150,7 +160,7 @@ pub fn read_header<R: Read>(r: &mut R) -> Result<Header> {
     let mut head = vec![0u8; len];
     r.read_exact(&mut head).context("reading the .npy header")?;
     let text = std::str::from_utf8(&head).context("the .npy header is not text")?;
-    parse_dict(text)
+    Ok((parse_dict(text)?, (8 + field + len) as u64))
 }
 
 /// One array read as a stream of elements.
@@ -173,6 +183,29 @@ impl<R: Read> Column<R> {
     pub fn new(mut r: R) -> Result<Column<R>> {
         let header = read_header(&mut r)?;
         let left = header.len();
+        Ok(Column {
+            r,
+            header,
+            left,
+            buf: Vec::new(),
+        })
+    }
+
+    /// Opens the array that `r` holds, `size` bytes long in all: the shape the header declares must fit in
+    /// them, so that a malformed header cannot ask for more memory than the member holds.
+    ///
+    /// # Errors
+    /// See [`read_header`]; also fails if the shape needs more bytes than `size`.
+    pub fn sized(mut r: R, size: u64) -> Result<Column<R>> {
+        let (header, head) = read_header_len(&mut r)?;
+        let left = header.len();
+        // `parse_dict` checked that the product fits in a `u64`
+        let need = (left * header.dtype.size()) as u64;
+        ensure!(
+            head.checked_add(need).is_some_and(|n| n <= size),
+            "the header declares shape {:?} ({need} bytes of data), more than the {size} bytes of the array",
+            header.shape
+        );
         Ok(Column {
             r,
             header,
@@ -222,7 +255,7 @@ impl<R: Read> Column<R> {
     /// # Errors
     /// See [`Column::read_i64`].
     pub fn read_all_i64(mut self) -> Result<Vec<i64>> {
-        let mut out = Vec::with_capacity(self.left);
+        let mut out = Vec::with_capacity(self.left.min(1 << 20));
         while self.left > 0 {
             self.read_i64(&mut out, BLOCK)?;
         }
@@ -336,7 +369,8 @@ impl Npz {
             .archive
             .by_name(&member)
             .with_context(|| format!("{} has no array {name:?}", self.path.display()))?;
-        Column::new(f).with_context(|| format!("array {name:?} of {}", self.path.display()))
+        let size = f.size();
+        Column::sized(f, size).with_context(|| format!("array {name:?} of {}", self.path.display()))
     }
 
     /// The array `name` as `i64`, with its header.
@@ -480,6 +514,31 @@ mod tests {
         assert_eq!(n, big.len());
         drop(c);
         assert!(z.column("nope").is_err());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_shape_larger_than_the_member_is_refused_before_anything_is_reserved() {
+        let dir = std::env::temp_dir().join(format!("mldash-npy-shape-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("t.npz");
+        // a header that declares 2^40 elements of 8 bytes over three of them
+        let mut lie = write::npy(Dtype::I64, &[3], &[1, 2, 3]);
+        let text = String::from_utf8_lossy(&lie[10..]).into_owned();
+        let forged = text.replacen("(3,)", "(1099511627776,)", 1);
+        let pad = forged.len() - text.len();
+        let forged = forged.replacen(&" ".repeat(pad + 1), " ", 1);
+        assert_eq!(forged.len(), text.len());
+        lie.truncate(10);
+        lie.extend_from_slice(forged.as_bytes());
+        lie.extend_from_slice(&[0u8; 24]);
+        write::npz(&path, &[("a", lie)]).unwrap();
+        let mut z = Npz::open(&path).unwrap();
+        let e = z.column("a").err().expect("the shape is refused");
+        assert!(format!("{e:#}").contains("more than the"), "{e:#}");
+        assert!(z.read_i64("a").is_err());
+        // a shape whose size overflows
+        assert!(parse_dict("{'descr': '<i8', 'fortran_order': False, 'shape': (4294967296, 4294967296), }").is_err());
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

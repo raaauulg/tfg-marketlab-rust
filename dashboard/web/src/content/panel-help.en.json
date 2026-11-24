@@ -507,8 +507,8 @@
       "title": "Real column",
       "what": "The tape of the window replayed step by step: the book rebuilt every 100 ms, the trades of the exchange and the perpetual. Above, the heat map of the book with the trades on it and the ladder of 7 levels a side; below, the price with the mid and the perpetual at spot level, and the tape of trades.",
       "how": "Compare it with the simulated column, which moves on the same clock; with the columns in sync both also share the window of time, the price axis and the colour scale of the map. Stretches without a valid book are shaded and left out of the comparison.",
-      "units": "Price in USDT, quantities in BTC and session time since the start of the window. The ladder is the snapshot of the book at the end of every 100 ms step, within the band around the touch the server declares (±25 bp).",
-      "note": "The tape has no agent groups, accounts or hash: there is none of that to show here, and it is not filled with zeros. Trades come with millisecond resolution and the perpetual is the one that drives the simulation.",
+      "units": "Price in USDT, quantities in BTC and session time since the start of the window. The ladder is the snapshot of the book at the end of every 100 ms step, within the band the server sends: 25 bp of the starting price on each side of an anchor that follows the best price and is recentred when the best price moves a quarter of the band away. From the best price, the known book therefore reaches between about 19 and 31 bp; beyond that the heat map is shaded, because the book is not known there.",
+      "note": "The tape has no agent groups, accounts or hash: there is none of that to show here, and it is not filled with zeros. Trades come with millisecond resolution and the perpetual is the one that drives the simulation. In the tape, trades and book changes carry different timestamps: a sweep can show in the tape of trades one step before the touch reflects it.",
       "terms": [
         "tape",
         "valid-step",

@@ -6,7 +6,7 @@
 use marketlab_dash::guard::Guard;
 use marketlab_dash::npy::{write, Dtype};
 use marketlab_dash::realtape::{self, RealTapes};
-use marketlab_dash::settings::Settings;
+use marketlab_dash::settings::{Presets, Settings};
 use marketlab_live::WorldSpec;
 use serde_json::json;
 use std::os::unix::fs::symlink;
@@ -118,6 +118,33 @@ fn a_tape_whose_metadata_does_not_match_its_name_is_refused() {
         fake_tape(&p, m);
         refused(tapes.open(T), what);
     }
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn a_window_whose_tape_does_not_match_its_name_is_not_offered_for_comparison() {
+    let root = tmp("guard-available");
+    let s = Settings {
+        real_tapes_dir: root.clone(),
+        ..Settings::default()
+    };
+    // the tape of 21 September as it should be; the one of 23 September says it is another window
+    fake_tape(&root.join(format!("{T}.npz")), meta(T, T0));
+    fake_tape(
+        &root.join("20260923T18Z.npz"),
+        meta("20260926T06Z", T0 + 2 * 86_400_000_000_000 + 6 * 3_600_000_000_000),
+    );
+    let presets = Presets::detect(&s);
+    let missing = |id: &str| {
+        let p = presets.get(id).unwrap();
+        assert_eq!(p.missing, None, "the inputs of {id}");
+        p.compare_missing.clone()
+    };
+    assert_eq!(missing("ventana-20260921T12Z"), None);
+    let why = missing("ventana-20260923T18Z").expect("a tape of another window is not offered");
+    assert!(why.contains("the tape says it is window"), "{why}");
+    let why = missing("ventana-20261016T12Z").expect("a window without its tape is not offered");
+    assert!(why.contains("there is no tape"), "{why}");
     std::fs::remove_dir_all(&root).unwrap();
 }
 

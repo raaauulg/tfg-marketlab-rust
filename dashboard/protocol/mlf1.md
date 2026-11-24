@@ -344,7 +344,7 @@ stream began.
   `code` and, when useful, `data`: `out_of_range` (`field`, `min`, `max`), `too_late` (`earliest_ns`),
   `needs_probes`, `needs_seat`, `busy` (a rebuild is running), `invalid_overrides` (`errors` as
   `/api/validate`), `not_scheduled`, `unknown_seat`, `unknown_order`, `would_cross` (`field`, `touch`), `overlap`
-  (`field`, `other`), `bad_request`. The front end translates by
+  (`field`, `other`), `sealed` and `unknown_window` (`window`; §6.5), `bad_request`. The front end translates by
   `code` and shows `reason` when it does not know the code.
 
 ### 3.1 Rebuilding (`respec`)
@@ -491,7 +491,8 @@ compare: { available, missing?, from_s, to_s, grid_s, max_s }  # whether its rea
 
 - **Presets.** The seven sample windows (`ventana-<token>`) and `referencia-26sep` (the window of 26 September 00Z,
   the self-test of the engine; its tape is valid 97 % of the time, see `invalid` below) can be compared. The
-  synthetic preset cannot (`compare.available: false`, with the reason in `missing`). A preset whose inputs are
+  synthetic preset cannot (`compare.available: false`, with the reason in `missing`), nor can a window whose tape
+  is missing or whose `meta` the server refuses (§6.5; checked when the server starts). A preset whose inputs are
   missing, or whose replay directory holds perpetual files whose recorded digests are not those of its
   configuration, is unavailable with the reason in `missing`.
 - **Seeds.** Official windows: their original seed is the `reference` one; the `other` one is the seed of the
@@ -522,6 +523,9 @@ hello.session = { ..., kind: "live",
                   feeds: [ <feed 0: the simulated world, label "sim">, <feed 1: the real tape, label "real"> ] }
 ```
 
+- **Name.** `name` is the one of the request. Without one, the server writes `<window label> · <from>–<to> s ·
+  <seed>`, with no words in any language: a client labels the session in its own language from `spec.window`,
+  `spec.seed` and `compare` (the span), and need not show `name`.
 - **The simulation** is the world of the window for six hours (`sim_horizon_ns`), without seats or probes, from
   `t = 0`. Until it has reached `from_ns` the session is warming up (`status` `warming`, `progress` in [0, 1]); the
   stream starts at `from_ns`, with a key frame of each feed, and ends at `to_ns` (`status` `finished`). Nothing
@@ -534,7 +538,8 @@ hello.session = { ..., kind: "live",
   quantum `from + 50·⌊(t/100 ms − from)/50⌋` (5 s grid from `from_ns`). `t_ns` outside `[from_ns, to_ns)` is
   refused (`out_of_range`, field `t_ns`). The server sends `ev` `jump` `{from_ns, to_ns}`, then the key frame of
   each feed at the target (also when paused), then goes on in the state it was in (a finished session is paused
-  after a jump). A jump forwards past what the simulation has written so far waits for it (`status` `warming`).
+  after a jump). A jump forwards past what the simulation has written so far waits for it (`status` `warming`),
+  and the key frames of the target go out when it is reached, also when the session stays paused there.
   A client resets its stores at the key frames after `jump` (they are not contiguous with what it had).
 - **History and recording.** A jump restarts the history and the recording of the session: `subscribe` /
   `from_q` and `POST /api/sessions/{id}/save` reach back to the last jump only. A saved comparison is an ordinary
@@ -599,8 +604,10 @@ The description of feed `1` (`hello.session.feeds[1]`):
 `POST /api/real` with `{ window, from_s?, to_s?, depth?: "band:<bp>" | "full", name?, overwrite? }` converts a span of
 the tape of a window (default the whole window, `band:25`) into a recording of the library and answers
 `{ name, bytes, url, window, from_s, to_s, quanta, trades, prints, rows_sent, wall_s }` (`201`), `400` for a window
-or span the guard or the tape refuse, `409` if the name exists. `marketlab-dash convert-real --window <token>
-[--from 600s --to 1500s] [--depth band:25] --out x.mlrec` does the same from the command line, and without `--out`
+or span the guard or the tape refuse (a refused window with the `code` of §6.5), `409` if the name exists or another
+conversion is running (the server converts one span at a time). With `depth: "full"` a span lasts at most 1 800 s
+(the whole book takes about 35 MB per 15 minutes); a longer one is refused with `out_of_range` (`field: "to_s"`).
+`marketlab-dash convert-real --window <token> [--from 600s --to 1500s] [--depth band:25] --out x.mlrec` does the same from the command line, and without `--out`
 only measures. The recording has one feed, the real one (feed `0` in it), and
 `hello.session = { kind: "recording", horizon_ns: to_ns, warmup_ns: 0, spec: { preset: "real", window, seed: null,
 seats: [], overrides: {}, probes: false, actions: [], span: { from_ns, to_ns } }, feeds: [ <real feed> ] }`; its
@@ -620,3 +627,9 @@ and its `meta` says `source: "real"`, the same window, the start of that window,
 six hours. A tape carries no symbol: BTCUSDT follows from its directory and the list of windows. The simulated
 side goes through the guard of every session (§5): `BTCUSDT` only, windows ending at or before the seal, perpetual
 files dated 2026-11-07 or earlier.
+
+A refused window says why with its `code` (and `data: { window }`), in `POST /api/real` and in `POST /api/sessions`
+(`400 { error, code, data }`): `sealed` for a window that ends after 2026-11-08T00:00Z, whether or not it is one of
+the windows of the study; `unknown_window` for a token that is not one of them (or not a token), and for a preset
+`ventana-<token>` the server does not offer. A client tells a sealed window from what the server answers, not
+from the date of the token.

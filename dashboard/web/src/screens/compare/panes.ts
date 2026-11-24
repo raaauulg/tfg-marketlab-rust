@@ -27,6 +27,11 @@ export interface PaneInputs {
   store: () => FeedStore | null;
   /** Stretches without a valid book of the real tape, in ns of session time (drawn on the real column only). */
   invalid: () => readonly Interval[];
+  /**
+   * How far from the best price of each side the book of the column is known for sure, in ticks (the band of the
+   * real tape, §6.3); null or absent when the whole book is sent. Beyond it the heat is shaded, not left empty.
+   */
+  reach?: () => number | null;
 }
 
 /** Time ticks of a window: a round step that gives at most `maxTicks`. */
@@ -314,10 +319,16 @@ abstract class Pane implements PanelRenderer {
     }
     ctx.beginPath();
     let pen = false;
+    // The mid of the real tape is not drawn across a stretch without a valid book (its touch is not usable there).
+    const gaps = this.inputs.kind === "real" ? clipIntervals(this.inputs.invalid(), fromQ * store.quantumNs, shared.endQ * store.quantumNs) : [];
+    let gap = 0;
     for (let x = 0; x < w; x++) {
       const q = fromQ + Math.floor(((x + 0.5) * shared.spanQ) / w);
       const i = touchIndex(store, q);
-      const mid = i >= 0 ? touch.mid.at(i) : Number.NaN;
+      const atNs = (q + 0.5) * store.quantumNs;
+      while (gap < gaps.length && gaps[gap][1] <= atNs) gap++;
+      const hidden = gap < gaps.length && gaps[gap][0] <= atNs;
+      const mid = i >= 0 && !hidden ? touch.mid.at(i) : Number.NaN;
       if (mid !== mid) {
         pen = false;
         continue;
@@ -338,6 +349,8 @@ abstract class Pane implements PanelRenderer {
 /** The heat map of the book of one column. */
 export class HeatPane extends Pane {
   private lut: { bid: Uint8Array; ask: Uint8Array } = { bid: new Uint8Array(0), ask: new Uint8Array(0) };
+  /** The colour of the cells beyond the reach of the band (the book is not known there). */
+  private beyond: [number, number, number] = [0, 0, 0];
   private image: ImageData | null = null;
   private readonly scratch = document.createElement("canvas");
 
@@ -349,6 +362,9 @@ export class HeatPane extends Pane {
 
   protected override themeChanged(): void {
     this.lut = { bid: buildRampLut(this.theme.surface0, this.theme.heatBid), ask: buildRampLut(this.theme.surface0, this.theme.heatAsk) };
+    const surface = hexToRgb(this.theme.surface0);
+    const ink = hexToRgb(this.theme.ink2);
+    this.beyond = [0, 1, 2].map((k) => Math.round(surface[k] + (ink[k] - surface[k]) * 0.14)) as [number, number, number];
   }
 
   override resize(width: number, height: number, dpr: number): void {
@@ -407,6 +423,8 @@ export class HeatPane extends Pane {
       colourOf[v] = Math.max(1, Math.min(255, Math.round(1 + (ln - lnLo) * scale)));
     }
     const fromQ = shared.endQ - shared.spanQ;
+    const reach = this.inputs.reach?.() ?? null;
+    const beyond = this.beyond;
     for (let x = 0; x < w; x++) {
       const q = fromQ + Math.floor(((x + 0.5) * shared.spanQ) / w);
       const index = depthIndex(store, q);
@@ -414,13 +432,27 @@ export class HeatPane extends Pane {
       const slot = known ? index % depth.capacity : 0;
       const center = known ? depth.meta[slot * DEPTH_META_STRIDE] : 0;
       const rowBase = slot * depth.rowBytes + lod * depth.rows * 2;
+      // The band of the real tape: below `lowest` and above `highest` the book of this quantum is not known.
+      let lowest = -Infinity;
+      let highest = Infinity;
+      if (reach !== null && known) {
+        const i = touchIndex(store, q);
+        const bid = i >= 0 ? store.touch.bid.at(i) : Number.NaN;
+        const ask = i >= 0 ? store.touch.ask.at(i) : Number.NaN;
+        if (bid === bid) lowest = bid - reach;
+        if (ask === ask) highest = ask + reach;
+      }
       for (let y = 0; y < h; y++) {
         const o = (y * w + x) * 4;
         let r = surface[0];
         let g = surface[1];
         let b = surface[2];
-        if (known) {
-          const price = range[1] - (y + 0.5) * ticksPerPx - base;
+        const price = range[1] - (y + 0.5) * ticksPerPx - base;
+        if (known && (price < lowest || price > highest)) {
+          r = beyond[0];
+          g = beyond[1];
+          b = beyond[2];
+        } else if (known) {
           const bucket = Math.floor((price - center) / lodTicks) + half;
           if (bucket >= 0 && bucket < depth.rows) {
             const bid = depth.data[rowBase + bucket * 2];

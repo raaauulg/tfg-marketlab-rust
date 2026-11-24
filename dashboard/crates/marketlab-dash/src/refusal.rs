@@ -30,6 +30,12 @@ pub mod code {
     /// A withdrawal that meets another one on a group they share: `data: {field: "at_ns", other: {at_ns,
     /// until_ns, groups}}`.
     pub const OVERLAP: &str = "overlap";
+    /// A window of the real market that ends after the seal (2026-11-08T00:00Z): its data is kept for a later
+    /// evaluation and never opened (protocol §6.5). `data: {window}`.
+    pub const SEALED: &str = "sealed";
+    /// A window that is not one of the windows of the study (or not a window token at all), or that no preset
+    /// of the server offers (protocol §6.5). `data: {window}`.
+    pub const UNKNOWN_WINDOW: &str = "unknown_window";
     /// Anything else: a malformed message, a session that cannot do it now.
     pub const BAD_REQUEST: &str = "bad_request";
 }

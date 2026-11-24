@@ -69,8 +69,9 @@ export class CompareRuntime {
   warmup(nowMs: number = Date.now()): WarmupPace | null {
     const source = this.session?.source as { warming?: number | null } | undefined;
     const progress = source?.warming;
+    // The end of a warm-up needs nothing from the page: the server sends the key frames of the position it
+    // waited for, also when the session stays paused there (protocol §6.2).
     if (typeof progress !== "number") {
-      if (this.samples.length > 0) this.afterWarmup();
       this.samples = [];
       return null;
     }
@@ -78,24 +79,6 @@ export class CompareRuntime {
     if (!last || last.progress !== progress) this.samples.push({ at: nowMs, progress });
     if (this.samples.length > 120) this.samples.splice(0, this.samples.length - 120);
     return { progress, etaS: etaOf(this.samples, nowMs) };
-  }
-
-  /**
-   * A paused session that jumped past what the model had simulated warms up to the target and stays paused, and
-   * the server may leave it there without the key frame of the target (it sends it only on the first warm-up), so
-   * the columns would wait for a frame that does not come. When the warm-up ends with both stores still empty and
-   * the session paused, one step brings the key frame, as a jump that needs no warm-up does.
-   */
-  private afterWarmup(): void {
-    const session = this.session;
-    const later = globalThis.setTimeout;
-    if (!session || typeof later !== "function") return;
-    later(() => {
-      if (this.session !== session) return;
-      const source = session.source as { status?: string; jumps?: number; step?: (quanta: number) => void };
-      const empty = (this.real?.nextQ ?? -1) < 0 && (this.sim?.nextQ ?? -1) < 0;
-      if (empty && source.status === "paused" && (source.jumps ?? 0) > 0) source.step?.(1);
-    }, 600);
   }
 }
 

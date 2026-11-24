@@ -22,9 +22,6 @@ export type CompareFailure =
   | { kind: "busy"; reason: string }
   | { kind: "server"; reason: string };
 
-/** The first instant on or after which the data is sealed (2026-11-08T00:00Z), as a window token prefix. */
-const SEALED_FROM = "20261108";
-
 interface CompareState {
   api: ApiClient;
   meta: ServerMeta | null;
@@ -72,14 +69,17 @@ export function defaultWindow(windows: readonly CompareWindow[]): CompareWindow 
   return windows.find((w) => w.default && w.compare.available) ?? windows.find((w) => w.compare.available) ?? windows[0] ?? null;
 }
 
-/** A failure of `POST /api/sessions`, classified for the screen. */
-export function failureOf(preset: string, status: number | undefined, reason: string): CompareFailure {
+/**
+ * A failure of `POST /api/sessions`, classified for the screen. Whether a window is sealed or unknown is what the
+ * server says (`code` `sealed` or `unknown_window`, protocol §6.5), never a guess from the date of the token.
+ */
+export function failureOf(preset: string, status: number | undefined, reason: string, code?: string): CompareFailure {
   const token = tokenOf(preset);
   if (status === undefined) return { kind: "noServer", reason };
   // A full server answers before it looks at the window: that answer says nothing of the window.
   if (status === 409 || /the limit is/i.test(reason)) return { kind: "busy", reason };
-  if (token && token.slice(0, 8) >= SEALED_FROM) return { kind: "sealed", window: token, reason };
-  if (/unknown preset/i.test(reason)) return { kind: "unknown", window: token ?? preset, reason };
+  if (code === "sealed") return { kind: "sealed", window: token ?? preset, reason };
+  if (code === "unknown_window" || /unknown preset/i.test(reason)) return { kind: "unknown", window: token ?? preset, reason };
   return { kind: "server", reason };
 }
 
@@ -175,7 +175,7 @@ export const useCompare = create<CompareState>((set, get) => ({
     }
     const result = await api.createCompareSession(compareRequest(info, span, seed));
     if (!result.ok) {
-      set({ phase: "failed", failure: failureOf(preset, result.status, result.error) });
+      set({ phase: "failed", failure: failureOf(preset, result.status, result.error, result.code) });
       return false;
     }
     const compare = result.data.compare;

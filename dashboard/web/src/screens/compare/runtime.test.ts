@@ -1,5 +1,5 @@
-// The runtime after a warm-up: a paused session that jumped past what the model had simulated gets the key frame
-// of the target with one step when the server leaves it without one.
+// The runtime during a warm-up and at its end: the pace it reports, and that the end of the warm-up asks nothing of
+// the session (the server sends the key frames of the position it waited for, also when paused, protocol §6.2).
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { FeedSession } from "../../core/session";
@@ -9,38 +9,32 @@ function fakeSession(source: { warming: number | null; status: string; jumps: nu
   return { source } as unknown as FeedSession;
 }
 
-describe("the end of a warm-up after a jump", () => {
+describe("the warm-up of a comparison", () => {
   afterEach(() => vi.useRealTimers());
 
-  it("steps once when the columns are still empty and the session is paused", () => {
+  it("reports the progress while warming and nothing after", () => {
+    const source = { warming: 0.2 as number | null, status: "paused", jumps: 1, step: () => undefined };
+    const runtime = new CompareRuntime();
+    runtime.session = fakeSession(source);
+    expect(runtime.warmup(0)?.progress).toBe(0.2);
+    source.warming = 0.6;
+    const pace = runtime.warmup(4000);
+    expect(pace?.progress).toBe(0.6);
+    expect(pace?.etaS).toBeCloseTo(4000 * (0.4 / 0.4) / 1000, 6);
+    source.warming = null;
+    expect(runtime.warmup(5000)).toBeNull();
+  });
+
+  it("does not step a paused session when a jump's warm-up ends", () => {
     vi.useFakeTimers();
     const steps: number[] = [];
     const source = { warming: 0.5 as number | null, status: "paused", jumps: 1, step: (n: number) => steps.push(n) };
     const runtime = new CompareRuntime();
     runtime.session = fakeSession(source);
-    expect(runtime.warmup(0)?.progress).toBe(0.5);
+    runtime.warmup(0);
     source.warming = null;
     expect(runtime.warmup(1000)).toBeNull();
-    vi.advanceTimersByTime(1000);
-    expect(steps).toEqual([1]);
-    // Nothing more once the warm-up is over.
-    runtime.warmup(2000);
-    vi.advanceTimersByTime(1000);
-    expect(steps).toEqual([1]);
-  });
-
-  it("leaves alone a session that plays, or that never jumped", () => {
-    vi.useFakeTimers();
-    const steps: number[] = [];
-    for (const [status, jumps] of [["playing", 1], ["paused", 0]] as const) {
-      const source = { warming: 0.9 as number | null, status, jumps, step: (n: number) => steps.push(n) };
-      const runtime = new CompareRuntime();
-      runtime.session = fakeSession(source);
-      runtime.warmup(0);
-      source.warming = null;
-      runtime.warmup(1000);
-      vi.advanceTimersByTime(1000);
-    }
+    vi.advanceTimersByTime(5000);
     expect(steps).toEqual([]);
   });
 });

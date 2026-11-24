@@ -8,6 +8,7 @@ import { defaultWindow, failureOf, tokenOf, windowsOf } from "./compareState";
 import { etaOf } from "./runtime";
 import {
   alignSpan,
+  bandReach,
   clipIntervals,
   clockOf,
   compareOfHello,
@@ -102,7 +103,10 @@ describe("the session of a comparison", () => {
   });
 
   it("tells a sealed window, an unknown one, a full server, a refusal and no server apart", () => {
-    expect(failureOf("ventana-20261110T12Z", 400, "unknown preset").kind).toBe("sealed");
+    // Sealed or unknown is what the server says, not the date of the token.
+    expect(failureOf("ventana-20261110T12Z", 400, "window 20261110T12Z: sealed data", "sealed")).toMatchObject({ kind: "sealed", window: "20261110T12Z" });
+    expect(failureOf("ventana-20261110T12Z", 400, "unknown preset").kind).toBe("unknown");
+    expect(failureOf("ventana-20261001T00Z", 400, "no preset of window 20261001T00Z", "unknown_window").kind).toBe("unknown");
     expect(failureOf("ventana-20261107T18Z", 400, "unknown preset \"ventana-20261107T18Z\"").kind).toBe("unknown");
     expect(failureOf("ventana-20260921T12Z", 422, "the tape could not be read").kind).toBe("server");
     expect(failureOf("ventana-20260921T12Z", 409, "1 live session(s) already: the limit is 1 (close one first)").kind).toBe("busy");
@@ -139,7 +143,13 @@ describe("stretches without a valid book", () => {
     } as never);
     expect(info.invalid).toEqual([[5982.5e9, 6594.8e9]]);
     expect(info.validFraction).toBe(0.9717);
-    expect(info.depth).toEqual({ mode: "band", bandBp: 25, bandTicks: 21222 });
+    expect(info.depth).toEqual({ mode: "band", bandBp: 25, bandTicks: 21222, recentreTicks: 5305 });
+    // the band reaches from 15 917 to 26 527 ticks of the best price: about 18.75 to 31.25 bp of 84 887 USDT
+    const reach = bandReach(info, 8_488_720)!;
+    expect([reach.nearTicks, reach.farTicks]).toEqual([15_917, 26_527]);
+    expect(reach.nearBp).toBeCloseTo(18.75, 1);
+    expect(reach.farBp).toBeCloseTo(31.25, 1);
+    expect(bandReach(realFeedInfo({ feed: 0 } as never), 8_488_720)).toBeNull();
     expect(info.span).toEqual({ fromNs: 6000e9, toNs: 6900e9 });
     expect(realFeedInfo({ feed: 0 } as never).depth.mode).toBe("full");
   });

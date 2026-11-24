@@ -222,14 +222,24 @@ try {
     to_s: 60,
   });
   check(
-    sealedTape.status === 400 && /sealed/.test(String(sealedTape.body?.error)),
-    `POST /api/real of a sealed window is refused (${sealedTape.status}: ${sealedTape.body?.error})`,
+    sealedTape.status === 400 && sealedTape.body?.code === "sealed" && sealedTape.body?.data?.window === SEALED,
+    `POST /api/real of a sealed window is refused as sealed (${sealedTape.status} ${sealedTape.body?.code}: ${sealedTape.body?.error})`,
   );
   const sealedSession = await api(server.origin, "POST", "/api/sessions", {
     preset: `ventana-${SEALED}`,
     compare: true,
   });
-  check(sealedSession.status === 400, `a comparison of a sealed window is refused (${sealedSession.status}: ${sealedSession.body?.error})`);
+  check(
+    sealedSession.status === 400 && sealedSession.body?.code === "sealed",
+    `the server refuses a comparison of a sealed window as sealed (${sealedSession.status} ${sealedSession.body?.code}: ${sealedSession.body?.error})`,
+  );
+  for (const [what, request] of [
+    ["a token that is not a window of the study", { preset: "ventana-20260921T13Z", compare: true }],
+    ["a window of the study that no preset offers", { preset: "ventana-20261001T00Z", compare: true }],
+  ]) {
+    const refused = await api(server.origin, "POST", "/api/sessions", request);
+    check(refused.status === 400 && refused.body?.code === "unknown_window", `${what} is refused as unknown (${refused.status} ${refused.body?.code}: ${refused.body?.error})`);
+  }
 
   browser = await launchBrowser({
     viewport: { width: sizes[0][0], height: sizes[0][1] },
@@ -245,12 +255,21 @@ try {
     await page.waitForSelector('[data-testid="compare-start"]', {
       timeout: 30_000,
     });
+    const startText = (await page.locator('[data-testid="compare-start"]').textContent()) ?? "";
+    check(!/synthetic|live|recording/.test(startText), `the start card names the source in Spanish («${startText.slice(-70)}»)`);
     await shoot(page, "inicio");
     const first = await openComparison(page, {
       onWarming: async () => {
         await sleep(6000);
-        const progress = Number(await page.locator('[data-testid="compare-warming"]').getAttribute("data-progress"));
+        // The bar and the card tell the same progress of the warm-up.
+        const [card, bar] = await page.evaluate(() => [
+          document.querySelector('[data-testid="compare-warming"]')?.getAttribute("data-progress"),
+          document.querySelector('[data-testid="progress"]')?.textContent ?? "",
+        ]);
+        const progress = Number(card);
         check(progress > 0 && progress < 1, `the warm-up shows its progress (${(progress * 100).toFixed(0)} %)`);
+        const barPct = Number((/(\d+)\s*%/.exec(bar) ?? [])[1]);
+        check(Math.abs(barPct - Math.floor(progress * 100)) <= 2, `the bar tells the progress of the card («${bar}» against ${(progress * 100).toFixed(0)} %)`);
         await shoot(page, "calentando");
       },
     });
@@ -263,6 +282,16 @@ try {
       const m = paused.measures[id];
       check(m && Number.isFinite(m.real) && Number.isFinite(m.sim), `measure ${id}: real ${m?.real}, simulated ${m?.sim}`);
     }
+    // The session is labelled in the language of the page, from its window, span and seed.
+    for (const [lang, want, never] of [
+      ["es", /real frente a simulado.*semilla \d+/, /real vs sim|seed/],
+      ["en", /real vs simulated.*seed \d+/, /semilla|frente/],
+    ]) {
+      await setLang(page, lang);
+      const label = (await page.locator('[data-testid="source-picker"]').textContent()) ?? "";
+      check(want.test(label) && !never.test(label), `the session bar labels the comparison in ${lang} («${label}»)`);
+    }
+    await setLang(page, "es");
     await shoot(page, "activa");
 
     const back = await jump(page, "compare-jump-back", "after a jump back");
@@ -365,9 +394,17 @@ try {
       before.real[1] > 0 && before.real[0] === 0 && before.sim[1] === before.real[1] && before.sim[0] === 0,
       `the quanta without a valid book are left out of both columns (real ${before.real}, simulated ${before.sim})`,
     );
+    const statusBefore = await page.evaluate(() => window.__mlLive.source.status);
+    check(statusBefore === "paused", "the session is paused before the jump past the simulation");
     await page.evaluate((t) => window.__mlLive.source.seek(t * 1e9), GAP.jumpTo);
-    // The jump lands past what the model has simulated: the session warms up to it first (protocol §6.2).
+    // The jump lands past what the model has simulated: the session warms up to it first and the server then
+    // sends the key frames of the target, still paused, without a step from the page (protocol §6.2).
     await waitFor(page, (q) => (window.__mlCompare?.real?.nextQ ?? 0) >= q, GAP.jumpTo * 10, 300_000);
+    const landed = await page.evaluate(() => ({ status: window.__mlLive.source.status, real: window.__mlCompare.real.nextQ, sim: window.__mlCompare.sim.nextQ }));
+    check(
+      landed.status === "paused" && landed.real === landed.sim && landed.real === GAP.jumpTo * 10 + 1,
+      `after the warm-up the key frames of the target came, paused (${JSON.stringify(landed)})`,
+    );
     await page.locator('[data-testid="transport-play"]').click();
     await sleep(45_000);
     await pause(page);

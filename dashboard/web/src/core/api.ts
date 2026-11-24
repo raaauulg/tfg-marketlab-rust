@@ -11,7 +11,8 @@
 // /api/validate`) follow §5 of the protocol; `paramsOf` and `injectLimitsOf` read them in the shapes the contract
 // leaves open.
 
-export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: string; status?: number };
+/** The answer of a request: its data, or why it failed (`code`: the stable code of a refusal, when the server gave one). */
+export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: string; status?: number; code?: string };
 
 export type FetchFn = (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -499,7 +500,8 @@ export class ApiClient {
           data && typeof data === "object" && typeof (data as { error?: unknown }).error === "string"
             ? (data as { error: string }).error
             : `HTTP ${response.status}`;
-        return { ok: false, status: response.status, error: reason };
+        const code = data && typeof data === "object" && typeof (data as { code?: unknown }).code === "string" ? (data as { code: string }).code : undefined;
+        return code !== undefined ? { ok: false, status: response.status, error: reason, code } : { ok: false, status: response.status, error: reason };
       }
       return { ok: true, data: data as T };
     } catch (error) {

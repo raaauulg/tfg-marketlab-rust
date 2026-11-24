@@ -35,6 +35,7 @@
 use crate::engine::SECOND_NS;
 use crate::guard::{self, Guard};
 use crate::npy::{Cursor, Npz};
+use crate::refusal::{self, Refused};
 use crate::wire::{self, BookRows, Frame, Refs, Trades, EMPTY_PRICE, L1, NO_GROUP};
 use anyhow::{bail, ensure, Context, Result};
 use serde_json::{json, Value};
@@ -79,12 +80,19 @@ pub fn token_start_ns(token: &str) -> Result<i64> {
 /// the seal. Returns its start (epoch ns) and its campaign seed.
 ///
 /// # Errors
-/// Fails if the token is refused.
+/// Fails if the token is refused, with the code `sealed` (the window ends after the seal) or `unknown_window`
+/// (not a token, or not one of the windows) and `data: {window}` (protocol §6.5).
 pub fn check_token(token: &str) -> Result<(i64, u64)> {
-    let start = token_start_ns(token)?;
-    guard::check_window(start, WINDOW_NS).with_context(|| format!("window {token}"))?;
+    let refused = |code: &'static str, e: anyhow::Error| {
+        anyhow::Error::new(Refused::new(code, format!("{e:#}"), Some(json!({"window": token}))))
+    };
+    let start = token_start_ns(token).map_err(|e| refused(refusal::code::UNKNOWN_WINDOW, e))?;
+    guard::check_window(start, WINDOW_NS)
+        .with_context(|| format!("window {token}"))
+        .map_err(|e| refused(refusal::code::SEALED, e))?;
     let (seed, _) = crate::windows::lookup(token)
-        .with_context(|| format!("{token} is not one of the windows of the study: it cannot be opened"))?;
+        .with_context(|| format!("{token} is not one of the windows of the study: it cannot be opened"))
+        .map_err(|e| refused(refusal::code::UNKNOWN_WINDOW, e))?;
     Ok((start, seed))
 }
 
@@ -1064,6 +1072,13 @@ mod tests {
             "",
         ] {
             assert!(check_token(bad).is_err(), "{bad}");
+        }
+        // the refusal says which: sealed, or not a window of the study
+        let code = |t: &str| Refused::of(&check_token(t).unwrap_err()).code;
+        assert_eq!(code("20261108T00Z"), refusal::code::SEALED);
+        assert_eq!(code("20261201T00Z"), refusal::code::SEALED);
+        for t in ["20260921T13Z", "20260921T00Z", "../20260921T12Z", "ETHUSDT", ""] {
+            assert_eq!(code(t), refusal::code::UNKNOWN_WINDOW, "{t}");
         }
         assert_eq!(window_label("20261102T12Z"), "2026-11-02 12:00 UTC");
     }

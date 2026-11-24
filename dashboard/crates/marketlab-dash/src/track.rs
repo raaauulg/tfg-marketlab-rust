@@ -55,11 +55,11 @@ impl Track {
     /// # Errors
     /// Fails if the file is not a recording.
     pub fn open(path: &Path) -> Result<Track> {
-        let header = recording::read_header(path)?;
-        // the length of the header as written (a re-encoding of it need not have the same)
-        let mut pre = [0u8; PREAMBLE];
-        File::open(path)?.read_exact(&mut pre)?;
-        let n = u32::from_le_bytes(pre[recording::MAGIC.len()..].try_into().expect("4 bytes")) as u64;
+        // one handle for the header and every chunk: a file renamed over this path later (a new simulation of
+        // the same world in the cache) is not read with this header
+        let mut file = File::open(path).with_context(|| format!("opening {}", path.display()))?;
+        // `n`: the length of the header as written (a re-encoding of it need not have the same)
+        let (header, n) = recording::read_header_from(&mut file, path)?;
         let index = header["index"].as_array().context("the recording has no index")?;
         let end_qs: Vec<u64> = header["end_qs"]
             .as_array()
@@ -89,7 +89,7 @@ impl Track {
                 path: path.to_path_buf(),
                 base: PREAMBLE as u64 + n,
             })),
-            file: Arc::new(Mutex::new(None)),
+            file: Arc::new(Mutex::new(Some((path.to_path_buf(), file)))),
             header: Arc::new(Mutex::new(header)),
         })
     }
@@ -484,7 +484,18 @@ mod tests {
         let r = recording::Reader::open(&out).unwrap();
         assert_eq!(r.chunks.len(), 3);
         let t2 = Track::open(&out).unwrap();
+        // another recording renamed over the path (a new simulation of the same world in the cache) before
+        // the track reads a chunk: the track goes on reading the file it opened, with its own header
+        let hello2 = serde_json::json!({"t": "hello", "session": {"feeds": [], "other": true}});
+        let (mut w2, _) = TrackWriter::create(&dir.join("y.part"), hello2, 3).unwrap();
+        for q in 0..40u64 {
+            w2.push(&frame(q, q % 2 == 0, &[(-1, 100 + q as i32, 2.0)])).unwrap();
+        }
+        w2.finish(&dir.join("y.mlrec"), Map::new()).unwrap();
+        std::fs::rename(dir.join("y.mlrec"), &out).unwrap();
         assert_eq!(t2.chunk(1).unwrap(), c);
+        assert_eq!(t2.end_q(), 25);
+        assert_ne!(Track::open(&out).unwrap().chunk(1).unwrap(), c);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

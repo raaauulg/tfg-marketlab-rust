@@ -120,7 +120,9 @@ export function AlertToast(): ReactElement | null {
       window.removeEventListener("resize", place);
     };
   }, [shown, market, screen]);
-  if (!current) return null;
+  // «Real frente a simulado» has no room the notice could take without covering a column: the alerts of the
+  // session stay in their log (and its count in the bar) and are not raised over the screen.
+  if (!current || screen === "real-simulado") return null;
 
   const rule = rules.find((candidate) => candidate.id === current.ruleId);
   const name = current.name ?? (current.nameKey ? t(current.nameKey) : (rule?.name ?? (rule?.nameKey ? t(rule.nameKey) : current.ruleId)));

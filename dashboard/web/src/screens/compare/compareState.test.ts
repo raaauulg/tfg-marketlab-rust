@@ -10,7 +10,7 @@ const META: ServerMeta = {
   presets: [{ id: "ventana-20260921T12Z", window: "20260921T12Z", default: true, seeds: [{ seed: 103, role: "reference" }, { seed: 7502, role: "other" }], compare: COMPARE }],
 };
 
-function fakeApi(refusal: { status: number; error: string }): { api: ApiClient; requests: unknown[] } {
+function fakeApi(refusal: { status: number; error: string; code?: string }): { api: ApiClient; requests: unknown[] } {
   const requests: unknown[] = [];
   const api = {
     meta: async () => ({ ok: true, data: META }),
@@ -39,7 +39,7 @@ describe("the choice of the comparison", () => {
   });
 
   it("asks the server for a window it does not offer and tells a sealed one as sealed", async () => {
-    const { api, requests } = fakeApi({ status: 400, error: 'unknown preset "ventana-20261110T12Z"' });
+    const { api, requests } = fakeApi({ status: 400, error: 'unknown preset "ventana-20261110T12Z": window 20261110T12Z: sealed data', code: "sealed" });
     useCompare.getState().setApi(api);
     useCompare.setState({ preset: "ventana-20261110T12Z" });
     await useCompare.getState().loadMeta();

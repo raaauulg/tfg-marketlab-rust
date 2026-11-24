@@ -507,8 +507,8 @@
       "title": "Columna real",
       "what": "La cinta de la ventana reproducida paso a paso: el libro reconstruido cada 100 ms, las operaciones del exchange y el perpetuo. Arriba, el mapa de calor del libro con las operaciones encima y la escalera de 7 niveles por lado; abajo, el precio con el mid y el perpetuo al nivel del spot, y la cinta de operaciones.",
       "how": "Compárala con la columna simulada, que avanza con el mismo reloj; con las columnas sincronizadas las dos comparten además la ventana de tiempo, el eje de precio y la escala de color del mapa. Los tramos sin libro válido salen sombreados y quedan fuera de la comparativa.",
-      "units": "Precio en USDT, cantidades en BTC y tiempo de sesión desde el inicio de la ventana. La escalera es la instantánea del libro al final de cada paso de 100 ms, dentro de la banda alrededor del toque que declara el servidor (±25 pb).",
-      "note": "La cinta no trae grupos de agentes, cuentas ni hash: aquí no hay nada de eso que mostrar y no se rellena con ceros. Las operaciones llegan con resolución de milisegundo y el perpetuo es el mismo que mueve la simulación.",
+      "units": "Precio en USDT, cantidades en BTC y tiempo de sesión desde el inicio de la ventana. La escalera es la instantánea del libro al final de cada paso de 100 ms, dentro de la banda que envía el servidor: 25 pb del precio de inicio a cada lado de un ancla que sigue al mejor precio y se recentra cuando este se aleja un cuarto de banda. Desde el mejor precio, el libro conocido llega así a entre unos 19 y 31 pb; más allá, el mapa de calor sale sombreado, porque ahí no se conoce el libro.",
+      "note": "La cinta no trae grupos de agentes, cuentas ni hash: aquí no hay nada de eso que mostrar y no se rellena con ceros. Las operaciones llegan con resolución de milisegundo y el perpetuo es el mismo que mueve la simulación. En la cinta, las operaciones y los cambios del libro llevan sellos de tiempo distintos: un barrido puede aparecer en la cinta de operaciones un paso antes de que lo refleje el toque.",
       "terms": [
         "tape",
         "valid-step",

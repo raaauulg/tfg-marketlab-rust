@@ -27,6 +27,10 @@ impl Drop for Server {
     }
 }
 
+/// The tests of this file run one at a time: each starts a server on a port it probes first, and two probing at
+/// once would pick the same one (and two simulations at once would only slow each other down).
+static SERIAL: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
 fn tmp(name: &str) -> PathBuf {
     let d = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("dash-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
@@ -349,6 +353,7 @@ async fn play_to_end(addr: SocketAddr, preset: &str, from_s: f64, to_s: f64, tok
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_comparison_plays_the_tape_and_its_simulation_on_one_clock() {
+    let _serial = SERIAL.lock().await;
     let dir = tmp("compare");
     let cache = dir.join("cache");
     let server = serve(&dir, &cache);
@@ -482,15 +487,123 @@ async fn a_comparison_plays_the_tape_and_its_simulation_on_one_clock() {
         Some(&json!({"window": "20260921T12Z", "from_s": 600, "to_s": 610})),
     );
     assert_eq!(st, 201, "{r}");
-    for bad in [
-        json!({"window": "20261108T00Z"}),
-        json!({"window": "20261110T12Z"}),
-        json!({"window": "../20260921T12Z"}),
-        json!({"window": "20260921T13Z"}),
+    // a sealed window, or one that is not of the study, is refused with a code of its own (protocol §6.5),
+    // in a conversion and in a comparison session
+    for (window, code) in [
+        ("20261108T00Z", "sealed"),
+        ("20261110T12Z", "sealed"),
+        ("../20260921T12Z", "unknown_window"),
+        ("20260921T13Z", "unknown_window"),
+        ("ETHUSDT", "unknown_window"),
     ] {
-        let (st, _) = http(addr, "POST", "/api/real", Some(&bad));
-        assert_eq!(st, 400, "{bad}");
+        let (st, r) = http(addr, "POST", "/api/real", Some(&json!({"window": window})));
+        assert_eq!((st, r["code"].as_str()), (400, Some(code)), "{window}: {r}");
+        assert_eq!(r["data"]["window"], window, "{r}");
+        let (st, r) = http(
+            addr,
+            "POST",
+            "/api/sessions",
+            Some(&json!({"preset": format!("ventana-{window}"), "compare": true})),
+        );
+        assert_eq!((st, r["code"].as_str()), (400, Some(code)), "ventana-{window}: {r}");
     }
+    // a window of the study that no preset offers
+    let (st, r) = http(
+        addr,
+        "POST",
+        "/api/sessions",
+        Some(&json!({"preset": "ventana-20261001T00Z", "compare": true})),
+    );
+    assert_eq!((st, r["code"].as_str()), (400, Some("unknown_window")), "{r}");
+    // the whole book only for a short span
+    let (st, r) = http(
+        addr,
+        "POST",
+        "/api/real",
+        Some(&json!({"window": "20260921T12Z", "from_s": 600, "to_s": 2500, "depth": "full"})),
+    );
+    assert_eq!((st, r["code"].as_str()), (400, Some("out_of_range")), "{r}");
+    // one conversion at a time: of two at once, one is told to wait
+    let both: Vec<_> = (0..2)
+        .map(|i| {
+            std::thread::spawn(move || {
+                let body = json!({"window": "20260921T12Z", "from_s": 600, "to_s": 2400, "name": format!("two-{i}")});
+                http(addr, "POST", "/api/real", Some(&body)).0
+            })
+        })
+        .collect();
+    let mut codes: Vec<u16> = both.into_iter().map(|h| h.join().unwrap()).collect();
+    codes.sort_unstable();
+    assert_eq!(codes, [201, 409], "two conversions at once");
+    drop(ws);
+    drop(server);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A paused session that jumps past what the simulation has written warms up to the target and then sends the
+/// key frame of each feed there, still paused (protocol §6.2), with no step from the client.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_paused_jump_past_the_simulation_sends_the_key_frames_of_the_target() {
+    let _serial = SERIAL.lock().await;
+    let dir = tmp("compare-jump");
+    let cache = dir.join("cache");
+    let server = serve(&dir, &cache);
+    let addr = server.addr;
+    let (st, s) = http(
+        addr,
+        "POST",
+        "/api/sessions",
+        Some(&json!({"preset": "referencia-26sep", "compare": true, "from_s": 0, "to_s": 600, "paused": true})),
+    );
+    assert_eq!(st, 201, "{s}");
+    let id = s["id"].as_str().unwrap().to_string();
+    let (mut ws, _) = tokio_tungstenite::connect_async(format!("ws://{addr}/ws/sessions/{id}"))
+        .await
+        .unwrap();
+    let mut c = Client::default();
+    // paused at the start of the span, with its first quantum
+    assert!(
+        read_until(&mut ws, &mut c, Duration::from_secs(120), |c| c.state()
+            == Some("paused")
+            && c.books.iter().all(|b| b.next_q == Some(1)))
+        .await,
+        "paused at the start; last state {:?}",
+        c.state()
+    );
+    let n0 = (c.frames.len(), c.events.len());
+    send(&mut ws, json!({"id": 1, "op": "seek", "t_ns": 300_000_000_000i64})).await;
+    let warming = |c: &Client| {
+        c.events[n0.1..]
+            .iter()
+            .any(|e| e["kind"] == "status" && e["state"] == "warming")
+    };
+    let keyed = |c: &Client| (0..2u8).all(|feed| c.frames[n0.0..].iter().any(|f| f.0 == feed && f.1 == 3000 && f.3));
+    assert!(
+        read_until(&mut ws, &mut c, Duration::from_secs(30), |c| c
+            .acks
+            .iter()
+            .any(|a| a["id"] == 1)
+            && (warming(c) || keyed(c)))
+        .await
+    );
+    assert_eq!(c.acks.iter().find(|a| a["id"] == 1).unwrap()["ok"], true);
+    // the target is past the simulation: the session warms up to it
+    assert!(
+        warming(&c),
+        "the jump waits for the simulation: {:?}",
+        &c.events[n0.1..]
+    );
+    let keyed = read_until(&mut ws, &mut c, Duration::from_secs(300), keyed).await;
+    assert!(
+        keyed,
+        "the key frames at 300 s came after the warm-up; frames since the jump {:?}, last state {:?}",
+        &c.frames[n0.0..],
+        c.state()
+    );
+    assert_eq!(c.state(), Some("paused"), "the session stays paused");
+    assert!(c.books.iter().all(|b| b.next_q == Some(3001) && b.mismatches == 0));
+    let (st, _) = http(addr, "DELETE", &format!("/api/sessions/{id}"), None);
+    assert_eq!(st, 204);
     drop(ws);
     drop(server);
     let _ = std::fs::remove_dir_all(&dir);
@@ -502,6 +615,7 @@ async fn a_comparison_plays_the_tape_and_its_simulation_on_one_clock() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[ignore]
 async fn the_default_window_compares_over_the_wire() {
+    let _serial = SERIAL.lock().await;
     let dir = tmp("compare-default");
     let cache = dir.join("cache");
     let server = serve(&dir, &cache);
