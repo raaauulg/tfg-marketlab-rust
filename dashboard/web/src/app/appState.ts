@@ -3,7 +3,7 @@
 
 import { create } from "zustand";
 import { useMarks } from "../core/marks";
-import type { AckMessage, EventMessage, HelloMessage, ServerMessage } from "../core/protocol";
+import { closedGaps, instrumentOf, type AckMessage, type EventMessage, type HelloMessage, type ServerMessage } from "../core/protocol";
 import { RecordingWriter } from "../core/recording/writer";
 import { FeedSession } from "../core/session";
 import type { FeedSource, SourceCapabilities, SourceStatus } from "../core/sources";
@@ -67,6 +67,19 @@ function markWarmup(hello: HelloMessage): void {
 }
 
 /**
+ * The spans the trading calendar of each feed keeps closed (protocol draft 7), shaded on every time chart. A
+ * market without a calendar (the reference model trades without interruption) has none.
+ */
+function markCalendar(hello: HelloMessage): void {
+  const marks = useMarks.getState();
+  marks.clear((mark) => mark.kind === "closed");
+  for (const feed of hello.session.feeds) {
+    const gaps = closedGaps(instrumentOf(feed, 0)?.calendar, hello.session.horizon_ns);
+    gaps.forEach(([from, to], i) => marks.add({ id: `closed-${feed.feed}-${i}`, kind: "closed", feed: feed.feed, tsNs: from, endNs: to, labelKey: "mark.closed" }));
+  }
+}
+
+/**
  * An applied injection is drawn as a flag on every time chart, at the instant of the event (the boundary it
  * was applied at). The action is read from `action` (or `record`); an event with `ok: false` or
  * `outcome: "rejected"` was not applied and leaves no mark.
@@ -97,13 +110,14 @@ export const useApp = create<AppState>((set, get) => ({
   start(source, storeOptions) {
     get().session?.close();
     writer = null;
-    useMarks.getState().clear((mark) => mark.kind === "warmup" || mark.kind === "injection");
+    useMarks.getState().clear((mark) => mark.kind === "warmup" || mark.kind === "closed" || mark.kind === "injection");
     const session = new FeedSession(source, storeOptions);
     let lastHello: HelloMessage | null = null;
     session.onChange = () => {
       if (session.hello && session.hello !== lastHello) {
         lastHello = session.hello;
         markWarmup(session.hello);
+        markCalendar(session.hello);
       }
       set({
         store: session.store(),

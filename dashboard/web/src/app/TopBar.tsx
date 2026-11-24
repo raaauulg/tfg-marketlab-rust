@@ -26,6 +26,7 @@ import {
 } from "../ui";
 import { useApp } from "./appState";
 import { LayoutPicker } from "./LayoutPicker";
+import { MarketPhaseBadge } from "./MarketPhaseBadge";
 import { SourcePicker } from "./SourcePicker";
 import { DoubleBadge } from "../screens/lab/DoubleBadge";
 import { sortedSpeeds } from "./speeds";
@@ -389,6 +390,7 @@ export function TopBar(): ReactElement {
           </button>
         </span>
         <VerifyBadge />
+        <MarketPhaseBadge />
         <span ref={stateRef} className={`ml-source-state ml-source-state--${status}`} title={t("transport.achievedHelp")} data-testid="source-status">
           <StatusIcon size={13} className="ml-source-state__icon" />
           <span className="ml-source-state__text" data-testid="source-status-text">

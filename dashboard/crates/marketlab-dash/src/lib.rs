@@ -1,6 +1,7 @@
 //! Server of the MarketLab interactive terminal.
 //!
 //! * [`wire`]: the messages of the feed protocol `mlf/1` and their MessagePack encoding;
+//! * [`instrument`]: the instruments, market phases and calendars of a feed;
 //! * [`framer`]: what the observer of a world queued in each quantum, turned into frames;
 //! * [`engine`]: the worlds of a session (A and its twin B), their framers and the low-cadence block, one
 //!   quantum per call, and the action log that reproduces them;
@@ -26,6 +27,7 @@ pub mod engine;
 pub mod framer;
 pub mod guard;
 pub mod hub;
+pub mod instrument;
 pub mod npy;
 pub mod params;
 pub mod realtape;

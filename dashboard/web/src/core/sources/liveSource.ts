@@ -171,6 +171,8 @@ export class LiveSource implements FeedSource {
   private readonly pending = new Map<number, PendingAck>();
   /** Per feed: one past the last quantum received. */
   private readonly ends = new Map<number, number>();
+  /** End of the frames of each other instrument of a feed taken so far, by `feed:inst` (draft 7). */
+  private readonly instrumentEnds = new Map<string, number>();
   /** Feeds whose stream broke and that wait for a key frame. */
   private readonly awaitingKey = new Set<number>();
   /** Per feed: the end from which the stream was last asked for again (a gap from there is not asked twice). */
@@ -415,7 +417,7 @@ export class LiveSource implements FeedSource {
     }
     switch (envelope.t) {
       case "f":
-        if (this.accept(envelope.feed, envelope.q0, envelope.n, envelope.key)) sink.message(bytes);
+        if (envelope.inst ? this.acceptInstrument(envelope.feed, envelope.inst, envelope.q0, envelope.n, envelope.key) : this.accept(envelope.feed, envelope.q0, envelope.n, envelope.key)) sink.message(bytes);
         return;
       case "hello":
         this.receiveHello(bytes);
@@ -448,6 +450,19 @@ export class LiveSource implements FeedSource {
     } catch {
       // Not ours to read.
     }
+  }
+
+  /**
+   * Whether a frame of another instrument of a feed (draft 7, `inst`) is taken. The stream of instrument 0 rules
+   * the gaps and the requests for history; the frames of the other instruments follow it for the same quanta. One is
+   * taken while the feed is not waiting for a key frame, if it is a key frame or continues its instrument.
+   */
+  private acceptInstrument(feed: number, inst: number, q0: number, n: number, key: boolean): boolean {
+    const id = `${feed}:${inst}`;
+    const end = this.instrumentEnds.get(id);
+    if (this.awaitingKey.has(feed) || !(key || (end !== undefined && q0 <= end && q0 + n > end))) return false;
+    this.instrumentEnds.set(id, q0 + n);
+    return true;
   }
 
   /** Whether a frame continues the stream of its feed (see the rules at the top). */

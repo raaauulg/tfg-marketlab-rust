@@ -11,6 +11,7 @@ import { useI18n, type Formatters, type Translate } from "../../i18n";
 import { durationText, optionalText, useLabSession, useRebuild, useRefusalText } from "../../screens/lab/hooks";
 import { appliedOverrides, catalog, localErrors, useLab } from "../../screens/lab/labState";
 import { noAnswerText } from "../../screens/lab/refusals";
+import { presetChip } from "../../screens/lab/models";
 import { NewSessionBlock } from "./NewSession";
 import {
   decimalsOf,
@@ -350,7 +351,7 @@ function ParametersPanel(): ReactElement {
   const windowDay = /^\d{4}-\d{2}-\d{2}\b/.exec(windowLabel)?.[0] ?? windowLabel;
   const generalSub = [hello ? fmt.integer(hello.session.spec.seed) : null, windowDay || null, horizon || null].filter(Boolean).join(" · ");
   const generalTitle = [hello ? fmt.integer(hello.session.spec.seed) : null, windowLabel || null, horizon || null].filter(Boolean).join(" · ");
-  const presetLabel = changes > 0 ? t("lab.params.presetChanged") : t("lab.params.presetBase");
+  const presetLabel = presetChip(hello?.session.spec.model, changes, meta, t);
 
   let listMessage: string | null = null;
   if (specs.length === 0) listMessage = metaState === "loading" || metaState === "idle" ? t("lab.params.loading") : metaState === "error" ? t("lab.params.noServer") : t("lab.params.noCatalog");

@@ -1,11 +1,15 @@
 // «Semilla, ventana y mesa»: the window and the horizon of a session are fixed when it is created (a `respec`
 // keeps them), so changing them is a new session with the values of the list: `POST /api/sessions` with the
 // preset of the window, the horizon, the changes of the list and the session's probes and seats. Only windows
-// whose inputs are on or before the last open day are offered.
+// whose inputs are on or before the last open day are offered. When the server offers more than one model of the
+// market (`/api/meta` `models`), the choice is «model · window»: a «Model» list comes first and the windows are
+// those of the model chosen; with one model nothing of this shows.
 
 import { useEffect, useState, type ReactElement } from "react";
 import { useApp } from "../../app/appState";
+import { DEFAULT_MODEL, modelOfPreset, modelsOf } from "../../core/api";
 import { useI18n } from "../../i18n";
+import { modelName } from "../../screens/lab/models";
 import { FormRow, NumberField } from "../../screens/lab/controls";
 import { catalog, LAST_OPEN_DAY, sessionWindows, useLab } from "../../screens/lab/labState";
 import { overridesOf } from "../../screens/lab/params";
@@ -17,22 +21,29 @@ export function NewSessionBlock({ disabled }: { disabled: boolean }): ReactEleme
   const meta = useLab((state) => state.meta);
   const draft = useLab((state) => state.draft);
   const status = useLab((state) => state.newSession);
-  const windows = sessionWindows(meta);
+  const allWindows = sessionWindows(meta);
+  const models = modelsOf(meta).filter((model) => allWindows.some((candidate) => modelOfPreset(candidate) === model.id));
   const currentPreset = hello?.session.spec.preset ?? "";
+  const currentModel = hello?.session.spec.model ?? modelOfPreset(allWindows.find((candidate) => candidate.id === currentPreset));
   const currentMinutes = hello ? Math.round(hello.session.horizon_ns / 60e9) : Number.NaN;
+  const [model, setModel] = useState(currentModel);
   const [preset, setPreset] = useState(currentPreset);
   const [minutes, setMinutes] = useState(currentMinutes);
   // A new session on view: the choice starts again from it.
   useEffect(() => {
+    setModel(currentModel);
     setPreset(currentPreset);
     setMinutes(currentMinutes);
-  }, [currentPreset, currentMinutes]);
+  }, [currentModel, currentPreset, currentMinutes]);
+  const chosenModel = models.find((candidate) => candidate.id === model) ?? models[0];
+  const windows = models.length > 1 ? allWindows.filter((candidate) => modelOfPreset(candidate) === chosenModel?.id) : allWindows;
   if (windows.length === 0 || !hello) return null;
 
   const chosen = windows.find((candidate) => candidate.id === preset) ?? windows[0];
   const maxMinutes = Math.max(1, Math.floor((chosen.max_duration_s ?? chosen.duration_s ?? 3600) / 60));
   const horizonOk = Number.isFinite(minutes) && Number.isInteger(minutes) && minutes >= 1 && minutes <= maxMinutes;
-  const overrides = overridesOf(catalog(), draft);
+  // The changes of the list are parameters of the model on view: a session of another model starts from its preset.
+  const overrides = (chosenModel?.id ?? DEFAULT_MODEL) === currentModel ? overridesOf(catalog(), draft) : {};
   const changes = Object.keys(overrides).length;
   const busy = status.state === "sending";
   const request = {
@@ -54,6 +65,26 @@ export function NewSessionBlock({ disabled }: { disabled: boolean }): ReactEleme
             : null;
   return (
     <div className="ml-lab-newsession" data-testid="lab-new-session-block">
+      {models.length > 1 && (
+        <FormRow label={t("model.label")}>
+          <Select<string>
+            label={t("model.label")}
+            value={chosenModel?.id ?? DEFAULT_MODEL}
+            size="bar"
+            options={models.map((candidate) => ({ value: candidate.id, label: modelName(candidate.id, meta, t) }))}
+            onChange={(id) => {
+              setModel(id);
+              const first = allWindows.find((candidate) => modelOfPreset(candidate) === id);
+              if (first) {
+                setPreset(first.id);
+                setMinutes(Math.round((first.duration_s ?? 3600) / 60));
+              }
+              useLab.getState().cancelNewSession();
+            }}
+            testId="lab-new-model"
+          />
+        </FormRow>
+      )}
       <FormRow label={t("lab.newSession.window")}>
         <Select<string>
           label={t("lab.newSession.window")}

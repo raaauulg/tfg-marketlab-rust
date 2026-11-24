@@ -25,6 +25,8 @@ export interface ApiOptions {
 
 export interface PresetInfo {
   id: string;
+  /** Model the preset runs (draft 7, `GET /api/meta` `models`); absent from earlier servers: the reference model. */
+  model?: string;
   /** Window token (`synthetic`, `20260926T00Z`, …). */
   window?: string;
   label?: string;
@@ -169,11 +171,38 @@ export interface ServerMeta {
   quantum_ns?: number;
   limits?: ServerLimits;
   presets: PresetInfo[];
+  /** Models the server offers, each with its presets (draft 7); absent from earlier servers. */
+  models?: ModelInfo[];
   /** Whether the server serves the front end. */
   web?: boolean;
   /** Controls of the Laboratorio: one list, or one list per preset id. */
   params?: ParamSpec[] | Record<string, ParamSpec[]>;
   [key: string]: unknown;
+}
+
+/** A model of the market the server offers (the model registry of the simulator side). */
+export interface ModelInfo {
+  id: string;
+  label?: string;
+  /** Not validated: offered only when the server is told to. */
+  experimental?: boolean;
+  /** Ids of its presets, in display order. */
+  presets?: string[];
+}
+
+/** Id of the reference model, the model of a preset or a session that names none. */
+export const DEFAULT_MODEL = "c99h1";
+
+/** The model of a preset. */
+export function modelOfPreset(preset: PresetInfo | undefined): string {
+  return typeof preset?.model === "string" ? preset.model : DEFAULT_MODEL;
+}
+
+/** The models of `/api/meta`, or the reference model alone with every preset (servers before draft 7). */
+export function modelsOf(meta: ServerMeta | null): ModelInfo[] {
+  const listed = (meta?.models ?? []).filter((model) => typeof model?.id === "string");
+  if (listed.length > 0) return listed;
+  return [{ id: DEFAULT_MODEL, presets: (meta?.presets ?? []).map((preset) => preset.id) }];
 }
 
 /** State of a live session as the server names it. */

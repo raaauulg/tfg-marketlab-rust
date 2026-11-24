@@ -53,6 +53,42 @@ export interface FeedGroup {
   latency: { inbound: number; outbound: number };
 }
 
+/** Phases of the market of an instrument (protocol draft 7, `ev` `phase`). */
+export type MarketPhase = "continuous" | "auction" | "closed" | "halted";
+export const MARKET_PHASES: readonly MarketPhase[] = ["continuous", "auction", "closed", "halted"];
+
+/**
+ * Trading calendar of an instrument (draft 7): the sessions in which it is open, `[open, close)` in ns since the
+ * start of the window; outside them it is closed. `auctions` are the spans of the call auctions that open or close
+ * a session. A market that never closes has no calendar.
+ */
+export interface Calendar {
+  sessions: Array<[number, number]>;
+  auctions?: Array<[number, number]>;
+}
+
+/**
+ * One instrument of a feed (draft 7, `feeds[].instruments`). Instrument 0 is the feed's own book; a frame names
+ * any other with `inst`. `book: "own"`: the feed carries its order book (l1, rows, trades); `book: "tape"`: an
+ * external tape of prints only, such as the perpetual that drives the simulated market (`role: "reference"`, the
+ * `ref` block of the frames of instrument `of`).
+ */
+export interface InstrumentDescription {
+  inst: number;
+  symbol: string;
+  kind: "spot" | "perp" | (string & {});
+  role: "traded" | "reference" | (string & {});
+  book: "own" | "tape" | (string & {});
+  tick_size: number;
+  lot_size?: number;
+  price_base: number;
+  /** For a reference or a derived instrument: the instrument it is linked to. */
+  of?: number;
+  /** For a reference: the basis the model subtracts to obtain V, in ticks (as `ref_base_ticks`). */
+  base_ticks?: number;
+  calendar?: Calendar;
+}
+
 export interface FeedDescription {
   feed: number;
   label: string;
@@ -83,10 +119,17 @@ export interface FeedDescription {
   since_q?: number;
   /** Feed 1 only: what reproduces B (its specification, with `actions_prefix`; §3.2). */
   spec?: Record<string, unknown>;
+  /**
+   * The instruments of the feed (draft 7). Absent in recordings of earlier drafts: `instrumentsOf` then derives
+   * them from the fields above (instrument 0, and the reference when `caps.reference`).
+   */
+  instruments?: InstrumentDescription[];
 }
 
 export interface SessionSpec {
   preset: string;
+  /** Model of the world (draft 7); absent in earlier recordings, which are of the reference model `c99h1`. */
+  model?: string;
   window: string;
   seed: number;
   seats: unknown[];
@@ -228,6 +271,8 @@ export interface SlowBlock {
 export interface FrameMessage {
   t: "f";
   feed: number;
+  /** Instrument of the feed (draft 7); absent = 0, the feed's own book. */
+  inst?: number;
   q0: number;
   n: number;
   l1?: L1Block;
@@ -243,8 +288,22 @@ export interface FrameMessage {
 export interface EventMessage {
   t: "ev";
   ts: number;
-  kind: "status" | "action" | "swap" | "verify" | "error" | (string & {});
+  kind: "status" | "action" | "swap" | "verify" | "error" | "jump" | "phase" | (string & {});
   [key: string]: unknown;
+}
+
+/**
+ * `ev` `phase` (draft 7): instrument `inst` (0 when absent) of feed `feed` (0 when absent) enters `phase` at `ts`.
+ * An auction may carry its indicative price (`p`, ticks from the instrument's `price_base`) and volume (`q`, lots),
+ * and the instant it is due to end. The same phase may be sent again with new indicative figures.
+ */
+export interface PhaseEvent extends EventMessage {
+  kind: "phase";
+  feed?: number;
+  inst?: number;
+  phase: MarketPhase | (string & {});
+  indicative?: { p: number; q: number };
+  until_ns?: number;
 }
 
 export interface AckMessage {

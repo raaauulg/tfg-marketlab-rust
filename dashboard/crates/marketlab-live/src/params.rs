@@ -823,8 +823,9 @@ pub fn patch_sidecar(id: &str, value: f64, doc: &mut Value) -> Result<()> {
 }
 
 /// The value, in the preset of `spec` (its configuration and sidecar as on disk, the overrides of `spec`
-/// left out), of every parameter of the catalogue that is a key of the configuration or of the sidecar
-/// and that the preset has. The seed and the desk are not keys: the caller adds them.
+/// left out), of every parameter of the catalogue of its model ([`crate::model::Model::catalog`]) that is a
+/// key of the configuration or of the sidecar and that the preset has. The seed and the desk are not keys:
+/// the caller adds them.
 ///
 /// # Errors
 /// Fails if the configuration or the sidecar cannot be read.
@@ -836,9 +837,10 @@ pub fn preset_values(spec: &WorldSpec) -> Result<BTreeMap<String, f64>> {
         Some(p) => Some(crate::config::load_sidecar(&crate::config::resolve_path(spec, p)?)?.doc),
         None => None,
     };
+    let model = crate::model::get(spec.model)?;
     let mut out = BTreeMap::new();
-    for d in CATALOG.iter().filter(|d| d.target.is_world_patch()) {
-        if let Some(v) = read(d.id, &config, sidecar.as_ref()) {
+    for d in model.catalog().iter().filter(|d| d.target.is_world_patch()) {
+        if let Some(v) = model.read(d.id, &config, sidecar.as_ref()) {
             out.insert(d.id.to_string(), v);
         }
     }

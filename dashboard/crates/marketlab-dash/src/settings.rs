@@ -11,13 +11,11 @@ use crate::params::{self, Checked};
 use crate::refusal::{code, Refused};
 use anyhow::{bail, ensure, Context, Result};
 use marketlab_live::reference::{self, RealWindowPaths};
-use marketlab_live::{BuildDeps, ProbeMode, TapMode, World, WorldSpec};
+use marketlab_live::{BuildDeps, Model, PresetDef, PresetInputs, ProbeMode, ReferenceRoots, TapMode, World, WorldSpec};
 use serde_derive::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-
-const HOUR_NS: i64 = 3_600 * SECOND_NS;
 
 /// `dashboard.toml`. See `dashboard/dashboard.example.toml`.
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -59,6 +57,9 @@ pub struct Settings {
     pub cache_dir: PathBuf,
     /// Size limit of that cache, in MiB (the least recently used tracks go first).
     pub cache_max_mib: u64,
+    /// Experimental models to offer besides the validated ones (ids of `marketlab_live::model`, such as
+    /// `"v11"`); none by default, so their presets are neither listed nor accepted.
+    pub experimental_models: Vec<String>,
 }
 
 /// Root of the simulator repository this binary was built from (`<root>/dashboard/crates/marketlab-dash`).
@@ -89,6 +90,7 @@ impl Default for Settings {
             history_s: 300,
             cache_dir: home.join("sessions/cache"),
             cache_max_mib: 4096,
+            experimental_models: Vec::new(),
             repo_root: repo,
         }
     }
@@ -125,6 +127,28 @@ impl Settings {
         Guard::new(roots)
     }
 
+    /// Whether the server offers a model: every validated model, and the experimental ones it is told to.
+    pub fn offers(&self, model: &dyn Model) -> bool {
+        !model.experimental() || self.experimental_models.iter().any(|m| m == model.id())
+    }
+
+    /// The models the server offers, in the order of the registry.
+    pub fn models(&self) -> Vec<&'static dyn Model> {
+        marketlab_live::model::all()
+            .iter()
+            .copied()
+            .filter(|m| self.offers(*m))
+            .collect()
+    }
+
+    /// Where the reference runs of every model find their inputs.
+    pub fn reference_roots(&self) -> ReferenceRoots {
+        ReferenceRoots {
+            repo_root: self.repo_root.clone(),
+            real_window: self.reference_window(),
+        }
+    }
+
     /// Paths of the 600 s reference window of 26 September.
     pub fn reference_window(&self) -> RealWindowPaths {
         RealWindowPaths {
@@ -135,12 +159,20 @@ impl Settings {
     }
 }
 
-/// What a preset is built from.
+/// What a preset is built from (the inputs of its model's [`PresetDef`], resolved with the settings).
 #[derive(Clone, Debug)]
 enum Kind {
-    Synthetic,
+    /// Files of the repository; no window, no real tape.
+    Repo {
+        config: &'static str,
+        sidecar: Option<&'static str>,
+        replay_dir: Option<&'static str>,
+    },
     Reference,
-    Window { config: PathBuf, replay_dir: PathBuf },
+    Window {
+        config: PathBuf,
+        replay_dir: PathBuf,
+    },
 }
 
 /// A preset of sessions.
@@ -148,6 +180,8 @@ enum Kind {
 pub struct Preset {
     /// Id used by the API.
     pub id: String,
+    /// The model it runs ([`marketlab_live::model`]).
+    pub model: &'static dyn Model,
     /// Token of the window.
     pub window: String,
     /// Human label of the window.
@@ -176,16 +210,60 @@ pub struct Preset {
     kind: Kind,
 }
 
-/// The sample windows of the comparison screen: token, seed, official (else out of sample), role.
-const WINDOWS: [(&str, u64, bool, &str); 7] = [
-    ("20260921T12Z", 103, true, "public reference window, active"),
-    ("20260923T18Z", 108, true, "official window, medium activity"),
-    ("20260926T06Z", 106, true, "official window, weekend, quiet"),
-    ("20260928T00Z", 105, true, "official window, active"),
-    ("20261016T12Z", 7602, false, "first out-of-sample day, active"),
-    ("20261025T06Z", 7637, false, "out of sample, weekend, quiet"),
-    ("20261102T12Z", 7670, false, "out of sample, worst tracking"),
-];
+impl Preset {
+    /// The preset of a model's [`PresetDef`], its inputs resolved with `settings` (availability, values and
+    /// the real tape are detected afterwards by [`Presets::detect`]).
+    fn of(model: &'static dyn Model, d: PresetDef, settings: &Settings) -> Preset {
+        let (kind, seeds, compare_missing) = match d.inputs {
+            PresetInputs::Repo {
+                config,
+                sidecar,
+                replay_dir,
+            } => (
+                Kind::Repo {
+                    config,
+                    sidecar,
+                    replay_dir,
+                },
+                vec![(d.default_seed, "reference", format!("seed of the {} preset", d.window))],
+                Some("the synthetic perpetual has no real tape".to_string()),
+            ),
+            PresetInputs::ReferenceWindow => (Kind::Reference, seeds_of(&d.window, d.default_seed, true), None),
+            PresetInputs::Window { token, official } => {
+                let (dir, replay) = if official {
+                    (&settings.reference_configs_dir, &settings.reference_replay_dir)
+                } else {
+                    (&settings.window_configs_dir, &settings.window_replay_dir)
+                };
+                (
+                    Kind::Window {
+                        config: dir.join(format!("cfg_{token}.yaml")),
+                        replay_dir: replay.clone(),
+                    },
+                    seeds_of(token, d.default_seed, official),
+                    None,
+                )
+            }
+        };
+        Preset {
+            label: d.label.unwrap_or_else(|| window_label(&d.window)),
+            id: d.id,
+            model,
+            window: d.window,
+            role: d.role,
+            default_seed: d.default_seed,
+            default_duration_ns: d.default_duration_ns,
+            max_duration_ns: d.max_duration_ns,
+            default_warmup_ns: d.default_warmup_ns,
+            default: d.default,
+            missing: None,
+            values: BTreeMap::new(),
+            seeds,
+            compare_missing,
+            kind,
+        }
+    }
+}
 
 /// The seeds a window offers (protocol §6.1): official windows, their original seed and, as the other one,
 /// the seed of the validation campaign (7500 + i); out-of-sample windows, the campaign seed and the next one.
@@ -372,65 +450,11 @@ impl Presets {
     /// Detects the presets whose inputs exist and pass the guard.
     pub fn detect(settings: &Settings) -> Presets {
         let guard = settings.guard();
-        let mut list = vec![
-            Preset {
-                id: "sintetico".into(),
-                window: "synthetic".into(),
-                label: "Synthetic perpetual".into(),
-                role: "reference model on the synthetic perpetual bundled with the repository".into(),
-                default_seed: 1,
-                default_duration_ns: HOUR_NS,
-                max_duration_ns: HOUR_NS,
-                default_warmup_ns: 600 * SECOND_NS,
-                default: false,
-                missing: None,
-                values: BTreeMap::new(),
-                seeds: vec![(1, "reference", "seed of the synthetic preset".into())],
-                compare_missing: Some("the synthetic perpetual has no real tape".into()),
-                kind: Kind::Synthetic,
-            },
-            Preset {
-                id: "referencia-26sep".into(),
-                window: "20260926T00Z".into(),
-                label: window_label("20260926T00Z"),
-                role: "engine self-test: 600 s, seed 101, hashes pinned by version 1.0".into(),
-                default_seed: 101,
-                default_duration_ns: 600 * SECOND_NS,
-                max_duration_ns: 6 * HOUR_NS,
-                default_warmup_ns: 0,
-                default: false,
-                missing: None,
-                values: BTreeMap::new(),
-                seeds: seeds_of("20260926T00Z", 101, true),
-                compare_missing: None,
-                kind: Kind::Reference,
-            },
-        ];
-        for (token, seed, official, role) in WINDOWS {
-            let (dir, replay) = if official {
-                (&settings.reference_configs_dir, &settings.reference_replay_dir)
-            } else {
-                (&settings.window_configs_dir, &settings.window_replay_dir)
-            };
-            list.push(Preset {
-                id: format!("ventana-{token}"),
-                window: token.into(),
-                label: window_label(token),
-                role: role.into(),
-                default_seed: seed,
-                default_duration_ns: 6 * HOUR_NS,
-                max_duration_ns: 6 * HOUR_NS,
-                default_warmup_ns: 600 * SECOND_NS,
-                default: token == "20260921T12Z",
-                missing: None,
-                values: BTreeMap::new(),
-                seeds: seeds_of(token, seed, official),
-                compare_missing: None,
-                kind: Kind::Window {
-                    config: dir.join(format!("cfg_{token}.yaml")),
-                    replay_dir: replay.clone(),
-                },
-            });
+        let mut list = Vec::new();
+        for model in settings.models() {
+            for d in model.presets() {
+                list.push(Preset::of(model, d, settings));
+            }
         }
         let mut presets = Presets {
             settings: settings.clone(),
@@ -487,6 +511,25 @@ impl Presets {
         &self.settings
     }
 
+    /// The models offered, as `/api/meta` lists them: `[{id, label, experimental, presets: [id]}]`.
+    pub fn models_json(&self) -> Value {
+        Value::Array(
+            self.settings
+                .models()
+                .into_iter()
+                .map(|m| {
+                    let presets: Vec<&str> = self
+                        .list
+                        .iter()
+                        .filter(|p| p.model.id() == m.id())
+                        .map(|p| p.id.as_str())
+                        .collect();
+                    json!({"id": m.id(), "label": m.label(), "experimental": m.experimental(), "presets": presets})
+                })
+                .collect(),
+        )
+    }
+
     /// A preset by id.
     pub fn get(&self, id: &str) -> Option<&Preset> {
         self.list.iter().find(|p| p.id == id)
@@ -494,10 +537,23 @@ impl Presets {
 
     fn spec(&self, p: &Preset, seed: u64, duration_ns: i64) -> Result<WorldSpec> {
         let mut spec = match &p.kind {
-            Kind::Synthetic => reference::synthetic_2s(&self.settings.repo_root).spec,
+            Kind::Repo {
+                config,
+                sidecar,
+                replay_dir,
+            } => marketlab_live::model::repo_spec(
+                p.model,
+                &self.settings.repo_root,
+                config,
+                *sidecar,
+                *replay_dir,
+                seed,
+                duration_ns,
+            ),
             Kind::Reference => reference::real_600s(&self.settings.reference_window()).spec,
             Kind::Window { config, replay_dir } => {
                 let mut s = WorldSpec::new(config.clone(), seed, duration_ns);
+                s.model = p.model.id();
                 let mut sidecar = config.as_os_str().to_owned();
                 sidecar.push(".ext.yaml");
                 s.base_sidecar = Some(sidecar.into());
@@ -511,20 +567,17 @@ impl Presets {
         Ok(spec)
     }
 
-    /// The reference run `spec` is, if any.
+    /// The reference run `spec` is, if any (among the reference runs of its model).
     fn reference_of(&self, spec: &WorldSpec) -> Option<ReferenceMatch> {
-        let root = &self.settings.repo_root;
-        [
-            reference::synthetic_2s(root),
-            reference::default_5s(root),
-            reference::real_600s(&self.settings.reference_window()),
-        ]
-        .into_iter()
-        .find(|r| &r.spec == spec)
-        .map(|r| ReferenceMatch {
-            name: r.name.to_string(),
-            expected: r.expected,
-        })
+        marketlab_live::model::get(spec.model)
+            .ok()?
+            .references(&self.settings.reference_roots())
+            .into_iter()
+            .find(|r| &r.spec == spec)
+            .map(|r| ReferenceMatch {
+                name: r.name.to_string(),
+                expected: r.expected,
+            })
     }
 
     /// The description of a new session, after the guard has checked every input.
@@ -561,6 +614,11 @@ impl Presets {
         params::defaults(&p.values, p.default_seed)
     }
 
+    /// The model of a preset.
+    pub fn model_of(&self, p: &Preset) -> &'static dyn Model {
+        p.model
+    }
+
     /// Checks a set of overrides for a preset: the catalogue first, then, if it passes, a dry build of
     /// the world with the strict reader of the simulator (short horizon, no observer). Returns
     /// `{ok, errors: [{param?, message}], outside: [id]}`.
@@ -569,7 +627,7 @@ impl Presets {
             Ok(p) => p,
             Err(e) => return json!({"ok": false, "errors": [{"message": format!("{e:#}")}], "outside": []}),
         };
-        let checked = params::check_overrides(&self.defaults(p), &req.overrides);
+        let checked = params::check_overrides(p.model, &self.defaults(p), &req.overrides);
         let mut errors = checked.errors_json();
         if checked.errors.is_empty() {
             if let Err(e) = self.dry_build(p, &checked, deps) {
@@ -608,7 +666,7 @@ impl Presets {
         if let Some(seed) = req.seed {
             raw.insert("seed".into(), Value::from(seed));
         }
-        let checked = params::check_overrides(&self.defaults(p), &raw);
+        let checked = params::check_overrides(p.model, &self.defaults(p), &raw);
         if !checked.errors.is_empty() {
             return Err(anyhow::Error::new(Refused::new(
                 code::INVALID_OVERRIDES,
@@ -642,7 +700,7 @@ impl Presets {
         let base = self.spec(p, seed, duration_ns)?;
         let inputs = guard::refuse_unless(&self.guard, &base)?;
         let t0 = match p.kind {
-            Kind::Synthetic => None,
+            Kind::Repo { .. } => None,
             _ => inputs.window_start_ns.or_else(|| window_start_ns(&p.window)),
         };
         let name = req
@@ -728,7 +786,7 @@ impl Presets {
                 .iter()
                 .map(|p| {
                     json!({
-                        "id": p.id, "window": p.window, "label": p.label, "role": p.role,
+                        "id": p.id, "model": p.model.id(), "window": p.window, "label": p.label, "role": p.role,
                         "seed": p.default_seed, "duration_s": p.default_duration_ns / SECOND_NS,
                         "max_duration_s": p.max_duration_ns / SECOND_NS,
                         "warmup_s": p.default_warmup_ns / SECOND_NS, "default": p.default,

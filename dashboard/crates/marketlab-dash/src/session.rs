@@ -1193,7 +1193,11 @@ impl Runner {
         let mut values = match &overrides {
             None => current_values(desc),
             Some(raw) => {
-                let checked = params::check_overrides(&desc.defaults, raw);
+                let model = match marketlab_live::model::get(desc.spec.model) {
+                    Ok(m) => m,
+                    Err(e) => return Some(Err(Refused::bad(format!("{e:#}")))),
+                };
+                let checked = params::check_overrides(model, &desc.defaults, raw);
                 if !checked.errors.is_empty() {
                     return Some(Err(Refused::new(
                         code::INVALID_OVERRIDES,

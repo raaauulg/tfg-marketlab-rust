@@ -68,7 +68,7 @@ fn every_parameter_moves_the_market() {
     let (preset, seconds) = setup();
     let p = presets().get(&preset).expect("the preset");
     assert!(p.missing.is_none(), "{preset}: {:?}", p.missing);
-    let params = marketlab_dash::params::params_json(&presets().defaults(p));
+    let params = marketlab_dash::params::params_json(p.model, &presets().defaults(p));
     let only = std::env::var("MLF_PARAMS").unwrap_or_default();
     println!("preset {preset}, seed 1, {seconds} s");
     let (t0, s0, h0, e0) = run(Map::new());

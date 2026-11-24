@@ -1,6 +1,9 @@
 # MarketLab feed protocol, version 1 (`mlf/1`)
 
-Status: draft 6 (adds §6, comparison sessions and real tapes; nothing of draft 5 changes). The server (`marketlab-dash`) and the front end (`web/`) both implement this document. The
+Status: draft 7 (adds §2.5, instruments, market phases and calendars, and the models of `/api/meta`, §5; nothing
+of draft 6 changes: the frames and events of a session that uses none of it are those of draft 6, byte for byte,
+and `hello` only gains optional keys). Draft 6 added §6, comparison sessions and real tapes. The server
+(`marketlab-dash`) and the front end (`web/`) both implement this document. The
 same messages are sent over the WebSocket and stored in a recording, so a recording plays back in the browser
 without a server.
 
@@ -40,7 +43,7 @@ Sent first, and again whenever the session description changes (a feed is added,
     quantum_ns,                # sampling grid of the frames (100 ms)
     horizon_ns,                # the session never goes past this instant
     warmup_ns,                 # leading part shown as warm-up (600 s by default, 0 if none)
-    spec: { preset, window, seed, seats, overrides, probes, actions },   # what reproduces the session
+    spec: { preset, model?, window, seed, seats, overrides, probes, actions },   # what reproduces the session
     caveats?: [ "intensity_fixed" | "outside_domain" | "stress", ... ],   # warnings the front end shows
     feeds: [ Feed, ... ] } }
 
@@ -48,6 +51,7 @@ Feed = { feed: 0, label, source: "sim" | "real",
          symbol, base?, quote?,                                # asset names ("BTC", "USDT"); optional
          tick_size, lot_size, price_base,
          ref_base_ticks?,                                     # basis subtracted from reference prints to get V; see below
+         instruments?: [ Instrument, ... ],                   # draft 7, §2.5; absent in earlier recordings
          caps: { interactive, groups, order_counts, l3, accounts, reference, hashes },
          groups: [ { g: 0, name: "zi", kind, count, first_agent, latency: {inbound, outbound} }, ... ],
          window: { label, t0_abs_ns? },
@@ -57,6 +61,10 @@ Feed = { feed: 0, label, source: "sim" | "real",
 ```
 
 A comparison session (§6) also carries `session.compare` and `session.spec.compare`.
+
+`spec.model` (draft 7) is the id of the model of the market the session runs (`/api/meta` `models`, §5): `c99h1`,
+the reference model (v1.0), when absent. A replay builds the world with that model, and refuses a model it does
+not have.
 
 `caveats` (absent when empty): `"intensity_fixed"`, the action log has a `perp_shock` (§3); `"outside_domain"`, a
 parameter lies outside its `calibrated` range (§5); `"stress"`, the session is a stress test rather than the
@@ -77,7 +85,7 @@ session runs faster, or while history is being filled in, a frame holds several.
 elements; every event array carries the quantum offset `k` (0 ≤ k < n) of each row where it matters.
 
 ```
-{ t: "f", feed, q0, n,
+{ t: "f", feed, inst?, q0, n,                                # inst: draft 7, §2.5; absent = 0
   l1:   { bb_i32, bq_f64, ba_i32, aq_f64 },                 # touch at the END of each quantum; price -2^31 = empty side
   book: { key: true|absent,                                  # true: key frame, see below
           k_u16, s_i8, p_i32, q_f64 },                       # level rows: quantity after the change (0 removes the level)
@@ -178,6 +186,7 @@ reports = [ { ts, order_id, cid, status, qty, price?, remaining, reason? } ]   #
 | `verify` | `log_hash`, `econ_hash`, `events`, `horizon_ns` (the horizon of the session), `finished` (whether the world reached it), `reference?` (name of the reference run), `expected?` (`{log_hash, econ_hash, events}` pinned for it), `match?`, `twin?` (`{log_hash, econ_hash, events}` of B, with a twin) |
 | `error` | `message` |
 | `jump` | `from_ns`, `to_ns`: a comparison session jumped (§6.2); key frames of every feed at `to_ns` follow |
+| `phase` | `feed?`, `inst?` (absent = `0`), `phase`: `"continuous"`, `"auction"`, `"closed"` or `"halted"`; `indicative?` (`{p, q}`), `until_ns?` (draft 7, §2.5) |
 
 `ts` is the boundary at which the event was published, in ns. Events and frames go out in time order, with one
 exception: right after every `hello` the server sends the state of the session now (a `status`, or the `error`
@@ -196,6 +205,56 @@ recording).
 ### 2.4 `ack`
 
 Answer to a control message: `{ t: "ack", id, ok, reason?, code?, data? }` (codes in §3).
+
+### 2.5 Instruments, market phases and calendars (draft 7)
+
+A feed is one world (or one real tape) and may carry more than one instrument. The reference model has one
+book, which the feed shows, and an external tape that drives it (the perpetual, whose prints are `ref`); it
+trades without interruption. This section describes what a feed with more instruments, or with a market that
+opens, closes and runs auctions, sends. With the defaults nothing of it appears in the frames or the events.
+
+```
+Instrument = { inst: 0, symbol, kind: "spot" | "perp" | <other>, role: "traded" | "reference" | <other>,
+               book: "own" | "tape",
+               tick_size, lot_size?, price_base,
+               of?,                    # role "reference": the instrument it drives
+               base_ticks?,            # role "reference": the basis (`ref_base_ticks` of the feed)
+               calendar? }             # see below; absent = always open, continuous trading
+
+Calendar = { sessions: [ [open_ns, close_ns], ... ],     # sorted, disjoint; outside them the market is closed
+             auctions?: [ [from_ns, to_ns], ... ] }      # call auctions inside the sessions
+```
+
+- **Instruments.** Every feed declares them in `hello` (`feeds[].instruments`). `inst` ids are small integers,
+  dense from `0`; instrument `0` is the feed's own book (`book: "own"`) and has the `symbol`, `tick_size`,
+  `lot_size` and `price_base` of the feed. An instrument with `book: "own"` has frames of its own; one with
+  `book: "tape"` is an external tape of prints and has none: its prints are the `ref` of the frames of the
+  instrument it drives (`of`). Today the server declares instrument `0` and, for a feed with a reference
+  (`caps.reference`), instrument `1`, the perpetual (`kind: "perp"`, `role: "reference"`, `book: "tape"`, `of: 0`,
+  its `symbol` the reference's, `base_ticks` the feed's `ref_base_ticks`). A client reading a recording of an
+  earlier draft derives the same list from the feed (the perpetual named `<symbol>-PERP` unless it knows better).
+- **Frames of another instrument.** A frame of an instrument other than `0` carries `inst` (a frame of instrument
+  `0` never does). Its prices are offsets from the `price_base` of that instrument, in its `tick_size`; its
+  quantities in its `lot_size`. Its frames obey the rules of §2.2 on their own (a key frame first, continuity per
+  instrument). They follow the frame of instrument `0` that covers the same quanta (as the frames of feed `1`
+  follow those of feed `0`), so a chunk of a recording (§4) and the history from `from_q` (§5) start at a key frame
+  of instrument `0` and carry the other instruments' frames for the same quanta. Only instrument `0` carries
+  `slow` (accounts, latencies and the desk are of the world, not of one book), and `ref` belongs to the frames of
+  the instrument the tape drives.
+- **Phases.** `phase` events announce the phase of an instrument from their `ts` on: `continuous` (the default,
+  never announced by a market that has no other), `auction` (orders are collected and matched at one price when
+  it ends; `indicative` gives the price, in ticks from the instrument's `price_base`, and the volume, in lots, it
+  would match at now, and the server may announce it again as they change), `closed` (nothing is accepted) and
+  `halted` (trading suspended outside the calendar). `until_ns` is the instant the phase is due to end, when known.
+  A client that has seen no `phase` event of an instrument since the session started or it jumped takes the phase
+  its calendar implies at the instant shown (closed outside the sessions, an auction inside an auction, otherwise
+  continuous) and, without a calendar, continuous trading. Time charts shade the spans the calendar keeps closed.
+- **Actions.** An action of §3 may name the instrument it is for with `inst` (absent = `0`). A world of this
+  server trades one book: an `inst` other than `0` is refused (`bad_request`).
+- **Not yet in the engine.** No model of the server publishes a second book, a phase or a calendar today: the
+  simulator has one book per world, and an auction needs the exchange to collect orders without matching them
+  and to uncross at one price. The synthetic recording `fixtures/seams/two-instruments-phases.mlrec` exercises
+  all of it for the clients.
 
 ## 3. Client → server
 
@@ -348,7 +407,7 @@ chunks: each chunk is a gzip member holding consecutive messages, each prefixed 
 
 - Every `u32` is little-endian.
 - `offset` and `length` are bytes of the compressed chunk; `offset` counts from the first byte after the header.
-- `q0` is the first quantum of the key frame that opens the chunk; `end_q` is one past the last quantum of the
+- `q0` is the first quantum of the key frame (of instrument `0`, §2.5) that opens the chunk; `end_q` is one past the last quantum of the
   recording, and `end_qs` the same for every chunk (in the order of `index`). A reader without them takes the end
   from the last chunk.
 - `hello` is the session description at the end of the recording; a saved live session carries its action log
@@ -367,7 +426,7 @@ next to the chunks (`chunks.bin`).
 The server (`marketlab-dash serve`) listens on a loopback address only (`127.0.0.1:8501` by default; reach it from
 another machine through an SSH tunnel).
 
-**HTTP.** `GET /api/meta` (version, limits, presets, parameters), `POST /api/validate`, `GET|POST /api/sessions`,
+**HTTP.** `GET /api/meta` (version, limits, models, presets, parameters), `POST /api/validate`, `GET|POST /api/sessions`,
 `DELETE /api/sessions/{id}`, `POST /api/real` (§6.4),
 `POST /api/sessions/{id}/save`, `GET /api/recordings`, `GET /api/recordings/{name}` (single `bytes=` ranges), and
 the files of the front end. Every request, the WebSocket included, is refused with `403` unless its `Host` is
@@ -387,6 +446,13 @@ between. Two query parameters choose where the history starts:
   stream restarts at the key frame of the recorded chunk that holds `q` (the client drops the quanta it already
   has), and the events stamped before `q · quantum_ns` are left out: the client has them. An event stamped exactly
   at that boundary may come again; the client recognises it (same bytes, same stamp).
+
+**Models** (draft 7). `GET /api/meta` carries `models`, the models of the market the server offers, in order,
+the reference model first: `[ { id, label, experimental, presets: [ <preset id>, ... ] } ]`; every preset of
+`presets` names its `model`. A model brings its parameters, its presets and its reference runs (`marketlab-dash
+verify --model <id>`). An `experimental` model is not validated against the real market and is offered only
+when the server's settings name it (`experimental_models`); by default the list holds the reference model alone.
+A client before draft 7 ignores the key and sees the same presets as before.
 
 **Parameters.** `GET /api/meta` carries `params`: the controls of the Laboratorio, per preset,
 `{ id, group, kind: "int" | "float", unit, default, ui: [min, max], calibrated?: [min, max], step, fixed? }`

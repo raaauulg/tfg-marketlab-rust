@@ -573,3 +573,25 @@
 .ml-verify--none .ml-icon {
   color: var(--ink-3);
 }
+
+/* The phase of the market when it is not continuous trading (protocol draft 7): words and a mark, never colour
+   alone; hidden otherwise. */
+.ml-phase[hidden] {
+  display: none;
+}
+.ml-phase {
+  color: var(--ink-1);
+}
+.ml-phase__dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid var(--status-warning);
+  border-radius: 50%;
+}
+.ml-phase[data-phase="closed"] .ml-phase__dot,
+.ml-phase[data-phase="halted"] .ml-phase__dot {
+  border-radius: 1px;
+  border-color: var(--ink-3);
+  background: var(--ink-3);
+}

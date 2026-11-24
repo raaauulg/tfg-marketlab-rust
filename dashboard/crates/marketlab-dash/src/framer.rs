@@ -147,6 +147,8 @@ struct Open {
 pub struct Framer {
     layout: Layout,
     feed: u8,
+    /// Instrument of the feed whose book this framer mirrors (`None` = instrument `0`, written as absent).
+    inst: Option<u8>,
     bids: BTreeMap<i64, i64>,
     asks: BTreeMap<i64, i64>,
     open: Option<Open>,
@@ -165,6 +167,7 @@ impl Framer {
             flow_scratch: vec![[0; 4]; layout.n_groups + 3],
             layout,
             feed,
+            inst: None,
             bids: BTreeMap::new(),
             asks: BTreeMap::new(),
             open: None,
@@ -178,6 +181,14 @@ impl Framer {
             f.asks.insert(l.price, l.quantity);
         }
         f
+    }
+
+    /// The framer of another instrument of the feed (protocol draft 7, `inst`): its frames say so. A world
+    /// with a second book of its own (an endogenous perpetual) frames each book with a framer of its own;
+    /// instrument `0` is the default and is never written.
+    pub fn for_instrument(mut self, inst: u8) -> Framer {
+        self.inst = (inst != 0).then_some(inst);
+        self
     }
 
     /// Compares the mirror with the book at every quantum, not only at key frames (for the tests).
@@ -392,6 +403,7 @@ impl Framer {
         Some(Frame {
             t: "f".into(),
             feed: self.feed,
+            inst: self.inst,
             q0: o.q0,
             n: o.n,
             l1: o.l1,

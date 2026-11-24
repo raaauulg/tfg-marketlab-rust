@@ -480,22 +480,25 @@ struct WorldFactory {
     sidecar_sha256: Option<String>,
 }
 
-/// The factory of a world: the built-in agent types, the behaviours of the reference model applied
-/// through the sidecar when there is one, and the probes as the outermost decorator.
+/// The factory of a world: the built-in agent types and those of its model, the behaviours of the model
+/// applied through the sidecar when there is one, and the probes as the outermost decorator.
 fn make_factory(spec: &WorldSpec) -> Result<WorldFactory> {
-    let mut factory = factory_with(AgentRegistry::new());
+    let model = crate::model::get(spec.model)?;
+    let mut agents = AgentRegistry::new();
+    let mut behaviours = ExtRegistry::new();
+    model.register(&mut agents, &mut behaviours)?;
+    let mut factory = factory_with(agents);
     let mut sidecar_sha256 = None;
     if spec.base_sidecar.is_none() {
         if let Some(id) = spec.overrides.values.keys().find(|id| {
-            crate::params::def(id)
+            model
+                .param(id)
                 .is_some_and(|d| matches!(d.target, crate::params::Target::Sidecar | crate::params::Target::Both))
         }) {
             bail!("parameter {id} patches the behaviour sidecar, and this world has none");
         }
     }
     if let Some(sidecar) = &spec.base_sidecar {
-        let mut behaviours = ExtRegistry::new();
-        marketlab_c99h1::register(&mut behaviours)?;
         let mut ext = load_sidecar(&resolve_path(spec, sidecar)?)?;
         patch_sidecar(spec, &mut ext)?;
         sidecar_sha256 = Some(ext.sha256.clone());

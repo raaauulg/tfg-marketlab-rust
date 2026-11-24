@@ -80,6 +80,7 @@
   "presets": [
     {
       "id": "sintetico",
+      "model": "c99h1",
       "window": "synthetic",
       "label": "Synthetic perpetual",
       "role": "reference model on the synthetic perpetual bundled with the repository",
@@ -108,6 +109,7 @@
     },
     {
       "id": "referencia-26sep",
+      "model": "c99h1",
       "window": "20260926T00Z",
       "label": "2026-09-26 00:00 UTC",
       "role": "engine self-test: 600 s, seed 101, hashes pinned by version 1.0",
@@ -141,6 +143,7 @@
     },
     {
       "id": "ventana-20260921T12Z",
+      "model": "c99h1",
       "window": "20260921T12Z",
       "label": "2026-09-21 12:00 UTC",
       "role": "public reference window, active",
@@ -174,6 +177,7 @@
     },
     {
       "id": "ventana-20260923T18Z",
+      "model": "c99h1",
       "window": "20260923T18Z",
       "label": "2026-09-23 18:00 UTC",
       "role": "official window, medium activity",
@@ -207,6 +211,7 @@
     },
     {
       "id": "ventana-20260926T06Z",
+      "model": "c99h1",
       "window": "20260926T06Z",
       "label": "2026-09-26 06:00 UTC",
       "role": "official window, weekend, quiet",
@@ -240,6 +245,7 @@
     },
     {
       "id": "ventana-20260928T00Z",
+      "model": "c99h1",
       "window": "20260928T00Z",
       "label": "2026-09-28 00:00 UTC",
       "role": "official window, active",
@@ -273,6 +279,7 @@
     },
     {
       "id": "ventana-20261016T12Z",
+      "model": "c99h1",
       "window": "20261016T12Z",
       "label": "2026-10-16 12:00 UTC",
       "role": "first out-of-sample day, active",
@@ -306,6 +313,7 @@
     },
     {
       "id": "ventana-20261025T06Z",
+      "model": "c99h1",
       "window": "20261025T06Z",
       "label": "2026-10-25 06:00 UTC",
       "role": "out of sample, weekend, quiet",
@@ -339,6 +347,7 @@
     },
     {
       "id": "ventana-20261102T12Z",
+      "model": "c99h1",
       "window": "20261102T12Z",
       "label": "2026-11-02 12:00 UTC",
       "role": "out of sample, worst tracking",
@@ -369,6 +378,24 @@
         "grid_s": 5,
         "max_s": 21600
       }
+    }
+  ],
+  "models": [
+    {
+      "id": "c99h1",
+      "label": "MarketLab 1.0 (C99H1)",
+      "experimental": false,
+      "presets": [
+        "sintetico",
+        "referencia-26sep",
+        "ventana-20260921T12Z",
+        "ventana-20260923T18Z",
+        "ventana-20260926T06Z",
+        "ventana-20260928T00Z",
+        "ventana-20261016T12Z",
+        "ventana-20261025T06Z",
+        "ventana-20261102T12Z"
+      ]
     }
   ],
   "compare": {

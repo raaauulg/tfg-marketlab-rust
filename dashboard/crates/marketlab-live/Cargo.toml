@@ -20,6 +20,7 @@ marketlab-agents-mm.workspace = true
 marketlab-agents-resting.workspace = true
 marketlab-host.workspace = true
 marketlab-c99h1.workspace = true
+marketlab-v11.workspace = true
 anyhow.workspace = true
 hex.workspace = true
 rand.workspace = true

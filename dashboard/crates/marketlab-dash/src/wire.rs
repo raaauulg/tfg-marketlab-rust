@@ -386,6 +386,11 @@ pub struct Frame {
     pub t: String,
     /// Feed id.
     pub feed: u8,
+    /// Instrument of the feed the frame is of (`hello` `feeds[].instruments`, draft 7); absent = `0`, the
+    /// feed's own book. Never written for instrument `0`, so the frames of a feed with one instrument are those
+    /// of earlier drafts byte for byte.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inst: Option<u8>,
     /// First quantum.
     pub q0: u64,
     /// Number of quanta.

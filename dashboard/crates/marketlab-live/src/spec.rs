@@ -7,6 +7,9 @@ use std::path::PathBuf;
 /// specification and of the actions injected into it, so any world can be rebuilt and verified.
 #[derive(Clone, Debug, PartialEq)]
 pub struct WorldSpec {
+    /// Id of the model ([`crate::model`]): its agent types, behaviours and parameters. The reference model
+    /// ([`crate::model::DEFAULT_MODEL`]) unless set otherwise.
+    pub model: &'static str,
     /// Simulation YAML the world starts from.
     pub base_config: PathBuf,
     /// Behaviour sidecar applied on top of the configuration (`None` = no sidecar; the sidecar next to
@@ -44,6 +47,7 @@ impl WorldSpec {
     /// line does.
     pub fn new(base_config: impl Into<PathBuf>, seed: u64, duration_ns: i64) -> Self {
         WorldSpec {
+            model: crate::model::DEFAULT_MODEL,
             base_config: base_config.into(),
             base_sidecar: None,
             base_dir: None,

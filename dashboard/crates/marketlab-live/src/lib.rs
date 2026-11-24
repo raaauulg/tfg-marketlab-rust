@@ -14,7 +14,9 @@
 //! * measure and control the agents through transparent probes ([`probe`]);
 //! * inject orders on behalf of a seat ([`seat`]) and fork the world for a counterfactual;
 //! * change the parameters of the model before the world is built ([`params`]);
-//! * withdraw the liquidity of a fraction of the market makers for a while ([`withdrawal`]).
+//! * withdraw the liquidity of a fraction of the market makers for a while ([`withdrawal`]);
+//! * name the model of a world: its agent types, behaviours, parameters, presets and reference runs
+//!   ([`model`]).
 //!
 //! Nothing in the simulator crates is modified. A pure world (no seats, no injected action) reproduces
 //! the simulator's run of the same configuration, seed and duration bit for bit: same `log_hash`, same
@@ -44,6 +46,7 @@
 pub mod build;
 pub mod config;
 pub mod econ;
+pub mod model;
 pub mod params;
 pub mod probe;
 pub mod reference;
@@ -55,6 +58,7 @@ pub mod withdrawal;
 pub mod world;
 
 pub use build::{BuildDeps, GroupInfo, LogMode, WorldMeta};
+pub use model::{Model, PresetDef, PresetInputs, ReferenceRoots, DEFAULT_MODEL};
 pub use probe::{
     HoldState, LatencyHist, Probe, ProbeFactory, ProbeStats, WithdrawalStats, CMD_FREEZE, CMD_RESUME, CMD_RETIRE,
     CONTROL_PREFIX,

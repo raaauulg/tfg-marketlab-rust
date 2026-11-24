@@ -54,3 +54,8 @@ history_s = 300
 # tracks go first; a track in use is never removed). Default: `sessions/cache` next to the repository.
 # cache_dir = "/data/scratch-operator/dashboard/sessions/cache"
 cache_max_mib = 4096
+
+# Experimental models offered besides the validated one (ids of the model registry). None by default: their
+# presets are then neither listed in `/api/meta` nor accepted. `["v11"]` offers MarketLab 1.1 (not validated) on
+# the synthetic perpetual, as the preset `v11-sintetico`.
+# experimental_models = ["v11"]

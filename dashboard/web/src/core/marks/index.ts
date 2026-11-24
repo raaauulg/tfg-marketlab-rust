@@ -1,10 +1,11 @@
 // Time marks shared by every time chart of a session: the warm-up, the spans without a valid book of a real
-// tape, the injections and the alerts. Whoever knows about an event adds a mark; every time chart draws the
+// tape, the spans a trading calendar keeps closed, the injections and the alerts. Whoever knows about an event adds a mark; every time chart draws the
 // marks that fall inside its window, so an event is at the same place in all of them.
 
 import { create } from "zustand";
 
-export type MarkKind = "warmup" | "gap" | "injection" | "alert";
+/** `closed`: a span in which the calendar of the market keeps it closed (protocol draft 7). */
+export type MarkKind = "warmup" | "gap" | "closed" | "injection" | "alert";
 export type MarkSeverity = "good" | "warning" | "serious" | "critical";
 
 export interface TimeMark {

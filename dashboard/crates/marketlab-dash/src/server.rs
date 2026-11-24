@@ -254,7 +254,7 @@ pub fn meta_json(presets: &Presets, settings: &Settings, opts: &ServeOptions) ->
         .list
         .iter()
         .filter(|p| p.missing.is_none())
-        .map(|p| (p.id.clone(), crate::params::params_json(&presets.defaults(p))))
+        .map(|p| (p.id.clone(), crate::params::params_json(p.model, &presets.defaults(p))))
         .collect();
     json!({
         "server": SERVER,
@@ -269,6 +269,7 @@ pub fn meta_json(presets: &Presets, settings: &Settings, opts: &ServeOptions) ->
             "inject": crate::params::inject_limits_json(),
         },
         "presets": presets.to_json(),
+        "models": presets.models_json(),
         "compare": {
             "from_s": crate::settings::COMPARE_DEFAULT_S.0, "to_s": crate::settings::COMPARE_DEFAULT_S.1,
             "grid_s": crate::settings::COMPARE_GRID_Q / 10,

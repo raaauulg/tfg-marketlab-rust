@@ -65,6 +65,26 @@ pub fn default_5s(repo_root: &Path) -> Reference {
     }
 }
 
+/// The experimental model 1.1 (`experimental/v11/v11.yaml`: the reference model plus ten latency-arbitrage
+/// takers) on the bundled synthetic perpetual, 90 s, seed 1 (`crates/marketlab-v11/tests/regression.rs:71-79`
+/// of the simulator).
+pub fn v11_synthetic_90s(repo_root: &Path) -> Reference {
+    let mut spec = WorldSpec::new("experimental/v11/v11.yaml", 1, 90 * SECOND_NS);
+    spec.model = "v11";
+    spec.base_sidecar = Some("experimental/v11/v11.yaml.ext.yaml".into());
+    spec.base_dir = Some(repo_root.to_path_buf());
+    spec.replay_dir = Some("data/synthetic-perp".into());
+    Reference {
+        name: "v11-synthetic-90s-seed1",
+        spec,
+        expected: Expected {
+            log_hash: "0aec0f0cb5773f941cc847748466d3764bd1fc2df26470ce41e295137c19dcc9",
+            economic_hash: "1079a81f46e80234b6f8b31ad921d616ec2a06efb188185061153b51b87c920f",
+            event_count: 8_520_607,
+        },
+    }
+}
+
 /// Where the inputs of the 600 s real window live: none of them is part of the simulator repository.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RealWindowPaths {

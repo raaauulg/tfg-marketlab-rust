@@ -42,6 +42,15 @@ pub fn desc_of(presets: &Presets, spec: &Value, horizon_ns: i64, id: &str) -> Re
         ..SessionRequest::default()
     };
     let desc = presets.resolve(&req, id)?;
+    // `model` (protocol draft 7) is absent from earlier recordings: they are of the reference model, the model
+    // of their presets
+    let model = spec["model"].as_str().unwrap_or(marketlab_live::DEFAULT_MODEL);
+    if desc.spec.model != model {
+        bail!(
+            "the recording is of model {model}, and preset {preset} here runs model {}",
+            desc.spec.model
+        );
+    }
     if desc.spec.duration_ns != horizon_ns {
         bail!(
             "the horizon {horizon_ns} ns is not a whole number of nanoseconds of the request ({})",
@@ -83,6 +92,10 @@ fn expected_of(r: &Reader) -> Result<Expected> {
         match wire::peek(&m)? {
             Envelope::Frame { feed, .. } => {
                 let f = wire::decode_frame(&m)?;
+                // the frames of another instrument of the feed (draft 7) carry no hash of the world
+                if f.inst.unwrap_or(0) != 0 {
+                    continue;
+                }
                 out.start_ns.get_or_insert(f.q0 as i64 * quantum);
                 if let Some(h) = f.slow.as_ref().and_then(|s| s.hash.as_ref()) {
                     let end = (f.q0 + u64::from(f.n)) as i64 * quantum;

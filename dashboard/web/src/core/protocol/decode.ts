@@ -59,6 +59,7 @@ function checkFrame(raw: Raw): FrameMessage {
   if (!Number.isInteger(raw.feed) || !Number.isInteger(raw.q0) || !Number.isInteger(raw.n) || raw.n < 1) {
     throw new ProtocolError("frame without feed, q0 or n");
   }
+  if (raw.inst !== undefined && !(Number.isInteger(raw.inst) && raw.inst >= 0)) throw new ProtocolError("frame with a malformed inst");
   liftColumns(raw);
   requireColumns(raw.l1, "l1", ["bb", "bq", "ba", "aq"], raw.n);
   if (raw.book !== undefined) {
@@ -80,6 +81,18 @@ function checkFrame(raw: Raw): FrameMessage {
   return raw as FrameMessage;
 }
 
+function validInstruments(list: unknown): boolean {
+  if (!Array.isArray(list) || list.length === 0) return false;
+  const seen = new Set<number>();
+  for (const item of list) {
+    if (!isMap(item) || !Number.isInteger(item.inst) || item.inst < 0 || seen.has(item.inst)) return false;
+    if (typeof item.symbol !== "string" || !(item.tick_size > 0) || !Number.isFinite(item.price_base)) return false;
+    if (item.calendar !== undefined && !(isMap(item.calendar) && Array.isArray(item.calendar.sessions))) return false;
+    seen.add(item.inst);
+  }
+  return seen.has(0);
+}
+
 function checkHello(raw: Raw): HelloMessage {
   if (raw.proto !== PROTO_VERSION) throw new ProtocolError(`unsupported protocol version ${String(raw.proto)}`);
   const session = raw.session;
@@ -94,6 +107,8 @@ function checkHello(raw: Raw): HelloMessage {
     if ("ref_base_ticks" in feed && !(typeof feed.ref_base_ticks === "number" && Number.isFinite(feed.ref_base_ticks))) {
       delete feed.ref_base_ticks;
     }
+    // Optional (draft 7): a list of instruments that cannot be used is treated as absent (derived from the feed).
+    if ("instruments" in feed && !validInstruments(feed.instruments)) delete feed.instruments;
   }
   return raw as HelloMessage;
 }

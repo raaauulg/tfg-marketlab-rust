@@ -9,6 +9,8 @@ export interface MessageEnvelope {
   t: string;
   /** For a frame: its feed, first quantum and number of quanta; -1 otherwise. */
   feed: number;
+  /** For a frame: its instrument (draft 7; 0 when absent). */
+  inst?: number;
   q0: number;
   n: number;
   /** For a frame: whether it is a key frame. */
@@ -230,6 +232,7 @@ export function peekMessage(bytes: Uint8Array): MessageEnvelope {
     const key = reader.str();
     if (key === "t") out.t = reader.str() ?? "";
     else if (key === "feed") out.feed = reader.scalar();
+    else if (key === "inst") out.inst = reader.scalar();
     else if (key === "q0") out.q0 = reader.scalar();
     else if (key === "n") out.n = reader.scalar();
     else if (key === "book") {

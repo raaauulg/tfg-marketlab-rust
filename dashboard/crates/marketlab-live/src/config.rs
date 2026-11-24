@@ -121,8 +121,11 @@ pub fn effective_config_value(spec: &WorldSpec) -> Result<Value> {
     if let Some(base) = base_dir(spec)? {
         absolutize_paths(&mut value, &base);
     }
-    for (id, &v) in &spec.overrides.values {
-        crate::params::patch_config(id, v, &mut value)?;
+    if !spec.overrides.is_identity() {
+        let model = crate::model::get(spec.model)?;
+        for (id, &v) in &spec.overrides.values {
+            model.patch_config(id, v, &mut value)?;
+        }
     }
     Ok(value)
 }
@@ -135,10 +138,16 @@ pub fn effective_config_value(spec: &WorldSpec) -> Result<Value> {
 /// Fails if a parameter patches a key the sidecar lacks.
 pub fn patch_sidecar(spec: &WorldSpec, ext: &mut Ext) -> Result<()> {
     let mut patched = false;
+    if spec.overrides.is_identity() {
+        return Ok(());
+    }
+    let model = crate::model::get(spec.model)?;
     for (id, &v) in &spec.overrides.values {
-        let d = crate::params::def(id).with_context(|| format!("unknown parameter {id:?}"))?;
+        let d = model
+            .param(id)
+            .with_context(|| format!("unknown parameter {id:?} of model {}", model.id()))?;
         if matches!(d.target, crate::params::Target::Sidecar | crate::params::Target::Both) {
-            crate::params::patch_sidecar(id, v, &mut ext.doc)?;
+            model.patch_sidecar(id, v, &mut ext.doc)?;
             patched = true;
         }
     }

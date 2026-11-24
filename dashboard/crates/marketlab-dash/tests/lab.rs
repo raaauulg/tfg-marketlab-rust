@@ -97,7 +97,7 @@ fn empty_overrides_are_the_identity() {
 #[test]
 fn every_parameter_builds_or_is_refused_at_both_ends_of_its_range() {
     let p = presets().get("sintetico").unwrap();
-    let params = marketlab_dash::params::params_json(&presets().defaults(p));
+    let params = marketlab_dash::params::params_json(p.model, &presets().defaults(p));
     let mut built = 0;
     for d in params.as_array().unwrap() {
         let id = d["id"].as_str().unwrap();

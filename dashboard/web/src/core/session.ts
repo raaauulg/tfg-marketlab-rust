@@ -12,7 +12,20 @@
 // differ, and the figure is then reported as not measurable. (A browser clock ahead of the server's cannot be
 // told from a real lag this way: the figure then reads high.)
 
-import { decodeMessage, type FeedDescription, type HelloMessage, type ServerMessage } from "./protocol";
+import {
+  calendarPhase,
+  decodeMessage,
+  instrumentFeed,
+  instrumentKey,
+  instrumentOf,
+  instrumentsOf,
+  phaseOfEvent,
+  type FeedDescription,
+  type HelloMessage,
+  type PhaseEvent,
+  type PhaseState,
+  type ServerMessage,
+} from "./protocol";
 import type { FeedSink, FeedSource, SourceStatus } from "./sources";
 import { FeedStore, type FeedStoreOptions } from "./store";
 
@@ -90,7 +103,15 @@ function feedSignature(feed: FeedDescription): string {
 export class FeedSession implements FeedSink {
   readonly source: FeedSource;
   hello: HelloMessage | null = null;
+  /** The store of instrument 0 of every feed (the feed's own book): what the panels show. */
   readonly stores = new Map<number, FeedStore>();
+  /**
+   * Stores of the other instruments with a book of their own (draft 7), by `instrumentKey(feed, inst)`. Their frames
+   * name the instrument (`inst`) and never reach the store of instrument 0.
+   */
+  readonly instrumentStores = new Map<string, FeedStore>();
+  /** The phase each instrument announced (`ev` `phase`), by `instrumentKey`; see `phase`. */
+  private readonly phases = new Map<string, PhaseState>();
   readonly totals: SessionTotals = {
     messages: 0,
     frames: 0,
@@ -192,11 +213,26 @@ export class FeedSession implements FeedSink {
     return lag.kind === "ms" ? lag.ms : null;
   }
 
-  /** The store of a feed; the first feed of the session by default. */
-  store(feed?: number): FeedStore | null {
+  /** The store of a feed (its instrument 0, or `inst`); the first feed of the session by default. */
+  store(feed?: number, inst = 0): FeedStore | null {
+    if (inst !== 0) return this.instrumentStores.get(instrumentKey(feed ?? 0, inst)) ?? null;
     if (feed !== undefined) return this.stores.get(feed) ?? null;
     for (const store of this.stores.values()) return store;
     return null;
+  }
+
+  /**
+   * The phase of the market of an instrument at `tNs` (the time of its store by default): the last `phase` event
+   * of the instrument since the session started or jumped, and otherwise what its calendar implies (closed outside
+   * its sessions, an auction inside one), or continuous trading.
+   */
+  phase(feed = 0, inst = 0, tNs?: number): PhaseState {
+    const announced = this.phases.get(instrumentKey(feed, inst));
+    if (announced) return announced;
+    const description = this.hello?.session.feeds.find((item) => item.feed === feed);
+    const calendar = description ? instrumentOf(description, inst)?.calendar : undefined;
+    const at = tNs ?? this.store(feed, inst)?.timeNs ?? 0;
+    return { phase: calendarPhase(calendar, at), sinceNs: null };
   }
 
   /** Messages received and not applied yet. */
@@ -260,6 +296,9 @@ export class FeedSession implements FeedSink {
     this.inProgress = null;
     this.shownDueMs = null;
     for (const store of this.stores.values()) store.restart();
+    for (const store of this.instrumentStores.values()) store.restart();
+    // What was announced before the jump may not hold after it: the calendar speaks until an event does.
+    this.phases.clear();
     this.onDiscontinuity?.();
     this.onChange?.();
   }
@@ -326,11 +365,12 @@ export class FeedSession implements FeedSink {
     totals.bytes += bytes.byteLength;
     totals.decodeMs += t1 - t0;
     if (message.t === "f") {
-      if (this.awaitingKey.has(message.feed)) {
+      const inst = message.inst ?? 0;
+      if (inst === 0 && this.awaitingKey.has(message.feed)) {
         if (message.book?.key !== true) return;
         this.awaitingKey.delete(message.feed);
       }
-      const store = this.stores.get(message.feed);
+      const store = inst === 0 ? this.stores.get(message.feed) : this.instrumentStores.get(instrumentKey(message.feed, inst));
       if (!store || !store.beginFrame(message)) return;
       const sample = this.sample;
       sample.bytes = bytes.byteLength;
@@ -355,6 +395,7 @@ export class FeedSession implements FeedSink {
       return;
     }
     if (message.t === "ev" && message.kind === "swap") this.swap(message.feed);
+    if (message.t === "ev" && message.kind === "phase") this.notePhase(message as PhaseEvent);
     this.onMessage?.(message);
   }
 
@@ -376,6 +417,14 @@ export class FeedSession implements FeedSink {
     this.inProgress = null;
     this.shownDueMs = this.dueInProgress;
     this.onSample?.(this.sample);
+  }
+
+  private notePhase(event: PhaseEvent): void {
+    const feed = typeof event.feed === "number" ? event.feed : 0;
+    const inst = typeof event.inst === "number" ? event.inst : 0;
+    if (typeof event.phase !== "string") return;
+    this.phases.set(instrumentKey(feed, inst), phaseOfEvent(event));
+    this.onChange?.();
   }
 
   /**
@@ -442,8 +491,32 @@ export class FeedSession implements FeedSink {
     }
     this.stores.clear();
     for (const [feed, store] of kept) this.stores.set(feed, store);
+    this.describeInstruments(hello, sameSession);
+    if (!sameSession) this.phases.clear();
     this.hello = hello;
     this.onChange?.();
+  }
+
+  /**
+   * The stores of the instruments other than 0 that have a book of their own (draft 7). One that was there with
+   * the same units keeps its history, as a feed does; the others start empty.
+   */
+  private describeInstruments(hello: HelloMessage, sameSession: boolean): void {
+    const kept = new Map<string, FeedStore>();
+    for (const feed of hello.session.feeds) {
+      for (const instrument of instrumentsOf(feed)) {
+        if (instrument.inst === 0 || instrument.book !== "own") continue;
+        const key = instrumentKey(feed.feed, instrument.inst);
+        const description = instrumentFeed(feed, instrument);
+        const existing = sameSession ? this.instrumentStores.get(key) : undefined;
+        if (existing && feedSignature(existing.feed) === feedSignature(description)) {
+          existing.describe(description);
+          kept.set(key, existing);
+        } else kept.set(key, new FeedStore(description, hello.session.quantum_ns, this.storeOptions));
+      }
+    }
+    this.instrumentStores.clear();
+    for (const [key, store] of kept) this.instrumentStores.set(key, store);
   }
 }
 

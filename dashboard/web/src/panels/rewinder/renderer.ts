@@ -153,13 +153,13 @@ export class RewinderRenderer implements PanelRenderer {
     ctx.lineWidth = theme.hairline;
     ctx.strokeRect(track.x + 0.5, track.y + 0.5, track.w - 1, track.h - 1);
 
-    // The warm-up inside the retained span.
+    // The warm-up and the spans a calendar keeps closed, inside the retained span.
     for (const mark of useMarks.getState().marks) {
-      if (mark.kind !== "warmup" || (mark.feed !== undefined && mark.feed !== store.feed.feed)) continue;
+      if ((mark.kind !== "warmup" && mark.kind !== "closed") || (mark.feed !== undefined && mark.feed !== store.feed.feed)) continue;
       const x0 = Math.max(track.x, this.xOf(mark.tsNs, span));
       const x1 = Math.min(track.x + track.w, this.xOf(mark.endNs ?? mark.tsNs, span));
       if (x1 > x0) {
-        ctx.fillStyle = theme.markWarmup;
+        ctx.fillStyle = mark.kind === "warmup" ? theme.markWarmup : theme.markGap;
         ctx.fillRect(x0, track.y, x1 - x0, track.h);
       }
     }

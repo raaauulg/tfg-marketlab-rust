@@ -1009,7 +1009,7 @@ fn feed_json(tape: &Tape, opts: &ConvertOptions, price_base: i64, valid: &[i64],
             "mode": "band", "band_bp": bp, "band_ticks": stats.band_ticks, "recentre_ticks": stats.recentre_ticks,
         }),
     };
-    json!({
+    let mut feed = json!({
         "feed": opts.feed,
         "label": "real",
         "source": "real",
@@ -1032,8 +1032,15 @@ fn feed_json(tape: &Tape, opts: &ConvertOptions, price_base: i64, valid: &[i64],
         "origin": origin,
         "gaps": prov["gaps"].as_array().map_or(0, Vec::len),
         "resyncs": prov["resyncs"].as_array().map_or(0, Vec::len),
-    })
+    });
+    // the book of the tape and the perpetual of the same window (protocol draft 7)
+    feed["instruments"] = crate::instrument::declare(&feed, Some(REFERENCE_SYMBOL));
+    feed
 }
+
+/// Symbol of the perpetual whose prints a real feed carries as its reference (the name the configurations of
+/// the study give it).
+pub const REFERENCE_SYMBOL: &str = "BTCUSDT-PERP";
 
 #[cfg(test)]
 mod tests {

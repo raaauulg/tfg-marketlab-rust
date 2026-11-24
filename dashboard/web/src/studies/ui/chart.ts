@@ -261,7 +261,7 @@ export class StudyChartRenderer implements PanelRenderer {
     // Spans (warm-up, gaps) under everything else; then the lines of the point marks and of the thresholds.
     const points: Array<{ mark: TimeMark; x: number; text: string }> = [];
     for (const mark of marks) {
-      if (mark.kind === "warmup" || mark.kind === "gap") {
+      if (mark.kind === "warmup" || mark.kind === "gap" || mark.kind === "closed") {
         const x0 = Math.max(left, xOf(mark.tsNs));
         const x1 = Math.min(left + width, xOf(mark.endNs ?? mark.tsNs));
         if (!(x1 > x0)) continue;

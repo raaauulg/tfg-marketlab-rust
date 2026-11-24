@@ -2,7 +2,8 @@
 //! with the defaults of each preset, the checks of a set of overrides (`POST /api/validate`, `respec`,
 //! `POST /api/sessions`) and the ranges of the injections (`limits.inject` of `/api/meta`).
 
-use marketlab_live::params::{self as catalog, Target, CATALOG};
+use marketlab_live::params::{self as catalog, Target};
+use marketlab_live::Model;
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
 
@@ -79,12 +80,13 @@ impl Checked {
     }
 }
 
-/// Checks a set of overrides (`{id: value}`) against the catalogue and the defaults of a preset: every
+/// Checks a set of overrides (`{id: value}`) against the catalogue of a model and the defaults of one of its
+/// presets: every
 /// entry is a known, editable parameter that the preset has, with a number of the right kind inside the
 /// range of the controls. Values equal to the default are dropped. A fixed parameter is accepted with
 /// its own value (no change; any other value is refused). Only the catalogue is consulted: the reader of
 /// the simulator is the other half of the validation.
-pub fn check_overrides(defaults: &BTreeMap<String, f64>, raw: &Map<String, Value>) -> Checked {
+pub fn check_overrides(model: &dyn Model, defaults: &BTreeMap<String, f64>, raw: &Map<String, Value>) -> Checked {
     let mut out = Checked::default();
     for (id, v) in raw {
         let Some(x) = v.as_f64() else {
@@ -92,14 +94,17 @@ pub fn check_overrides(defaults: &BTreeMap<String, f64>, raw: &Map<String, Value
                 .push((Some(id.clone()), format!("{id} must be a number, got {v}")));
             continue;
         };
-        if catalog::def(id).is_some_and(|d| d.fixed.is_some()) && defaults.get(id) == Some(&x) {
+        if model.param(id).is_some_and(|d| d.fixed.is_some()) && defaults.get(id) == Some(&x) {
             continue;
         }
-        if let Err(m) = catalog::check(id, x) {
+        if let Err(m) = model.check(id, x) {
             out.errors.push((Some(id.clone()), m));
             continue;
         }
-        let d = catalog::def(id).expect("checked above");
+        let Some(d) = model.param(id) else {
+            out.errors.push((Some(id.clone()), format!("unknown parameter {id:?}")));
+            continue;
+        };
         let Some(&default) = defaults.get(id) else {
             out.errors.push((
                 Some(id.clone()),
@@ -137,11 +142,12 @@ pub fn outside(defaults: &BTreeMap<String, f64>, values: &BTreeMap<String, f64>)
         .collect()
 }
 
-/// The controls of a preset for `/api/meta`: every parameter of the catalogue the preset has, in the
-/// order of the panel, with its default.
-pub fn params_json(defaults: &BTreeMap<String, f64>) -> Value {
+/// The controls of a preset for `/api/meta`: every parameter of the catalogue of its model the preset has,
+/// in the order of the panel, with its default.
+pub fn params_json(model: &dyn Model, defaults: &BTreeMap<String, f64>) -> Value {
     Value::Array(
-        CATALOG
+        model
+            .catalog()
             .iter()
             .filter_map(|d| {
                 let default = *defaults.get(d.id)?;
@@ -189,6 +195,7 @@ pub fn inject_limits_json() -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use marketlab_live::model::C99h1;
 
     #[test]
     fn overrides_are_checked_field_by_field_and_normalised() {
@@ -201,7 +208,7 @@ mod tests {
         .as_object()
         .unwrap()
         .clone();
-        let c = check_overrides(&d, &raw);
+        let c = check_overrides(&C99h1, &d, &raw);
         assert_eq!(c.values.len(), 1, "{:?}", c.values);
         assert_eq!(c.values["seed"], 7.0);
         let mut params: Vec<&str> = c.errors.iter().filter_map(|(p, _)| p.as_deref()).collect();
@@ -212,15 +219,15 @@ mod tests {
         );
         assert!(c.errors_text().contains("endogeneity"));
         assert_eq!(c.errors_json().as_array().unwrap().len(), 4);
-        let c = check_overrides(&d, json!({"population.zi": 300}).as_object().unwrap());
+        let c = check_overrides(&C99h1, &d, json!({"population.zi": 300}).as_object().unwrap());
         assert!(c.errors.is_empty() && c.outside == ["population.zi"]);
         assert_eq!(world_patches(&c.values).len(), 1);
         // a fixed parameter with its own value is no change; with another, it is refused
         pv.insert("population.arb".to_string(), 1.0);
         let d = defaults(&pv, 1);
-        let c = check_overrides(&d, json!({"population.arb": 1}).as_object().unwrap());
+        let c = check_overrides(&C99h1, &d, json!({"population.arb": 1}).as_object().unwrap());
         assert!(c.errors.is_empty() && c.values.is_empty(), "{:?}", c.errors);
-        let c = check_overrides(&d, json!({"population.arb": 2}).as_object().unwrap());
+        let c = check_overrides(&C99h1, &d, json!({"population.arb": 2}).as_object().unwrap());
         assert_eq!(c.errors.len(), 1);
     }
 
@@ -229,7 +236,7 @@ mod tests {
         let mut pv = BTreeMap::new();
         pv.insert("population.arb".to_string(), 1.0);
         pv.insert("zi.wakeup".to_string(), 0.2);
-        let p = params_json(&defaults(&pv, 103));
+        let p = params_json(&C99h1, &defaults(&pv, 103));
         let ids: Vec<&str> = p
             .as_array()
             .unwrap()

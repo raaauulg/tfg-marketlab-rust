@@ -28,6 +28,10 @@ pub struct VerifyArgs {
     /// Settings file for `--recording` (the presets); without it, the defaults of this machine.
     #[arg(long)]
     data: Option<PathBuf>,
+    /// The model whose reference runs are checked (`c99h1`, the reference model, by default; `v11`, the
+    /// experimental model 1.1, has one run of 90 s).
+    #[arg(long, value_name = "ID")]
+    model: Option<String>,
 }
 
 /// `--recording`: prints the comparison; returns whether every hash matched.
@@ -113,6 +117,27 @@ pub fn run(repo_root: &Path, args: &VerifyArgs) -> Result<bool> {
         return check_recording(path, args.data.as_deref());
     }
     let probes = !args.no_probes;
+    if let Some(id) = args.model.as_deref().filter(|id| *id != marketlab_live::DEFAULT_MODEL) {
+        let model = marketlab_live::model::get(id)?;
+        let roots = marketlab_live::ReferenceRoots {
+            repo_root: repo_root.to_path_buf(),
+            real_window: RealWindowPaths::from_env(),
+        };
+        let runs = model.references(&roots);
+        let mut failed = 0;
+        for run in &runs {
+            if !check(run, probes)? {
+                failed += 1;
+            }
+        }
+        println!(
+            "{} of {} reference runs of model {id} match{}",
+            runs.len() - failed,
+            runs.len(),
+            if failed == 0 { "" } else { ": FAIL" }
+        );
+        return Ok(failed == 0);
+    }
     let mut runs = vec![reference::synthetic_2s(repo_root), reference::default_5s(repo_root)];
     let real = RealWindowPaths::from_env();
     let mut skipped = None;

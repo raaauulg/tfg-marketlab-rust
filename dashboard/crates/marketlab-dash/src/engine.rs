@@ -193,6 +193,7 @@ impl SessionDesc {
     fn spec_json(&self) -> Value {
         json!({
             "preset": self.preset,
+            "model": self.spec.model,
             "window": self.window,
             "seed": self.spec.seed,
             "seats": self.spec.seats.iter().map(|s| json!({"inbound_ns": s.inbound_ns, "outbound_ns": s.outbound_ns}))
@@ -325,6 +326,12 @@ fn parse_injection(a: &Value) -> Result<Injection> {
         let s = field_i64(a, "seat")?.unwrap_or(0);
         usize::try_from(s).map_err(|_| anyhow!("`seat` must not be negative"))
     };
+    // the instrument an order is for (protocol draft 7): a world of this server trades one book, instrument 0
+    if let Some(inst) = field_i64(a, "inst")? {
+        if inst != 0 {
+            bail!("`inst` {inst} is not an instrument this world trades (it has one book, instrument 0)");
+        }
+    }
     Ok(match kind {
         "large_order" => Injection::LargeOrder {
             seat: seat()?,
@@ -1292,6 +1299,8 @@ impl Lane {
                 feed["ref_base_ticks"] = Value::from(r.base_ticks);
             }
         }
+        // the book of the world and the perpetual that drives it (protocol draft 7)
+        feed["instruments"] = crate::instrument::declare(&feed, meta.feed_symbols.first().map(String::as_str));
         feed
     }
 }

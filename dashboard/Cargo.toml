@@ -53,6 +53,8 @@ marketlab-agents-mm = { path = "../crates/marketlab-agents-mm" }
 marketlab-agents-resting = { path = "../crates/marketlab-agents-resting" }
 marketlab-host = { path = "../crates/marketlab-host" }
 marketlab-c99h1 = { path = "../crates/marketlab-c99h1" }
+# Experimental model 1.1 (agent types registered outside the core); offered only when the server is told to.
+marketlab-v11 = { path = "../crates/marketlab-v11" }
 
 # Terminal crates.
 marketlab-live = { path = "crates/marketlab-live" }

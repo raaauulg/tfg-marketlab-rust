@@ -140,7 +140,7 @@ export function drawTimeMarks(
 
   // Spans first, under everything else; their label takes the first row at the left of the band.
   for (const mark of marks) {
-    if (mark.kind !== "warmup" && mark.kind !== "gap") continue;
+    if (mark.kind !== "warmup" && mark.kind !== "gap" && mark.kind !== "closed") continue;
     const x0 = Math.max(area.left, xOf(mark.tsNs));
     const x1 = Math.min(right, xOf(mark.endNs ?? mark.tsNs));
     if (!(x1 > x0)) continue;

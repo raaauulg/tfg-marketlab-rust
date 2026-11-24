@@ -19,6 +19,7 @@
       "warmup_ns": 0,
       "spec": {
         "preset": "sintetico",
+        "model": "c99h1",
         "window": "synthetic",
         "seed": 1,
         "seats": [],
@@ -151,6 +152,30 @@
             "label": "Synthetic perpetual"
           },
           "ref_base_ticks": -4061,
+          "instruments": [
+            {
+              "inst": 0,
+              "symbol": "BTCUSDT",
+              "kind": "spot",
+              "role": "traded",
+              "book": "own",
+              "tick_size": 0.01,
+              "lot_size": 0.00001,
+              "price_base": 8488719
+            },
+            {
+              "inst": 1,
+              "symbol": "BTCUSDT-PERP",
+              "kind": "perp",
+              "role": "reference",
+              "book": "tape",
+              "of": 0,
+              "tick_size": 0.01,
+              "lot_size": 0.00001,
+              "price_base": 8488719,
+              "base_ticks": -4061
+            }
+          ],
           "since_q": 0
         }
       ]
@@ -3487,6 +3512,7 @@
       "warmup_ns": 0,
       "spec": {
         "preset": "sintetico",
+        "model": "c99h1",
         "window": "synthetic",
         "seed": 1,
         "seats": [],
@@ -3629,6 +3655,30 @@
             "label": "Synthetic perpetual"
           },
           "ref_base_ticks": -4061,
+          "instruments": [
+            {
+              "inst": 0,
+              "symbol": "BTCUSDT",
+              "kind": "spot",
+              "role": "traded",
+              "book": "own",
+              "tick_size": 0.01,
+              "lot_size": 0.00001,
+              "price_base": 8488719
+            },
+            {
+              "inst": 1,
+              "symbol": "BTCUSDT-PERP",
+              "kind": "perp",
+              "role": "reference",
+              "book": "tape",
+              "of": 0,
+              "tick_size": 0.01,
+              "lot_size": 0.00001,
+              "price_base": 8488719,
+              "base_ticks": -4061
+            }
+          ],
           "since_q": 0
         },
         {
@@ -3755,8 +3805,33 @@
             "label": "Synthetic perpetual"
           },
           "ref_base_ticks": -4061,
+          "instruments": [
+            {
+              "inst": 0,
+              "symbol": "BTCUSDT",
+              "kind": "spot",
+              "role": "traded",
+              "book": "own",
+              "tick_size": 0.01,
+              "lot_size": 0.00001,
+              "price_base": 8488719
+            },
+            {
+              "inst": 1,
+              "symbol": "BTCUSDT-PERP",
+              "kind": "perp",
+              "role": "reference",
+              "book": "tape",
+              "of": 0,
+              "tick_size": 0.01,
+              "lot_size": 0.00001,
+              "price_base": 8488719,
+              "base_ticks": -4061
+            }
+          ],
           "spec": {
             "preset": "sintetico",
+            "model": "c99h1",
             "window": "synthetic",
             "seed": 1,
             "seats": [],
