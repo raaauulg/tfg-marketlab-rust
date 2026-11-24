@@ -31,7 +31,7 @@ const PANELS = [
   'ladder', 'depth-curve', 'heatmap', 'tape', 'price', 'spread', 'perp-spot', 'flow-by-agent', 'inventory-pnl', 'latency',
   'study-vpin', 'study-book-imbalance', 'study-resilience', 'study-order-trade-ratio', 'study-ti', 'study-ofi', 'study-volatility', 'study-depth', 'study-mid-v',
   'alerts', 'desk', 'parameters', 'injections', 'ab-compare', 'real-vs-sim', 'studies-strip', 'timeline', 'impact', 'sessions',
-  'book-focus', 'rewinder', 'market-drawer', 'lab-timeline', 'lab-studies',
+  'sessions-detail', 'sessions-new', 'book-focus', 'rewinder', 'market-drawer', 'lab-timeline', 'lab-studies',
   // The columns and the comparison of «Real frente a simulado».
   'compare-real', 'compare-sim', 'compare-measures',
   // The blocks of the results screens (Validación, Cruce R1/R2/R3, Filtrado).

@@ -16,7 +16,13 @@ import { ValidationScreen } from "../screens/validation/ValidationScreen";
 import { CrossoverScreen } from "../screens/crossover/CrossoverScreen";
 import { FilteringScreen } from "../screens/mlfilter/FilteringScreen";
 import { CompareScreen } from "../screens/compare/CompareScreen";
+import { SessionsScreen } from "../screens/sessions/SessionsScreen";
+import { SimulatorGate } from "./NeedsSimulator";
+import { Tour, useTourAutoStart } from "./tour/Tour";
 import "./app.css";
+
+/** `?labdouble=1`: the Laboratorio runs on its test double, which needs no server (the gate is not asked). */
+const labDouble = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("labdouble") === "1";
 
 function runShortcut(action: ShortcutAction): void {
   const app = useApp.getState();
@@ -72,6 +78,7 @@ export function App(): ReactElement {
   const layout = MARKET_LAYOUTS.get(layoutId)!.spec;
 
   useEffect(() => installShortcuts(window, runShortcut), []);
+  useTourAutoStart(store !== null);
   // `?perf=1`: the frame scheduler is reachable from outside, for the paint measurement of the layouts.
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("perf") === "1") (window as unknown as { __marketlabScheduler?: unknown }).__marketlabScheduler = scheduler;
@@ -81,7 +88,9 @@ export function App(): ReactElement {
     <div className="ml-app">
       <TopBar />
       {screen === "laboratorio" ? (
-        <LabScreen />
+        <SimulatorGate screen="laboratorio" bypass={labDouble}>
+          <LabScreen />
+        </SimulatorGate>
       ) : screen === "validacion" ? (
         <ValidationScreen />
       ) : screen === "cruce" ? (
@@ -89,7 +98,11 @@ export function App(): ReactElement {
       ) : screen === "filtrado" ? (
         <FilteringScreen />
       ) : screen === "real-simulado" ? (
-        <CompareScreen />
+        <SimulatorGate screen="real-simulado">
+          <CompareScreen />
+        </SimulatorGate>
+      ) : screen === "sesiones" ? (
+        <SessionsScreen />
       ) : screen !== "mercado" ? (
         <MilestonePage screen={screen} />
       ) : store ? (
@@ -101,6 +114,7 @@ export function App(): ReactElement {
       )}
       <Glossary />
       <AlertToast />
+      <Tour />
     </div>
   );
 }

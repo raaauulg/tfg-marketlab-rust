@@ -425,10 +425,10 @@
     },
     "sessions": {
       "title": "Recorded sessions",
-      "what": "The library of recorded sessions, simulated or from a real tape, with their window, seed, duration, injections and fingerprint. From here you can play a recording, save the current session, import or export a file and create a new session.",
-      "how": "A recording plays back just like a live session, with pause, step and speed, and needs no simulator: that is offline mode. The verified mark next to the fingerprint means the session reproduces the reference exactly.",
-      "units": "Duration in minutes or hours of simulated time; a window is named by its UTC start date and hour; the fingerprint is the beginning of the log_hash.",
-      "note": "A recording is not interactive: it accepts no injections or parameter changes, which need a live session. The fingerprint can only be compared at the end of a session whose horizon matches the reference, because the log_hash depends on the horizon; a session with the desk or with injections has a different fingerprint by definition. Only windows up to 7 November 2026 are available.",
+      "what": "The library of .mlrec recordings: simulated sessions, real tapes and comparisons, with their window, seed, duration, injections, log_hash and verification state. On top, the live session being recorded. Search by name, window or hash and filter by source.",
+      "how": "A recording plays in Market with pause, step and speed, without the simulator: also on a static site or with the server offline. «Import .mlrec» adds a file from this computer and «Save the current session» keeps the live session with a name and a description. A click on a row opens its detail on the right.",
+      "units": "Duration in minutes and seconds (or hours) of simulated time; a window is named by its UTC start day and hour; the hash shows the beginning and the end of the log_hash; the size is that of the file.",
+      "note": "A recording is not interactive: to inject or change parameters it has to be reopened as a live session, with «Duplicate» or «Open in Laboratorio». The fingerprint is only compared at the end of a session with the horizon of the reference, because the log_hash depends on the horizon; a session with the desk or with injections has a different fingerprint by definition. Only windows up to 7 November 2026 are available.",
       "terms": [
         "seed-and-determinism",
         "log-hash",
@@ -436,6 +436,35 @@
         "tape",
         "event-injection",
         "own-desk"
+      ]
+    },
+    "sessions-detail": {
+      "title": "Detail of a recording",
+      "what": "Everything that identifies the recording chosen: source and model, window, seed, horizon and recorded span, own desk with its latency, warm-up, changed parameters, injections with their instant, and both hashes. Below, its exports.",
+      "how": "«Play» opens it in Market; «Open in Laboratorio» rebuilds it as a live session with its injections; «Duplicate» rebuilds it with or without them. «Verify» asks the server to run it again from its specification and its log and compare the hashes. The exports are computed in the browser: tape and book as two CSV files (trades, and 10 levels per side every 100 ms) and studies as one CSV with the series of each open study.",
+      "units": "Instants in simulated time from the start of the session; latency in ms each way; sizes estimated in kB or MB before exporting (the recording, exact).",
+      "note": "«Reproducible» means the run again gives the same hash. «Identical to v1.0» is only marked when it also reaches the horizon of a reference run of v1.0, with no desk, no injections and no changes; an experimental model never is. A real tape or a comparison is not run again.",
+      "terms": [
+        "log-hash",
+        "seed-and-determinism",
+        "session-rebuild",
+        "event-injection",
+        "own-desk",
+        "warm-up"
+      ]
+    },
+    "sessions-new": {
+      "title": "New session",
+      "what": "Creates on the local server a simulated session recorded from the start: model, window of the real perpetual, seed, horizon, own desk and fast warm-up.",
+      "how": "Once created, the page goes to Market with the live session. If the server already has its session open, it asks before closing it. Without a server, on a static site or with the server offline, it cannot be created.",
+      "units": "Horizon in minutes or hours of simulated time; the fast warm-up runs the first 600 s at full speed.",
+      "note": "With no desk and with the seed and horizon of a reference run, the session is pure and gives the same hashes. With a desk it hosts one more agent and its fingerprint is a different one. Only windows up to 7 November 2026 are available.",
+      "terms": [
+        "seed-and-determinism",
+        "six-hour-window",
+        "own-desk",
+        "warm-up",
+        "log-hash"
       ]
     },
     "book-focus": {

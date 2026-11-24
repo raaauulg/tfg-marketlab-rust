@@ -19,7 +19,7 @@ export const SCREEN_INFO: Record<ScreenId, { label: MessageKey; milestone?: { id
   validacion: { label: "screen.validacion" },
   cruce: { label: "screen.cruce" },
   filtrado: { label: "screen.filtrado" },
-  sesiones: { label: "screen.sesiones", milestone: { id: "H6", name: "milestone.h6" } },
+  sesiones: { label: "screen.sesiones" },
 };
 
 function isScreen(value: string): value is ScreenId {

@@ -11,6 +11,7 @@ import { studiesEs } from "./studies.es";
 import { resultsEs } from "./results.es";
 import { compareEs } from "./compare.es";
 import { seamsEs } from "./seams.es";
+import { sessionsEs } from "./sessions.es";
 
 const base = {
   "app.title": "MarketLab",
@@ -411,6 +412,6 @@ const base = {
 } as const;
 
 // Each area of the interface that is built on its own keeps its strings in a fragment next to this file.
-export const es = { ...base, ...studiesEs, ...agentsEs, ...labEs, ...resultsEs, ...compareEs, ...seamsEs } as const;
+export const es = { ...base, ...studiesEs, ...agentsEs, ...labEs, ...resultsEs, ...compareEs, ...seamsEs, ...sessionsEs } as const;
 
 export type MessageKey = keyof typeof es;

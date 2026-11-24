@@ -23,6 +23,8 @@ export function SourcePicker(): ReactElement {
   // New session on the server: its presets are asked for each time the picker opens.
   const [presets, setPresets] = useState<PresetInfo[] | null>(null);
   const [noServer, setNoServer] = useState(false);
+  // `serve --offline` answers `/api/meta` with `offline: true`: it makes no sessions.
+  const [offline, setOffline] = useState(false);
   const [preset, setPreset] = useState("");
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
@@ -38,6 +40,7 @@ export function SourcePicker(): ReactElement {
         return;
       }
       setNoServer(false);
+      setOffline(result.data.offline === true);
       const list = result.data.presets ?? [];
       setPresets(list);
       setPreset((current) => current || (list.find((candidate) => candidate.default && candidate.available !== false) ?? list.find((candidate) => candidate.available !== false))?.id || "");
@@ -125,6 +128,10 @@ export function SourcePicker(): ReactElement {
           {noServer ? (
             <p className="ml-picker__note" data-testid="picker-no-server">
               {t("source.newSession.noServer")}
+            </p>
+          ) : offline ? (
+            <p className="ml-picker__note" data-testid="picker-offline">
+              {t("deploy.disabled.offline")}
             </p>
           ) : (
             <div className="ml-picker__row">

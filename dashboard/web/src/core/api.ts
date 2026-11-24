@@ -11,8 +11,11 @@
 // /api/validate`) follow §5 of the protocol; `paramsOf` and `injectLimitsOf` read them in the shapes the contract
 // leaves open.
 
-/** The answer of a request: its data, or why it failed (`code`: the stable code of a refusal, when the server gave one). */
-export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: string; status?: number; code?: string };
+/**
+ * The answer of a request: its data, or why it failed (`code`: the stable code of a refusal, when the server gave one;
+ * `data`: the details the server gave with that code, protocol §7).
+ */
+export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: string; status?: number; code?: string; data?: Record<string, unknown> };
 
 export type FetchFn = (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -252,6 +255,96 @@ export interface RecordingInfo {
   [key: string]: unknown;
 }
 
+/** State of the verification of a recording of the library (protocol §7.1). */
+export type VerificationState = "unverified" | "running" | "reproducible" | "identical_reference" | "mismatch" | "not_applicable" | "error" | (string & {});
+
+/** A row of the verification report of `verify --recording` (`mismatch`). */
+export interface VerificationRow {
+  feed?: number | string;
+  field?: string;
+  recorded?: unknown;
+  obtained?: unknown;
+  ok?: boolean;
+  detail?: string;
+}
+
+export interface RecordingVerification {
+  state: VerificationState;
+  /** `running`: how far, 0–1. */
+  progress?: number;
+  /** `identical_reference`: the name of the run of the reference model. */
+  reference?: string;
+  until_ns?: number;
+  /** When it was checked (s since the epoch) and how long it took (s). */
+  checked_s?: number;
+  wall_s?: number;
+  /** `error`: why it could not run here. */
+  message?: string;
+  /** `not_applicable`: `real`, `compare`, `no_hashes` or `unreadable`. */
+  reason?: string;
+  rows?: VerificationRow[];
+}
+
+/** An injection of the action log of a recording, structured (protocol §7.1). */
+export interface RecordingInjection {
+  t_ns: number;
+  kind: string;
+  held_ns?: number;
+  inst?: number;
+  [key: string]: unknown;
+}
+
+/** The hashes a recording carries (protocol §7.1). */
+export interface RecordingHashes {
+  log_hash: string;
+  econ_hash: string | null;
+  events?: number;
+  at_ns?: number;
+  /** The `verify` event of the session at its horizon; otherwise the last block of hashes of feed 0. */
+  final?: boolean;
+  twin?: { log_hash?: string; econ_hash?: string | null; events?: number } | null;
+}
+
+/** A row of the library, `GET /api/recordings` (protocol draft 8, §7.1); the fields of draft 7 are kept. */
+export interface RecordingRow extends RecordingInfo {
+  title?: string | null;
+  description?: string | null;
+  source?: "sim" | "real" | "compare" | (string & {});
+  model?: string;
+  experimental?: boolean;
+  preset?: string | null;
+  window?: string | null;
+  window_t0_ns?: number | null;
+  reference_tape?: "real" | "synthetic" | null;
+  seed?: number | null;
+  horizon_ns?: number;
+  quantum_ns?: number;
+  warmup_ns?: number;
+  start_ns?: number;
+  end_ns?: number;
+  recorded_ns?: number;
+  desk?: { seats: number; inbound_ns: number; outbound_ns: number } | null;
+  probes?: boolean;
+  twin?: boolean;
+  params?: Array<{ id: string; value: number; default: number | null }>;
+  injections?: RecordingInjection[];
+  caveats?: string[];
+  compare?: { from_ns: number; to_ns: number } | null;
+  span?: { from_ns: number; to_ns: number } | null;
+  hashes?: RecordingHashes | null;
+  verification?: RecordingVerification;
+}
+
+/** `POST /api/sessions` with `from_recording` (protocol §7.2): only these fields are taken. */
+export interface FromRecordingRequest {
+  from_recording: string;
+  with_actions?: boolean;
+  name?: string;
+  speed?: number;
+  paused?: boolean;
+  warmup_s?: number;
+}
+
 /** `POST /api/sessions`; every field is optional and the server refuses any other. */
 export interface CreateSessionRequest {
   preset?: string;
@@ -426,12 +519,55 @@ export class ApiClient {
     return this.request("DELETE", `/api/sessions/${encodeURIComponent(id)}`);
   }
 
-  /** Saves the recording of a session into the library; an existing name is kept unless `overwrite`. */
-  saveSession(id: string, name?: string, overwrite = false): Promise<ApiResult<RecordingInfo>> {
-    const body: { name?: string; overwrite?: boolean } = {};
+  /**
+   * Saves the recording of a session into the library; an existing name is kept unless `overwrite`. A
+   * `description` goes to the library and to the header of the recording (protocol §7.2).
+   */
+  saveSession(id: string, name?: string, overwrite = false, description?: string): Promise<ApiResult<RecordingInfo>> {
+    const body: { name?: string; overwrite?: boolean; description?: string } = {};
     if (name) body.name = name;
     if (overwrite) body.overwrite = true;
+    if (description) body.description = description;
     return this.request<RecordingInfo>("POST", `/api/sessions/${encodeURIComponent(id)}/save`, body);
+  }
+
+  /** The row of one recording of the library (`GET /api/recordings/{name}/info`), to follow its verification. */
+  recordingInfo(name: string): Promise<ApiResult<RecordingRow>> {
+    return this.request<RecordingRow>("GET", `/api/recordings/${encodeURIComponent(name)}/info`);
+  }
+
+  /**
+   * Imports a recording into the library (`POST /api/recordings`, protocol §7.2): the bytes of the file as they
+   * are. Refusals come with their code (`exists`, `too_large` with `data.max_bytes`, `unreadable`, `bad_name`…).
+   */
+  importRecording(name: string, bytes: Blob | Uint8Array, options: { overwrite?: boolean; description?: string } = {}, timeoutMs = 600_000): Promise<ApiResult<RecordingRow>> {
+    const query = new URLSearchParams({ name });
+    if (options.overwrite) query.set("overwrite", "true");
+    if (options.description) query.set("description", options.description);
+    const body = bytes instanceof Uint8Array ? new Blob([bytes as Uint8Array<ArrayBuffer>]) : bytes;
+    return this.send<RecordingRow>("POST", `/api/recordings?${query.toString()}`, body, "application/octet-stream", timeoutMs, true);
+  }
+
+  /** Renames a recording and changes its description (`description: null` or `""` clears it). */
+  updateRecording(name: string, change: { name?: string; description?: string | null }): Promise<ApiResult<RecordingRow>> {
+    return this.request<RecordingRow>("PATCH", `/api/recordings/${encodeURIComponent(name)}`, change, this.options.timeoutMs, true);
+  }
+
+  deleteRecording(name: string): Promise<ApiResult<unknown>> {
+    return this.request("DELETE", `/api/recordings/${encodeURIComponent(name)}`, undefined, this.options.timeoutMs, true);
+  }
+
+  /** Starts the verification of a recording; the answer is its row, `running`. */
+  verifyRecording(name: string): Promise<ApiResult<RecordingRow>> {
+    return this.request<RecordingRow>("POST", `/api/recordings/${encodeURIComponent(name)}/verify`, {}, this.options.timeoutMs, true);
+  }
+
+  /**
+   * Opens a simulated recording again as a live session (protocol §7.2): its specification, and its action log
+   * with `with_actions`. The server answers once the session is built (with its actions replayed).
+   */
+  createSessionFromRecording(request: FromRecordingRequest, timeoutMs = COMPARE_CREATE_TIMEOUT_MS): Promise<ApiResult<SessionInfo>> {
+    return this.request<SessionInfo>("POST", "/api/sessions", request, timeoutMs, true);
   }
 
   /**
@@ -452,8 +588,8 @@ export class ApiClient {
     });
   }
 
-  listRecordings(): Promise<ApiResult<RecordingInfo[]>> {
-    return this.request<RecordingInfo[] | { recordings: RecordingInfo[] }>("GET", "/api/recordings").then((result) =>
+  listRecordings(): Promise<ApiResult<RecordingRow[]>> {
+    return this.request<RecordingRow[] | { recordings: RecordingRow[] }>("GET", "/api/recordings").then((result) =>
       result.ok ? { ok: true, data: Array.isArray(result.data) ? result.data : (result.data.recordings ?? []) } : result,
     );
   }
@@ -476,14 +612,19 @@ export class ApiClient {
     return this.request<SessionInfo>("POST", "/api/sessions", { ...request, compare: true }, timeoutMs);
   }
 
-  private async request<T>(method: string, path: string, body?: unknown, timeoutMs = this.options.timeoutMs): Promise<ApiResult<T>> {
+  private request<T>(method: string, path: string, body?: unknown, timeoutMs = this.options.timeoutMs, keepData = false): Promise<ApiResult<T>> {
+    return this.send<T>(method, path, body === undefined ? undefined : JSON.stringify(body), body === undefined ? undefined : "application/json", timeoutMs, keepData);
+  }
+
+  /** `keepData`: a refusal keeps the `data` of its body (the routes of the library, protocol §7.2). */
+  private async send<T>(method: string, path: string, body: BodyInit | undefined, type: string | undefined, timeoutMs: number, keepData = false): Promise<ApiResult<T>> {
     const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
     const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
     try {
       const response = await this.options.fetch(this.url(path), {
         method,
-        headers: body === undefined ? { Accept: "application/json" } : { Accept: "application/json", "Content-Type": "application/json" },
-        body: body === undefined ? undefined : JSON.stringify(body),
+        headers: type === undefined ? { Accept: "application/json" } : { Accept: "application/json", "Content-Type": type },
+        body,
         signal: controller?.signal,
       });
       const text = await response.text();
@@ -501,7 +642,10 @@ export class ApiClient {
             ? (data as { error: string }).error
             : `HTTP ${response.status}`;
         const code = data && typeof data === "object" && typeof (data as { code?: unknown }).code === "string" ? (data as { code: string }).code : undefined;
-        return code !== undefined ? { ok: false, status: response.status, error: reason, code } : { ok: false, status: response.status, error: reason };
+        const details = data && typeof data === "object" ? (data as { data?: unknown }).data : undefined;
+        const failure: ApiResult<T> = code !== undefined ? { ok: false, status: response.status, error: reason, code } : { ok: false, status: response.status, error: reason };
+        if (keepData && details && typeof details === "object" && !Array.isArray(details)) (failure as { data?: Record<string, unknown> }).data = details as Record<string, unknown>;
+        return failure;
       }
       return { ok: true, data: data as T };
     } catch (error) {

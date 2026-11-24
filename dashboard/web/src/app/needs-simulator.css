@@ -1,0 +1,51 @@
+/* The page of a screen that needs the simulator, on a static site or an offline server. */
+
+.ml-needs-sim {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  padding: var(--space-7);
+  background: var(--plane);
+}
+.ml-needs-sim__card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+  max-width: calc(var(--help-w) * 1.6);
+  padding: var(--space-6) var(--space-7);
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-1);
+}
+.ml-needs-sim__badge {
+  padding: var(--space-1) var(--space-3);
+  border: var(--hairline) solid var(--border-strong);
+  border-radius: var(--radius);
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+.ml-needs-sim__title {
+  margin: 0;
+  color: var(--ink-1);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-bold);
+}
+.ml-needs-sim__text {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-md);
+  line-height: var(--leading-prose);
+}
+.ml-needs-sim__command {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius);
+  background: var(--surface-3);
+  color: var(--ink-1);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}

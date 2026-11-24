@@ -25,6 +25,7 @@ import {
   WarningIcon,
 } from "../ui";
 import { useApp } from "./appState";
+import { HelpMenu } from "./HelpMenu";
 import { LayoutPicker } from "./LayoutPicker";
 import { MarketPhaseBadge } from "./MarketPhaseBadge";
 import { useSessionModel } from "./sessionModel";
@@ -153,7 +154,6 @@ export function TopBar(): ReactElement {
   const { t, fmt, lang, setLang } = useI18n();
   const { session, store, hello, kind, status, speed, capabilities, recorder } = useApp();
   const { play, pause, step, setSpeed, seek, startRecording, stopRecording } = useApp();
-  const activePanel = useUi((state) => state.activePanel);
   const [copied, setCopied] = useState(false);
   const clockRef = useRef<HTMLSpanElement>(null);
   const paintRef = useRef<HTMLSpanElement>(null);
@@ -327,16 +327,7 @@ export function TopBar(): ReactElement {
             </button>
           ))}
         </div>
-        <button
-          type="button"
-          className="ml-bar-btn"
-          title={t("topbar.helpTitle")}
-          onClick={() => useUi.getState().requestHelp(activePanel ?? undefined)}
-          data-testid="topbar-help"
-        >
-          <span className="ml-bar-btn__mark">?</span>
-          {t("topbar.help")}
-        </button>
+        <HelpMenu />
         <button type="button" className="ml-bar-btn" title={t("topbar.glossaryTitle")} onClick={() => useUi.getState().requestGlossary()} data-testid="topbar-glossary">
           <BookIcon size={14} />
           {t("topbar.glossary")}

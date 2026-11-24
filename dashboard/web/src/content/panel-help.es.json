@@ -425,10 +425,10 @@
     },
     "sessions": {
       "title": "Sesiones grabadas",
-      "what": "La biblioteca de sesiones grabadas, simuladas o de cinta real, con su ventana, semilla, duración, inyecciones y huella. Desde aquí se reproduce una grabación, se guarda la sesión actual, se importa o exporta un fichero y se crea una sesión nueva.",
-      "how": "Una grabación se reproduce igual que una sesión en vivo, con pausa, paso y velocidad, y funciona sin simulador: es el modo sin conexión. La marca de verificado junto a la huella indica que la sesión reproduce exactamente la de referencia.",
-      "units": "Duración en minutos u horas de tiempo simulado; la ventana se nombra por su fecha y hora UTC de inicio; la huella es el principio del log_hash.",
-      "note": "Una grabación no es interactiva: no admite inyecciones ni cambios de parámetros, que requieren una sesión en vivo. La huella solo se puede comparar al final de una sesión cuyo horizonte sea el de la referencia, porque el log_hash depende del horizonte; una sesión con mesa o con inyecciones tiene, por definición, otra huella. Solo hay ventanas hasta el 7 de noviembre de 2026.",
+      "what": "La biblioteca de grabaciones .mlrec: sesiones simuladas, cintas reales y comparaciones, con su ventana, semilla, duración, inyecciones, log_hash y estado de verificación. Arriba, la sesión en directo que se está grabando. Se busca por nombre, ventana o hash y se filtra por fuente.",
+      "how": "Una grabación se reproduce en Mercado con pausa, paso y velocidad, sin simulador: también en un sitio estático o con el servidor sin conexión. «Importar .mlrec» añade un fichero de este ordenador y «Guardar la sesión actual» guarda la sesión en directo con un nombre y una descripción. Un clic en una fila abre su detalle a la derecha.",
+      "units": "Duración en minutos y segundos (u horas) de tiempo simulado; la ventana se nombra por su día y hora UTC de inicio; el hash muestra el principio y el final del log_hash; el tamaño es el del fichero.",
+      "note": "Una grabación no es interactiva: para inyectar o cambiar parámetros hay que reabrirla como sesión en directo, con «Duplicar» o «Abrir en Laboratorio». La huella solo se compara al final de una sesión con el horizonte de la referencia, porque el log_hash depende del horizonte; una sesión con mesa o con inyecciones tiene, por definición, otra huella. Solo hay ventanas hasta el 7 de noviembre de 2026.",
       "terms": [
         "seed-and-determinism",
         "log-hash",
@@ -436,6 +436,35 @@
         "tape",
         "event-injection",
         "own-desk"
+      ]
+    },
+    "sessions-detail": {
+      "title": "Detalle de una grabación",
+      "what": "Todo lo que identifica la grabación elegida: fuente y modelo, ventana, semilla, horizonte y tramo grabado, mesa propia con su latencia, calentamiento, parámetros cambiados, inyecciones con su instante, y los dos hashes. Debajo, sus exportaciones.",
+      "how": "«Reproducir» la abre en Mercado; «Abrir en Laboratorio» la reconstruye como sesión en directo con sus inyecciones; «Duplicar» la reconstruye con ellas o sin ellas. «Verificar» pide al servidor que la reejecute desde su especificación y su registro y compare los hashes. Las exportaciones se calculan en el navegador: cinta y libro como dos ficheros CSV (operaciones, y 10 niveles por lado cada 100 ms) y estudios como un CSV con la serie de cada estudio abierto.",
+      "units": "Instantes en tiempo simulado desde el inicio de la sesión; latencia en ms por sentido; tamaños estimados en kB o MB antes de exportar (la grabación, exacto).",
+      "note": "«Reproducible» quiere decir que la reejecución da el mismo hash. «Idéntica a la v1.0» solo se marca cuando además llega al horizonte de una corrida de referencia de la v1.0, sin mesa, sin inyecciones y sin cambios; un modelo experimental nunca lo es. Una cinta real o una comparación no se reejecutan.",
+      "terms": [
+        "log-hash",
+        "seed-and-determinism",
+        "session-rebuild",
+        "event-injection",
+        "own-desk",
+        "warm-up"
+      ]
+    },
+    "sessions-new": {
+      "title": "Nueva sesión",
+      "what": "Crea en el servidor local una sesión simulada que se graba desde el principio: modelo, ventana del perpetuo real, semilla, horizonte, mesa propia y calentamiento rápido.",
+      "how": "Al crearla, la página pasa a Mercado con la sesión en directo. Si el servidor ya tiene abierta su sesión, pide confirmación antes de cerrarla. Sin servidor, en un sitio estático o con el servidor sin conexión, no se puede crear.",
+      "units": "Horizonte en minutos u horas de tiempo simulado; el calentamiento rápido recorre los primeros 600 s a velocidad máxima.",
+      "note": "Sin mesa y con la semilla y el horizonte de una corrida de referencia, la sesión es pura y da sus mismos hashes. Con mesa aloja un agente más y su huella ya es otra. Solo hay ventanas hasta el 7 de noviembre de 2026.",
+      "terms": [
+        "seed-and-determinism",
+        "six-hour-window",
+        "own-desk",
+        "warm-up",
+        "log-hash"
       ]
     },
     "book-focus": {

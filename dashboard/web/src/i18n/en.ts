@@ -5,6 +5,7 @@ import { studiesEn } from "./studies.en";
 import { resultsEn } from "./results.en";
 import { compareEn } from "./compare.en";
 import { seamsEn } from "./seams.en";
+import { sessionsEn } from "./sessions.en";
 
 const base = {
   "app.title": "MarketLab",
@@ -404,4 +405,4 @@ const base = {
   "help.failed.text": "It is tried again in a few seconds; if it still does not load, check the connection to the application.",
 };
 
-export const en: Record<MessageKey, string> = { ...base, ...studiesEn, ...agentsEn, ...labEn, ...resultsEn, ...compareEn, ...seamsEn };
+export const en: Record<MessageKey, string> = { ...base, ...studiesEn, ...agentsEn, ...labEn, ...resultsEn, ...compareEn, ...seamsEn, ...sessionsEn };

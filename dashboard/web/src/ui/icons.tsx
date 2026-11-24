@@ -86,6 +86,14 @@ export const WarningIcon = strokeIcon("M8 2.6l6 10.6H2zM8 6.6v3M8 11.4v.2", 1.7)
 export const SeriousIcon = strokeIcon("M8 1.8 14.2 8 8 14.2 1.8 8zM8 5.4v3.2M8 10.8v.2", 1.7);
 export const CriticalIcon = strokeIcon("M5.5 2h5L14 5.5v5L10.5 14h-5L2 10.5v-5zM8 5v3.6M8 11v.2", 1.7);
 export const InfoIcon = strokeIcon("M14.2 8a6.2 6.2 0 1 1-12.4 0a6.2 6.2 0 1 1 12.4 0ZM8 7.2v4M8 4.8v.2", 1.5);
+/** The library of sessions: a clock (not verified yet, recording), a download, an upload, a disk and a bin. */
+export const ClockIcon = strokeIcon("M14.2 8a6.2 6.2 0 1 1-12.4 0a6.2 6.2 0 1 1 12.4 0ZM8 4.6V8l2.3 1.6", 1.5);
+export const DownloadIcon = strokeIcon("M8 2.5v8M4.8 7.4 8 10.6l3.2-3.2M3 13.2h10", 1.5);
+export const UploadIcon = strokeIcon("M8 10.6v-8M4.8 5.7 8 2.5l3.2 3.2M3 13.2h10", 1.5);
+export const SaveIcon = strokeIcon("M3 2.8h8.2L13.2 4.8v8.4H3zM5.4 2.8v3.4h4.8V2.8M5.2 13.2V9.4h5.6v3.8", 1.4);
+export const TrashIcon = strokeIcon("M2.8 4.2h10.4M6.2 4.2V2.8h3.6v1.4M4.2 4.2l.7 9h6.2l.7-9M6.7 6.6v4.4M9.3 6.6v4.4", 1.4);
+export const EditIcon = strokeIcon("M10.6 2.9l2.5 2.5-7.4 7.4-3.1.6.6-3.1zM9.3 4.2l2.5 2.5", 1.4);
+
 /** A buy (up) and a sell (down) on the tape. */
 export const UpIcon = solidIcon("M8 4l4.5 7h-9z");
 export const DownIcon = solidIcon("M8 12 3.5 5h9z");
