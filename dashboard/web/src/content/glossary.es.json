@@ -86,7 +86,7 @@
     {
       "id": "reactive-splitter",
       "term": "Divisor reactivo (rs)",
-      "definition": "Tomador que reacciona a los movimientos recientes del perpetuo: cuando el perp se mueve lo bastante en una ventana corta puede lanzar una orden madre, que trocea en órdenes hijas del mismo lado espaciadas por operaciones de la cinta. Los 10 rs aportan transmisión perp→spot y rachas de operaciones del mismo signo.",
+      "definition": "Tomador que reacciona a los movimientos recientes del perpetuo: cuando el perp se mueve lo bastante en una ventana corta puede lanzar una orden padre, que trocea en órdenes hijas del mismo lado espaciadas por operaciones de la cinta. Los 10 rs aportan transmisión perp→spot y rachas de operaciones del mismo signo.",
       "category": "model",
       "see": [
         "perpetual",
