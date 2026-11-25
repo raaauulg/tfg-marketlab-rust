@@ -8,15 +8,16 @@
 // are bit-identical to it.
 //
 // Presets:
-//   live   1 base unit × 50 buckets. The study preset needs 1000 base units and is defined after about 1.6 h
-//          of simulation (the figure of the pre-registration), about 0.17 base units per second, so this one
-//          is defined after about 5 minutes (somewhat later on a quieter real tape). N stays at 50, so the
+//   live   1 base unit × 50 buckets. The study preset needs 1000 base units and is defined after up to about
+//          1.6 h of simulation (the figure of the pre-registration, about 0.17 base units per second; less in
+//          busier windows), so this one is defined after at most about 5 minutes (somewhat later on a quieter
+//          real tape). N stays at 50, so the
 //          mean has as many terms as in the study, and one base unit is still far above the typical trade, so
 //          a bucket is not a single trade. Small buckets read higher than large ones: the two presets are not
 //          comparable with each other.
 //   study  20 base units × 50 buckets, the definition behind the published threshold 0.42836 (strategy T2).
-//          About 1.6 h of simulation to be defined; on the real tape it is defined over a median of 66.4 % of
-//          a window (vpin_frac_defined).
+//          Up to about 1.6 h of simulation to be defined, less in busier windows; on the real tape it is
+//          defined over a median of 66.4 % of a window (vpin_frac_defined).
 
 import type { StudyDefinition } from "../types";
 

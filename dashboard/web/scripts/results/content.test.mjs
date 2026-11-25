@@ -310,10 +310,10 @@ test('no text keeps a statement the documents no longer make', () => {
   assert.match(es['xover.decomposition.response.reading'], /1136 de 1886 pb, ambos sobre las 20 ventanas de la columna «tiny»; sobre las 83 ventanas el término es 2233 pb/u);
   assert.match(es['xover.prediction.D2.statement'], /puestos ganados = rango\(P2, R2\) − rango\(P2, R3\) > 0/u);
   assert.match(es['validation.thetaHat.parametersNote'], /5 parámetros están en una frontera o junto a ella/);
-  // The study's VPIN: about 1.6 h in simulation, as the pre-registration states.
+  // The study's VPIN: up to about 1.6 h in simulation, as the pre-registration states (less in busier windows).
   const glossary = load('glossary.es.json').terms.find((term) => term.id === 'warm-up').definition;
   const help = load('panel-help.es.json').panels;
-  for (const text of [glossary, help['study-vpin'].note, help['studies-strip'].note]) assert.match(text, /unas 1,6 h/);
+  for (const text of [glossary, help['study-vpin'].note, help['studies-strip'].note]) assert.match(text, /hasta unas 1,6 h/);
   assert.match(readSource('docs/fase2/PREREG.md'), /queda definido en la simulación tras ~1,6 h/);
   assert.match(help['study-vpin'].note, /el 66,4 % de la ventana \(vpin_frac_defined\)/);
   const real = built.blocks.xover.fidelity.vpinDefinedFraction.find((row) => row.market === 'real');

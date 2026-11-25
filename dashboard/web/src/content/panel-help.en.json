@@ -161,7 +161,7 @@
       "what": "VPIN: the mean, over the last N equal-volume buckets, of each bucket's imbalance between buyer- and seller-initiated volume, computed with the true aggressor side of every trade. There are two presets: “live” (small buckets, defined within minutes) and “study” (50 buckets of 20 BTC).",
       "how": "Near 0 the flow is balanced; the higher it goes, the more one-sided recent volume has been. Until enough buckets are complete, the tile shows warm-up progress instead of a value.",
       "units": "Dimensionless, between 0 and 1; bucket size in BTC.",
-      "note": "Under the study's definition it takes about 1.6 h of simulation to become defined; on the real tape it is defined, at the median, for 66.4 % of the window (vpin_frac_defined). In simulation it never reaches the published threshold of 0.428 (median 0.210 against 0.369 on real data), because trade signs cluster less. Small buckets read higher, so the two presets are not comparable with each other.",
+      "note": "Under the study's definition it needs 1000 BTC traded: up to about 1.6 h of simulation, less in the busier windows; on the real tape it is defined, at the median, for 66.4 % of the window (vpin_frac_defined). In simulation it never reaches the published threshold of 0.428 (median 0.210 against 0.369 on real data), because trade signs cluster less. Small buckets read higher, so the two presets are not comparable with each other.",
       "terms": [
         "vpin",
         "volume-bucket",
@@ -383,7 +383,7 @@
       "what": "One tile per microstructure study, with its latest value, the recent change, a sparkline and the state of its alert. The add button brings more studies into the strip.",
       "how": "It is the at-a-glance summary: the sparkline shows the recent trend, and the labelled icon tells you whether the study is in its warning or alert zone. While a study is not yet defined, its tile shows warm-up progress instead of a value.",
       "units": "Each tile uses the units of its study: dimensionless (VPIN, imbalances and resilience), bp (volatility and |mid − V|), USDT (depth) or messages per trade.",
-      "note": "Studies are computed from the data received since the start of the session, so each one needs its warm-up; VPIN under the study's definition takes about 1.6 h in simulation. The exact order-to-trade ratio and |mid − V| exist only in simulation.",
+      "note": "Studies are computed from the data received since the start of the session, so each one needs its warm-up; VPIN under the study's definition takes up to about 1.6 h in simulation, less in the busier windows. The exact order-to-trade ratio and |mid − V| exist only in simulation.",
       "terms": [
         "vpin",
         "book-imbalance",
@@ -523,7 +523,7 @@
       "what": "Three microstructure studies computed at the same time on A and on its twin B: VPIN, book imbalance and resilience, with the value of A first and that of B after it.",
       "how": "If an injection changes the state of the market, this shows whether the studies of A move away from those of B and how long they take to come back. Each study needs its warm-up before it gives a value; meanwhile the strip says how far along it is.",
       "units": "Dimensionless: VPIN between 0 and 1, imbalance between −1 and 1 and resilience as a score from 0 to 1.",
-      "note": "B starts computing its studies when it comes into existence (when the twin is turned on), so its warm-up may lag behind that of A; VPIN with the definition of the study takes about 1.6 h in simulation.",
+      "note": "B starts computing its studies when it comes into existence (when the twin is turned on), so its warm-up may lag behind that of A; VPIN with the definition of the study takes up to about 1.6 h in simulation, less in the busier windows.",
       "terms": [
         "vpin",
         "book-imbalance",

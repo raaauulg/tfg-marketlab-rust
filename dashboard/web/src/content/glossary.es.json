@@ -925,7 +925,7 @@
     {
       "id": "warm-up",
       "term": "Calentamiento",
-      "definition": "Tramo inicial en el que una medida todavía no es fiable. Los primeros 600 s de cada sesión son el calentamiento del modelo, y cada estudio tiene el suyo: el VPIN del estudio necesita completar 50 cubos, lo que en simulación lleva unas 1,6 h.",
+      "definition": "Tramo inicial en el que una medida todavía no es fiable. Los primeros 600 s de cada sesión son el calentamiento del modelo, y cada estudio tiene el suyo: el VPIN del estudio necesita completar 50 cubos, lo que en simulación lleva hasta unas 1,6 h, menos en las ventanas más activas.",
       "category": "studies",
       "see": [
         "vpin",

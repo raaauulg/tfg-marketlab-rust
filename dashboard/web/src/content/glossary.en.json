@@ -925,7 +925,7 @@
     {
       "id": "warm-up",
       "term": "Warm-up",
-      "definition": "The initial stretch during which a measure is not yet reliable. The first 600 s of every session are the model's warm-up, and each study has its own: the study's VPIN needs 50 completed buckets, which takes about 1.6 h in simulation.",
+      "definition": "The initial stretch during which a measure is not yet reliable. The first 600 s of every session are the model's warm-up, and each study has its own: the study's VPIN needs 50 completed buckets, which takes up to about 1.6 h in simulation, less in the busier windows.",
       "category": "studies",
       "see": [
         "vpin",
