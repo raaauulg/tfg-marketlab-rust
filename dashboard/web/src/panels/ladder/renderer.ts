@@ -8,10 +8,11 @@
 
 import { OWNER_SLOT_SEEDED, OWNER_SLOTS } from "../../core/agents";
 import { FAMILIES } from "../../core/agents/families";
-import type { FeedStore } from "../../core/store";
+import type { Book, FeedStore } from "../../core/store";
 import type { Formatters } from "../../i18n";
 import { canvasFont, readTheme, type Theme } from "../../ui";
 import { setCanvasLabels, type CanvasLabel } from "../shared/canvasLabels";
+import { instantKey, instantView } from "../shared/instant";
 import { lotDecimals, quantityText } from "../shared/quantity";
 import { createCanvas, forceRaster, renderFlags, sizeCanvas, type PanelRenderer } from "../shared/renderer";
 
@@ -87,6 +88,11 @@ export class LadderRenderer implements PanelRenderer {
   private seenVersion = -1;
   private dirty = true;
   private flashing = false;
+  /** The book drawn: the live one, or the one at the fixed instant; null when that instant is not retained. */
+  private book: Book | null = null;
+  /** True while a fixed instant is shown: no flashes and no owners, which are those of now. */
+  private atInstant = false;
+  private seenInstant = -1;
   /** Hovered row: asks are 0 … askRows − 1, bids askRows … rows − 1; −1 for none. */
   private hoverRow = -1;
 
@@ -157,7 +163,17 @@ export class LadderRenderer implements PanelRenderer {
     const store = this.store;
     if (this.width < 2 || this.height < 2) return false;
     const owners = store.agents?.owners.version ?? -1;
-    if (store.version === this.seenVersion && owners === this.seenOwners && !this.dirty && !this.flashing) return false;
+    const view = instantView(store);
+    const key = instantKey(view);
+    if (key !== this.seenInstant) {
+      this.seenInstant = key;
+      this.dirty = true;
+    }
+    // At a fixed instant what is drawn does not move with the session.
+    const moved = view.kind === "live" && (store.version !== this.seenVersion || owners !== this.seenOwners || this.flashing);
+    if (!moved && !this.dirty) return false;
+    this.book = view.kind === "live" ? store.book : view.kind === "at" ? view.book : null;
+    this.atInstant = view.kind !== "live";
     this.seenVersion = store.version;
     this.seenOwners = owners;
     this.dirty = false;
@@ -170,7 +186,21 @@ export class LadderRenderer implements PanelRenderer {
   /** Aggregates the book into the visible rows of each side and marks the rows that changed recently. */
   private collect(now: number): void {
     const { rows, group } = this;
-    const { bids, asks, changes } = this.store.book;
+    const b = this.bids;
+    const a = this.asks;
+    for (const s of [a, b]) {
+      s.qty.fill(0);
+      s.cum.fill(0);
+      s.flash.fill(0);
+      s.owners.fill(0);
+    }
+    const book = this.book;
+    if (!book) {
+      this.hasBids = this.hasAsks = false;
+      this.flashing = false;
+      return;
+    }
+    const { bids, asks, changes } = book;
     this.askRows = Math.max(0, Math.min(rows, Math.floor(rows / 2) + this.shift));
     const askRows = this.askRows;
     const bidRows = rows - askRows;
@@ -180,15 +210,7 @@ export class LadderRenderer implements PanelRenderer {
     const bestAsk = this.hasAsks ? Math.ceil(asks.prices[asks.bestIndex] / group) : NaN;
     this.bestBidBucket = this.hasBids ? bestBid : bestAsk - 1;
     this.bestAskBucket = this.hasAsks ? bestAsk : bestBid + 1;
-    const b = this.bids;
-    const a = this.asks;
-    for (const s of [a, b]) {
-      s.qty.fill(0);
-      s.cum.fill(0);
-      s.flash.fill(0);
-      s.owners.fill(0);
-    }
-    const owners = this.colouring === "owner" ? (this.store.agents?.owners ?? null) : null;
+    const owners = this.colouring === "owner" && !this.atInstant ? (this.store.agents?.owners ?? null) : null;
     const scratch = this.ownerScratch;
     let maxQty = 0;
 
@@ -218,12 +240,13 @@ export class LadderRenderer implements PanelRenderer {
       }
       if (a.qty[depth] > maxQty) maxQty = a.qty[depth];
     }
-    this.barScale = this.barScale === 0 ? maxQty : this.barScale + (maxQty - this.barScale) * SCALE_EASING;
+    // At a fixed instant nothing moves, so the scale is set at once rather than eased.
+    this.barScale = this.barScale === 0 || this.atInstant ? maxQty : this.barScale + (maxQty - this.barScale) * SCALE_EASING;
 
     // Recent changes, newest first, until they are older than the flash. With reduced motion the flash lasts
     // nothing and no row is marked.
     let flashing = false;
-    const flashMs = this.theme.flashMs;
+    const flashMs = this.atInstant ? 0 : this.theme.flashMs;
     const oldest = flashMs > 0 ? Math.max(0, changes.count - changes.capacity) : changes.count;
     for (let n = changes.count - 1; n >= oldest; n--) {
       const i = n % changes.capacity;
@@ -368,9 +391,9 @@ export class LadderRenderer implements PanelRenderer {
     // The band of the touch: «mid 84 887,195 · spread 0,01 USDT = 1 tick».
     ctx.fillStyle = theme.surface0;
     ctx.fillRect(0, yBand, width, BAND);
-    const { bids, asks } = store.book;
     const by = yBand + BAND / 2;
-    if (this.hasBids && this.hasAsks) {
+    if (this.hasBids && this.hasAsks && this.book) {
+      const { bids, asks } = this.book;
       const bestBid = bids.prices[bids.bestIndex];
       const bestAsk = asks.prices[asks.bestIndex];
       const parts: [string, string][] = [

@@ -11,6 +11,7 @@ import { buildRampLut, canvasFont, hexToRgb, readTheme, type Theme } from "../..
 import { drawAxisFlag, drawCard, type CardRow } from "../shared/card";
 import { setCanvasLabels, type CanvasLabel } from "../shared/canvasLabels";
 import { sharedCursor } from "../shared/cursor";
+import { drawInstantLine, fixInstant, useInstant } from "../shared/instant";
 import { drawTimeMarks, topLegendInset, watchMarks } from "../shared/marks";
 import { createCanvas, forceRaster, niceStep, renderFlags, sizeCanvas, type PanelRenderer } from "../shared/renderer";
 import { DEPTH_FRAGMENT, FULLSCREEN_VERTEX, TRADE_FRAGMENT, TRADE_VERTEX } from "./shaders";
@@ -83,6 +84,9 @@ interface GlState {
   capacity: number;
 }
 
+/** Most the pointer may move between press and release for the press to count as a click, CSS pixels. */
+const CLICK_SLOP_PX = 4;
+
 export interface HeatmapCallbacks {
   /** The user panned away from the price, or asked to follow it again. */
   onFollowChange(follow: boolean): void;
@@ -104,6 +108,11 @@ export interface HeatmapOptions {
   externalPrice?: boolean;
   /** Width of the price axis in CSS pixels (default: the axis token; the lanes of the timeline use their scale column). */
   axisWidth?: number;
+  /**
+   * The fixed instant: drawn as a line, and fixed with a click on the plot (default true; the lanes of the timeline
+   * draw it across all their lanes and take the click themselves).
+   */
+  instant?: boolean;
 }
 
 /** The view of the price axis, for plots that share it (the book-focused panel). */
@@ -164,13 +173,16 @@ export class HeatmapRenderer implements PanelRenderer {
   private pointer: { x: number; y: number } | null = null;
   private readonly stopMarks: () => void;
   private readonly stopCursor: () => void;
+  private readonly stopInstant: () => void;
   private drag: { y: number; center: number } | null = null;
+  /** Where the pointer went down, to tell a click (which fixes the instant) from a drag of the price axis. */
+  private down: { x: number; y: number } | null = null;
   private readonly options: Required<HeatmapOptions>;
   /** Quanta between the right edge of the view and the newest quantum (0: the view ends now). */
   private endBack = 0;
 
   constructor(container: HTMLElement, store: FeedStore, t: Translate, fmt: Formatters, callbacks: HeatmapCallbacks, options: HeatmapOptions = {}) {
-    this.options = { priceAxis: true, timeAxis: true, marks: true, readout: true, cursorSource: "heatmap", externalPrice: false, axisWidth: 0, ...options };
+    this.options = { priceAxis: true, timeAxis: true, marks: true, readout: true, cursorSource: "heatmap", externalPrice: false, axisWidth: 0, instant: true, ...options };
     this.container = container;
     this.store = store;
     this.t = t;
@@ -193,6 +205,7 @@ export class HeatmapRenderer implements PanelRenderer {
     this.overlay.addEventListener("dblclick", this.onDoubleClick);
     this.stopMarks = watchMarks(() => (this.dirty = true));
     this.stopCursor = sharedCursor.watch(() => (this.dirty = true));
+    this.stopInstant = this.options.instant ? useInstant.subscribe(() => (this.dirty = true)) : () => undefined;
   }
 
   /** The view of the price axis and of the time window. */
@@ -298,6 +311,7 @@ export class HeatmapRenderer implements PanelRenderer {
   dispose(): void {
     this.stopMarks();
     this.stopCursor();
+    this.stopInstant();
     sharedCursor.set(this.options.cursorSource, null);
     this.glCanvas.removeEventListener("webglcontextlost", this.onContextLost);
     this.glCanvas.removeEventListener("webglcontextrestored", this.onContextRestored);
@@ -777,6 +791,10 @@ export class HeatmapRenderer implements PanelRenderer {
       drawTimeMarks(ctx, theme, marks, xOfNs, { left: 0, top: 0, width: plotW, height: plotH }, this.t, 1, 0, topLegendInset(this.overlay));
     }
 
+    // The fixed instant.
+    const instant = this.options.instant ? useInstant.getState().tNs : null;
+    if (instant !== null && instant <= headNs && instant >= headNs - spanNs) drawInstantLine(ctx, theme, xOfNs(instant), 0, plotH);
+
     // The cursor of another plot: a line at the same instant.
     const shared = sharedCursor.get();
     if (shared && shared.source !== this.options.cursorSource && shared.timeNs <= headNs && shared.timeNs >= headNs - spanNs) {
@@ -960,7 +978,9 @@ export class HeatmapRenderer implements PanelRenderer {
   };
 
   private readonly onPointerDown = (event: PointerEvent): void => {
-    if (event.button !== 0 || this.options.externalPrice) return;
+    if (event.button !== 0) return;
+    this.down = { x: event.clientX, y: event.clientY };
+    if (this.options.externalPrice) return;
     this.overlay.setPointerCapture(event.pointerId);
     this.drag = { y: event.clientY, center: this.center };
   };
@@ -984,9 +1004,16 @@ export class HeatmapRenderer implements PanelRenderer {
   };
 
   private readonly onPointerUp = (event: PointerEvent): void => {
-    this.overlay.releasePointerCapture(event.pointerId);
+    if (this.overlay.hasPointerCapture(event.pointerId)) this.overlay.releasePointerCapture(event.pointerId);
     this.drag = null;
     this.dirty = true;
+    // A press that did not move is a click: it fixes the instant under the pointer.
+    const down = this.down;
+    this.down = null;
+    if (!down || !this.options.instant || Math.hypot(event.clientX - down.x, event.clientY - down.y) > CLICK_SLOP_PX) return;
+    const point = this.localPoint(event);
+    if (point.x < 0 || point.x >= this.plotWidth || point.y < 0 || point.y >= this.plotHeight) return;
+    fixInstant(this.store, (this.store.baseQ + this.indexAt(point.x) + 1) * this.store.quantumNs);
   };
 
   private readonly onPointerLeave = (): void => {

@@ -1,0 +1,36 @@
+/* The chip of the fixed instant in the session bar, in the accent like the box of a pause. */
+.ml-instant-chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-3);
+  height: var(--bar-control-h);
+  padding: 0 var(--space-2) 0 var(--space-4);
+  border: var(--hairline) solid var(--accent);
+  border-radius: var(--radius-md);
+  background: var(--accent-wash);
+  color: var(--ink-1);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ml-instant-chip__icon {
+  color: var(--accent-ink);
+}
+.ml-instant-chip__sep {
+  color: var(--ink-3);
+}
+.ml-instant-chip__close {
+  color: var(--ink-2);
+}
+
+/* The seek bar of a recording marks the fixed instant on its track. */
+.ml-sessionbar__seek[data-instant] {
+  background: linear-gradient(
+    to right,
+    transparent calc(var(--instant-at) - 1px),
+    var(--accent-ink) calc(var(--instant-at) - 1px),
+    var(--accent-ink) calc(var(--instant-at) + 1px),
+    transparent calc(var(--instant-at) + 1px)
+  );
+}

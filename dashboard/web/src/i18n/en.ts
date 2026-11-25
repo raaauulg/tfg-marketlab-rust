@@ -1,3 +1,4 @@
+import { instantEn } from "./instant.en";
 import type { MessageKey } from "./es";
 import { agentsEn } from "./agents.en";
 import { labEn } from "./lab.en";
@@ -363,7 +364,7 @@ const base = {
   "unit.ms": "ms",
   "unit.s": "s",
   "panel.rewinder.title": "Rewind the session",
-  "panel.rewinder.note": "in memory since {from} · drag the window or click a mark",
+  "panel.rewinder.note": "in memory since {from} · drag the window or click a mark · Shift+click fixes an instant",
   "panel.rewinder.previous": "Previous event",
   "panel.rewinder.next": "Next event",
   "panel.rewinder.window": "Visible window",
@@ -405,4 +406,4 @@ const base = {
   "help.failed.text": "It is tried again in a few seconds; if it still does not load, check the connection to the application.",
 };
 
-export const en: Record<MessageKey, string> = { ...base, ...studiesEn, ...agentsEn, ...labEn, ...resultsEn, ...compareEn, ...seamsEn, ...sessionsEn };
+export const en: Record<MessageKey, string> = { ...base, ...studiesEn, ...agentsEn, ...labEn, ...resultsEn, ...compareEn, ...seamsEn, ...sessionsEn, ...instantEn };

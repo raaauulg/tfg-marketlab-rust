@@ -7,6 +7,8 @@ import { DockContext, floatPanel, useDock, usePlacement } from "../../workspace/
 import { badgeOf, missingCaps, type CapName } from "./caps";
 import { FeedStoreContext } from "./context";
 import { usePanelHelp } from "./help";
+import { useInstant } from "./instant";
+import { InstantBadge, InstantCorner, InstantOutside } from "./InstantBadge";
 import "./panel.css";
 
 export interface PanelFrameProps {
@@ -32,6 +34,11 @@ export interface PanelFrameProps {
   requires?: readonly CapName[];
   /** The panel draws its own header (the strip of studies in a row): the frame keeps body and footer only. */
   bare?: boolean;
+  /**
+   * The panel shows the fixed instant when there is one (`instant.ts`): its header says which, in place of
+   * «Congelado», and its body says so when that instant is no longer in memory.
+   */
+  instant?: boolean;
   children?: ReactNode;
 }
 
@@ -232,7 +239,7 @@ export function useHelpToggle(panelId: string): [boolean, (open: boolean) => voi
  * window»), body and footer (status). Every panel is an instance of this one component, so the anatomy of a
  * panel changes in a single place. In tabs or in a floating window the dock header carries the title.
  */
-export function PanelFrame({ panelId, title, subtitle, legend, toolbar, status, strip, bodyRef, requires, bare, children }: PanelFrameProps): ReactElement {
+export function PanelFrame({ panelId, title, subtitle, legend, toolbar, status, strip, bodyRef, requires, bare, instant, children }: PanelFrameProps): ReactElement {
   const t = useI18n((state) => state.t);
   const name = t(title);
   const content = usePanelHelpContent(panelId, name);
@@ -241,6 +248,7 @@ export function PanelFrame({ panelId, title, subtitle, legend, toolbar, status, 
   const placement = usePlacement();
   const [helpOpen, setHelpOpen] = useHelpToggle(panelId);
   const paused = useApp((state) => state.status === "paused");
+  const atInstant = useInstant((state) => instant === true && state.tNs !== null);
   const headerRef = useRef<HTMLDivElement>(null);
   const footerRef = useRef<HTMLDivElement>(null);
   useHeaderFit(headerRef);
@@ -257,7 +265,8 @@ export function PanelFrame({ panelId, title, subtitle, legend, toolbar, status, 
             <SourceBadge />
           </span>
         )}
-        {paused && placement !== "embedded" && (
+        {atInstant && placement !== "embedded" && <InstantBadge store={store} />}
+        {paused && !atInstant && placement !== "embedded" && (
           <span className="ml-panel__frozen" data-collapse="0" data-testid="panel-frozen">
             <PauseIcon size={9} />
             {t("panel.frozen")}
@@ -289,6 +298,8 @@ export function PanelFrame({ panelId, title, subtitle, legend, toolbar, status, 
       </div>
       <div className="ml-panel__body" ref={bodyRef}>
         {children}
+        {atInstant && placement !== "embedded" && <InstantCorner store={store} />}
+        {atInstant && store && <InstantOutside store={store} />}
         {missing.length > 0 && store && (
           <p className="ml-panel__message" data-testid="panel-unavailable">
             {t("panel.unavailable", {

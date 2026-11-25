@@ -10,7 +10,8 @@ import { hexToRgb, readTheme, type Theme } from "../../ui";
 import { decimateMinMax } from "../shared/decimate";
 import { drawTimeMarks, topLegendInset, watchMarks } from "../shared/marks";
 import { renderFlags, type PanelRenderer } from "../shared/renderer";
-import { axisLabelRegistry, chartPadding, cursor, idleLegend, streamData, timeAxis, uPlot, valueAxis } from "../shared/uplot";
+import { fixInstant } from "../shared/instant";
+import { axisLabelRegistry, chartPadding, cursor, idleLegend, sharedCursorLine, streamData, timeAxis, uPlot, valueAxis } from "../shared/uplot";
 import { BasisEstimator, finiteMean, perpSeries } from "./perpData";
 
 export type PerpView = "basis" | "prices";
@@ -197,7 +198,7 @@ export class PerpSpotRenderer implements PanelRenderer {
         axes: [timeAxis(theme, fmt.axisTime), valueAxis(theme, yFormat, theme.axisWidth)],
         cursor: cursor(theme),
         legend: { show: true, live: true },
-        plugins: [idleLegend(), axisLabelRegistry()],
+        plugins: [idleLegend(), axisLabelRegistry(), sharedCursorLine(theme, "perp-spot", (ns) => fixInstant(this.store, ns))],
         hooks: { draw: [(chart) => this.drawOverlay(chart)] },
       },
       this.view === "basis" ? [[], []] : [[], [], []],

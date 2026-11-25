@@ -40,6 +40,7 @@ function DepthCurvePanel(): ReactElement {
       panelId={plugin.id}
       title={plugin.title}
       bodyRef={containerRef}
+      instant
       toolbar={<Choice<number> label={t("panel.depthCurve.range")} value={rangeBp} options={options} keys={keys} onChange={setRangeBp} testId="depth-range" />}
       status={
         bidNear === bidNear ? (

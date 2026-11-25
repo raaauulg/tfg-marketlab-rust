@@ -4,9 +4,10 @@ import { setCanvasLabels, type CanvasLabel } from "../shared/canvasLabels";
 import { bisector, ticks as niceTicks } from "d3-array";
 import { scaleLinear } from "d3-scale";
 import { area, curveStepAfter, line } from "d3-shape";
-import type { BookSide, FeedStore } from "../../core/store";
+import type { Book, BookSide, FeedStore } from "../../core/store";
 import type { Formatters, Translate } from "../../i18n";
 import { canvasFont, readTheme, type Theme } from "../../ui";
+import { instantKey, instantView } from "../shared/instant";
 import { topLegendInset } from "../shared/marks";
 import { createCanvas, drawValueBox, forceRaster, renderFlags, sizeCanvas, type PanelRenderer } from "../shared/renderer";
 
@@ -37,6 +38,10 @@ export class DepthCurveRenderer implements PanelRenderer {
   private rangeBp = 5;
   private seenVersion = -1;
   private dirty = true;
+  private seenInstant = -1;
+  /** The book drawn: the live one, the one at the fixed instant, or none when that instant is not retained. */
+  private book: Book | null = null;
+  private atInstant = false;
   private pointerX: number | null = null;
   private readonly bidPoints: Point[] = [];
   private readonly askPoints: Point[] = [];
@@ -88,7 +93,16 @@ export class DepthCurveRenderer implements PanelRenderer {
 
   frame(): boolean {
     if (this.width < 2 || this.height < 2) return false;
-    if (this.store.version === this.seenVersion && !this.dirty) return false;
+    const view = instantView(this.store);
+    const key = instantKey(view);
+    if (key !== this.seenInstant) {
+      this.seenInstant = key;
+      this.dirty = true;
+    }
+    // At a fixed instant what is drawn does not move with the session.
+    if ((view.kind !== "live" || this.store.version === this.seenVersion) && !this.dirty) return false;
+    this.book = view.kind === "live" ? this.store.book : view.kind === "at" ? view.book : null;
+    this.atInstant = view.kind !== "live";
     this.seenVersion = this.store.version;
     this.dirty = false;
     this.draw();
@@ -139,7 +153,11 @@ export class DepthCurveRenderer implements PanelRenderer {
     ctx.fillStyle = theme.surface1;
     ctx.fillRect(0, 0, width, height);
 
-    const { bids, asks } = store.book;
+    if (!this.book) {
+      this.totals.bid = this.totals.ask = this.totals.bidNear = this.totals.askNear = Number.NaN;
+      return;
+    }
+    const { bids, asks } = this.book;
     if (bids.length === 0 || asks.length === 0) return;
     const bestBid = bids.prices[bids.bestIndex];
     const bestAsk = asks.prices[asks.bestIndex];
@@ -159,7 +177,7 @@ export class DepthCurveRenderer implements PanelRenderer {
       1,
     );
     // The vertical scale eases towards the data so the curve does not pump on every frame.
-    this.yMax = this.yMax === 0 ? top * HEADROOM : this.yMax + (top * HEADROOM - this.yMax) * SCALE_EASING;
+    this.yMax = this.yMax === 0 || this.atInstant ? top * HEADROOM : this.yMax + (top * HEADROOM - this.yMax) * SCALE_EASING;
 
     const near = midAbsolute / 1e4;
     this.totals.bid = bidPoints.length ? bidPoints[bidPoints.length - 1][1] : 0;

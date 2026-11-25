@@ -10,6 +10,7 @@ import type { FeedStore } from "../../core/store";
 import type { Formatters } from "../../i18n";
 import { canvasFont, readTheme, type Theme } from "../../ui";
 import { setCanvasLabels, type CanvasLabel } from "../shared/canvasLabels";
+import { fixedInstant, tradesEndAt } from "../shared/instant";
 import { lotDecimals, quantityText } from "../shared/quantity";
 import { createCanvas, forceRaster, renderFlags, sizeCanvas, type PanelRenderer } from "../shared/renderer";
 
@@ -48,6 +49,9 @@ export class TapeRenderer implements PanelRenderer {
   private seenVersion = -1;
   private dirty = true;
   private readonly rowSeq: number[] = [];
+  /** The fixed instant drawn (null: the newest trades), and one past the last trade before it (-1: not retained). */
+  private instant: number | null = null;
+  private end = 0;
 
   constructor(container: HTMLElement, store: FeedStore, fmt: Formatters, labels: TapeLabels, callbacks: TapeCallbacks) {
     this.store = store;
@@ -99,7 +103,16 @@ export class TapeRenderer implements PanelRenderer {
 
   frame(): boolean {
     if (this.width < 2 || this.height < 2) return false;
-    if (this.store.version === this.seenVersion && !this.dirty) return false;
+    const instant = fixedInstant();
+    if (instant !== this.instant) {
+      // A new instant: the tape shows the trades that end at it, from the top.
+      this.instant = instant;
+      if (this.anchor >= 0) this.callbacks.onLiveChange(true);
+      this.anchor = -1;
+      this.dirty = true;
+    }
+    // At a fixed instant the tape does not move with the session.
+    if ((instant !== null || this.store.version === this.seenVersion) && !this.dirty) return false;
     this.seenVersion = this.store.version;
     this.dirty = false;
     this.draw();
@@ -118,7 +131,9 @@ export class TapeRenderer implements PanelRenderer {
     const out = this.rowSeq;
     out.length = 0;
     const first = trades.first;
-    let seq = this.anchor < 0 ? trades.count - 1 : Math.min(this.anchor, trades.count - 1);
+    this.end = this.instant === null ? trades.count : tradesEndAt(this.store, this.instant);
+    if (this.end < 0) return;
+    let seq = this.anchor < 0 ? this.end - 1 : Math.min(this.anchor, this.end - 1);
     if (this.minLots <= 0) {
       for (; seq >= first && out.length < rows; seq--) out.push(seq);
       return;
@@ -265,10 +280,12 @@ export class TapeRenderer implements PanelRenderer {
     event.preventDefault();
     const trades = this.store.trades;
     const step = Math.max(1, Math.round(Math.abs(event.deltaY) / 30));
-    const top = this.anchor < 0 ? trades.count - 1 : this.anchor;
+    // The newest trade the tape can show: the last one, or the last one before the fixed instant.
+    const end = this.instant === null ? trades.count : Math.max(trades.first, tradesEndAt(this.store, this.instant));
+    const top = this.anchor < 0 ? end - 1 : this.anchor;
     // Wheel down goes back in time; wheel up returns towards the newest trade.
     const next = event.deltaY > 0 ? Math.max(trades.first, top - step) : top + step;
-    const live = next >= trades.count - 1;
+    const live = next >= end - 1;
     const wasLive = this.anchor < 0;
     this.anchor = live ? -1 : next;
     if (live !== wasLive) this.callbacks.onLiveChange(live);

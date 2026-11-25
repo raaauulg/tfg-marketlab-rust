@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactElement } from "react";
 import { useI18n } from "../../i18n";
 import { Button, DownIcon, Select, UpIcon } from "../../ui";
 import { useFeedStore, usePolled } from "../shared/context";
+import { tradesEndAt, useInstant } from "../shared/instant";
 import { PanelFrame } from "../shared/PanelFrame";
 import { useRenderer } from "../shared/useRenderer";
 import type { PanelPlugin } from "../types";
@@ -35,20 +36,24 @@ function TapePanel(): ReactElement {
   useEffect(() => renderer?.setI18n(fmt, labels), [renderer, fmt, labels]);
   useEffect(() => renderer?.setMinLots(minQty / store.feed.lot_size), [renderer, minQty, store]);
 
-  // Trades and volume of the last minute of session time.
-  const summary = usePolled(() => {
+  // Trades and volume of the last minute of session time, or of the minute before the fixed instant.
+  const instant = useInstant((state) => state.tNs);
+  const readSummary = (): string => {
     const trades = store.trades;
-    const from = store.timeNs - SUMMARY_S * 1e9;
+    const end = instant === null ? trades.count : tradesEndAt(store, instant);
+    const from = (instant ?? store.timeNs) - SUMMARY_S * 1e9;
     let n = 0;
     let lots = 0;
-    for (let seq = trades.count - 1; seq >= trades.first; seq--) {
+    for (let seq = end - 1; seq >= trades.first; seq--) {
       const at = seq & trades.mask;
       if (trades.ts[at] < from) break;
       n++;
       lots += trades.q[at];
     }
     return `${n}:${lots}`;
-  });
+  };
+  const polled = usePolled(readSummary);
+  const summary = instant === null ? polled : readSummary();
   const [trades, lots] = summary.split(":").map(Number);
 
   const options = FILTERS.map((qty) => ({
@@ -61,6 +66,7 @@ function TapePanel(): ReactElement {
       panelId={plugin.id}
       title={plugin.title}
       bodyRef={containerRef}
+      instant
       status={
         <>
           <span className="ml-legend__item">

@@ -15,6 +15,7 @@ import { Popover } from "radix-ui";
 import { HelpButton, PlusIcon, readTheme, type Theme } from "../../ui";
 import { useMarks } from "../../core/marks";
 import { useFeedStore } from "../shared/context";
+import { quantumOf, tradesEndAt, useInstant } from "../shared/instant";
 import { PanelFrame, SourceBadge, usePanelHelpContent } from "../shared/PanelFrame";
 import { useRenderer } from "../shared/useRenderer";
 import type { PanelPlugin } from "../types";
@@ -210,18 +211,22 @@ function TimelinePanel(): ReactElement {
     renderer.setLanes(boxes, theme.laneAxisHeight);
   }, [renderer, layout, runs, t, fmt, theme]);
 
-  // «Now» values of the lanes, at the right edge of the window.
+  // The values of the lanes now, or at the fixed instant.
+  const instant = useInstant((state) => state.tNs);
   const touch = store.touch;
   const tick = store.feed.tick_size;
   const decimals = Math.max(0, Math.round(-Math.log10(tick)));
   const trades = store.trades;
-  const lastTrade = trades.count > trades.first ? trades.p[(trades.count - 1) & trades.mask] : Number.NaN;
+  const instantIndex = instant === null ? touch.t.total - 1 : quantumOf(store, instant) - store.baseQ;
+  const indexHeld = instantIndex >= touch.t.first && instantIndex < touch.t.total;
+  const tradesEnd = instant === null ? trades.count : tradesEndAt(store, instant);
+  const lastTrade = tradesEnd > trades.first ? trades.p[(tradesEnd - 1) & trades.mask] : Number.NaN;
   const quote = t("unit.quote");
   const priceNow = Number.isFinite(lastTrade) ? fmt.fixed(store.priceOf(lastTrade), decimals) : "–";
-  const mid = touch.mid.last();
-  const ref = touch.ref.last();
+  const mid = indexHeld ? touch.mid.at(instantIndex) : Number.NaN;
+  const ref = indexHeld ? touch.ref.at(instantIndex) : Number.NaN;
   const basis = Number.isFinite(ref) && Number.isFinite(mid) ? ((ref - mid) / (store.feed.price_base + mid)) * 1e4 : Number.NaN;
-  const spread = touch.spread.last();
+  const spread = indexHeld ? touch.spread.at(instantIndex) : Number.NaN;
   const depthBucket = store.depth ? store.depth.lods[0] * tick : tick;
   const events = marks.filter((mark) => (mark.kind === "injection" || mark.kind === "alert") && (mark.feed === undefined || mark.feed === store.feed.feed)).length;
 
@@ -335,7 +340,14 @@ function TimelinePanel(): ReactElement {
         let value = "–";
         let status: { kind: string; icon: ReactNode; label: string } | null = null;
         let firing = false;
-        if (run && studyDef) {
+        if (run && studyDef && instant !== null) {
+          // At the fixed instant: the value the history of the run holds for it; the alert state is that of now.
+          const i = run.primaryIndex();
+          const ring = run.series[i];
+          const at = run.t.total - 1 - (run.lastQ - quantumOf(store, instant));
+          const v = at >= ring.first && at < ring.total ? ring.at(at) : Number.NaN;
+          if (Number.isFinite(v)) value = valueText(fmt, studyDef.outputs[i], v);
+        } else if (run && studyDef) {
           const i = run.primaryIndex();
           const v = run.value(i);
           if (run.defined(i) && Number.isFinite(v)) value = valueText(fmt, studyDef.outputs[i], v);
@@ -388,7 +400,14 @@ function TimelinePanel(): ReactElement {
         <div className="ml-timeline__labels">
           <div className="ml-timeline__labels-head">
             <span className="ml-timeline__caps">{t("panel.timeline.lanes")}</span>
-            <span className="ml-muted">{layout.hidden > 0 ? t("panel.timeline.hidden", { n: fmt.integer(layout.hidden) }) : t("panel.timeline.valueNow")}</span>
+            <span className="ml-muted" data-testid="lanes-value-head">
+              {layout.hidden > 0
+                ? t("panel.timeline.hidden", { n: fmt.integer(layout.hidden) })
+                : instant !== null
+                  ? // The column is narrow: the hour is left out while it is zero, as on the tape.
+                    t("instant.lanes.at", { clock: fmt.clock(instant, 1).replace(/^00:/, "") })
+                  : t("panel.timeline.valueNow")}
+            </span>
             <span className="ml-panel__spacer" />
             <LaneChooser defs={allDefs} />
           </div>

@@ -194,8 +194,10 @@ texts (`web/src/content/panel-help.{es,en}.json`). Prices are in USDT (tick 0.01
 | Phase | a badge with the market phase (auction, closed, halted) when it is not continuous trading |
 
 **Keyboard** (`web/src/app/shortcuts.ts`): `Space` pause and play · `.` step · `+` / `-` faster and slower · `?`
-help of the active panel · `g` glossary · `Alt+1`, `Alt+2`, `Alt+3` the three layouts of Market. Shortcuts are
-quiet while typing in a field, and `Tab` keeps its usual role.
+help of the active panel · `g` glossary · `Alt+1`, `Alt+2`, `Alt+3` the three layouts of Market · `←` / `→` move
+the fixed instant by 100 ms (with `Shift`, 1 s; without an instant, `←` fixes one) · `Esc` releases it. Shortcuts
+are quiet while typing in a field, the arrows stay with the controls that use them (sliders, menus, tabs) and `Tab`
+keeps its usual role.
 
 **Address parameters:** `lang=es|en`, `layout=terminal-denso|libro-protagonista|linea-de-tiempo`, `tour=0|1`, and
 the source: `source=synthetic&seed=N`, `rec=<URL of a .mlrec>&t=<s>`, `session=<id>`.
@@ -233,6 +235,17 @@ by the browser, and changing it neither restarts the session nor loses the float
 | Timeline (Timeline) | the session as lanes: book, candles, perp − spot, spread, flow by family, four studies, events | session time; per lane |
 | Rewinder (Timeline) | the whole session in memory: warm-up shaded, mid, injections, alerts and the visible window | session time |
 | Drawer of panels (Timeline) | the panels that do not fit in the lanes (agents, latencies, alerts, desk), each with a summary | those of each panel |
+
+**Fixed instant.** A click on a lane of the Timeline, on the heat map, on the price or on the spread (and
+`Shift`+click on the rewinder, or «Go to» with a time `hh:mm:ss` or `hh:mm:ss.d`) fixes one instant shared by every
+panel of Market, in the three layouts: a dashed line marks it on every time axis, the session bar names it in a chip
+(«Instant 00:14:27.3 · ✕») and the book, the depth curve, the tape, the book-first order book and the studies strip
+show the exact state at it, with «at 00:14:27.3» in their header; the tape ends at the last trade before it. The book
+is rebuilt from a periodic copy plus the level changes after it (`web/src/core/store/bookJournal.ts`), within an
+explicit memory limit (at most about 26 MiB of changes and 24 MiB of copies, some 10 minutes of a busy book); a panel
+that can no longer show the instant says so instead of showing the present. The instant stays put while the session
+runs live; in a recording, the seek bar marks it and a seek releases it. `←` / `→`, `Shift` and `Esc` move and
+release it (see **Keyboard**).
 
 ### Laboratory
 

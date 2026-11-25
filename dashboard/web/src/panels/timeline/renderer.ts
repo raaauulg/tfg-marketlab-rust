@@ -13,6 +13,7 @@ import { HeatmapRenderer } from "../heatmap/renderer";
 import { drawAxisFlag, drawCard, type CardRow } from "../shared/card";
 import { setCanvasLabels, type CanvasLabel } from "../shared/canvasLabels";
 import { sharedCursor } from "../shared/cursor";
+import { drawInstantLine, fixInstant, useInstant } from "../shared/instant";
 import { drawFlag, drawStatusIcon, markLabel, watchMarks } from "../shared/marks";
 import { createCanvas, forceRaster, niceStep, renderFlags, sizeCanvas, type PanelRenderer } from "../shared/renderer";
 import { endBackQuanta, useTimelineView } from "./view";
@@ -73,6 +74,7 @@ export class TimelineRenderer implements PanelRenderer {
   private readonly octx: CanvasRenderingContext2D;
   private readonly stopMarks: () => void;
   private readonly stopCursor: () => void;
+  private readonly stopInstant: () => void;
 
   private width = 0;
   private height = 0;
@@ -87,6 +89,7 @@ export class TimelineRenderer implements PanelRenderer {
   /** Nothing is drawn on the canvas over the lanes (it is then hidden, so the page composites one canvas less). */
   private overBlank = false;
   private windowS = 0;
+  private headNs: number | null = null;
   private pointer: { x: number; y: number } | null = null;
   private readonly scales = new Map<string, Scale>();
   /** Close of the last candle drawn in the price lane (tick offset), flagged on its scale. */
@@ -111,6 +114,7 @@ export class TimelineRenderer implements PanelRenderer {
       cursorSource: "timeline",
       axisWidth: this.theme.laneScaleWidth,
       externalPrice: true,
+      instant: false,
     });
     this.over = createCanvas(container, "ml-timeline__over");
     const ctx = this.base.getContext("2d", { alpha: false });
@@ -120,13 +124,16 @@ export class TimelineRenderer implements PanelRenderer {
     this.octx = octx;
     this.base.addEventListener("pointermove", this.onPointerMove);
     this.base.addEventListener("pointerleave", this.onPointerLeave);
+    this.base.addEventListener("click", this.onClick);
     this.heatZone.addEventListener("pointermove", this.onPointerMove);
     this.heatZone.addEventListener("pointerleave", this.onPointerLeave);
+    this.heatZone.addEventListener("click", this.onClick);
     this.stopMarks = watchMarks(() => {
       this.dirty = true;
       this.overDirty = true;
     });
     this.stopCursor = sharedCursor.watch(() => (this.overDirty = true));
+    this.stopInstant = useInstant.subscribe(() => (this.overDirty = true));
   }
 
   get available(): boolean {
@@ -171,6 +178,7 @@ export class TimelineRenderer implements PanelRenderer {
   dispose(): void {
     this.stopMarks();
     this.stopCursor();
+    this.stopInstant();
     sharedCursor.set("timeline", null);
     this.heat.dispose();
     this.heatZone.remove();
@@ -250,6 +258,13 @@ export class TimelineRenderer implements PanelRenderer {
     if (view.windowS !== this.windowS) {
       this.windowS = view.windowS;
       this.heat.setWindowSeconds(view.windowS);
+      this.dirty = true;
+      this.overDirty = true;
+    }
+    // Dragging the window in the rewinder moves the lanes and the time axis even when the session is paused and
+    // the store does not change.
+    if (view.headNs !== this.headNs) {
+      this.headNs = view.headNs;
       this.dirty = true;
       this.overDirty = true;
     }
@@ -739,9 +754,11 @@ export class TimelineRenderer implements PanelRenderer {
     const app = useApp.getState();
     const cursor = sharedCursor.get();
     const cursorInView = cursor !== null && cursor.timeNs <= win.headNs && cursor.timeNs >= win.headNs - win.spanNs;
-    // Nothing to draw over the lanes (playing, no marks, no cursor): the canvas is left as it is, blank and hidden,
-    // instead of being cleared and composited again at every new quantum.
-    const blank = marks.length === 0 && app.status !== "paused" && !cursorInView;
+    const instant = useInstant.getState().tNs;
+    const instantInView = instant !== null && instant <= win.headNs && instant >= win.headNs - win.spanNs;
+    // Nothing to draw over the lanes (playing, no marks, no cursor, no instant): the canvas is left as it is, blank
+    // and hidden, instead of being cleared and composited again at every new quantum.
+    const blank = marks.length === 0 && app.status !== "paused" && !cursorInView && !instantInView;
     if (blank && this.overBlank) return;
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     ctx.clearRect(0, 0, this.width, this.height);
@@ -799,6 +816,19 @@ export class TimelineRenderer implements PanelRenderer {
         ctx.fillText(text, bx + pad, by + h / 2);
         painted.push({ text, x: bx + pad, y: by, width: boxW - 2 * pad, height: h, cover: true });
       }
+    }
+
+    // The fixed instant: a line across every lane and its time on the axis.
+    if (instant !== null && instantInView) {
+      const before = (left: number, width: number): void => {
+        // A clock label of the axis the plate would only half cover is hidden whole, as under the plate of a pause.
+        ctx.fillStyle = theme.surface1;
+        for (const label of this.axisLabels) {
+          if (label.x + label.w < left - theme.space2 || label.x > left + width + theme.space2) continue;
+          ctx.fillRect(label.x - theme.hairline, 0, label.w + 2 * theme.hairline, this.axisHeight - theme.space2);
+        }
+      };
+      painted.push(...drawInstantLine(ctx, theme, xOfNs(instant), top, bottom, { text: this.fmt.clock(instant, 1), y: this.axisHeight / 2, maxX: plotW, before }));
     }
 
     if (cursor && cursorInView) {
@@ -922,5 +952,16 @@ export class TimelineRenderer implements PanelRenderer {
     this.pointer = null;
     sharedCursor.set("timeline", null);
     this.overDirty = true;
+  };
+
+  /** A click on a lane fixes the instant under the pointer. */
+  private readonly onClick = (event: MouseEvent): void => {
+    const rect = this.base.getBoundingClientRect();
+    const x = event.clientX - rect.left;
+    const y = event.clientY - rect.top;
+    const plotW = this.plotW;
+    if (x < 0 || x >= plotW || y < this.axisHeight) return;
+    const win = this.window();
+    fixInstant(this.store, win.headNs - ((plotW - x) / plotW) * win.spanNs);
   };
 }

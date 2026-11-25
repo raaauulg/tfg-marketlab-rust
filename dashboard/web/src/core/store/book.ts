@@ -104,6 +104,16 @@ export class BookSide {
     this.n = 0;
   }
 
+  /** Replaces the side with the levels given, already sorted by ascending price (a rebuilt book). */
+  load(prices: Int32Array, qtys: Float64Array): void {
+    const n = prices.length;
+    while (this.prices.length < n) this.grow();
+    this.prices.set(prices);
+    this.qtys.set(qtys);
+    this.stamps.fill(0, 0, n);
+    this.n = n;
+  }
+
   private removeAt(i: number): void {
     this.prices.copyWithin(i, i + 1, this.n);
     this.qtys.copyWithin(i, i + 1, this.n);
@@ -140,6 +150,11 @@ export interface ChangeLog {
 
 const CHANGE_LOG_CAPACITY = 4096;
 
+/** Takes every change of a level of a book, in order: the quantity after the change (0 removes the level). */
+export interface BookChangeSink {
+  record(side: number, price: number, qty: number): void;
+}
+
 export class Book {
   readonly bids = new BookSide(1);
   readonly asks = new BookSide(-1);
@@ -156,6 +171,8 @@ export class Book {
    * itself and, on a faulty feed, the ones the updates before it failed to remove.
    */
   staleLevels = 0;
+  /** Where the changes go besides the change log (the journal of the store); null keeps none. */
+  sink: BookChangeSink | null = null;
   private stamp = 0;
   private sweeping = false;
 
@@ -167,6 +184,7 @@ export class Book {
   apply(side: number, price: number, qty: number, nowMs: number): boolean {
     const before = this.sideOf(side).set(price, qty, this.stamp);
     if (before === qty) return false;
+    this.sink?.record(side, price, qty);
     this.record(side, price, qty > before ? 1 : -1, nowMs);
     return true;
   }
@@ -186,8 +204,7 @@ export class Book {
     if (!this.sweeping) return 0;
     this.sweeping = false;
     const removed =
-      this.bids.sweep(this.stamp, (price) => this.record(1, price, -1, nowMs)) +
-      this.asks.sweep(this.stamp, (price) => this.record(-1, price, -1, nowMs));
+      this.bids.sweep(this.stamp, (price) => this.drop(1, price, nowMs)) + this.asks.sweep(this.stamp, (price) => this.drop(-1, price, nowMs));
     this.staleLevels += removed;
     return removed;
   }
@@ -200,6 +217,12 @@ export class Book {
     this.bids.clear();
     this.asks.clear();
     this.sweeping = false;
+  }
+
+  /** A level a key frame swept away. */
+  private drop(side: number, price: number, nowMs: number): void {
+    this.sink?.record(side, price, 0);
+    this.record(side, price, -1, nowMs);
   }
 
   private record(side: number, price: number, direction: number, nowMs: number): void {

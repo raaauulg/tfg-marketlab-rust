@@ -5,6 +5,7 @@
 // `src/content/`. Bid, ask, mid and spread are technical terms that the glossary explains: they are not
 // translated.
 
+import { instantEs } from "./instant.es";
 import { agentsEs } from "./agents.es";
 import { labEs } from "./lab.es";
 import { studiesEs } from "./studies.es";
@@ -369,7 +370,7 @@ const base = {
   "unit.ms": "ms",
   "unit.s": "s",
   "panel.rewinder.title": "Rebobinar la sesión",
-  "panel.rewinder.note": "en memoria desde {from} · arrastra la ventana o pulsa una marca",
+  "panel.rewinder.note": "en memoria desde {from} · arrastra la ventana o pulsa una marca · Mayús+clic fija un instante",
   "panel.rewinder.previous": "Evento anterior",
   "panel.rewinder.next": "Evento siguiente",
   "panel.rewinder.window": "Ventana visible",
@@ -412,6 +413,6 @@ const base = {
 } as const;
 
 // Each area of the interface that is built on its own keeps its strings in a fragment next to this file.
-export const es = { ...base, ...studiesEs, ...agentsEs, ...labEs, ...resultsEs, ...compareEs, ...seamsEs, ...sessionsEs } as const;
+export const es = { ...base, ...studiesEs, ...agentsEs, ...labEs, ...resultsEs, ...compareEs, ...seamsEs, ...sessionsEs, ...instantEs } as const;
 
 export type MessageKey = keyof typeof es;

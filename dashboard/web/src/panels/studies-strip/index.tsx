@@ -19,6 +19,8 @@ import { StatusIcon } from "../../studies/ui/icons";
 import { Sparkline } from "../../studies/ui/Sparkline";
 import "../../studies/ui/studies.css";
 import { HelpButton, PlusIcon, readTheme, Select, Tile, type TileProps } from "../../ui";
+import { useFeedStore } from "../shared/context";
+import { quantumOf, useInstant } from "../shared/instant";
 import { PanelFrame, usePanelHelpContent, useHelpToggle } from "../shared/PanelFrame";
 import type { PanelPlugin } from "../types";
 import { useStrip, type StripTile } from "./config";
@@ -46,6 +48,8 @@ function StudyTile({ live, tile, layout }: { live: LiveStudies; tile: StripTile;
   useTick(250);
   const rules = useAlertRules((state) => state.rules);
   const run = useRun(live, tile.study, tile.preset);
+  const store = useFeedStore();
+  const instant = useInstant((state) => state.tNs);
   const def = STUDIES.get(tile.study);
   if (!def || !run) return null;
   const i = run.primaryIndex();
@@ -68,6 +72,26 @@ function StudyTile({ live, tile, layout }: { live: LiveStudies; tile: StripTile;
   };
   if (state.state === "unavailable") {
     props.status = { kind: "good", icon: <StatusIcon kind="none" />, label: t("study.tile.unavailable") };
+  } else if (instant !== null) {
+    // At the fixed instant: the value, the change over the minute before it and the minute that ends at it, as
+    // the history of the run holds them; the alert state is that of now, so the tile names the instant instead.
+    const ring = run.series[i];
+    const at = run.t.total - 1 - (run.lastQ - quantumOf(store, instant));
+    const clock = fmt.clock(instant, 1);
+    if (at >= ring.first && at < ring.total) {
+      const value = ring.at(at);
+      if (Number.isFinite(value)) props.value = valueText(fmt, output, value);
+      const back = at - Math.round(60e9 / run.source.quantumNs);
+      props.delta = { text: deltaText(fmt, output, back >= ring.first ? value - ring.at(back) : Number.NaN), reference: t("study.tile.delta60") };
+      const step = Math.max(1, Math.round(1e9 / run.source.quantumNs));
+      const tail = ring.range(at + 1 - SPARK_POINTS * step, at + 1);
+      const points = new Float64Array(Math.ceil(tail.length / step));
+      for (let k = 0; k < points.length; k++) points[k] = tail[Math.min(tail.length - 1, k * step + step - 1)];
+      props.trend = <Sparkline values={points} range={output.range} />;
+      props.status = { kind: "good", icon: <StatusIcon kind="none" />, label: t("instant.strip.status", { clock }) };
+    } else {
+      props.status = { kind: "good", icon: <StatusIcon kind="none" />, label: t("instant.outsideShort") };
+    }
   } else {
     if (state.state === "warming") props.progress = { fraction: state.progress, label: t("study.state.warming", { pct: fmt.fixed(state.progress * 100, 0) }) };
     const value = run.value(i);
@@ -80,7 +104,7 @@ function StudyTile({ live, tile, layout }: { live: LiveStudies; tile: StripTile;
     for (let k = 0; k < points.length; k++) points[k] = tail[Math.min(tail.length - 1, k * step + step - 1)];
     props.trend = <Sparkline values={points} range={output.range} />;
   }
-  if (state.state !== "unavailable") {
+  if (state.state !== "unavailable" && instant === null) {
     const alert = live.alerts.studyAlert(def.id);
     if (alert) {
       props.firing = alert.state === "firing";
@@ -164,6 +188,7 @@ function StudiesStrip(): ReactElement {
   const name = t(plugin.title);
   const help = usePanelHelpContent(plugin.id, name);
   const [helpOpen, setHelpOpen] = useHelpToggle(plugin.id);
+  const instant = useInstant((state) => state.tNs);
 
   // The arrangement follows the height the panel is given.
   useEffect(() => {
@@ -196,7 +221,9 @@ function StudiesStrip(): ReactElement {
         <div className="ml-strip" ref={rowRef} data-testid="strip-row">
           <div className="ml-strip__label">
             <span className="ml-strip__name">{name}</span>
-            <span className="ml-strip__note">{hidden > 0 ? t("strip.hidden", { n: fmt.integer(hidden) }) : t("strip.window")}</span>
+            <span className="ml-strip__note" data-testid="strip-note">
+              {hidden > 0 ? t("strip.hidden", { n: fmt.integer(hidden) }) : instant !== null ? t("instant.strip.at", { clock: fmt.clock(instant, 1) }) : t("strip.window")}
+            </span>
           </div>
           {items}
           <div className="ml-strip__end">
@@ -208,7 +235,7 @@ function StudiesStrip(): ReactElement {
     );
   }
   return (
-    <PanelFrame panelId={plugin.id} title={plugin.title} subtitle={t("strip.window")} bodyRef={bodyRef} toolbar={<Chooser hidden={0} />}>
+    <PanelFrame panelId={plugin.id} title={plugin.title} subtitle={t("strip.window")} bodyRef={bodyRef} toolbar={<Chooser hidden={0} />} instant>
       <div className="ml-strip-list" data-testid="strip-list">
         {items}
       </div>

@@ -1,6 +1,7 @@
-// The track of the rewinder: the whole retained session as a line of the mid, the warm-up, the events and the
-// visible window of the lanes, which can be dragged; a click elsewhere moves the window there, a click on an
-// event centres the window on it.
+// The track of the rewinder: the whole retained session as a line of the mid, the warm-up, the events, the fixed
+// instant and the visible window of the lanes, which can be dragged; a click elsewhere moves the window there, a
+// click on an event centres the window on it, and Shift with a click fixes the instant there (the window moves only
+// to bring it into view).
 
 import { marksInWindow, useMarks, type TimeMark } from "../../core/marks";
 import type { FeedStore } from "../../core/store";
@@ -8,6 +9,7 @@ import type { Formatters, Translate } from "../../i18n";
 import { canvasFont, readTheme, type Theme } from "../../ui";
 import { setCanvasLabels, type CanvasLabel } from "../shared/canvasLabels";
 import { sharedCursor } from "../shared/cursor";
+import { drawInstantLine, fixInstant, useInstant } from "../shared/instant";
 import { drawFlag, drawStatusIcon, watchMarks } from "../shared/marks";
 import { createCanvas, forceRaster, niceStep, renderFlags, sizeCanvas, type PanelRenderer } from "../shared/renderer";
 import { useTimelineView } from "../timeline/view";
@@ -38,6 +40,15 @@ export function sessionEvents(store: FeedStore, fromNs = 0, toNs = Number.POSITI
   return marksInWindow(useMarks.getState().marks, fromNs, toNs, store.feed.feed).filter((mark) => mark.kind === "injection" || mark.kind === "alert");
 }
 
+/** Moves the visible window, if need be, so that the instant `tNs` is in view, with it in the middle. */
+export function revealInstant(store: FeedStore, tNs: number): void {
+  const view = useTimelineView.getState();
+  const windowNs = view.windowS * 1e9;
+  const headNs = view.headNs ?? store.timeNs;
+  if (tNs <= headNs && tNs >= headNs - windowNs) return;
+  moveWindow(store, tNs + windowNs / 2);
+}
+
 /** Moves the visible window so that it ends at `headNs`, inside the retained span; at the end it follows live. */
 export function moveWindow(store: FeedStore, headNs: number): void {
   const view = useTimelineView.getState();
@@ -60,6 +71,7 @@ export class RewinderRenderer implements PanelRenderer {
   private readonly stopMarks: () => void;
   private readonly stopCursor: () => void;
   private readonly stopView: () => void;
+  private readonly stopInstant: () => void;
   private width = 0;
   private height = 0;
   private dpr = 1;
@@ -83,6 +95,7 @@ export class RewinderRenderer implements PanelRenderer {
     this.stopMarks = watchMarks(() => (this.dirty = true));
     this.stopCursor = sharedCursor.watch(() => (this.dirty = true));
     this.stopView = useTimelineView.subscribe(() => (this.dirty = true));
+    this.stopInstant = useInstant.subscribe(() => (this.dirty = true));
   }
 
   setI18n(_t: Translate, fmt: Formatters): void {
@@ -107,6 +120,7 @@ export class RewinderRenderer implements PanelRenderer {
     this.stopMarks();
     this.stopCursor();
     this.stopView();
+    this.stopInstant();
     this.canvas.remove();
   }
 
@@ -233,6 +247,10 @@ export class RewinderRenderer implements PanelRenderer {
     ctx.fillStyle = theme.accentInk;
     ctx.fillRect(Math.max(wx0, wx1 - handle), track.y, handle, track.h);
 
+    // The fixed instant.
+    const instant = useInstant.getState().tNs;
+    if (instant !== null && instant >= span.fromNs && instant <= span.toNs) drawInstantLine(ctx, theme, this.xOf(instant, span), track.y, track.y + track.h);
+
     // The cursor of the lanes.
     const cursor = sharedCursor.get();
     if (cursor && cursor.timeNs >= span.fromNs && cursor.timeNs <= span.toNs) {
@@ -284,6 +302,12 @@ export class RewinderRenderer implements PanelRenderer {
     const view = useTimelineView.getState();
     const windowNs = view.windowS * 1e9;
     const headNs = view.headNs ?? span.toNs;
+    // Shift and a click: the instant is fixed there, and the window does not move.
+    if (event.shiftKey) {
+      const at = fixInstant(store, this.nsAt(x, span));
+      if (at !== null) revealInstant(store, at);
+      return;
+    }
     // An event under the pointer: centre the window on it.
     const near = this.theme.iconSize;
     for (const mark of sessionEvents(store, span.fromNs, span.toNs)) {

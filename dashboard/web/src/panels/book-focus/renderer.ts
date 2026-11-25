@@ -3,11 +3,12 @@
 // resting from the touch out to each price. A row of «ahora» is exactly as tall as its bucket is in the heat map,
 // so a price reads across the three zones on one line.
 
-import type { FeedStore } from "../../core/store";
+import type { Book, FeedStore } from "../../core/store";
 import type { Formatters, Translate } from "../../i18n";
 import { canvasFont, readTheme, type Theme } from "../../ui";
 import { HeatmapRenderer } from "../heatmap/renderer";
 import { setCanvasLabels, type CanvasLabel } from "../shared/canvasLabels";
+import { instantKey, instantView } from "../shared/instant";
 import { lotDecimals, quantityText } from "../shared/quantity";
 import { createCanvas, forceRaster, niceStep, renderFlags, sizeCanvas, type PanelRenderer } from "../shared/renderer";
 
@@ -59,6 +60,11 @@ export class BookFocusRenderer implements PanelRenderer {
   private seenVersion = -1;
   private dirty = true;
   private pointerY: number | null = null;
+  private seenInstant = -1;
+  /** The book drawn (the live one, or the one at the fixed instant; none when that instant is not retained). */
+  private book: Book | null = null;
+  /** The fixed instant drawn, or null for now. */
+  private instantNs: number | null = null;
 
   // Per row of the view (row 0 at the top): bucket, quantity on each side, cumulative from the touch.
   private rows = 0;
@@ -172,7 +178,19 @@ export class BookFocusRenderer implements PanelRenderer {
   frame(now: number): boolean {
     if (this.width < 2 || this.height < 2) return false;
     const store = this.store;
-    const mid = store.touch.mid.last();
+    const view = instantView(store);
+    const key = instantKey(view);
+    if (key !== this.seenInstant) {
+      this.seenInstant = key;
+      this.barScale = 0;
+      this.cumScale = 0;
+      this.dirty = true;
+    }
+    const touch = store.touch;
+    // At a fixed instant «antes» ends at it, and «ahora» and «acumulado» show the book at it.
+    const index = view.kind === "at" ? view.index : touch.t.total - 1;
+    this.heat.setViewEnd(view.kind === "at" ? touch.t.total - 1 - view.index : 0);
+    const mid = view.kind === "outside" || index < touch.t.first ? Number.NaN : touch.mid.at(index);
     if (mid === mid && (this.centered || this.center !== this.center)) {
       // The middle of the touch bucket at the middle of the view.
       const goal = (Math.floor(mid / this.group) + 0.5) * this.group;
@@ -183,7 +201,9 @@ export class BookFocusRenderer implements PanelRenderer {
     }
     if (this.center === this.center) this.heat.setPriceView(this.center, this.ticksPerPx);
     const drew = this.heat.frame(now);
-    if (store.version === this.seenVersion && !this.dirty) return drew;
+    if ((view.kind !== "live" || store.version === this.seenVersion) && !this.dirty) return drew;
+    this.book = view.kind === "live" ? store.book : view.kind === "at" ? view.book : null;
+    this.instantNs = view.kind === "live" ? null : view.tNs;
     this.seenVersion = store.version;
     this.dirty = false;
     this.collect();
@@ -213,11 +233,11 @@ export class BookFocusRenderer implements PanelRenderer {
     this.askQty.fill(0);
     this.bidCum.fill(0);
     this.askCum.fill(0);
-    if (this.center !== this.center) return;
+    if (this.center !== this.center || !this.book) return;
     // Bucket of the top row: the one holding the price at the top edge of the plot.
     this.kTop = Math.floor((this.center + (plotH / 2) * this.ticksPerPx) / g);
     const kTop = this.kTop;
-    const { bids, asks } = this.store.book;
+    const { bids, asks } = this.book;
     let maxQty = 0;
     let cum = 0;
     let maxCum = 0;
@@ -283,7 +303,9 @@ export class BookFocusRenderer implements PanelRenderer {
     ctx.fillStyle = theme.surface1;
     ctx.fillRect(0, 0, w, this.height);
     const painted: CanvasLabel[] = [];
-    const { bids, asks } = store.book;
+    const empty = { bestIndex: -1, prices: new Int32Array(0) };
+    const bids = this.book?.bids ?? empty;
+    const asks = this.book?.asks ?? empty;
     const bestBidK = bids.bestIndex >= 0 ? Math.floor(bids.prices[bids.bestIndex] / g) : Number.NaN;
     const bestAskK = asks.bestIndex >= 0 ? Math.floor(asks.prices[asks.bestIndex] / g) : Number.NaN;
     const tick = store.feed.tick_size;
@@ -372,7 +394,8 @@ export class BookFocusRenderer implements PanelRenderer {
     ctx.fillStyle = theme.axis;
     ctx.fillRect(0, plotH, w, theme.hairline);
     ctx.fillRect(0, 0, theme.hairline, this.height);
-    const nowText = this.t("panel.bookFocus.nowAt", { clock: fmt.clock(store.timeNs, 1) });
+    const nowText =
+      this.instantNs === null ? this.t("panel.bookFocus.nowAt", { clock: fmt.clock(store.timeNs, 1) }) : this.t("instant.at", { clock: fmt.clock(this.instantNs, 1) });
     ctx.textAlign = "left";
     ctx.fillStyle = theme.ink1;
     ctx.font = canvasFont(theme, theme.textSm);

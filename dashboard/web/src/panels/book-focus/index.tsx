@@ -7,6 +7,7 @@ import { useI18n } from "../../i18n";
 import { Button, Kbd, PauseIcon, Select, TargetIcon } from "../../ui";
 import { WINDOWS_S } from "../heatmap";
 import { useFeedStore, usePolled } from "../shared/context";
+import { instantView, tradesEndAt, useInstant } from "../shared/instant";
 import { Legend } from "../shared/Legend";
 import { PanelFrame, useHeaderFit } from "../shared/PanelFrame";
 import { useRenderer } from "../shared/useRenderer";
@@ -18,18 +19,23 @@ import "./book-focus.css";
 const GROUPS = [1, 10, 100, 1000];
 const DEFAULT_WINDOW_S = 120;
 
-/** The price of the moment: the last trade, and the mid and the spread under it. */
+/** The price of the moment (or of the fixed instant): the last trade, and the mid and the spread under it. */
 function PriceBlock(): ReactElement {
   const store = useFeedStore();
   const { t, fmt } = useI18n();
-  const summary = usePolled(() => {
+  const instant = useInstant((state) => state.tNs);
+  const read = (): string => {
     const trades = store.trades;
-    const last = trades.count > trades.first ? trades.p[(trades.count - 1) & trades.mask] : Number.NaN;
-    const { bids, asks } = store.book;
-    const bid = bids.bestIndex >= 0 ? bids.prices[bids.bestIndex] : Number.NaN;
-    const ask = asks.bestIndex >= 0 ? asks.prices[asks.bestIndex] : Number.NaN;
+    const view = instantView(store, instant);
+    const end = view.kind === "live" ? trades.count : view.kind === "at" ? tradesEndAt(store, view.tNs) : -1;
+    const last = end > trades.first ? trades.p[(end - 1) & trades.mask] : Number.NaN;
+    const book = view.kind === "live" ? store.book : view.kind === "at" ? view.book : null;
+    const bid = book && book.bids.bestIndex >= 0 ? book.bids.prices[book.bids.bestIndex] : Number.NaN;
+    const ask = book && book.asks.bestIndex >= 0 ? book.asks.prices[book.asks.bestIndex] : Number.NaN;
     return `${last}|${bid}|${ask}`;
-  }, 250);
+  };
+  const polled = usePolled(read, 250);
+  const summary = instant === null ? polled : read();
   const [last, bid, ask] = summary.split("|").map(Number);
   const tick = store.feed.tick_size;
   const decimals = Math.max(0, Math.round(-Math.log10(tick)));
@@ -55,6 +61,7 @@ function BookFocusPanel(): ReactElement {
   const store = useFeedStore();
   const { t, fmt } = useI18n();
   const paused = useApp((state) => state.status === "paused");
+  const atInstant = useInstant((state) => state.tNs !== null);
   const [group, setGroup] = useState(1);
   const [centered, setCentered] = useState(true);
   const [windowS, setWindowS] = useState(DEFAULT_WINDOW_S);
@@ -86,6 +93,7 @@ function BookFocusPanel(): ReactElement {
       title={plugin.title}
       subtitle={t("panel.bookFocus.subtitle")}
       bodyRef={bodyRef}
+      instant
       toolbar={
         <>
           <PriceBlock />
@@ -125,7 +133,7 @@ function BookFocusPanel(): ReactElement {
           </span>
         </div>
         <div className="ml-focus__plots" ref={containerRef}>
-          {paused && (
+          {paused && !atInstant && (
             <span className="ml-focus__frozen" data-testid="focus-frozen">
               <PauseIcon size={11} />
               <span>{t("panel.bookFocus.frozen")}</span>

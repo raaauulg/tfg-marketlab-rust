@@ -9,6 +9,7 @@ import { scheduler } from "../core/render/scheduler";
 import type { RecordingSource } from "../core/recording/recordingSource";
 import type { LiveSource } from "../core/sources/liveSource";
 import { LANGS, useI18n, type Lang } from "../i18n";
+import { fixedInstant } from "../panels/shared/instant";
 import { useHeaderFit } from "../panels/shared/PanelFrame";
 import {
   BellIcon,
@@ -24,6 +25,7 @@ import {
   StepIcon,
   WarningIcon,
 } from "../ui";
+import { InstantChip } from "./InstantChip";
 import { useApp } from "./appState";
 import { HelpMenu } from "./HelpMenu";
 import { LayoutPicker } from "./LayoutPicker";
@@ -218,6 +220,13 @@ export function TopBar(): ReactElement {
           seekRef.current.min = String(recording.startNs / 1e9);
           seekRef.current.max = String((recording.startNs + recording.durationNs) / 1e9);
           seekRef.current.value = String((store?.timeNs ?? 0) / 1e9);
+          // The fixed instant, as a mark on the track (the thumb stays where playback is).
+          const instant = fixedInstant();
+          const share = instant === null || recording.durationNs <= 0 ? Number.NaN : (instant - recording.startNs) / recording.durationNs;
+          if (share >= 0 && share <= 1) {
+            seekRef.current.dataset.instant = "";
+            seekRef.current.style.setProperty("--instant-at", `${(share * 100).toFixed(2)}%`);
+          } else delete seekRef.current.dataset.instant;
         }
 
         // The achieved speed only means something while the session plays on its own: paused, stepping or
@@ -407,6 +416,7 @@ export function TopBar(): ReactElement {
             {fmt.clock(store?.timeNs ?? 0, 1)}
           </span>
         </span>
+        <InstantChip />
         <span ref={progressRef} className="ml-sessionbar__progress" data-testid="progress" hidden />
         <span className="ml-hash" title={t("hash.help")}>
           <span className="ml-caps" data-collapse="4">

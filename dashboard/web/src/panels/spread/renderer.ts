@@ -6,6 +6,7 @@ import type { Formatters, Translate } from "../../i18n";
 import { readTheme, type Theme } from "../../ui";
 import { decimateMinMax } from "../shared/decimate";
 import { drawTimeMarks, topLegendInset, watchMarks } from "../shared/marks";
+import { fixInstant } from "../shared/instant";
 import { renderFlags, type PanelRenderer } from "../shared/renderer";
 import { axisLabelRegistry, chartPadding, cursor, idleLegend, plotSurface, sharedCursorLine, streamData, timeAxis, uPlot, valueAxis } from "../shared/uplot";
 
@@ -126,7 +127,7 @@ export class SpreadChartRenderer implements PanelRenderer {
         axes: [timeAxis(theme, fmt.axisTime), valueAxis(theme, (value) => fmt.compact(value), theme.axisWidthNarrow)],
         cursor: cursor(theme),
         legend: { show: true, live: true },
-        plugins: [plotSurface(theme), idleLegend({ hide: true }), axisLabelRegistry(), sharedCursorLine(theme, "spread")],
+        plugins: [plotSurface(theme), idleLegend({ hide: true }), axisLabelRegistry(), sharedCursorLine(theme, "spread", (ns) => fixInstant(this.store, ns))],
         hooks: { draw: [(chart) => this.drawMarks(chart)] },
       },
       [[], [], []],

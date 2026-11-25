@@ -1,5 +1,6 @@
 export { MirrorRing } from "./ring";
-export { Book, BookSide, type ChangeLog } from "./book";
+export { Book, BookSide, type BookChangeSink, type ChangeLog } from "./book";
+export { BookJournal, DEFAULT_JOURNAL_OPTIONS, type BookJournalOptions } from "./bookJournal";
 export { CandleSeries } from "./candles";
 export {
   DEFAULT_DEPTH_OPTIONS,

@@ -199,8 +199,10 @@ esas ayudas (`web/src/content/panel-help.{es,en}.json`). Precios en USDT (tick d
 | Fase | una insignia con la fase del mercado (subasta, cerrado, suspendido) cuando no es negociación continua |
 
 **Teclado** (`web/src/app/shortcuts.ts`): `Espacio` pausa y reproduce · `.` paso · `+` / `-` más y menos velocidad ·
-`?` ayuda del panel activo · `g` glosario · `Alt+1`, `Alt+2`, `Alt+3` las tres disposiciones de Mercado. Los atajos
-callan mientras se escribe en un campo, y `Tab` conserva su papel de siempre.
+`?` ayuda del panel activo · `g` glosario · `Alt+1`, `Alt+2`, `Alt+3` las tres disposiciones de Mercado · `←` / `→`
+mueven el instante fijado 100 ms (con `Mayús`, 1 s; sin instante, `←` fija uno) · `Esc` lo suelta. Los atajos callan
+mientras se escribe en un campo, las flechas se quedan en los controles que las usan (deslizadores, menús, pestañas) y
+`Tab` conserva su papel de siempre.
 
 **Parámetros de la dirección:** `lang=es|en`, `layout=terminal-denso|libro-protagonista|linea-de-tiempo`,
 `tour=0|1`, y la fuente: `source=synthetic&seed=N`, `rec=<URL de un .mlrec>&t=<s>`, `session=<id>`.
@@ -239,6 +241,17 @@ recuerda la elegida, y cambiarla no reinicia la sesión ni pierde los paneles fl
 | Línea de tiempo (Línea de tiempo) | la sesión como carriles: libro, velas, perp − spot, spread, flujo por familia, cuatro estudios, eventos | tiempo de sesión; el de cada carril |
 | Rebobinador (Línea de tiempo) | toda la sesión en memoria: calentamiento sombreado, mid, inyecciones, alertas y la ventana visible | tiempo de sesión |
 | Cajón de paneles (Línea de tiempo) | los paneles que no caben en los carriles (agentes, latencias, alertas, mesa), cada uno con su resumen | las de cada panel |
+
+**Instante fijado.** Un clic en un carril de la Línea de tiempo, en el mapa de calor, en el precio o en el spread (y
+`Mayús`+clic en el rebobinador, o «Ir a» con una hora `hh:mm:ss` o `hh:mm:ss,d`) fija un instante común a todos los
+paneles de Mercado, en las tres disposiciones: una línea discontinua lo marca en cada eje de tiempo, la barra de sesión
+lo nombra en una ficha («Instante 00:14:27,3 · ✕») y el libro, la curva de profundidad, la cinta, el libro
+protagonista y la franja de estudios enseñan el estado exacto en él, con «en 00:14:27,3» en su cabecera; la cinta acaba
+en la última operación anterior. El libro se reconstruye desde una copia periódica más los cambios de nivel que la
+siguen (`web/src/core/store/bookJournal.ts`), con un límite de memoria explícito (unos 26 MiB de cambios y 24 MiB de
+copias como mucho, unos 10 minutos de un libro con mucho movimiento); un panel que ya no puede enseñar el instante lo
+dice en vez de enseñar el presente. El instante no se mueve aunque la sesión siga en directo; en una grabación, la
+barra de búsqueda lo marca y un salto lo suelta. `←` / `→`, `Mayús` y `Esc` lo mueven y lo sueltan (véase **Teclado**).
 
 ### Laboratorio
 

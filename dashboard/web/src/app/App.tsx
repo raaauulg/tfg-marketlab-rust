@@ -2,12 +2,15 @@ import { useEffect, type ReactElement } from "react";
 import { scheduler } from "../core/render/scheduler";
 import { useI18n } from "../i18n";
 import { FeedStoreContext } from "../panels/shared/context";
+import { fixedInstant, INSTANT_STEP_LONG_NS, INSTANT_STEP_SHORT_NS, releaseInstant, stepInstant } from "../panels/shared/instant";
+import { revealInstant } from "../panels/rewinder/renderer";
 import { useLayoutChoice } from "../workspace/layoutChoice";
 import { MARKET_LAYOUT_IDS, MARKET_LAYOUTS } from "../workspace/layouts";
 import { Workspace } from "../workspace/Workspace";
 import { useApp } from "./appState";
 import { AlertToast } from "./AlertToast";
 import { Glossary } from "./Glossary";
+import { installInstantProbe } from "./instantProbe";
 import { installShortcuts, type ShortcutAction } from "./shortcuts";
 import { TopBar } from "./TopBar";
 import { SCREEN_INFO, useUi, type ScreenId } from "./uiState";
@@ -24,32 +27,59 @@ import "./app.css";
 /** `?labdouble=1`: the Laboratorio runs on its test double, which needs no server (the gate is not asked). */
 const labDouble = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("labdouble") === "1";
 
-function runShortcut(action: ShortcutAction): void {
+/** True while a dialog, a popover or a menu is open: Esc is theirs. */
+function overlayOpen(): boolean {
+  return document.querySelector("[data-radix-popper-content-wrapper], [role='dialog'], [role='menu'], [role='listbox']") !== null;
+}
+
+/** Moves the fixed instant by `deltaNs` on the market screen and keeps it in the window of the lanes. */
+function moveInstant(deltaNs: number): boolean {
+  const store = useApp.getState().store;
+  if (!store || useUi.getState().screen !== "mercado") return false;
+  const at = stepInstant(store, deltaNs);
+  if (at === null) return false;
+  revealInstant(store, at);
+  return true;
+}
+
+function runShortcut(action: ShortcutAction): boolean {
   const app = useApp.getState();
   switch (action) {
+    case "instant-back":
+      return moveInstant(-INSTANT_STEP_SHORT_NS);
+    case "instant-forward":
+      return moveInstant(INSTANT_STEP_SHORT_NS);
+    case "instant-back-long":
+      return moveInstant(-INSTANT_STEP_LONG_NS);
+    case "instant-forward-long":
+      return moveInstant(INSTANT_STEP_LONG_NS);
+    case "instant-release":
+      if (fixedInstant() === null || useUi.getState().screen !== "mercado" || overlayOpen()) return false;
+      releaseInstant();
+      return true;
     case "toggle-pause":
       app.togglePause();
-      return;
+      return true;
     case "step":
       app.step(1);
-      return;
+      return true;
     case "faster":
       app.shiftSpeed(1);
-      return;
+      return true;
     case "slower":
       app.shiftSpeed(-1);
-      return;
+      return true;
     case "help":
       useUi.getState().requestHelp();
-      return;
+      return true;
     case "glossary":
       useUi.getState().requestGlossary();
-      return;
+      return true;
     case "layout-1":
     case "layout-2":
     case "layout-3":
       if (useUi.getState().screen === "mercado") useLayoutChoice.getState().setMarket(MARKET_LAYOUT_IDS[Number(action.slice(-1)) - 1]);
-      return;
+      return true;
   }
 }
 
@@ -78,6 +108,7 @@ export function App(): ReactElement {
   const layout = MARKET_LAYOUTS.get(layoutId)!.spec;
 
   useEffect(() => installShortcuts(window, runShortcut), []);
+  useEffect(installInstantProbe, []);
   useTourAutoStart(store !== null);
   // `?perf=1`: the frame scheduler is reachable from outside, for the paint measurement of the layouts.
   useEffect(() => {

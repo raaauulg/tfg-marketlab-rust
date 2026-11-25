@@ -318,3 +318,16 @@
 .ml-panel__frozen .ml-icon {
   color: var(--accent-ink);
 }
+
+/* The chip of the fixed instant in a corner of the body, only while the header is too narrow to keep it. */
+.ml-panel__instant-corner {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  z-index: 3;
+  display: none;
+  pointer-events: none;
+}
+.ml-panel:has(> .ml-panel__header .ml-panel__instant[hidden]) > .ml-panel__body > .ml-panel__instant-corner {
+  display: inline-flex;
+}

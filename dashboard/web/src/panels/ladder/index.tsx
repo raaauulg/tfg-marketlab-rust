@@ -4,6 +4,7 @@ import { useI18n } from "../../i18n";
 import { Button, Select, TargetIcon } from "../../ui";
 import { useFeedStore, usePolled } from "../shared/context";
 import { Legend } from "../shared/Legend";
+import { instantView, useInstant } from "../shared/instant";
 import { PanelFrame } from "../shared/PanelFrame";
 import { useRenderer } from "../shared/useRenderer";
 import type { PanelPlugin } from "../types";
@@ -43,8 +44,16 @@ function LadderPanel(): ReactElement {
   useEffect(() => renderer?.setColouring(colouring), [renderer, colouring]);
   const ownersSeen = usePolled(() => (store.agents?.owners.size ?? 0) > 0);
 
-  const bids = usePolled(() => store.book.bids.length);
-  const asks = usePolled(() => store.book.asks.length);
+  // The levels of the book shown: now, or at the fixed instant.
+  const instant = useInstant((state) => state.tNs);
+  const readLevels = (): string => {
+    const view = instantView(store, instant);
+    const book = view.kind === "live" ? store.book : view.kind === "at" ? view.book : null;
+    return book ? `${book.bids.length}|${book.asks.length}` : "";
+  };
+  const polled = usePolled(readLevels);
+  const levels = instant === null ? polled : readLevels();
+  const [bids, asks] = levels ? levels.split("|").map(Number) : [Number.NaN, Number.NaN];
   const tick = store.feed.tick_size;
   const options = GROUPS.map((ticks) => ({
     value: ticks,
@@ -57,6 +66,7 @@ function LadderPanel(): ReactElement {
       title={plugin.title}
       subtitle={t("panel.ladder.subtitle")}
       bodyRef={containerRef}
+      instant
       status={
         <>
           <Select<number> label={t("panel.ladder.group")} prefix={t("panel.ladder.group")} value={group} options={options} onChange={setGroup} testId="ladder-group" />
@@ -65,8 +75,9 @@ function LadderPanel(): ReactElement {
           </Button>
           {hasOwners && (
             <Button
-              label={t("panel.ladder.ownerHelp")}
-              pressed={colouring === "owner"}
+              label={instant === null ? t("panel.ladder.ownerHelp") : t("instant.ladder.ownerLive")}
+              disabled={instant !== null}
+              pressed={colouring === "owner" && instant === null}
               onClick={() => setColouring(colouring === "owner" ? "side" : "owner")}
               testId="ladder-owner"
             >
@@ -74,13 +85,16 @@ function LadderPanel(): ReactElement {
             </Button>
           )}
           <span className="ml-panel__spacer" />
-          <span className="ml-muted" data-collapse="1">
-            {t("panel.ladder.levels", { bids: fmt.integer(bids), asks: fmt.integer(asks) })}
-          </span>
+          {bids === bids && (
+            <span className="ml-muted" data-collapse="1">
+              {t("panel.ladder.levels", { bids: fmt.integer(bids), asks: fmt.integer(asks) })}
+            </span>
+          )}
         </>
       }
       strip={
         colouring === "owner" &&
+        instant === null &&
         ownersSeen && (
           <Legend
             side="right"

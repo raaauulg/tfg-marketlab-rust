@@ -8,6 +8,7 @@ import { RecordingWriter } from "../core/recording/writer";
 import { FeedSession } from "../core/session";
 import type { FeedSource, SourceCapabilities, SourceStatus } from "../core/sources";
 import type { FeedStore, FeedStoreOptions } from "../core/store";
+import { releaseInstant } from "../panels/shared/instant";
 import { nextSpeed } from "./speeds";
 
 /** Events kept for the status readouts. */
@@ -112,6 +113,10 @@ export const useApp = create<AppState>((set, get) => ({
     writer = null;
     useMarks.getState().clear((mark) => mark.kind === "warmup" || mark.kind === "closed" || mark.kind === "injection");
     const session = new FeedSession(source, storeOptions);
+    // An instant fixed belongs to the session it was fixed in, and to what the stores held: a new session or a
+    // jump (a seek in a recording, which empties the stores) lets it go.
+    releaseInstant();
+    session.onDiscontinuity = releaseInstant;
     let lastHello: HelloMessage | null = null;
     session.onChange = () => {
       if (session.hello && session.hello !== lastHello) {

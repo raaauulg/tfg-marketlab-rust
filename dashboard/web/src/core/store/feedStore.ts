@@ -6,6 +6,7 @@
 import { AgentStore, type AgentStoreOptions } from "../agents/agentStore";
 import { EMPTY_PRICE, type FeedDescription, type FrameMessage, type SlowBlock } from "../protocol";
 import { Book } from "./book";
+import { BookJournal, type BookJournalOptions } from "./bookJournal";
 import { CandleSeries } from "./candles";
 import { DEFAULT_DEPTH_OPTIONS, DepthHistory, type DepthHistoryOptions } from "./depthHistory";
 import { MirrorRing } from "./ring";
@@ -29,6 +30,11 @@ export interface FeedStoreOptions {
    * for the feeds that describe groups, sized after `historyQuanta`; `false` to do without it.
    */
   agents?: Partial<AgentStoreOptions> | false;
+  /**
+   * The journal of the book, to rebuild it at any retained quantum (a fixed instant); kept by default with the
+   * limits of `DEFAULT_JOURNAL_OPTIONS`; `false` to do without it.
+   */
+  journal?: Partial<BookJournalOptions> | false;
 }
 
 export const DEFAULT_STORE_OPTIONS: FeedStoreOptions = {
@@ -66,6 +72,8 @@ export interface StoreMemory {
   depth: number;
   book: number;
   agents: number;
+  /** The journal of the book (its changes and snapshots). */
+  journal: number;
   total: number;
 }
 
@@ -174,6 +182,8 @@ export class FeedStore {
   readonly depth: DepthHistory | null;
   /** What the feed says about its agents; null for a feed without groups (a real tape). */
   readonly agents: AgentStore | null;
+  /** The record that rebuilds the book at any retained quantum; null when the store keeps none. */
+  readonly journal: BookJournal | null;
 
   /** Quantum index of the first quantum held by the per-quantum series. */
   baseQ = 0;
@@ -226,6 +236,8 @@ export class FeedStore {
       agents !== false && (feed.groups?.length ?? 0) > 0
         ? new AgentStore(feed, { historyQuanta: this.options.historyQuanta, ...agents })
         : null;
+    this.journal = this.options.journal === false ? null : new BookJournal(this.options.journal ?? {});
+    this.book.sink = this.journal;
     this.meanWindow = Math.max(1, Math.round(1e9 / quantumNs));
     this.info = new QuantumRecord((feed.groups ?? []).reduce((max, group) => Math.max(max, group.g + 1), 0));
   }
@@ -501,6 +513,7 @@ export class FeedStore {
         this.depthMs += performance.now() - t0;
       }
       this.nextQ = q + 1;
+      this.journal?.endQuantum(q, book);
 
       // The low-cadence block describes the state at the end of its frame: it goes with the last quantum.
       const slow = last && frame.slow ? frame.slow : null;
@@ -563,9 +576,10 @@ export class FeedStore {
       depth: this.depth?.byteLength ?? 0,
       book,
       agents: this.agents?.byteLength ?? 0,
+      journal: this.journal?.byteLength ?? 0,
       total: 0,
     };
-    out.total = out.touch + out.trades + out.refs + out.candles + out.depth + out.book + out.agents;
+    out.total = out.touch + out.trades + out.refs + out.candles + out.depth + out.book + out.agents + out.journal;
     return out;
   }
 
@@ -574,6 +588,7 @@ export class FeedStore {
     this.baseQ = q0;
     this.nextQ = q0;
     this.book.clear();
+    this.journal?.reset();
     for (const ring of Object.values(this.touch) as MirrorRing[]) ring.clear();
     this.trades.clear();
     this.refs.clear();

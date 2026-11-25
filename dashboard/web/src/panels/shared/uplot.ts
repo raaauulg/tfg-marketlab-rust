@@ -5,6 +5,7 @@ import "uplot/dist/uPlot.min.css";
 import { canvasFont, type Theme } from "../../ui";
 import { canvasLabelsEnabled, setCanvasLabels, type CanvasLabel } from "./canvasLabels";
 import { sharedCursor } from "./cursor";
+import { drawInstantLine, useInstant } from "./instant";
 import "./uplot.css";
 
 export { uPlot };
@@ -92,10 +93,12 @@ export function plotSurface(theme: Theme): uPlot.Plugin {
 
 /**
  * The shared cursor (`cursor.ts`) in a chart whose x values are seconds of session time: the chart publishes
- * the instant under its own cursor and draws a line at the instant under the cursor of any other plot.
+ * the instant under its own cursor and draws a line at the instant under the cursor of any other plot. It also
+ * draws the fixed instant (`instant.ts`) and, with `pick`, a click on the plot fixes it there (ns of session time).
  */
-export function sharedCursorLine(theme: Theme, source: string): uPlot.Plugin {
+export function sharedCursorLine(theme: Theme, source: string, pick?: (timeNs: number) => void): uPlot.Plugin {
   let stop: (() => void) | null = null;
+  let stopInstant: (() => void) | null = null;
   return {
     hooks: {
       ready: [
@@ -104,12 +107,30 @@ export function sharedCursorLine(theme: Theme, source: string): uPlot.Plugin {
             const shared = sharedCursor.get();
             if (shared?.source !== source) chart.redraw(false, false);
           });
+          stopInstant = useInstant.subscribe(() => chart.redraw(false, false));
+          if (pick) {
+            chart.over.addEventListener("click", (event) => {
+              const seconds = chart.posToVal(event.offsetX, "x");
+              if (Number.isFinite(seconds) && seconds >= 0) pick(seconds * 1e9);
+            });
+          }
         },
       ],
       setCursor: [
         (chart) => {
           const left = chart.cursor.left;
           sharedCursor.set(source, left == null || left < 0 ? null : chart.posToVal(left, "x") * 1e9);
+        },
+      ],
+      // The fixed instant goes under the series and the flags of the chart (a pause, the marks), over the grid.
+      drawAxes: [
+        (chart) => {
+          const instant = useInstant.getState().tNs;
+          const xs = chart.scales.x;
+          if (instant !== null && xs.min != null && xs.max != null && instant / 1e9 >= xs.min && instant / 1e9 <= xs.max) {
+            const { top, height } = chart.bbox;
+            drawInstantLine(chart.ctx, theme, chart.valToPos(instant / 1e9, "x", true), top, top + height, undefined, devicePixelRatio || 1);
+          }
         },
       ],
       draw: [
@@ -135,6 +156,7 @@ export function sharedCursorLine(theme: Theme, source: string): uPlot.Plugin {
       destroy: [
         () => {
           stop?.();
+          stopInstant?.();
           sharedCursor.set(source, null);
         },
       ],

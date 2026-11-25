@@ -93,3 +93,58 @@ describe("speeds", () => {
     expect(nextSpeed(speeds, 3, -1)).toBe(2);
   });
 });
+
+describe("shortcuts of the fixed instant", () => {
+  it("← / → move it by a quantum, with Shift by a second, and Esc lets it go", () => {
+    const body = element("BODY");
+    expect(shortcutFor({ key: "ArrowLeft", target: body })).toBe("instant-back");
+    expect(shortcutFor({ key: "ArrowRight", target: body })).toBe("instant-forward");
+    expect(shortcutFor({ key: "ArrowLeft", shiftKey: true, target: body })).toBe("instant-back-long");
+    expect(shortcutFor({ key: "ArrowRight", shiftKey: true, target: body })).toBe("instant-forward-long");
+    expect(shortcutFor({ key: "Escape", target: body })).toBe("instant-release");
+    // The arrows from a button still move the instant (a button does nothing with them).
+    expect(shortcutFor({ key: "ArrowLeft", target: element("BUTTON") })).toBe("instant-back");
+  });
+
+  it("leaves the arrows to the controls that move with them, and takes nothing with Ctrl, Alt or Meta", () => {
+    for (const target of [
+      element("INPUT", { type: "range" }),
+      element("INPUT", { type: "text" }),
+      element("SELECT"),
+      element("DIV", { role: "tab" }),
+      element("DIV", { role: "menuitem" }),
+      element("DIV", { role: "slider" }),
+      element("DIV", { role: "option" }),
+    ]) {
+      expect(shortcutFor({ key: "ArrowLeft", target })).toBeNull();
+      expect(shortcutFor({ key: "ArrowRight", shiftKey: true, target })).toBeNull();
+    }
+    expect(shortcutFor({ key: "ArrowLeft", ctrlKey: true, target: element("BODY") })).toBeNull();
+    expect(shortcutFor({ key: "ArrowRight", altKey: true, target: element("BODY") })).toBeNull();
+    expect(shortcutFor({ key: "Escape", target: element("INPUT", { type: "text" }) })).toBeNull();
+    expect(shortcutFor({ key: "Escape", repeat: true, target: element("BODY") })).toBeNull();
+  });
+
+  it("does not take a key some control already took, nor one the terminal declines", () => {
+    let listener: ((event: KeyboardEvent) => void) | null = null;
+    const target = {
+      addEventListener: (_type: string, fn: (event: KeyboardEvent) => void) => (listener = fn),
+      removeEventListener: () => (listener = null),
+    } as unknown as Window;
+    const actions: ShortcutAction[] = [];
+    const stop = installShortcuts(target, (action) => {
+      actions.push(action);
+      // Esc is declined (no instant to let go): its default is left alone.
+      return action !== "instant-release";
+    });
+    let prevented = 0;
+    const press = (key: string, defaultPrevented = false) =>
+      listener!({ key, target: element("BODY"), defaultPrevented, preventDefault: () => prevented++ } as unknown as KeyboardEvent);
+    press("ArrowLeft");
+    press("ArrowLeft", true);
+    press("Escape");
+    expect(actions).toEqual(["instant-back", "instant-release"]);
+    expect(prevented).toBe(1);
+    stop();
+  });
+});

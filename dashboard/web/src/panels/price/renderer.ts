@@ -8,6 +8,7 @@ import type { CandleIntervalS, FeedStore } from "../../core/store";
 import type { Formatters, Translate } from "../../i18n";
 import { readTheme, type Theme } from "../../ui";
 import { drawTimeMarks, labelHeadroom, topLegendInset, watchMarks } from "../shared/marks";
+import { fixInstant } from "../shared/instant";
 import { renderFlags, type PanelRenderer } from "../shared/renderer";
 import { axisLabelRegistry, chartPadding, cursor, idleLegend, plotSurface, sharedCursorLine, streamData, timeAxis, uPlot, valueAxis } from "../shared/uplot";
 
@@ -159,7 +160,7 @@ export class PriceChartRenderer implements PanelRenderer {
         axes: [timeAxis(theme, fmt.axisTime), valueAxis(theme, (offset) => fmt.fixed(store.priceOf(offset), decimals))],
         cursor: cursor(theme),
         legend: { show: true, live: true },
-        plugins: [plotSurface(theme), idleLegend({ hide: true }), axisLabelRegistry(), sharedCursorLine(theme, "price")],
+        plugins: [plotSurface(theme), idleLegend({ hide: true }), axisLabelRegistry(), sharedCursorLine(theme, "price", (ns) => fixInstant(store, ns))],
         hooks: {
           drawSeries: [
             (chart, seriesIndex) => {

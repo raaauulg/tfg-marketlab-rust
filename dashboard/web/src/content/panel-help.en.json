@@ -11,7 +11,7 @@
     "ladder": {
       "title": "Book",
       "what": "The full order book, level by level: on one side the quantity resting at each bid price and on the other at each ask price, with the running total from the touch outwards. Prices can be grouped into wider steps and, for a simulated source, each level is coloured by the family of agents that owns that liquidity.",
-      "how": "The centre is the touch: the best bid and the best ask, separated by the spread. Each row is one price, with a bar proportional to the quantity resting there; a brief flash marks rows that have just changed, and the centre button brings the touch back to the middle.",
+      "how": "The centre is the touch: the best bid and the best ask, separated by the spread. Each row is one price, with a bar proportional to the quantity resting there; a brief flash marks rows that have just changed, and the centre button brings the touch back to the middle. With an instant fixed, the book is the one at that instant, rebuilt level by level, and the header says «at» and the time.",
       "units": "Price in USDT (0.01 tick); quantity and running total in BTC (0.00001 lot). When grouped, each row adds up the quantity of every price in its step.",
       "note": "The simulated book is almost empty beyond 0.5–1 bp from the touch, and its queue at the best price is heavier than the real one (5.4 against 3.1 BTC). Colouring by owner exists only for simulated sources; on a real tape the book updates every 100 ms and some stretches have no valid book.",
       "terms": [
@@ -41,7 +41,7 @@
     "heatmap": {
       "title": "Depth over time",
       "what": "The recent history of the book: time runs to the right, price is on the vertical axis and the intensity of each cell is the quantity that was resting at that price at that moment. Trades (circles), the best bid and ask, the mid and the perpetual are drawn on top.",
-      "how": "Strong, persistent bands are liquidity that stays put; when a band fades, that liquidity was cancelled or consumed. The area of each circle is the size of the trade and its colour shows the aggressor side; flags and icons mark injections and alerts.",
+      "how": "Strong, persistent bands are liquidity that stays put; when a band fades, that liquidity was cancelled or consumed. The area of each circle is the size of the trade and its colour shows the aggressor side; flags and icons mark injections and alerts. A click on the map fixes that instant for every panel of Market.",
       "units": "Session time since the start of the window (hh:mm:ss.d); price in USDT; intensity in BTC per cell, on a logarithmic scale with its legend; trade sizes in BTC.",
       "note": "In simulation nearly all the quantity sits at the touch and the book is empty beyond 0.5–1 bp, so the map is a narrow strip. On real tapes the book resolution is 100 ms and stretches without a valid book are shaded; the first 600 s of every session are warm-up.",
       "terms": [
@@ -57,7 +57,7 @@
     "tape": {
       "title": "Tape",
       "what": "The list of trades as they happen, newest first: time, price, quantity and aggressor side of each one. A filter shows only those above a chosen size.",
-      "how": "The triangle shows who took the initiative: ▲ is a buyer-initiated trade (lifting the ask) and ▼ a seller-initiated one (hitting the bid). Runs of identical triangles are flow pushing one way, and the size filter helps to spot large trades.",
+      "how": "The triangle shows who took the initiative: ▲ is a buyer-initiated trade (lifting the ask) and ▼ a seller-initiated one (hitting the bid). Runs of identical triangles are flow pushing one way, and the size filter helps to spot large trades. With an instant fixed, the tape ends at the last trade before it.",
       "units": "Time as session time since the start of the window; price in USDT (0.01 tick); quantity in BTC (0.00001 lot).",
       "note": "Each row is a single trade, never merged: a sweep through several levels shows up as several consecutive rows. On a real tape timestamps have millisecond resolution and there is no way of knowing which agents are behind each trade.",
       "terms": [
@@ -71,7 +71,7 @@
     "price": {
       "title": "Price",
       "what": "Trade prices grouped into 1 s, 5 s or 1 min candles (open, high, low and close of each interval), with the book's mid and the perpetual's reference price overlaid.",
-      "how": "The body of a candle runs from open to close and the wicks reach the high and the low; colour separates up candles (closing above their open) from down candles. Short candles show the detail of a jump; 1 min candles show the trend.",
+      "how": "The body of a candle runs from open to close and the wicks reach the high and the low; colour separates up candles (closing above their open) from down candles. Short candles show the detail of a jump; 1 min candles show the trend. A click on the chart fixes that instant for every panel of Market.",
       "units": "Price in USDT (0.01 tick); time axis in session time since the start of the window.",
       "note": "The first 600 s of every session are warm-up. The simulated price follows the real perpetual but is not a replica of the real spot: compare statistics, not paths.",
       "terms": [
@@ -85,7 +85,7 @@
     "spread": {
       "title": "Spread",
       "what": "The difference between the best ask and the best bid over time, with its recent mean.",
-      "how": "A line sitting at 1 means the spread is at its one-tick minimum; spikes are moments when one side of the touch was depleted or pulled and the next level was further away.",
+      "how": "A line sitting at 1 means the spread is at its one-tick minimum; spikes are moments when one side of the touch was depleted or pulled and the next level was further away. A click on the chart fixes that instant for every panel of Market.",
       "units": "Ticks; 1 tick is 0.01 USDT, on the order of 0.001 bp at these prices.",
       "note": "The spread is 1 tick almost all the time (99.9 %), so its recovery after a trade is uninformative: resilience is measured through the queue at the touch and depth.",
       "terms": [
@@ -396,7 +396,7 @@
     "timeline": {
       "title": "Timeline",
       "what": "The session as stacked lanes on one time axis: the book as a heat map, the price as candles, perp − spot, the spread, the aggressor flow by family, four studies and the events (injections and alerts). On the left, the name of each lane and its value now; on the right, its scale.",
-      "how": "Read from top to bottom at the same instant: the cursor draws a line across every lane and its card gives the value of each; injections and alerts cross every lane. The add button chooses which lanes are shown; the ones that do not fit the height give way from the bottom and the header says how many.",
+      "how": "Read from top to bottom at the same instant: the cursor draws a line across every lane and its card gives the value of each; injections and alerts cross every lane. The add button chooses which lanes are shown; the ones that do not fit the height give way from the bottom and the header says how many. A click on a lane fixes that instant: the panels of Market show the exact state at it, a line marks it on every time axis and the «Instant» chip of the session bar names it; ← and → move it by 100 ms (with Shift, 1 s) and Esc or the ✕ of the chip release it.",
       "units": "Session time (hh:mm:ss.d) on the common axis; price in USDT; perp − spot in bp; spread in ticks; flow in BTC per interval; each study in its own units.",
       "note": "The first 600 s are warm-up: the statistics of that stretch are not reliable, and the alerts of a study do not fire while that study warms up. On real tapes the shaded stretches have no usable book (after a gap in the data the book can take 600 s to be considered valid again).",
       "terms": [
@@ -484,7 +484,7 @@
     "rewinder": {
       "title": "Rewind the session",
       "what": "All of the session held in memory, under the lanes: the shaded warm-up, the mid, the injections and the alerts, and the window shown above.",
-      "how": "Drag the window or click a place on the track to take the lanes there; click an icon to centre them on that event, or use «Previous event» and «Next event». «Live» follows the session again.",
+      "how": "Drag the window or click a place on the track to take the lanes there; click an icon to centre them on that event, or use «Previous event» and «Next event». «Live» follows the session again. Shift and a click on the track fix an instant; «Go to» fixes it at a session time (hh:mm:ss or hh:mm:ss.d) and brings the window there, and refuses a time no longer in memory, saying what stretch there is.",
       "units": "Session time (hh:mm:ss) from the start; the visible window, in seconds or minutes.",
       "note": "Only what is still in memory can be revisited: in long sessions the oldest part is let go and the track starts where what is kept starts.",
       "terms": [
