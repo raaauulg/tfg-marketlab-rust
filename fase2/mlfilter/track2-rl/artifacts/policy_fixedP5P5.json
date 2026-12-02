@@ -1,0 +1,10 @@
+{
+ "tag": "fixedP5P5",
+ "mode": "fixed:P5-P5",
+ "margin": 0.0,
+ "pess": 0.0,
+ "train": "runs/dataset/dev_v2.npz",
+ "bases": {},
+ "artifact": "/data/scratch-operator/mlfilter/track2-rl/artifacts/policy_fixedP5P5.npz",
+ "sha256": "7485e644a3cdcfef562de66933a7ceb93bb81ca330bba3060ca8aff3888c4240"
+}

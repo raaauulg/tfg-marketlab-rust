@@ -1,0 +1,14 @@
+{
+ "artifact": "/data/scratch-operator/mlfilter/track1-deep/artifacts/final/T5",
+ "window": "20261015T12Z",
+ "n": 3000,
+ "accept_rate": 0.0,
+ "mean_size": 0.0,
+ "calls": 3000,
+ "p50_ms": 1.255049,
+ "p95_ms": 1.36515315,
+ "p99_ms": 1.4118057399999995,
+ "mean_ms": 1.2760118950000001,
+ "n_params": 33549,
+ "ctx_bars": 100
+}

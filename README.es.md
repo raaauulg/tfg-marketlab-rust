@@ -14,7 +14,7 @@ generan agentes que interactúan, con un modelo de referencia documentado de BTC
 [![MSRV 1.88](https://img.shields.io/badge/rustc-1.88%2B-orange.svg)](Cargo.toml)
 [![Docs](https://img.shields.io/badge/docs-guides-success.svg)](#documentación)
 
-[Documentación](#documentación) · [Inicio rápido](#inicio-rápido) · [Modelos](#modelos-y-estado) · [Rendimiento](#rendimiento) · [Citar](#citar) · [English](README.md)
+[Documentación](#documentación) · [Inicio rápido](#inicio-rápido) · [Modelos](#modelos-y-estado) · [Terminal](#terminal-interactivo) · [Rendimiento](#rendimiento) · [Citar](#citar) · [English](README.md)
 
 </div>
 
@@ -245,7 +245,8 @@ después). El registro de eventos es el mayor coste individual; de ahí `--event
 Dos estudios prerregistrados usan el simulador como el tercero de tres entornos de backtest para estrategias de alta
 frecuencia sobre BTCUSDT spot (83 ventanas de 6 h, 16 oct – 7 nov 2026): R1 (reproducción ingenua), R2 (reproducción
 con comisiones, posición en cola e impacto de propagador) y R3 (la simulación de agentes del modelo 1.0, con impacto
-endógeno). La documentación está en [docs/fase2/](docs/fase2/README.md).
+endógeno). La documentación está en [docs/fase2/](docs/fase2/README.md) y el código de los dos estudios, documentado
+en inglés, en [fase2/](fase2/README.md).
 
 - **Estudio 1, cruce de rankings** ([resultados](docs/fase2/RESULTS.md)): ¿ordenan igual los tres entornos 17
   estrategias de creación de mercado, direccionales y de ejecución? R2 y R3 coinciden mucho (Spearman 0,94), más que
@@ -257,6 +258,20 @@ endógeno). La documentación está en [docs/fase2/](docs/fase2/README.md).
   señales de microestructura sean rentables con comisiones VIP9. Ninguno lo consigue: la mejor ventaja filtrada es de
   ~1–1,4 pb por operación frente a 4,6 pb de ida y vuelta como tomador, así que lo óptimo es abstenerse; las ganancias
   que solo aparecen en R3 se deben a la fidelidad del simulador.
+
+## Terminal interactivo
+
+<p align="center">
+  <img src="https://github.com/raaauulg/tfg-marketlab-rust/blob/dashboard/dashboard/docs/img/market-es.webp?raw=true" alt="La pantalla Mercado del terminal de MarketLab: una sesión en directo del modelo de referencia con la profundidad en el tiempo como mapa de calor, velas, spread, flujo por familia de agentes y estudios de microestructura, con el libro de órdenes y la cinta a la derecha" width="100%">
+</p>
+
+El [terminal de MarketLab](https://github.com/raaauulg/tfg-marketlab-rust/tree/dashboard/dashboard) es una interfaz web del simulador: el modelo de referencia en directo en el
+navegador, con el libro de órdenes completo, la profundidad en el tiempo, la cinta y nueve estudios de
+microestructura con alertas; un laboratorio para cambiar parámetros e inyectar órdenes, choques del perpetuo o
+retiradas de liquidez, comparando el mundo modificado con su gemelo intacto; la cinta real junto al modelo; y los
+resultados publicados del TFG. Un servidor en Rust (`marketlab-live`, una API de avance paso a paso sobre el simulador
+sin cambios, y `marketlab-dash`) alimenta un cliente React; con los parámetros por defecto, una sesión es la ejecución
+oficial de `marketlab`, bit a bit. Compilación, pantallas y reproducibilidad, en su [README](https://github.com/raaauulg/tfg-marketlab-rust/blob/dashboard/dashboard/README.es.md).
 
 ## Documentación
 
@@ -271,7 +286,9 @@ endógeno). La documentación está en [docs/fase2/](docs/fase2/README.md).
 | [Ficha de la 1.1](docs/MODEL-CARD-v1.1.md) | la 1.1 experimental: identidad, hashes, evidencia, defectos conocidos |
 | [Validación de la 1.1, 6 h](docs/VALIDATION-v1.1-6H.md) · [1.0 frente a 1.1](docs/COMPARISON-v1.0-v1.1.md) | la prueba emparejada de la 1.1; D, J, C2ST y juicios de 6 h lado a lado |
 | [Revisión de criterios](docs/CRITERIA-REVIEW.md) | defectos del criterio frente a errores del modelo, criterios v2, holdout sellado |
-| [Estudios de estrategias](docs/fase2/README.md) | segunda parte: cruce de rankings R1/R2/R3 y filtrado de señales con aprendizaje automático |
+| [Estudios de estrategias](docs/fase2/README.md) | segunda parte: cruce de rankings R1/R2/R3 y filtrado de señales con aprendizaje automático (en español) |
+| [Terminal interactivo](https://github.com/raaauulg/tfg-marketlab-rust/blob/dashboard/dashboard/README.es.md) | el terminal web: pantallas, órdenes, grabaciones, reproducibilidad, puntos de extensión |
+| [Estudios de estrategias: código](fase2/README.md) | los paquetes `xover` y `mlfilter`, el crate del puente de R3; compilación, tests y reproducción |
 | [Calibración](docs/CALIBRATION.md) | el estudio de calibración pre-registrado y su bibliografía |
 | [Rendimiento](docs/PERFORMANCE.md) | mediciones, perfil, modos del registro de eventos |
 | [Cambios](CHANGELOG.md) · [Contribuir](CONTRIBUTING.md) | notas de versión; compilación, tests y reglas de determinismo |
@@ -288,8 +305,8 @@ La referencia de la API se genera en local con `cargo doc --workspace --no-deps 
   el impacto de órdenes propias grandes. El estudio de la 1.1 no encontró ningún mecanismo que los cierre con las
   reglas de endogeneidad actuales (cotizadores a ≥ 100 ms); el candidato principal es un perpetuo endógeno con libro
   propio. Una línea posterior con cotizadores más rápidos (10–30 ms) terminó sin ganador.
-- Un panel en vivo con simulación continua e inyección de eventos (ya existen `Kernel::run(until_ns)` y
-  `Kernel::schedule_external`; faltan una API de avance a nivel de host y salidas en vivo).
+- Terminal interactivo: más modelos a través de sus puntos de extensión documentados (registro de modelos,
+  instrumento y fase de mercado) y acceso de agentes externos con el mismo protocolo en lock-step.
 - Puntos de control del estado de la simulación, bindings de Python, más modelos de referencia y benchmarks con
   criterion.
 

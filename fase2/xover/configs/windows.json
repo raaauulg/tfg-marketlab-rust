@@ -1,0 +1,806 @@
+{
+ "calibration": [
+  {
+   "token": "20260921T12Z",
+   "seed": 7502
+  },
+  {
+   "token": "20260921T18Z",
+   "seed": 7503
+  },
+  {
+   "token": "20260922T00Z",
+   "seed": 7504
+  },
+  {
+   "token": "20260922T06Z",
+   "seed": 7505
+  },
+  {
+   "token": "20260922T12Z",
+   "seed": 7506
+  },
+  {
+   "token": "20260922T18Z",
+   "seed": 7507
+  },
+  {
+   "token": "20260923T00Z",
+   "seed": 7508
+  },
+  {
+   "token": "20260923T06Z",
+   "seed": 7509
+  },
+  {
+   "token": "20260923T12Z",
+   "seed": 7510
+  },
+  {
+   "token": "20260923T18Z",
+   "seed": 7511
+  },
+  {
+   "token": "20260924T00Z",
+   "seed": 7512
+  },
+  {
+   "token": "20260924T06Z",
+   "seed": 7513
+  },
+  {
+   "token": "20260924T12Z",
+   "seed": 7514
+  },
+  {
+   "token": "20260924T18Z",
+   "seed": 7515
+  },
+  {
+   "token": "20260925T00Z",
+   "seed": 7516
+  },
+  {
+   "token": "20260925T06Z",
+   "seed": 7517
+  },
+  {
+   "token": "20260925T12Z",
+   "seed": 7518
+  },
+  {
+   "token": "20260925T18Z",
+   "seed": 7519
+  },
+  {
+   "token": "20260926T00Z",
+   "seed": 7520
+  },
+  {
+   "token": "20260926T06Z",
+   "seed": 7521
+  },
+  {
+   "token": "20260926T12Z",
+   "seed": 7522
+  },
+  {
+   "token": "20260926T18Z",
+   "seed": 7523
+  },
+  {
+   "token": "20260927T00Z",
+   "seed": 7524
+  },
+  {
+   "token": "20260927T06Z",
+   "seed": 7525
+  },
+  {
+   "token": "20260927T12Z",
+   "seed": 7526
+  },
+  {
+   "token": "20260927T18Z",
+   "seed": 7527
+  },
+  {
+   "token": "20260928T00Z",
+   "seed": 7528
+  },
+  {
+   "token": "20260928T06Z",
+   "seed": 7529
+  },
+  {
+   "token": "20260928T12Z",
+   "seed": 7530
+  },
+  {
+   "token": "20260928T18Z",
+   "seed": 7531
+  },
+  {
+   "token": "20260929T00Z",
+   "seed": 7532
+  },
+  {
+   "token": "20260929T06Z",
+   "seed": 7533
+  },
+  {
+   "token": "20260929T12Z",
+   "seed": 7534
+  },
+  {
+   "token": "20260929T18Z",
+   "seed": 7535
+  },
+  {
+   "token": "20260930T00Z",
+   "seed": 7536
+  },
+  {
+   "token": "20260930T06Z",
+   "seed": 7537
+  },
+  {
+   "token": "20260930T12Z",
+   "seed": 7538
+  },
+  {
+   "token": "20260930T18Z",
+   "seed": 7539
+  },
+  {
+   "token": "20261001T00Z",
+   "seed": 7540
+  },
+  {
+   "token": "20261001T06Z",
+   "seed": 7541
+  },
+  {
+   "token": "20261001T12Z",
+   "seed": 7542
+  },
+  {
+   "token": "20261001T18Z",
+   "seed": 7543
+  },
+  {
+   "token": "20261002T00Z",
+   "seed": 7544
+  },
+  {
+   "token": "20261002T06Z",
+   "seed": 7545
+  },
+  {
+   "token": "20261002T12Z",
+   "seed": 7546
+  },
+  {
+   "token": "20261002T18Z",
+   "seed": 7547
+  },
+  {
+   "token": "20261003T00Z",
+   "seed": 7548
+  },
+  {
+   "token": "20261003T06Z",
+   "seed": 7549
+  },
+  {
+   "token": "20261003T12Z",
+   "seed": 7550
+  },
+  {
+   "token": "20261003T18Z",
+   "seed": 7551
+  },
+  {
+   "token": "20261004T00Z",
+   "seed": 7552
+  },
+  {
+   "token": "20261004T06Z",
+   "seed": 7553
+  },
+  {
+   "token": "20261004T12Z",
+   "seed": 7554
+  },
+  {
+   "token": "20261004T18Z",
+   "seed": 7555
+  },
+  {
+   "token": "20261005T00Z",
+   "seed": 7556
+  },
+  {
+   "token": "20261005T06Z",
+   "seed": 7557
+  },
+  {
+   "token": "20261005T12Z",
+   "seed": 7558
+  },
+  {
+   "token": "20261005T18Z",
+   "seed": 7559
+  }
+ ],
+ "pilot": [
+  {
+   "token": "20261006T00Z",
+   "seed": 7560
+  },
+  {
+   "token": "20261006T06Z",
+   "seed": 7561
+  },
+  {
+   "token": "20261006T12Z",
+   "seed": 7562
+  },
+  {
+   "token": "20261006T18Z",
+   "seed": 7563
+  },
+  {
+   "token": "20261007T00Z",
+   "seed": 7564
+  },
+  {
+   "token": "20261007T06Z",
+   "seed": 7565
+  },
+  {
+   "token": "20261007T12Z",
+   "seed": 7566
+  },
+  {
+   "token": "20261007T18Z",
+   "seed": 7567
+  },
+  {
+   "token": "20261008T00Z",
+   "seed": 7568
+  },
+  {
+   "token": "20261008T06Z",
+   "seed": 7569
+  },
+  {
+   "token": "20261008T12Z",
+   "seed": 7570
+  },
+  {
+   "token": "20261008T18Z",
+   "seed": 7571
+  },
+  {
+   "token": "20261009T00Z",
+   "seed": 7572
+  },
+  {
+   "token": "20261009T06Z",
+   "seed": 7573
+  },
+  {
+   "token": "20261009T12Z",
+   "seed": 7574
+  },
+  {
+   "token": "20261010T00Z",
+   "seed": 7576
+  },
+  {
+   "token": "20261010T06Z",
+   "seed": 7577
+  },
+  {
+   "token": "20261010T12Z",
+   "seed": 7578
+  },
+  {
+   "token": "20261010T18Z",
+   "seed": 7579
+  },
+  {
+   "token": "20261011T00Z",
+   "seed": 7580
+  },
+  {
+   "token": "20261011T06Z",
+   "seed": 7581
+  },
+  {
+   "token": "20261011T12Z",
+   "seed": 7582
+  },
+  {
+   "token": "20261011T18Z",
+   "seed": 7583
+  },
+  {
+   "token": "20261012T00Z",
+   "seed": 7584
+  },
+  {
+   "token": "20261012T06Z",
+   "seed": 7585
+  },
+  {
+   "token": "20261012T12Z",
+   "seed": 7586
+  },
+  {
+   "token": "20261012T18Z",
+   "seed": 7587
+  },
+  {
+   "token": "20261013T00Z",
+   "seed": 7588
+  },
+  {
+   "token": "20261013T06Z",
+   "seed": 7589
+  },
+  {
+   "token": "20261013T12Z",
+   "seed": 7590
+  },
+  {
+   "token": "20261013T18Z",
+   "seed": 7591
+  },
+  {
+   "token": "20261014T00Z",
+   "seed": 7592
+  },
+  {
+   "token": "20261014T06Z",
+   "seed": 7593
+  },
+  {
+   "token": "20261014T12Z",
+   "seed": 7594
+  },
+  {
+   "token": "20261014T18Z",
+   "seed": 7595
+  },
+  {
+   "token": "20261015T00Z",
+   "seed": 7596
+  },
+  {
+   "token": "20261015T06Z",
+   "seed": 7597
+  },
+  {
+   "token": "20261015T12Z",
+   "seed": 7598
+  },
+  {
+   "token": "20261015T18Z",
+   "seed": 7599
+  }
+ ],
+ "evaluation": [
+  {
+   "token": "20261016T00Z",
+   "seed": 7600
+  },
+  {
+   "token": "20261016T06Z",
+   "seed": 7601
+  },
+  {
+   "token": "20261016T12Z",
+   "seed": 7602
+  },
+  {
+   "token": "20261016T18Z",
+   "seed": 7603
+  },
+  {
+   "token": "20261017T00Z",
+   "seed": 7604
+  },
+  {
+   "token": "20261017T06Z",
+   "seed": 7605
+  },
+  {
+   "token": "20261017T12Z",
+   "seed": 7606
+  },
+  {
+   "token": "20261017T18Z",
+   "seed": 7607
+  },
+  {
+   "token": "20261018T00Z",
+   "seed": 7608
+  },
+  {
+   "token": "20261018T06Z",
+   "seed": 7609
+  },
+  {
+   "token": "20261018T12Z",
+   "seed": 7610
+  },
+  {
+   "token": "20261018T18Z",
+   "seed": 7611
+  },
+  {
+   "token": "20261019T00Z",
+   "seed": 7612
+  },
+  {
+   "token": "20261019T06Z",
+   "seed": 7613
+  },
+  {
+   "token": "20261019T12Z",
+   "seed": 7614
+  },
+  {
+   "token": "20261020T12Z",
+   "seed": 7618
+  },
+  {
+   "token": "20261020T18Z",
+   "seed": 7619
+  },
+  {
+   "token": "20261021T00Z",
+   "seed": 7620
+  },
+  {
+   "token": "20261021T06Z",
+   "seed": 7621
+  },
+  {
+   "token": "20261021T12Z",
+   "seed": 7622
+  },
+  {
+   "token": "20261021T18Z",
+   "seed": 7623
+  },
+  {
+   "token": "20261022T00Z",
+   "seed": 7624
+  },
+  {
+   "token": "20261022T06Z",
+   "seed": 7625
+  },
+  {
+   "token": "20261022T12Z",
+   "seed": 7626
+  },
+  {
+   "token": "20261022T18Z",
+   "seed": 7627
+  },
+  {
+   "token": "20261023T00Z",
+   "seed": 7628
+  },
+  {
+   "token": "20261023T06Z",
+   "seed": 7629
+  },
+  {
+   "token": "20261023T12Z",
+   "seed": 7630
+  },
+  {
+   "token": "20261023T18Z",
+   "seed": 7631
+  },
+  {
+   "token": "20261024T00Z",
+   "seed": 7632
+  },
+  {
+   "token": "20261024T06Z",
+   "seed": 7633
+  },
+  {
+   "token": "20261024T12Z",
+   "seed": 7634
+  },
+  {
+   "token": "20261024T18Z",
+   "seed": 7635
+  },
+  {
+   "token": "20261025T00Z",
+   "seed": 7636
+  },
+  {
+   "token": "20261025T06Z",
+   "seed": 7637
+  },
+  {
+   "token": "20261025T12Z",
+   "seed": 7638
+  },
+  {
+   "token": "20261025T18Z",
+   "seed": 7639
+  },
+  {
+   "token": "20261026T00Z",
+   "seed": 7640
+  },
+  {
+   "token": "20261026T06Z",
+   "seed": 7641
+  },
+  {
+   "token": "20261026T12Z",
+   "seed": 7642
+  },
+  {
+   "token": "20261026T18Z",
+   "seed": 7643
+  },
+  {
+   "token": "20261027T06Z",
+   "seed": 7645
+  },
+  {
+   "token": "20261027T12Z",
+   "seed": 7646
+  },
+  {
+   "token": "20261027T18Z",
+   "seed": 7647
+  },
+  {
+   "token": "20261029T06Z",
+   "seed": 7653
+  },
+  {
+   "token": "20261029T12Z",
+   "seed": 7654
+  },
+  {
+   "token": "20261029T18Z",
+   "seed": 7655
+  },
+  {
+   "token": "20261030T00Z",
+   "seed": 7656
+  },
+  {
+   "token": "20261030T06Z",
+   "seed": 7657
+  },
+  {
+   "token": "20261030T12Z",
+   "seed": 7658
+  },
+  {
+   "token": "20261030T18Z",
+   "seed": 7659
+  },
+  {
+   "token": "20261031T00Z",
+   "seed": 7660
+  },
+  {
+   "token": "20261031T06Z",
+   "seed": 7661
+  },
+  {
+   "token": "20261031T12Z",
+   "seed": 7662
+  },
+  {
+   "token": "20261031T18Z",
+   "seed": 7663
+  },
+  {
+   "token": "20261101T00Z",
+   "seed": 7664
+  },
+  {
+   "token": "20261101T06Z",
+   "seed": 7665
+  },
+  {
+   "token": "20261101T12Z",
+   "seed": 7666
+  },
+  {
+   "token": "20261101T18Z",
+   "seed": 7667
+  },
+  {
+   "token": "20261102T00Z",
+   "seed": 7668
+  },
+  {
+   "token": "20261102T06Z",
+   "seed": 7669
+  },
+  {
+   "token": "20261102T12Z",
+   "seed": 7670
+  },
+  {
+   "token": "20261102T18Z",
+   "seed": 7671
+  },
+  {
+   "token": "20261103T00Z",
+   "seed": 7672
+  },
+  {
+   "token": "20261103T06Z",
+   "seed": 7673
+  },
+  {
+   "token": "20261103T12Z",
+   "seed": 7674
+  },
+  {
+   "token": "20261103T18Z",
+   "seed": 7675
+  },
+  {
+   "token": "20261104T00Z",
+   "seed": 7676
+  },
+  {
+   "token": "20261104T06Z",
+   "seed": 7677
+  },
+  {
+   "token": "20261104T12Z",
+   "seed": 7678
+  },
+  {
+   "token": "20261104T18Z",
+   "seed": 7679
+  },
+  {
+   "token": "20261105T00Z",
+   "seed": 7680
+  },
+  {
+   "token": "20261105T06Z",
+   "seed": 7681
+  },
+  {
+   "token": "20261105T12Z",
+   "seed": 7682
+  },
+  {
+   "token": "20261105T18Z",
+   "seed": 7683
+  },
+  {
+   "token": "20261106T00Z",
+   "seed": 7684
+  },
+  {
+   "token": "20261106T06Z",
+   "seed": 7685
+  },
+  {
+   "token": "20261106T12Z",
+   "seed": 7686
+  },
+  {
+   "token": "20261106T18Z",
+   "seed": 7687
+  },
+  {
+   "token": "20261107T00Z",
+   "seed": 7688
+  },
+  {
+   "token": "20261107T06Z",
+   "seed": 7689
+  },
+  {
+   "token": "20261107T12Z",
+   "seed": 7690
+  },
+  {
+   "token": "20261107T18Z",
+   "seed": 7691
+  }
+ ],
+ "excluded_in_evaluation_span": [
+  {
+   "token": "20261019T18Z",
+   "why": [
+    "E3: rupturas del spot en [inicio-1 h, fin) = 2574 s > 300 s"
+   ]
+  },
+  {
+   "token": "20261020T00Z",
+   "why": [
+    "E3: rupturas del spot en [inicio-1 h, fin) = 10765 s > 300 s"
+   ]
+  },
+  {
+   "token": "20261020T06Z",
+   "why": [
+    "E3: rupturas del spot en [inicio-1 h, fin) = 10680 s > 300 s"
+   ]
+  },
+  {
+   "token": "20261027T00Z",
+   "why": [
+    "E4: hueco del perp 1639.4 s > 30 s"
+   ]
+  },
+  {
+   "token": "20261028T00Z",
+   "why": [
+    "E2: falta el aggTrades del perp de 2026-10-28 (28 Oct: no publicado; reconstruccion no verificada)"
+   ]
+  },
+  {
+   "token": "20261028T06Z",
+   "why": [
+    "E2: falta el aggTrades del perp de 2026-10-28 (28 Oct: no publicado; reconstruccion no verificada)"
+   ]
+  },
+  {
+   "token": "20261028T12Z",
+   "why": [
+    "E2: falta el aggTrades del perp de 2026-10-28 (28 Oct: no publicado; reconstruccion no verificada)"
+   ]
+  },
+  {
+   "token": "20261028T18Z",
+   "why": [
+    "E2: falta el aggTrades del perp de 2026-10-28 (28 Oct: no publicado; reconstruccion no verificada)"
+   ]
+  },
+  {
+   "token": "20261029T00Z",
+   "why": [
+    "E2: falta el aggTrades del perp de 2026-10-28 (28 Oct: no publicado; reconstruccion no verificada)"
+   ]
+  }
+ ],
+ "excluded_in_calibration_span": [
+  {
+   "token": "20260921T00Z",
+   "why": [
+    "E1: sin spot en [inicio-1 h, inicio] (la captura empieza el 21 Sep 06:07Z)",
+    "E2: falta el aggTrades del perp de 2026-09-20 (28 Oct: no publicado; reconstruccion no verificada)"
+   ]
+  },
+  {
+   "token": "20260921T06Z",
+   "why": [
+    "E1: sin spot en [inicio-1 h, inicio] (la captura empieza el 21 Sep 06:07Z)"
+   ]
+  },
+  {
+   "token": "20261009T18Z",
+   "why": [
+    "E3: rupturas del spot en [inicio-1 h, fin) = 1221 s > 300 s"
+   ]
+  }
+ ],
+ "source": "windows pre-registered in docs/fase2/PREREG.md (exclusions E1-E6, seed = 7500 + i)"
+}

@@ -1,0 +1,4 @@
+{"python": "/data/scratch-operator/mlfilter/track0-metalabel/.venv/bin/python",
+ "entries": {"t0_T3": {"base": "T3", "filter": {"builtin": "reject_all"}},
+             "t0_T4": {"base": "T4", "filter": {"builtin": "reject_all"}},
+             "t0_T5": {"base": "T5", "filter": {"builtin": "reject_all"}}}}

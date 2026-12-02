@@ -14,7 +14,7 @@ by interacting agents, with a documented reference model of BTCUSDT.**
 [![MSRV 1.88](https://img.shields.io/badge/rustc-1.88%2B-orange.svg)](Cargo.toml)
 [![Docs](https://img.shields.io/badge/docs-guides-success.svg)](#documentation)
 
-[Docs](#documentation) · [Quick start](#quick-start) · [Models](#models-and-status) · [Benchmarks](#performance) · [Cite](#citing) · [Español](README.es.md)
+[Docs](#documentation) · [Quick start](#quick-start) · [Models](#models-and-status) · [Terminal](#interactive-terminal) · [Benchmarks](#performance) · [Cite](#citing) · [Español](README.es.md)
 
 </div>
 
@@ -240,7 +240,8 @@ cost, hence `--event-log hash-only`. Method and caveats: [docs/PERFORMANCE.md](d
 Two pre-registered studies use the simulator as the third of three backtesting environments for high-frequency
 strategies on BTCUSDT spot (83 six-hour windows, 16 Oct – 7 Nov 2026): R1 (naive replay), R2 (replay with fees,
 queue position and propagator impact) and R3 (the agent-based simulation of model 1.0, with endogenous impact). The
-documents are in Spanish, in [docs/fase2/](docs/fase2/README.md).
+documents are in Spanish, in [docs/fase2/](docs/fase2/README.md); the source code of both studies, documented in
+English, is in [fase2/](fase2/README.md).
 
 - **Study 1, ranking crossover** ([results](docs/fase2/RESULTS.md)): do the three environments rank 17 market-making,
   directional and execution strategies the same way? R2 and R3 agree closely (Spearman 0.94) and better than R1 and
@@ -251,6 +252,20 @@ documents are in Spanish, in [docs/fase2/](docs/fase2/README.md).
   genetic programming with overfitting control) try to make the microstructure signals profitable at VIP9 fees. None
   is: the best filtered edge is ~1–1.4 bp per trade against a 4.6 bp taker round trip, so abstaining is optimal; gains
   that appear only in R3 are traced to simulator fidelity.
+
+## Interactive terminal
+
+<p align="center">
+  <img src="https://github.com/raaauulg/tfg-marketlab-rust/blob/dashboard/dashboard/docs/img/market-en.webp?raw=true" alt="The Market screen of the MarketLab terminal: a live session of the reference model with depth over time as a heat map, candles, spread, flow by agent family and microstructure studies, with the order book and the tape on the right" width="100%">
+</p>
+
+[MarketLab terminal](https://github.com/raaauulg/tfg-marketlab-rust/tree/dashboard/dashboard) is a web front end for the simulator: the reference model running live in the browser
+with the full order book, depth over time, the tape and nine microstructure studies with alerts; a laboratory to
+change parameters and inject orders, perpetual shocks or liquidity withdrawals, comparing the changed world with its
+untouched twin; the real tape replayed next to the model; and the published results of the thesis. A Rust server
+(`marketlab-live`, a stepping API around the unchanged simulator, and `marketlab-dash`) streams to a React client; with
+default parameters a session is the official `marketlab` run, bit for bit. Build, screens and reproducibility are in
+its [README](https://github.com/raaauulg/tfg-marketlab-rust/blob/dashboard/dashboard/README.md).
 
 ## Documentation
 
@@ -266,6 +281,8 @@ documents are in Spanish, in [docs/fase2/](docs/fase2/README.md).
 | [Validation of 1.1, 6 h](docs/VALIDATION-v1.1-6H.md) · [1.0 against 1.1](docs/COMPARISON-v1.0-v1.1.md) | the paired test of 1.1; D, J, C2ST and six-hour judgements side by side |
 | [Criteria review](docs/CRITERIA-REVIEW.md) | defects of the criteria against model errors, criteria v2, the sealed holdout |
 | [Strategy studies](docs/fase2/README.md) | second part: ranking crossover R1/R2/R3 and ML signal filtering (in Spanish) |
+| [Interactive terminal](https://github.com/raaauulg/tfg-marketlab-rust/blob/dashboard/dashboard/README.md) | the web terminal: screens, commands, recordings, reproducibility, extension points |
+| [Strategy studies: code](fase2/README.md) | the `xover` and `mlfilter` packages, the R3 bridge crate, how to build, test and reproduce |
 | [Calibration](docs/CALIBRATION.md) | the pre-registered calibration study and its references |
 | [Performance](docs/PERFORMANCE.md) | measurements, profile, event-log modes |
 | [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) | release notes; build, test and determinism rules |
@@ -282,8 +299,8 @@ The API reference is built locally with `cargo doc --workspace --no-deps --open`
   1.1 study found no mechanism that closes them under the current endogeneity rules (quoters at ≥ 100 ms); an
   endogenous perpetual with its own book is the main candidate. A follow-up line with faster quoters (10–30 ms)
   ended without a winner.
-- A live dashboard with a continuous simulation and event injection (the building blocks `Kernel::run(until_ns)` and
-  `Kernel::schedule_external` exist; a host-level stepping API and live outputs do not yet).
+- Interactive terminal: more models through its documented extension points (model registry, instrument and market
+  phase), and access for external agents over the same lock-step protocol.
 - Checkpointing of simulation state, Python bindings, more reference models, criterion benchmarks.
 
 ## Citing

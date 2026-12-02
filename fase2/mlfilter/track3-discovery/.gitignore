@@ -1,0 +1,5 @@
+# Derived from market data; not redistributed
+cache/
+runs/
+__pycache__/
+.pytest_cache/

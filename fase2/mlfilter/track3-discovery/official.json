@@ -1,0 +1,53 @@
+{
+ "python": "/data/scratch-operator/mlfilter/track3-discovery/.venv/bin/python",
+ "entries": {
+  "t3_T3": {
+   "base": "T3",
+   "filter": {
+    "module": "/data/scratch-operator/mlfilter/track3-discovery/t3d/filter_rule.py",
+    "sha256": "e0c9a5219d05b0453464aebee0ecd2afbfa0cb90710762c5ecd1ff0033f023d0",
+    "class": "RuleFilter",
+    "params": {},
+    "artifacts": {
+     "rule": {
+      "path": "/data/scratch-operator/mlfilter/track3-discovery/artifacts/t3_T3.json",
+      "sha256": "4297c5275d5fcdc3fb00e438b0fcb8e781450ff18a58a3a4e43688676d1e11d3"
+     }
+    }
+   },
+   "size_max": 1.0
+  },
+  "t3_T4": {
+   "base": "T4",
+   "filter": {
+    "module": "/data/scratch-operator/mlfilter/track3-discovery/t3d/filter_rule.py",
+    "sha256": "e0c9a5219d05b0453464aebee0ecd2afbfa0cb90710762c5ecd1ff0033f023d0",
+    "class": "RuleFilter",
+    "params": {},
+    "artifacts": {
+     "rule": {
+      "path": "/data/scratch-operator/mlfilter/track3-discovery/artifacts/t3_T4.json",
+      "sha256": "4212d348a6b68cb250bd69e893e0c4b47c74f906ad3246fb62e480b8a1b3cf58"
+     }
+    }
+   },
+   "size_max": 1.0
+  },
+  "t3_T5": {
+   "base": "T5",
+   "filter": {
+    "module": "/data/scratch-operator/mlfilter/track3-discovery/t3d/filter_rule.py",
+    "sha256": "e0c9a5219d05b0453464aebee0ecd2afbfa0cb90710762c5ecd1ff0033f023d0",
+    "class": "RuleFilter",
+    "params": {},
+    "artifacts": {
+     "rule": {
+      "path": "/data/scratch-operator/mlfilter/track3-discovery/artifacts/t3_T5.json",
+      "sha256": "93bf58e071cd019ff13e42511b4ecb368eb00e008752e784f156b97b40665a97"
+     }
+    }
+   },
+   "size_max": 1.0
+  }
+ }
+}

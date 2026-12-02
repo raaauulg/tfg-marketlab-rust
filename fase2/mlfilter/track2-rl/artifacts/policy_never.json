@@ -1,0 +1,10 @@
+{
+ "tag": "never",
+ "mode": "never",
+ "margin": 0.0,
+ "pess": 0.0,
+ "train": "runs/dataset/dev_v2.npz",
+ "bases": {},
+ "artifact": "/data/scratch-operator/mlfilter/track2-rl/artifacts/policy_never.npz",
+ "sha256": "695f8a1e5085f9c9d1d2af37d68e95116db1fc73a66c608cf1bc994bb04aaa95"
+}

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/*", "examples/custom-agent"]
+members = ["crates/*", "examples/custom-agent", "fase2/xover/bridge"]
 
 [workspace.package]
 version = "1.0.0"

@@ -1,0 +1,54 @@
+{
+ "rules": {
+  "T3": {
+   "t3_T3": {
+    "op": "and",
+    "a": {
+     "op": "atom",
+     "feature": "ret300",
+     "cmp": ">",
+     "thr": 14.00711
+    },
+    "b": {
+     "op": "atom",
+     "feature": "gap2",
+     "cmp": "<",
+     "thr": -0.519453
+    }
+   }
+  },
+  "T4": {
+   "t3_T4": {
+    "op": "and",
+    "a": {
+     "op": "atom",
+     "feature": "spread_frac1",
+     "cmp": "<",
+     "thr": 0.993333
+    },
+    "b": {
+     "op": "atom",
+     "feature": "vol_ratio",
+     "cmp": ">",
+     "thr": 1.20762
+    }
+   }
+  }
+ },
+ "actions": {
+  "A0_mkt": null,
+  "A4_mkt_h30": {
+   "exit": "time",
+   "hold_s": 30.0
+  },
+  "A6_pas5c_h30_px5": {
+   "entry": "passive",
+   "entry_ttl_s": 5.0,
+   "entry_expiry": "cancel",
+   "exit": "time",
+   "hold_s": 30.0,
+   "exit_exec": "passive",
+   "exit_ttl_s": 5.0
+  }
+ }
+}

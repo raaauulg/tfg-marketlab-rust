@@ -1,0 +1,95 @@
+{
+ "entries": {
+  "t2_T3": {
+   "base": "T3",
+   "filter": {
+    "artifacts": {
+     "policy": {
+      "path": "/data/scratch-operator/mlfilter/track2-rl/artifacts/policy_R2.npz",
+      "sha256": "cd3ec5f1e82755c5978f3a96de1e07ad896a72a38c98feac9d862f508375363b"
+     }
+    },
+    "class": "RLFilter",
+    "module": "/data/scratch-operator/mlfilter/track2-rl/filter.py",
+    "params": {
+     "margin": 2.0
+    },
+    "sha256": "220849127038512f6d03cc29437a09953b8a6567adede4872552cee651b62334"
+   },
+   "size_max": 1.0
+  },
+  "t2_T4": {
+   "base": "T4",
+   "filter": {
+    "artifacts": {
+     "policy": {
+      "path": "/data/scratch-operator/mlfilter/track2-rl/artifacts/policy_R2.npz",
+      "sha256": "cd3ec5f1e82755c5978f3a96de1e07ad896a72a38c98feac9d862f508375363b"
+     }
+    },
+    "class": "RLFilter",
+    "module": "/data/scratch-operator/mlfilter/track2-rl/filter.py",
+    "params": {
+     "margin": 2.0
+    },
+    "sha256": "220849127038512f6d03cc29437a09953b8a6567adede4872552cee651b62334"
+   },
+   "size_max": 1.0
+  },
+  "t2_T5": {
+   "base": "T5",
+   "filter": {
+    "artifacts": {
+     "policy": {
+      "path": "/data/scratch-operator/mlfilter/track2-rl/artifacts/policy_R2.npz",
+      "sha256": "cd3ec5f1e82755c5978f3a96de1e07ad896a72a38c98feac9d862f508375363b"
+     }
+    },
+    "class": "RLFilter",
+    "module": "/data/scratch-operator/mlfilter/track2-rl/filter.py",
+    "params": {
+     "margin": 2.0
+    },
+    "sha256": "220849127038512f6d03cc29437a09953b8a6567adede4872552cee651b62334"
+   },
+   "size_max": 1.0
+  },
+  "t2_T5_r1": {
+   "base": "T5",
+   "filter": {
+    "artifacts": {
+     "policy": {
+      "path": "/data/scratch-operator/mlfilter/track2-rl/artifacts/policy_R1.npz",
+      "sha256": "b63e90948ef7bdafbabb0cfbbcef3bdc42676e8ebd59773c38a3d28e3bc55dd8"
+     }
+    },
+    "class": "RLFilter",
+    "module": "/data/scratch-operator/mlfilter/track2-rl/filter.py",
+    "params": {
+     "margin": 0.0
+    },
+    "sha256": "220849127038512f6d03cc29437a09953b8a6567adede4872552cee651b62334"
+   },
+   "size_max": 1.0
+  },
+  "t2_T5_x": {
+   "base": "T5",
+   "filter": {
+    "artifacts": {
+     "policy": {
+      "path": "/data/scratch-operator/mlfilter/track2-rl/artifacts/policy_R2.npz",
+      "sha256": "cd3ec5f1e82755c5978f3a96de1e07ad896a72a38c98feac9d862f508375363b"
+     }
+    },
+    "class": "RLFilter",
+    "module": "/data/scratch-operator/mlfilter/track2-rl/filter.py",
+    "params": {
+     "margin": 0.0
+    },
+    "sha256": "220849127038512f6d03cc29437a09953b8a6567adede4872552cee651b62334"
+   },
+   "size_max": 1.0
+  }
+ },
+ "python": "/data/scratch-operator/mlfilter/track2-rl/.venv/bin/python"
+}

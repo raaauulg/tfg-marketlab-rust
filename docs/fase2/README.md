@@ -1,7 +1,8 @@
 # Segunda parte del TFG: cruce de rankings de estrategias (R1 / R2 / R3)
 
 Documentación, figuras y datos agregados para redactar el capítulo del cruce de estrategias. El modelo de
-referencia de R3 es MarketLab v1.0 (C99H1), sin cambios. Esta rama solo añade documentación.
+referencia de R3 es MarketLab v1.0 (C99H1), sin cambios. El código del estudio está en
+[`fase2/xover/`](../../fase2/xover/README.md) (documentado en inglés).
 
 ## Pregunta
 
@@ -51,8 +52,8 @@ a la fidelidad del mercado simulado y al impacto propio?
 | `results/tab_*.csv` | Tablas de datos de cada figura y tabla completa de PnL | Tablas y anexos |
 | `datos/` | `analysis.json`, `extra.json` y `frozen.json` (agregados, sin datos de mercado) | Reproducibilidad |
 
-Las rutas `runs/…` y `tools/…` que aparecen en los documentos se refieren al marco de cruce con el que se
-ejecutó la campaña; los ficheros agregados correspondientes están en `datos/`.
+Las rutas `runs/…` y `tools/…` que aparecen en los documentos son relativas a `fase2/xover/`, el marco de cruce con
+el que se ejecutó la campaña; los ficheros agregados correspondientes están en `datos/`.
 
 ## Figuras
 
