@@ -1,0 +1,11 @@
+[22:44:45] == final tcn10_all_T5_s0 device=cuda {'cmd': 'final', 'base': 'T5', 'model': 'tcn', 'ctx_s': 10.0, 'name': 'tcn10_all', 'seed': 0, 'periods': 'calibration,pilot', 'folds': 5, 'epochs': 12, 'patience': 3, 'bs': 1024, 'lr': 0.001, 'wd': 0.0001, 'c': 32, 'd': 64, 'n_blocks': 4, 'dropout': 0.1, 'reg': 't', 'w_bce': 0.5, 'w_h': 1.0, 'pos_weight': None, 'gambler_o': 0.0, 'direct_lam': None, 'clip_y': 30.0, 'max_train': 0, 'gb_iter': 300, 'margin': 0.0, 'size_mode': 'binary', 'size_max': 1.0, 'kelly_k': 0.0, 'ts_margin': 0.0, 'out_dir': '/data/scratch-operator/mlfilter/track1-deep/runs-gpu/t1-finals', 'data_dir': '/data/scratch-operator/mlfilter/common/data/export'}
+[22:45:00] model tcn params=33549 n_bars=100 train=680033 val=182745 device=cuda
+[22:45:50]   ep 0 train -0.6876 val -0.7771 (50s)
+[22:46:39]   ep 1 train -0.8870 val -0.7797 (49s)
+[22:47:28]   ep 2 train -0.9013 val -0.7961 (49s)
+[22:48:18]   ep 3 train -0.9093 val -0.8007 (49s)
+[22:49:07]   ep 4 train -0.9139 val -0.8057 (49s)
+[22:49:57]   ep 5 train -0.9171 val -0.8059 (49s)
+[22:50:47]   ep 6 train -0.9211 val -0.8022 (50s)
+[22:51:38]   ep 7 train -0.9227 val -0.7997 (50s)
+[22:52:28]   ep 8 train -0.9261 val -0.8037 (50s)

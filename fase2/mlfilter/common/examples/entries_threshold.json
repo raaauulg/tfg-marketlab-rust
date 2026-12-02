@@ -1,0 +1,2 @@
+{"thr_T5": {"base": "T5", "filter": {"builtin": "threshold", "params": {"feature": "imb1_abs", "thr": 0.95}}},
+ "thr_T3": {"base": "T3", "filter": {"builtin": "threshold", "params": {"feature": "sig", "thr": 6.0}}}}

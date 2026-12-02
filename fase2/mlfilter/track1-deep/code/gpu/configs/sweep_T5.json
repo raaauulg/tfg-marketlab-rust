@@ -1,0 +1,209 @@
+{
+ "name": "sweep_T5",
+ "defaults": {
+  "periods": "calibration",
+  "folds": 5,
+  "epochs": 12,
+  "patience": 3,
+  "bs": 1024,
+  "lr": 0.001,
+  "w_h": 1.0
+ },
+ "runs": [
+  {
+   "cmd": "cv",
+   "base": "T5",
+   "name": "tcn10",
+   "seed": 0,
+   "model": "tcn",
+   "ctx_s": 10.0
+  },
+  {
+   "cmd": "cv",
+   "base": "T5",
+   "name": "tcn30",
+   "seed": 0,
+   "model": "tcn",
+   "ctx_s": 30.0
+  },
+  {
+   "cmd": "cv",
+   "base": "T5",
+   "name": "gru10",
+   "seed": 0,
+   "model": "gru",
+   "ctx_s": 10.0
+  },
+  {
+   "cmd": "cv",
+   "base": "T5",
+   "name": "tfm10",
+   "seed": 0,
+   "model": "tfm",
+   "ctx_s": 10.0
+  },
+  {
+   "cmd": "cv",
+   "base": "T5",
+   "name": "mlp",
+   "seed": 0,
+   "model": "mlp"
+  },
+  {
+   "cmd": "cv",
+   "base": "T5",
+   "name": "tcn10",
+   "seed": 1,
+   "model": "tcn",
+   "ctx_s": 10.0
+  },
+  {
+   "cmd": "cv",
+   "base": "T5",
+   "name": "tcn30",
+   "seed": 1,
+   "model": "tcn",
+   "ctx_s": 30.0
+  },
+  {
+   "cmd": "cv",
+   "base": "T5",
+   "name": "gru10",
+   "seed": 1,
+   "model": "gru",
+   "ctx_s": 10.0
+  },
+  {
+   "cmd": "cv",
+   "base": "T5",
+   "name": "tfm10",
+   "seed": 1,
+   "model": "tfm",
+   "ctx_s": 10.0
+  },
+  {
+   "cmd": "cv",
+   "base": "T5",
+   "name": "mlp",
+   "seed": 1,
+   "model": "mlp"
+  },
+  {
+   "cmd": "cv",
+   "base": "T5",
+   "name": "tcn10",
+   "seed": 2,
+   "model": "tcn",
+   "ctx_s": 10.0
+  },
+  {
+   "cmd": "cv",
+   "base": "T5",
+   "name": "tcn30",
+   "seed": 2,
+   "model": "tcn",
+   "ctx_s": 30.0
+  },
+  {
+   "cmd": "cv",
+   "base": "T5",
+   "name": "gru10",
+   "seed": 2,
+   "model": "gru",
+   "ctx_s": 10.0
+  },
+  {
+   "cmd": "cv",
+   "base": "T5",
+   "name": "tfm10",
+   "seed": 2,
+   "model": "tfm",
+   "ctx_s": 10.0
+  },
+  {
+   "cmd": "cv",
+   "base": "T5",
+   "name": "mlp",
+   "seed": 2,
+   "model": "mlp"
+  },
+  {
+   "cmd": "cv",
+   "base": "T5",
+   "name": "tcn10",
+   "seed": 3,
+   "model": "tcn",
+   "ctx_s": 10.0
+  },
+  {
+   "cmd": "cv",
+   "base": "T5",
+   "name": "tcn30",
+   "seed": 3,
+   "model": "tcn",
+   "ctx_s": 30.0
+  },
+  {
+   "cmd": "cv",
+   "base": "T5",
+   "name": "gru10",
+   "seed": 3,
+   "model": "gru",
+   "ctx_s": 10.0
+  },
+  {
+   "cmd": "cv",
+   "base": "T5",
+   "name": "tfm10",
+   "seed": 3,
+   "model": "tfm",
+   "ctx_s": 10.0
+  },
+  {
+   "cmd": "cv",
+   "base": "T5",
+   "name": "mlp",
+   "seed": 3,
+   "model": "mlp"
+  },
+  {
+   "cmd": "cv",
+   "base": "T5",
+   "name": "tcn10",
+   "seed": 4,
+   "model": "tcn",
+   "ctx_s": 10.0
+  },
+  {
+   "cmd": "cv",
+   "base": "T5",
+   "name": "tcn30",
+   "seed": 4,
+   "model": "tcn",
+   "ctx_s": 30.0
+  },
+  {
+   "cmd": "cv",
+   "base": "T5",
+   "name": "gru10",
+   "seed": 4,
+   "model": "gru",
+   "ctx_s": 10.0
+  },
+  {
+   "cmd": "cv",
+   "base": "T5",
+   "name": "tfm10",
+   "seed": 4,
+   "model": "tfm",
+   "ctx_s": 10.0
+  },
+  {
+   "cmd": "cv",
+   "base": "T5",
+   "name": "mlp",
+   "seed": 4,
+   "model": "mlp"
+  }
+ ]
+}

@@ -1,0 +1,60 @@
+{
+ "name": "t4-quick",
+ "defaults": {
+  "periods": "calibration",
+  "folds": 5,
+  "epochs": 12,
+  "patience": 3,
+  "bs": 512,
+  "lr": 0.002,
+  "w_h": 1.0
+ },
+ "runs": [
+  {
+   "cmd": "cv",
+   "base": "T4",
+   "name": "gbdt_b1",
+   "seed": 0,
+   "model": "gbdt"
+  },
+  {
+   "cmd": "cv",
+   "base": "T4",
+   "name": "tcn10",
+   "seed": 0,
+   "model": "tcn",
+   "ctx_s": 10.0
+  },
+  {
+   "cmd": "cv",
+   "base": "T4",
+   "name": "gru10",
+   "seed": 0,
+   "model": "gru",
+   "ctx_s": 10.0
+  },
+  {
+   "cmd": "cv",
+   "base": "T4",
+   "name": "mlp_b2",
+   "seed": 0,
+   "model": "mlp"
+  },
+  {
+   "cmd": "cv",
+   "base": "T4",
+   "name": "tcn30",
+   "seed": 0,
+   "model": "tcn",
+   "ctx_s": 30.0
+  },
+  {
+   "cmd": "cv",
+   "base": "T4",
+   "name": "tfm10",
+   "seed": 0,
+   "model": "tfm",
+   "ctx_s": 10.0
+  }
+ ]
+}

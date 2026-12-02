@@ -1,0 +1,19 @@
+{
+ "rules": {
+  "T5": {
+   "t3_T5": {
+    "op": "atom",
+    "feature": "basis_bp",
+    "cmp": ">",
+    "thr": -3.402671
+   }
+  }
+ },
+ "actions": {
+  "A0_mkt": null,
+  "A4_mkt_h30": {
+   "exit": "time",
+   "hold_s": 30.0
+  }
+ }
+}

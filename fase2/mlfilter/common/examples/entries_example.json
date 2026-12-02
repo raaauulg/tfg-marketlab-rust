@@ -1,0 +1,6 @@
+{"ex_T5": {"base": "T5", "size_max": 1.0,
+  "filter": {"module": "example_filter.py",
+             "sha256": "e43045cdf8b4009964861495e3eca38ce13a5ec72a994475374907d78ce358be",
+             "class": "LogisticFilter", "params": {"p_min": 0.6},
+             "artifacts": {"weights": {"path": "example_weights.npz",
+                                       "sha256": "6760e5a2e71d16421fde1c8fc4a97bdb3c401a2c45a1bd349a9e4f65351987e2"}}}}}

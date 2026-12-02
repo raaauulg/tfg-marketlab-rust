@@ -1,0 +1,155 @@
+{
+ "rules": {
+  "T3": {
+   "ALL": null,
+   "imb5x": {
+    "op": "atom",
+    "feature": "d_imb5",
+    "cmp": ">",
+    "thr": 0.996913
+   },
+   "depthc": {
+    "op": "atom",
+    "feature": "depth_cons",
+    "cmp": "<",
+    "thr": 4784.2
+   },
+   "imb5x_ask": {
+    "op": "and",
+    "a": {
+     "op": "atom",
+     "feature": "d_imb5",
+     "cmp": ">",
+     "thr": 0.996913
+    },
+    "b": {
+     "op": "atom",
+     "feature": "depth5_ask",
+     "cmp": "<",
+     "thr": 2753.55
+    }
+   },
+   "imb5_ret60": {
+    "op": "and",
+    "a": {
+     "op": "atom",
+     "feature": "d_ret60",
+     "cmp": ">",
+     "thr": 10.571856
+    },
+    "b": {
+     "op": "atom",
+     "feature": "d_imb5",
+     "cmp": ">",
+     "thr": 0.995081
+    }
+   }
+  },
+  "T4": {
+   "ALL": null,
+   "depthc": {
+    "op": "atom",
+    "feature": "depth_cons",
+    "cmp": "<",
+    "thr": 2097.0
+   },
+   "depthc_ti5": {
+    "op": "and",
+    "a": {
+     "op": "atom",
+     "feature": "d_ti5",
+     "cmp": ">",
+     "thr": 0.916433
+    },
+    "b": {
+     "op": "not",
+     "a": {
+      "op": "atom",
+      "feature": "depth_cons",
+      "cmp": ">",
+      "thr": 2097.0
+     }
+    }
+   },
+   "depthc10k": {
+    "op": "atom",
+    "feature": "depth_cons",
+    "cmp": "<",
+    "thr": 10170.0
+   },
+   "depthc_ti5_ret1": {
+    "op": "and",
+    "a": {
+     "op": "and",
+     "a": {
+      "op": "atom",
+      "feature": "d_ti5",
+      "cmp": ">",
+      "thr": 0.981805
+     },
+     "b": {
+      "op": "not",
+      "a": {
+       "op": "atom",
+       "feature": "depth_cons",
+       "cmp": ">",
+       "thr": 2097.0
+      }
+     }
+    },
+    "b": {
+     "op": "atom",
+     "feature": "d_ret1",
+     "cmp": ">",
+     "thr": 0.473518
+    }
+   }
+  }
+ },
+ "actions": {
+  "A0_mkt": null,
+  "A1_pas1c": {
+   "entry": "passive",
+   "entry_ttl_s": 1.0,
+   "entry_expiry": "cancel"
+  },
+  "A2_pas5c": {
+   "entry": "passive",
+   "entry_ttl_s": 5.0,
+   "entry_expiry": "cancel"
+  },
+  "A3_pas5m": {
+   "entry": "passive",
+   "entry_ttl_s": 5.0,
+   "entry_expiry": "market"
+  },
+  "A4_mkt_h30": {
+   "exit": "time",
+   "hold_s": 30.0
+  },
+  "A5_mkt_h30_px5": {
+   "exit": "time",
+   "hold_s": 30.0,
+   "exit_exec": "passive",
+   "exit_ttl_s": 5.0
+  },
+  "A6_pas5c_h30_px5": {
+   "entry": "passive",
+   "entry_ttl_s": 5.0,
+   "entry_expiry": "cancel",
+   "exit": "time",
+   "hold_s": 30.0,
+   "exit_exec": "passive",
+   "exit_ttl_s": 5.0
+  },
+  "A7_pas10c_h60_px10": {
+   "entry": "passive",
+   "entry_ttl_s": 10.0,
+   "entry_expiry": "cancel",
+   "exit": "time",
+   "hold_s": 60.0,
+   "exit_exec": "passive",
+   "exit_ttl_s": 10.0
+  }
+ }
+}

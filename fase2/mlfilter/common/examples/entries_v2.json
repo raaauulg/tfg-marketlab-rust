@@ -1,0 +1,2 @@
+{"ex2_T3": {"base": "T3", "filter": {"module": "example_v2_filter.py", "sha256": "e474cde37ffdc6707001400c1d5084e60676af0df82e6f492adff12a311a5c93", "class": "PassiveBarrier", "params": {"hold_s": 5.0, "tp_bp": 2.0, "sl_bp": 2.0, "ttl_s": 2.0}}},
+ "ex2_T5_model": {"base": "T5", "filter": {"module": "example_v2_filter.py", "sha256": "e474cde37ffdc6707001400c1d5084e60676af0df82e6f492adff12a311a5c93", "class": "PassiveBarrier", "params": {"exit": "model", "hold_s": 2.0, "cut_bp": 1.0, "ttl_s": 1.0}}}}

@@ -1,0 +1,30 @@
+{
+ "name": "smoke",
+ "defaults": {
+  "periods": "calibration",
+  "folds": 2,
+  "epochs": 1,
+  "bs": 512
+ },
+ "runs": [
+  {
+   "cmd": "cv",
+   "base": "T3",
+   "name": "smoke_tcn",
+   "seed": 0,
+   "model": "tcn",
+   "ctx_s": 5.0,
+   "max_train": 3000
+  },
+  {
+   "cmd": "final",
+   "base": "T3",
+   "name": "smoke_final",
+   "seed": 0,
+   "model": "tcn",
+   "ctx_s": 5.0,
+   "max_train": 3000,
+   "margin": 1.0
+  }
+ ]
+}

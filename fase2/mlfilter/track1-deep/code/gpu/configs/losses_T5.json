@@ -1,0 +1,149 @@
+{
+ "name": "losses_T5",
+ "defaults": {
+  "periods": "calibration",
+  "folds": 5,
+  "epochs": 12,
+  "patience": 3,
+  "bs": 1024,
+  "lr": 0.001,
+  "w_h": 1.0
+ },
+ "runs": [
+  {
+   "cmd": "cv",
+   "base": "T5",
+   "name": "tcn10_gambler",
+   "seed": 0,
+   "model": "tcn",
+   "ctx_s": 10.0,
+   "gambler_o": 2.5
+  },
+  {
+   "cmd": "cv",
+   "base": "T5",
+   "name": "tcn10_direct",
+   "seed": 0,
+   "model": "tcn",
+   "ctx_s": 10.0,
+   "direct_lam": 0.2
+  },
+  {
+   "cmd": "cv",
+   "base": "T5",
+   "name": "tcn10_nohz",
+   "seed": 0,
+   "model": "tcn",
+   "ctx_s": 10.0,
+   "w_h": 0.0
+  },
+  {
+   "cmd": "cv",
+   "base": "T5",
+   "name": "tcn10_gambler",
+   "seed": 1,
+   "model": "tcn",
+   "ctx_s": 10.0,
+   "gambler_o": 2.5
+  },
+  {
+   "cmd": "cv",
+   "base": "T5",
+   "name": "tcn10_direct",
+   "seed": 1,
+   "model": "tcn",
+   "ctx_s": 10.0,
+   "direct_lam": 0.2
+  },
+  {
+   "cmd": "cv",
+   "base": "T5",
+   "name": "tcn10_nohz",
+   "seed": 1,
+   "model": "tcn",
+   "ctx_s": 10.0,
+   "w_h": 0.0
+  },
+  {
+   "cmd": "cv",
+   "base": "T5",
+   "name": "tcn10_gambler",
+   "seed": 2,
+   "model": "tcn",
+   "ctx_s": 10.0,
+   "gambler_o": 2.5
+  },
+  {
+   "cmd": "cv",
+   "base": "T5",
+   "name": "tcn10_direct",
+   "seed": 2,
+   "model": "tcn",
+   "ctx_s": 10.0,
+   "direct_lam": 0.2
+  },
+  {
+   "cmd": "cv",
+   "base": "T5",
+   "name": "tcn10_nohz",
+   "seed": 2,
+   "model": "tcn",
+   "ctx_s": 10.0,
+   "w_h": 0.0
+  },
+  {
+   "cmd": "cv",
+   "base": "T5",
+   "name": "tcn10_gambler",
+   "seed": 3,
+   "model": "tcn",
+   "ctx_s": 10.0,
+   "gambler_o": 2.5
+  },
+  {
+   "cmd": "cv",
+   "base": "T5",
+   "name": "tcn10_direct",
+   "seed": 3,
+   "model": "tcn",
+   "ctx_s": 10.0,
+   "direct_lam": 0.2
+  },
+  {
+   "cmd": "cv",
+   "base": "T5",
+   "name": "tcn10_nohz",
+   "seed": 3,
+   "model": "tcn",
+   "ctx_s": 10.0,
+   "w_h": 0.0
+  },
+  {
+   "cmd": "cv",
+   "base": "T5",
+   "name": "tcn10_gambler",
+   "seed": 4,
+   "model": "tcn",
+   "ctx_s": 10.0,
+   "gambler_o": 2.5
+  },
+  {
+   "cmd": "cv",
+   "base": "T5",
+   "name": "tcn10_direct",
+   "seed": 4,
+   "model": "tcn",
+   "ctx_s": 10.0,
+   "direct_lam": 0.2
+  },
+  {
+   "cmd": "cv",
+   "base": "T5",
+   "name": "tcn10_nohz",
+   "seed": 4,
+   "model": "tcn",
+   "ctx_s": 10.0,
+   "w_h": 0.0
+  }
+ ]
+}

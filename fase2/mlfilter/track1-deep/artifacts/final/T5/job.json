@@ -1,0 +1,10 @@
+{
+ "host": "cmle-training-workerpool0-7f33cd07bc-0-4chp6",
+ "device": "cuda",
+ "started": 1794782685.5353992,
+ "gpu": "Tesla T4",
+ "torch": "2.9.1+cu126",
+ "finished": 1794783149.8343709,
+ "wall_hours": 0.1289719365702735,
+ "gpu_hours": 0.1289719365702735
+}
