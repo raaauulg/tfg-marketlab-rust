@@ -74,3 +74,21 @@ jobs:
       - uses: dtolnay/rust-toolchain@1.88
       - uses: Swatinem/rust-cache@v2
       - run: cargo check --workspace --all-targets --locked
+
+  python:
+    name: python (strategy studies)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -e fase2/xover pytest pandas tabulate
+      # Study 1: SDK, environments, features and analysis on synthetic tapes.
+      - run: python -m pytest -q
+        working-directory: fase2/xover
+      # Study 2: filter harness; the tests that need market data skip.
+      - run: python -m pytest -q common/tests
+        working-directory: fase2/mlfilter
+        env:
+          PYTHONPATH: common

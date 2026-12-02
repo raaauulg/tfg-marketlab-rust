@@ -13,6 +13,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   and aggregated data); study 2, ML filtering of the microstructure signals (`docs/fase2/mlfilter/`: common harness,
   and for each of four approaches its literature, design, frozen pre-registration, results and official tables).
 - README (English and Spanish): a section on the strategy studies.
+- `fase2/`: source code of the two strategy studies, documented in English.
+  - `fase2/xover/`: study 1 (strategy SDK, environments R1, R2, R3 and R3-shadow, strategies, campaign runner,
+    ranking statistics, tests on synthetic tapes) and the frozen calibration it used.
+  - `fase2/xover/bridge/`: the R3 bridge crate, now a workspace member. It builds `xover-r3` (the `marketlab-v11`
+    command plus the `XoverBridge` agent) against the public API of the workspace crates. It reproduces the 1.0
+    regression hashes and the relay and shadow outputs of the build used in the study.
+  - `fase2/mlfilter/`: study 2 (filter harness and official evaluator, four approaches, frozen filters and
+    artifacts, GPU job scripts).
+  - Machine-specific paths are replaced by environment variables with repository-relative defaults; frozen records
+    and hash-pinned files are byte-identical to the evaluated ones. No market data is included.
+- CI: a Python job runs the tests of both studies that need no market data.
 
 ### Fixed
 - Documentation errata, with no change to any result, verdict, pre-registration or released file of 1.0.0 / 1.0.1:

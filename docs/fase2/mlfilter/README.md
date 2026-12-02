@@ -6,6 +6,9 @@ comisiones reales porque operan demasiado. Pregunta: ¿puede un filtro aprendido
 con qué salida y con qué tipo de orden, o abstenerse) volverlas rentables con la tabla VIP9 (1,1 / 2,3 pb), y se
 conserva el orden entre R1, R2 y R3?
 
+El código del estudio (arnés común y los cuatro enfoques) está en
+[`fase2/mlfilter/`](../../../fase2/mlfilter/README.md), documentado en inglés.
+
 ## Diseño
 
 - **Cuatro enfoques independientes**, cada uno con su estado del arte, diseño iterativo y prerregistro propio:

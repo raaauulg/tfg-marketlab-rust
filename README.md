@@ -240,7 +240,8 @@ cost, hence `--event-log hash-only`. Method and caveats: [docs/PERFORMANCE.md](d
 Two pre-registered studies use the simulator as the third of three backtesting environments for high-frequency
 strategies on BTCUSDT spot (83 six-hour windows, 16 Oct – 7 Nov 2026): R1 (naive replay), R2 (replay with fees,
 queue position and propagator impact) and R3 (the agent-based simulation of model 1.0, with endogenous impact). The
-documents are in Spanish, in [docs/fase2/](docs/fase2/README.md).
+documents are in Spanish, in [docs/fase2/](docs/fase2/README.md); the source code of both studies, documented in
+English, is in [fase2/](fase2/README.md).
 
 - **Study 1, ranking crossover** ([results](docs/fase2/RESULTS.md)): do the three environments rank 17 market-making,
   directional and execution strategies the same way? R2 and R3 agree closely (Spearman 0.94) and better than R1 and
@@ -266,6 +267,7 @@ documents are in Spanish, in [docs/fase2/](docs/fase2/README.md).
 | [Validation of 1.1, 6 h](docs/VALIDATION-v1.1-6H.md) · [1.0 against 1.1](docs/COMPARISON-v1.0-v1.1.md) | the paired test of 1.1; D, J, C2ST and six-hour judgements side by side |
 | [Criteria review](docs/CRITERIA-REVIEW.md) | defects of the criteria against model errors, criteria v2, the sealed holdout |
 | [Strategy studies](docs/fase2/README.md) | second part: ranking crossover R1/R2/R3 and ML signal filtering (in Spanish) |
+| [Strategy studies: code](fase2/README.md) | the `xover` and `mlfilter` packages, the R3 bridge crate, how to build, test and reproduce |
 | [Calibration](docs/CALIBRATION.md) | the pre-registered calibration study and its references |
 | [Performance](docs/PERFORMANCE.md) | measurements, profile, event-log modes |
 | [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) | release notes; build, test and determinism rules |
