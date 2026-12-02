@@ -53,7 +53,7 @@ python -m venv .venv && .venv/bin/pip install -e . pytest
 .venv/bin/python -m pytest -q                            # synthetic tapes only
 
 cd ../mlfilter
-.venv/bin/pip install pandas tabulate                    # reusing the xover venv, or see mlfilter/README.md
+../xover/.venv/bin/pip install pandas tabulate           # reuse the xover venv, or see mlfilter/README.md
 PYTHONPATH=common:../xover ../xover/.venv/bin/python -m pytest -q common/tests
 ```
 
