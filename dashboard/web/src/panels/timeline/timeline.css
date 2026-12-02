@@ -1,0 +1,211 @@
+/* «Línea de tiempo»: the column of lane names and values on the left, the lanes and their scales on the right. */
+.ml-timeline {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: var(--lane-label-w) minmax(0, 1fr);
+  background: var(--surface-1);
+}
+.ml-timeline__labels {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  border-right: var(--hairline) solid var(--grid);
+}
+.ml-timeline__labels-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: var(--lane-axis-h);
+  padding: 0 var(--space-3) 0 var(--space-5);
+  border-bottom: var(--hairline) solid var(--axis);
+  white-space: nowrap;
+}
+.ml-timeline__caps {
+  color: var(--ink-2);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.ml-timeline__plots {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+.ml-timeline__plots > canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.ml-timeline__over {
+  z-index: var(--z-overlay);
+  pointer-events: none;
+}
+.ml-timeline__heat {
+  z-index: 1;
+}
+.ml-timeline__heat .ml-panel__overlay-canvas {
+  cursor: crosshair;
+}
+.ml-lane {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-4) 0 var(--space-5);
+  overflow: hidden;
+  border-bottom: var(--hairline) solid var(--grid);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+.ml-lane--book {
+  justify-content: flex-start;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+}
+.ml-lane__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.ml-lane__name {
+  color: var(--ink-1);
+  font-size: var(--text-md);
+}
+.ml-lane__big {
+  color: var(--ink-1);
+  font-size: var(--text-xl);
+}
+.ml-lane__value {
+  color: var(--ink-1);
+  font-size: var(--text-lg);
+  text-align: right;
+}
+.ml-lane__value--left {
+  text-align: left;
+}
+.ml-lane__value--small {
+  font-size: var(--text-md);
+}
+.ml-lane__unit,
+.ml-lane__small {
+  font-size: var(--text-xs);
+}
+.ml-lane--book .ml-muted[data-lane-detail] {
+  white-space: normal;
+}
+/* Name and value on the first line, the note and the «?» on the second. */
+.ml-lane__pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  margin: 0 calc(var(--space-4) * -1) 0 calc(var(--space-5) * -1);
+  padding: 0 var(--space-4) 0 var(--space-5);
+  height: 100%;
+  align-content: center;
+}
+.ml-lane__pair > .ml-help-button,
+.ml-lane__pair > button {
+  justify-self: end;
+}
+.ml-lane__pair--firing {
+  background: var(--status-warning-surface);
+  box-shadow: inset 0 0 0 var(--hairline) var(--status-warning-ring);
+}
+.ml-lane__pair--firing .ml-lane__status {
+  color: var(--ink-1);
+}
+.ml-lane__status {
+  min-width: 0;
+  font-size: var(--text-xs);
+}
+.ml-lane__status-text {
+  overflow: hidden;
+  text-overflow: clip;
+}
+.ml-lane__legend {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+}
+.ml-lane__legend--row {
+  flex-direction: row;
+  gap: var(--space-4);
+}
+.ml-lane__families {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: var(--space-1) var(--space-5);
+  justify-content: start;
+  font-size: var(--text-xs);
+}
+.ml-lane__key {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.ml-lane__swatch {
+  flex: none;
+  display: inline-block;
+}
+.ml-lane__swatch--line {
+  width: 14px;
+  height: 2px;
+  background: var(--series-mid);
+}
+.ml-lane__swatch--dotted {
+  width: 14px;
+  height: 0;
+  border-top: 2px dotted var(--series-mid);
+}
+.ml-lane__swatch--dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.ml-lane__swatch--square {
+  width: 7px;
+  height: 7px;
+}
+.ml-lane__swatch--bid {
+  background: var(--side-bid);
+}
+.ml-lane__swatch--ask {
+  background: var(--side-ask);
+}
+.ml-lane__swatch--fam1 {
+  background: var(--fam-1);
+}
+.ml-lane__swatch--fam2 {
+  background: var(--fam-2);
+}
+.ml-lane__swatch--fam3 {
+  background: var(--fam-3);
+}
+.ml-lane__swatch--fam4 {
+  background: var(--fam-4);
+}
+.ml-lane__events {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.ml-lane__events .ml-lane__head {
+  justify-content: space-between;
+}
+
+/* The chooser of lanes («+» at the head of the lanes column). */
+.ml-lane-chooser {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.ml-lane-chooser__choice {
+  min-height: var(--control-h);
+}

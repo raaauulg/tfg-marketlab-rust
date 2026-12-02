@@ -1,0 +1,60 @@
+/* uPlot in the tokens of the terminal: the legend lies over the plot instead of taking a row below it. */
+.ml-chart {
+  position: absolute;
+  inset: 0;
+}
+.ml-chart .uplot {
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  line-height: var(--leading);
+}
+.ml-chart .u-legend {
+  position: absolute;
+  left: var(--space-3);
+  top: var(--space-2);
+  /* Never over the value axis on the right. */
+  max-width: calc(100% - var(--axis-w) - 2 * var(--space-3));
+  z-index: var(--z-legend);
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius);
+  background: var(--scrim);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  text-align: left;
+  pointer-events: none;
+}
+.ml-chart .u-legend .u-series {
+  margin-right: var(--space-4);
+}
+.ml-chart .u-legend .u-series > * {
+  padding: var(--hairline) var(--space-1);
+}
+.ml-chart .u-legend .u-marker {
+  width: var(--legend-swatch-w);
+  height: var(--mark-line);
+  margin-right: var(--space-2);
+  border-radius: 0;
+  vertical-align: middle;
+}
+.ml-chart .u-legend .u-value {
+  color: var(--ink-1);
+}
+.ml-chart .u-cursor-x,
+.ml-chart .u-cursor-y {
+  border-color: var(--crosshair);
+  border-style: solid;
+}
+.ml-chart .ml-legend-idle .u-legend .u-value,
+.ml-chart .ml-legend-idle .u-legend .u-series:first-child {
+  display: none;
+}
+.ml-chart .ml-legend-idle .u-legend th::after {
+  content: none;
+}
+
+/* A chart with its key in the header: the legend appears only with the cursor, as its readout. */
+.ml-chart .ml-legend-readout.ml-legend-idle .u-legend {
+  display: none;
+}

@@ -1,0 +1,146 @@
+/* The tile of a study (design: strip of the dense layout, list of the book-focused layout). */
+.ml-tile {
+  position: relative;
+  display: grid;
+  align-items: center;
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  background: var(--surface-1);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.ml-tile:hover {
+  background: var(--surface-2);
+}
+.ml-tile:focus-visible {
+  outline: var(--mark-ring) solid var(--accent);
+  outline-offset: calc(-1 * var(--mark-ring));
+}
+.ml-tile--firing,
+.ml-tile--firing:hover {
+  background: var(--status-warning-surface);
+}
+.ml-tile--firing .ml-tile__label,
+.ml-tile--firing .ml-tile__status {
+  color: var(--ink-1);
+}
+.ml-tile--firing .ml-tile__reference,
+.ml-tile--firing .ml-tile__question,
+.ml-tile--firing .ml-tile__delta {
+  color: var(--ink-2);
+}
+
+/* Row: name and state | value and change | sparkline. */
+.ml-tile--row {
+  grid-template-columns: auto auto minmax(var(--spark-min-w), 1fr);
+  gap: var(--space-5);
+  height: 100%;
+  padding: 0 var(--space-4-5);
+}
+/* List: name and question | value | sparkline | state. */
+.ml-tile--list {
+  grid-template-columns: minmax(0, 1fr) minmax(var(--tile-value-w), auto) var(--tile-spark-w) minmax(var(--tile-state-w), auto);
+  gap: var(--space-4-5);
+  height: var(--tile-row-h);
+  padding: var(--space-2) calc(var(--space-6) - var(--space-1));
+}
+.ml-tile__head,
+.ml-tile__figure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.ml-tile--list .ml-tile__head {
+  gap: var(--space-1);
+}
+.ml-tile__label {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+.ml-tile--list .ml-tile__label {
+  color: var(--ink-1);
+  font-size: var(--text-md);
+}
+.ml-tile__tag,
+.ml-tile__question {
+  color: var(--ink-3);
+}
+.ml-tile__question {
+  font-size: var(--text-sm);
+}
+.ml-tile__value {
+  color: var(--ink-1);
+  font-size: var(--text-2xl);
+  line-height: var(--leading);
+  /* A large standalone figure reads better with proportional digits. */
+  font-variant-numeric: proportional-nums;
+}
+.ml-tile--list .ml-tile__value {
+  font-size: var(--text-xl);
+}
+.ml-tile__unit {
+  margin-left: var(--space-2);
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+.ml-tile__delta {
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+.ml-tile__reference {
+  color: inherit;
+}
+.ml-tile__status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+}
+.ml-tile--list .ml-tile__status {
+  gap: calc(var(--space-2) + var(--hairline));
+  font-size: var(--text-sm);
+}
+.ml-tile__trend {
+  display: block;
+  min-width: 0;
+  height: var(--spark-h);
+}
+.ml-tile--list .ml-tile__trend {
+  height: var(--spark-h-list);
+}
+.ml-tile__status svg {
+  width: var(--icon-size);
+  height: var(--icon-size);
+}
+.ml-tile__status--good svg {
+  fill: var(--status-good);
+}
+.ml-tile__status--warning svg {
+  fill: var(--status-warning);
+}
+.ml-tile__status--serious svg {
+  fill: var(--status-serious);
+}
+.ml-tile__status--critical svg {
+  fill: var(--status-critical);
+}
+.ml-tile__progress {
+  position: absolute;
+  right: var(--space-4-5);
+  bottom: var(--space-2);
+  left: var(--space-4-5);
+  height: var(--hairline);
+  background: var(--grid);
+}
+.ml-tile__progress-bar {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}

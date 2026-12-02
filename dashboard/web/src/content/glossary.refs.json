@@ -1,0 +1,664 @@
+{
+  "c99h1": {
+    "sources": [
+      {
+        "file": "docs/MODEL-CARD.md"
+      }
+    ]
+  },
+  "zi": {
+    "sources": [
+      {
+        "file": "docs/MODEL-C99H1.md"
+      }
+    ]
+  },
+  "qj": {
+    "sources": [
+      {
+        "file": "docs/MODEL-C99H1.md"
+      }
+    ]
+  },
+  "noise": {
+    "sources": [
+      {
+        "file": "docs/MODEL-C99H1.md"
+      }
+    ]
+  },
+  "market-maker": {
+    "sources": [
+      {
+        "file": "docs/MODEL-C99H1.md"
+      }
+    ]
+  },
+  "fundamentalist": {
+    "sources": [
+      {
+        "file": "docs/MODEL-C99H1.md"
+      },
+      {
+        "file": "configs/c99h1/c99h1.yaml",
+        "key": "population[name=fund].params.threshold_bps",
+        "quote": "threshold_bps: dist: uniform low: 1.0 high: 2.0"
+      }
+    ]
+  },
+  "reactive-splitter": {
+    "sources": [
+      {
+        "file": "docs/MODEL-C99H1.md"
+      }
+    ]
+  },
+  "tape-follower": {
+    "sources": [
+      {
+        "file": "docs/MODEL-C99H1.md"
+      },
+      {
+        "file": "crates/marketlab-c99h1/src/tape_follower.rs",
+        "key": "m_small",
+        "quote": "with probability `m_small[class] / n_agents`"
+      }
+    ]
+  },
+  "arb": {
+    "sources": []
+  },
+  "sidecar": {
+    "sources": []
+  },
+  "reference-value-v": {
+    "sources": []
+  },
+  "endogeneity-rules": {
+    "sources": [
+      {
+        "file": "docs/MODEL-CARD.md"
+      },
+      {
+        "file": "docs/MODEL-C99H1.md"
+      }
+    ]
+  },
+  "midema-anchor": {
+    "sources": [
+      {
+        "file": "docs/MODEL-CARD.md"
+      },
+      {
+        "file": "configs/c99h1/c99h1.yaml.ext.yaml",
+        "key": "groups.mm.mid_half_life_ms",
+        "quote": "mid_half_life_ms: 300000"
+      }
+    ]
+  },
+  "dead-band": {
+    "sources": [
+      {
+        "file": "configs/c99h1/c99h1.yaml.ext.yaml",
+        "key": "groups.mm.D_ticks_median",
+        "quote": "D_ticks_median: 300"
+      }
+    ],
+    "derived": [
+      3
+    ]
+  },
+  "intensity-coupling": {
+    "sources": [
+      {
+        "file": "scripts/make_intensity.py",
+        "key": "--window-s",
+        "quote": "ap.add_argument(\"--window-s\", type=int, default=60)"
+      },
+      {
+        "file": "configs/c99h1/c99h1.yaml",
+        "key": "population[name=zi|noise|qj].params.intensity_coupling",
+        "quote": "intensity_coupling: path: configs/c99h1/inputs/intensity.json"
+      }
+    ]
+  },
+  "seed-and-determinism": {
+    "sources": []
+  },
+  "log-hash": {
+    "sources": []
+  },
+  "event-injection": {
+    "sources": []
+  },
+  "own-desk": {
+    "sources": []
+  },
+  "ab-comparison": {
+    "sources": []
+  },
+  "stylised-facts": {
+    "sources": [
+      {
+        "file": "docs/MODEL-CARD.md"
+      }
+    ]
+  },
+  "six-hour-window": {
+    "sources": [
+      {
+        "file": "docs/VALIDATION-v1.0-6H.md"
+      },
+      {
+        "file": "docs/MODEL-CARD.md"
+      }
+    ]
+  },
+  "criterion-band": {
+    "sources": [
+      {
+        "file": "docs/CRITERIA-REVIEW.md"
+      },
+      {
+        "file": "docs/MODEL-CARD.md"
+      },
+      {
+        "file": "docs/VALIDATION-v1.0-6H.md"
+      }
+    ]
+  },
+  "x-dev": {
+    "sources": [
+      {
+        "file": "docs/VALIDATION-v1.0-6H.md"
+      }
+    ]
+  },
+  "f0-1": {
+    "sources": [
+      {
+        "file": "docs/VALIDATION-v1.0-6H.md"
+      }
+    ]
+  },
+  "f0-2": {
+    "sources": [
+      {
+        "file": "docs/CALIBRATION.md"
+      }
+    ]
+  },
+  "sign-acf": {
+    "sources": [
+      {
+        "file": "docs/MODEL-CARD.md"
+      }
+    ]
+  },
+  "beta": {
+    "sources": [
+      {
+        "file": "docs/MODEL-CARD.md"
+      }
+    ]
+  },
+  "mid-v": {
+    "sources": [
+      {
+        "file": "docs/VALIDATION-v1.0-6H.md"
+      },
+      {
+        "file": "docs/CALIBRATION.md"
+      }
+    ]
+  },
+  "domain-of-validity": {
+    "sources": [
+      {
+        "file": "docs/MODEL-CARD.md"
+      }
+    ]
+  },
+  "a1-a8": {
+    "sources": [
+      {
+        "file": "docs/VALIDATION-v1.0-6H.md"
+      }
+    ]
+  },
+  "out-of-sample": {
+    "sources": [
+      {
+        "file": "docs/VALIDATION-v1.0-6H.md"
+      }
+    ]
+  },
+  "criteria-v2": {
+    "sources": [
+      {
+        "file": "docs/CRITERIA-REVIEW.md"
+      }
+    ]
+  },
+  "sealed-holdout": {
+    "sources": [
+      {
+        "file": "docs/CRITERIA-REVIEW.md"
+      }
+    ]
+  },
+  "horizon-l1-l3": {
+    "sources": [
+      {
+        "file": "docs/CALIBRATION.md"
+      },
+      {
+        "file": "docs/MODEL-CARD.md"
+      }
+    ]
+  },
+  "smm": {
+    "sources": [
+      {
+        "file": "docs/CALIBRATION.md"
+      }
+    ]
+  },
+  "morris": {
+    "sources": [
+      {
+        "file": "docs/CALIBRATION.md"
+      }
+    ]
+  },
+  "theta-hat": {
+    "sources": [
+      {
+        "file": "docs/CALIBRATION.md"
+      }
+    ]
+  },
+  "pre-registration": {
+    "sources": []
+  },
+  "r1": {
+    "sources": []
+  },
+  "r2": {
+    "sources": [
+      {
+        "file": "docs/fase2/PREREG.md"
+      }
+    ]
+  },
+  "r3": {
+    "sources": [
+      {
+        "file": "docs/fase2/PREREG.md"
+      }
+    ]
+  },
+  "r3-shadow": {
+    "sources": []
+  },
+  "strategy-families": {
+    "sources": [
+      {
+        "file": "docs/fase2/PREREG.md"
+      }
+    ]
+  },
+  "clip": {
+    "sources": [
+      {
+        "file": "docs/fase2/PREREG.md"
+      }
+    ]
+  },
+  "turnover": {
+    "sources": [
+      {
+        "file": "docs/fase2/RESULTS.md"
+      }
+    ]
+  },
+  "vip9": {
+    "sources": [
+      {
+        "file": "docs/fase2/PREREG.md"
+      }
+    ]
+  },
+  "rebate": {
+    "sources": [
+      {
+        "file": "docs/fase2/PREREG.md"
+      }
+    ]
+  },
+  "round-trip-cost": {
+    "sources": [
+      {
+        "file": "docs/fase2/mlfilter/arnes/HARNESS.md"
+      }
+    ]
+  },
+  "spearman-kendall": {
+    "sources": [
+      {
+        "file": "docs/fase2/RESULTS.md"
+      }
+    ]
+  },
+  "day-bootstrap": {
+    "sources": [
+      {
+        "file": "docs/fase2/PREREG.md"
+      }
+    ]
+  },
+  "holm-romano-wolf": {
+    "sources": []
+  },
+  "split-half-reliability": {
+    "sources": [
+      {
+        "file": "docs/fase2/RESULTS.md"
+      }
+    ]
+  },
+  "decomposition": {
+    "sources": [
+      {
+        "file": "docs/fase2/PREREG.md"
+      }
+    ]
+  },
+  "regret": {
+    "sources": [
+      {
+        "file": "docs/fase2/RESULTS.md"
+      }
+    ]
+  },
+  "implementation-shortfall": {
+    "sources": []
+  },
+  "square-root-law": {
+    "sources": [
+      {
+        "file": "docs/fase2/PREREG.md"
+      }
+    ]
+  },
+  "propagator": {
+    "sources": [
+      {
+        "file": "docs/fase2/PREREG.md"
+      }
+    ]
+  },
+  "meta-labelling": {
+    "sources": []
+  },
+  "triple-barrier": {
+    "sources": [
+      {
+        "file": "docs/fase2/mlfilter/track0-metalabel/DISENO.md"
+      }
+    ]
+  },
+  "purged-cv": {
+    "sources": [
+      {
+        "file": "docs/fase2/mlfilter/arnes/HARNESS.md"
+      },
+      {
+        "file": "docs/fase2/mlfilter/README.md"
+      }
+    ]
+  },
+  "abstention": {
+    "sources": [
+      {
+        "file": "docs/fase2/mlfilter/README.md"
+      }
+    ]
+  },
+  "contextual-bandit": {
+    "sources": []
+  },
+  "perp-spot-dislocation": {
+    "sources": [
+      {
+        "file": "docs/fase2/mlfilter/track1-deep/RESULTS.md"
+      },
+      {
+        "file": "docs/fase2/mlfilter/README.md"
+      }
+    ]
+  },
+  "vpin": {
+    "sources": [
+      {
+        "file": "docs/fase2/RESULTS.md"
+      },
+      {
+        "file": "docs/fase2/PREREG.md"
+      }
+    ],
+    "derived": [
+      20
+    ]
+  },
+  "volume-bucket": {
+    "sources": [
+      {
+        "file": "docs/fase2/PREREG.md"
+      }
+    ],
+    "derived": [
+      20
+    ]
+  },
+  "ti": {
+    "sources": [
+      {
+        "file": "docs/fase2/PREREG.md"
+      }
+    ]
+  },
+  "sign-clustering": {
+    "sources": []
+  },
+  "book-imbalance": {
+    "sources": [],
+    "plan": [
+      1,
+      5
+    ]
+  },
+  "microprice": {
+    "sources": []
+  },
+  "ofi": {
+    "sources": []
+  },
+  "depth": {
+    "sources": [
+      {
+        "file": "docs/MODEL-CARD.md"
+      }
+    ]
+  },
+  "resilience": {
+    "sources": [],
+    "plan": [
+      0,
+      1,
+      5
+    ]
+  },
+  "replenishment-time": {
+    "sources": [
+      {
+        "file": "docs/fase2/PREREG.md"
+      }
+    ]
+  },
+  "order-to-trade-ratio": {
+    "sources": []
+  },
+  "level-update": {
+    "sources": [
+      {
+        "file": "docs/fase2/PREREG.md"
+      }
+    ]
+  },
+  "volatility-60s": {
+    "sources": [
+      {
+        "file": "docs/CALIBRATION.md"
+      }
+    ]
+  },
+  "valid-step": {
+    "sources": [
+      {
+        "file": "docs/fase2/PREREG.md"
+      }
+    ],
+    "plan": [
+      600
+    ]
+  },
+  "warm-up": {
+    "sources": [
+      {
+        "file": "docs/fase2/PREREG.md"
+      },
+      {
+        "file": "docs/CALIBRATION.md"
+      }
+    ]
+  },
+  "order-book": {
+    "sources": []
+  },
+  "touch": {
+    "sources": []
+  },
+  "mid": {
+    "sources": []
+  },
+  "spread": {
+    "sources": [
+      {
+        "file": "docs/fase2/mlfilter/arnes/HARNESS.md"
+      },
+      {
+        "file": "docs/fase2/PREREG.md"
+      }
+    ]
+  },
+  "tick-and-lot": {
+    "sources": [
+      {
+        "file": "docs/fase2/PREREG.md"
+      }
+    ],
+    "derived": [
+      0.00001
+    ]
+  },
+  "basis-point": {
+    "sources": [
+      {
+        "file": "docs/fase2/PREREG.md"
+      }
+    ]
+  },
+  "notional": {
+    "sources": []
+  },
+  "limit-and-market-order": {
+    "sources": []
+  },
+  "post-only": {
+    "sources": [
+      {
+        "file": "docs/MODEL-CARD.md"
+      }
+    ],
+    "derived": [
+      9.3,
+      9.7
+    ]
+  },
+  "queue": {
+    "sources": [
+      {
+        "file": "docs/VALIDATION-v1.0-6H.md"
+      }
+    ]
+  },
+  "maker-and-taker": {
+    "sources": []
+  },
+  "aggressor-side": {
+    "sources": []
+  },
+  "tape": {
+    "sources": [
+      {
+        "file": "docs/MODEL-CARD.md"
+      }
+    ]
+  },
+  "inventory": {
+    "sources": []
+  },
+  "pnl": {
+    "sources": []
+  },
+  "latency": {
+    "sources": [
+      {
+        "file": "docs/MODEL-C99H1.md"
+      }
+    ]
+  },
+  "perpetual": {
+    "sources": []
+  },
+  "basis": {
+    "sources": [
+      {
+        "file": "docs/CONFIGURATION.md"
+      },
+      {
+        "file": "docs/CALIBRATION.md"
+      }
+    ],
+    "derived": [
+      40.6
+    ]
+  },
+  "lead-lag": {
+    "sources": [
+      {
+        "file": "docs/MODEL-CARD.md"
+      }
+    ]
+  },
+  "seleccion-adversa": {
+    "sources": []
+  },
+  "recovery-time": {
+    "sources": []
+  },
+  "session-rebuild": {
+    "sources": []
+  }
+}

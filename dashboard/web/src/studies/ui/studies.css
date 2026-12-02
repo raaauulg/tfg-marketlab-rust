@@ -1,0 +1,343 @@
+/* Study panels, the strip of tiles and the alerts panel. Provisional look: every value comes from a token. */
+
+.ml-study-chart {
+  position: absolute;
+  inset: 0;
+}
+.ml-study-state {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Strip of tiles (dense layout): a label cell, the tiles that fit, the add and help keys; joined by the grid. */
+.ml-strip {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  gap: var(--hairline);
+  background: var(--grid);
+}
+.ml-strip__label {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  justify-content: center;
+  gap: calc(var(--space-2) - var(--hairline));
+  width: var(--strip-label-w);
+  padding: 0 var(--space-4-5);
+  background: var(--surface-1);
+  white-space: nowrap;
+}
+.ml-strip__name {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+.ml-strip__note {
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+.ml-strip > .ml-tile {
+  flex: 1 1 0;
+}
+.ml-strip > .ml-tile[hidden] {
+  display: none;
+}
+.ml-strip__end {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  width: var(--strip-end-w);
+  background: var(--surface-1);
+}
+.ml-strip__more {
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+/* List of tiles (book-focused layout and windows): one row per study. */
+.ml-strip-list {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+.ml-strip-list > .ml-tile {
+  flex: none;
+}
+/* A narrow list keeps the question whole: the state shows only its icon (the tile's title still names it). */
+.ml-strip-list {
+  container: strip-list / inline-size;
+}
+@container strip-list (max-width: 520px) {
+  .ml-strip-list > .ml-tile--list {
+    grid-template-columns: minmax(0, 1fr) minmax(var(--tile-value-w), auto) var(--tile-spark-w) auto;
+  }
+  .ml-strip-list .ml-tile__status-text {
+    display: none;
+  }
+}
+.ml-strip__chooser {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.ml-strip__choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-height: var(--control-h);
+}
+.ml-spark {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.ml-spark path {
+  fill: none;
+  stroke-width: var(--mark-line);
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.ml-spark__body {
+  stroke: var(--ink-3);
+}
+.ml-spark__tail {
+  stroke: var(--accent);
+}
+
+/* Status icons: the shape says the severity, the status token colours it. */
+.ml-status-icon {
+  flex: none;
+  width: var(--icon-size);
+  height: var(--icon-size);
+}
+.ml-status-icon--good {
+  fill: var(--status-good);
+}
+.ml-status-icon--warning {
+  fill: var(--status-warning);
+}
+.ml-status-icon--serious {
+  fill: var(--status-serious);
+}
+.ml-status-icon--critical {
+  fill: var(--status-critical);
+}
+.ml-status-icon--pending {
+  fill: var(--ink-2);
+}
+/* Neutral: no rule watches the study. Specific enough to win over the colour the tile gives its status icon. */
+.ml-strip .ml-tile__status svg.ml-status-icon--none,
+.ml-status-icon--none {
+  fill: var(--ink-3);
+}
+
+/* A checkbox with its label. */
+.ml-check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+.ml-check input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+/* Alerts panel. */
+.ml-alerts {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  padding: var(--space-3);
+}
+.ml-alerts__empty {
+  margin: var(--space-6);
+  color: var(--ink-3);
+  text-align: center;
+}
+.ml-alerts__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+.ml-alerts__table th {
+  position: sticky;
+  top: 0;
+  background: var(--surface-1);
+  color: var(--ink-3);
+  font-weight: var(--weight-medium);
+  text-align: left;
+  height: var(--table-header-h);
+  padding: 0 var(--space-3);
+  border-bottom: var(--hairline) solid var(--border);
+  line-height: 1.25;
+}
+.ml-alerts__table td {
+  height: var(--row-h);
+  padding: var(--space-1) var(--space-3);
+  border-bottom: var(--hairline) solid var(--grid);
+  white-space: nowrap;
+}
+/* Names and compared values wrap in a narrow panel instead of running out of it. */
+.ml-alerts__table td.ml-alerts__wrap {
+  white-space: normal;
+}
+.ml-alerts__table .ml-num {
+  font-variant-numeric: tabular-nums;
+}
+.ml-alerts__severity {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.ml-alerts__tag {
+  margin-left: var(--space-3);
+  padding: 0 var(--space-2);
+  border: var(--hairline) solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--ink-3);
+}
+.ml-alerts__actions {
+  display: flex;
+  gap: var(--space-2);
+  justify-content: flex-end;
+}
+.ml-alerts__foot {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: var(--space-3);
+}
+
+/* A narrow alerts panel (a column of «Terminal denso»): tighter cells, and each rule on two lines (switch, name
+   and actions; then its state and the source of its threshold) instead of a table wider than the panel. */
+@container panel (max-width: 460px) {
+  .ml-alerts {
+    padding: var(--space-1) var(--space-2);
+  }
+  .ml-alerts__table th,
+  .ml-alerts__table td {
+    padding-inline: var(--space-2);
+  }
+  .ml-alerts__table--rules,
+  .ml-alerts__table--rules tbody {
+    display: block;
+  }
+  .ml-alerts__table--rules thead {
+    display: none;
+  }
+  .ml-alerts__table--rules tr {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "on name actions"
+      "on state source";
+    align-items: center;
+    column-gap: var(--space-2);
+    padding-block: var(--space-1);
+    border-bottom: var(--hairline) solid var(--grid);
+  }
+  .ml-alerts__table--rules td {
+    display: block;
+    height: auto;
+    padding: 0;
+    border-bottom: 0;
+  }
+  .ml-alerts__table--rules td:nth-child(1) {
+    grid-area: on;
+  }
+  .ml-alerts__table--rules td:nth-child(2) {
+    grid-area: name;
+  }
+  .ml-alerts__table--rules td:nth-child(3) {
+    grid-area: state;
+    color: var(--ink-3);
+    font-size: var(--text-xs);
+  }
+  .ml-alerts__table--rules td:nth-child(4) {
+    grid-area: source;
+    justify-self: end;
+    color: var(--ink-3);
+    font-size: var(--text-xs);
+  }
+  .ml-alerts__table--rules td:nth-child(5) {
+    grid-area: actions;
+  }
+  /* The history as a list: the time, the severity and how long it held on the first line; the rule on the
+     second; what it compared on the third. A table of five columns this narrow puts each cell on four lines. */
+  .ml-alerts__table--history,
+  .ml-alerts__table--history tbody {
+    display: block;
+  }
+  .ml-alerts__table--history thead {
+    display: none;
+  }
+  .ml-alerts__table--history tr {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "time severity . duration"
+      "rule rule rule rule"
+      "values values values values";
+    column-gap: var(--space-3);
+    padding-block: var(--space-1);
+    border-bottom: var(--hairline) solid var(--grid);
+  }
+  .ml-alerts__table--history td {
+    display: block;
+    height: auto;
+    padding: 0;
+    border-bottom: 0;
+  }
+  .ml-alerts__table--history td:nth-child(1) {
+    grid-area: time;
+  }
+  .ml-alerts__table--history td:nth-child(2) {
+    grid-area: severity;
+  }
+  .ml-alerts__table--history td:nth-child(3) {
+    grid-area: rule;
+    color: var(--ink-1);
+  }
+  .ml-alerts__table--history td:nth-child(4) {
+    grid-area: values;
+    color: var(--ink-3);
+    font-size: var(--text-xs);
+  }
+  .ml-alerts__table--history td:nth-child(5) {
+    grid-area: duration;
+    color: var(--ink-3);
+  }
+}
+
+/* Rule editor. */
+.ml-rule-editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.ml-rule-editor__row,
+.ml-rule-editor__condition {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+.ml-rule-editor__condition {
+  padding: var(--space-3);
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius);
+}
+.ml-rule-editor__error {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}

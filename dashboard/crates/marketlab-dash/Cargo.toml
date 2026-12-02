@@ -1,0 +1,43 @@
+[package]
+name = "marketlab-dash"
+description = "Server of the MarketLab interactive terminal: live sessions, recordings and the web front end"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[lib]
+name = "marketlab_dash"
+path = "src/lib.rs"
+
+[[bin]]
+name = "marketlab-dash"
+path = "src/main.rs"
+
+[dependencies]
+marketlab-live.workspace = true
+marketlab-core.workspace = true
+marketlab-config.workspace = true
+marketlab-host.workspace = true
+anyhow.workspace = true
+axum.workspace = true
+bytes.workspace = true
+clap.workspace = true
+flate2.workspace = true
+futures-util.workspace = true
+rmp-serde.workspace = true
+# without `derive` (see `serde_derive` in the workspace manifest)
+serde = { version = "1", default-features = false, features = ["std"] }
+serde_derive.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+toml.workspace = true
+# the real tapes (`.npz`) and the cache keys
+hex.workspace = true
+sha2.workspace = true
+zip.workspace = true
+
+[dev-dependencies]
+tokio-tungstenite.workspace = true

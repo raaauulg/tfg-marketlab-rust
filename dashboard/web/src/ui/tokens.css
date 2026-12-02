@@ -1,0 +1,318 @@
+/*
+ * Design tokens: the only file where a colour, a type size, a radius or a spacing is written down.
+ *
+ * The values follow the token sheet of the approved design («Hoja de tokens»), which also
+ * gives the name each of its variables has here. The roles:
+ *   plane, surfaces   the page; sunken (charts, fields), panel, raised (menus, cards, dialogs), pressed
+ *   ink               text; text never wears a data colour
+ *   side              bid and ask, a reserved pair: nothing else may use these two colours
+ *   fam, cat          identity of agent families and of result categories, in fixed order
+ *   heat              sequential ramps of the book heat map, one hue per side, dark (little) to light (a lot)
+ *   status            reserved for states, always next to an icon and a label
+ *   accent            focus and selection in the chrome, the own desk, injections; never a data series
+ * Text contrast (WCAG, computed as the approved design asks): every ink is at least 4.5:1 on every surface it
+ * sits on, the muted ink included (4.62 on the accent wash, the worst case); the disabled ink is only used on
+ * disabled controls.
+ */
+:root {
+  color-scheme: dark;
+
+  /* Planes and ink */
+  --plane: #0d0d0d;
+  --surface-0: #121211;
+  --surface-1: #1a1a19;
+  --surface-2: #242422;
+  --surface-3: #2f2f2c;
+  --ink-1: #f0efec;
+  --ink-2: #c3c2b7;
+  --ink-3: #9a988f;
+  --ink-disabled: #6f6d67;
+  --grid: #2c2c2a;
+  --axis: #383835;
+  --border: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(255, 255, 255, 0.18);
+  --accent: #9085e9;
+  /* Text and thin marks in the accent hue (links, the selected tab, injection flags) */
+  --accent-ink: #b5adf6;
+  --accent-ink-hover: #d6d1fb;
+  /* The accent as a wash behind a pressed control, and as the ring of a live dot */
+  --accent-wash: rgba(144, 133, 233, 0.18);
+  --accent-soft: rgba(144, 133, 233, 0.22);
+  --accent-faint: rgba(144, 133, 233, 0.1);
+  /* A match of the search in the glossary */
+  --accent-mark: rgba(144, 133, 233, 0.35);
+  /* Labels laid over a plot, and the veil behind an open picker */
+  --scrim: rgba(18, 18, 17, 0.9);
+  --backdrop: rgba(10, 10, 10, 0.35);
+  --shadow-raised: 0 10px 28px rgba(0, 0, 0, 0.55);
+  --shadow-dialog: 0 18px 48px rgba(0, 0, 0, 0.6);
+  --shadow-float: 0 22px 56px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(0, 0, 0, 0.5);
+
+  /* Market side (reserved pair) */
+  --side-bid: #3987e5;
+  --side-ask: #e66767;
+  --side-mid: #383835;
+  /* Lighter steps of the same hues, for thin marks drawn over the heat map */
+  --side-bid-strong: #86b6ef;
+  --side-ask-strong: #ea9a96;
+  /* The same hues as a wash under areas and as the fill of bars behind figures */
+  --side-bid-wash: rgba(57, 135, 229, 0.14);
+  --side-ask-wash: rgba(230, 103, 103, 0.14);
+  --side-bid-bar: rgba(57, 135, 229, 0.34);
+  --side-ask-bar: rgba(230, 103, 103, 0.32);
+
+  /* Agent families (identity; fixed order) */
+  --fam-1: #d95926;
+  --fam-2: #199e70;
+  --fam-3: #c98500;
+  --fam-4: #d55181;
+  --fam-own: #9085e9;
+  /* The same family colours as the fill of bars behind figures (the ladder by owner) */
+  --fam-1-bar: rgba(217, 89, 38, 0.42);
+  --fam-2-bar: rgba(25, 158, 112, 0.42);
+  --fam-3-bar: rgba(201, 133, 0, 0.42);
+  --fam-4-bar: rgba(213, 81, 129, 0.42);
+  --fam-own-bar: rgba(144, 133, 233, 0.42);
+  /* Liquidity of no family (or of an unknown group), and the initial liquidity seeded by the exchange */
+  --owner-other-bar: rgba(154, 152, 143, 0.24);
+  --owner-seeded-bar: rgba(154, 152, 143, 0.5);
+
+  /* Categorical slots of the result charts (fixed order, validated as neighbours) */
+  --cat-1: #3987e5;
+  --cat-2: #d95926;
+  --cat-3: #199e70;
+  --cat-4: #c98500;
+  --cat-5: #d55181;
+  --cat-6: #008300;
+
+  /*
+   * Reference series are neither a side nor a family: they are drawn in ink. The mid is a solid line in the
+   * primary ink, the perpetual a dotted line in the secondary ink (the texture is its second cue); a single
+   * series is the secondary ink and a second series of the same chart (a mean) the muted series ink. The
+   * sparklines of the study tiles are muted with their last stretch in the accent.
+   */
+  --series-mid: var(--ink-1);
+  --series-reference: var(--ink-2);
+  --series-a: var(--ink-1);
+  --series-b: var(--ink-3);
+  --series-single: var(--ink-2);
+  --series-muted: #7a7872;
+  --series-area: rgba(195, 194, 183, 0.1);
+
+  /* Time marks common to every time chart: shaded spans, the line of an injection flag, the line of an alert */
+  --mark-warmup: rgba(240, 239, 236, 0.07);
+  --mark-gap: rgba(240, 239, 236, 0.1);
+  /* A span the trading calendar keeps closed: darker than the open plot, so it is not taken for a gap of a tape */
+  --mark-closed: rgba(4, 4, 6, 0.45);
+  --mark-flag: var(--accent-ink);
+  --mark-flag-line: rgba(181, 173, 246, 0.6);
+  --mark-flag-span: rgba(181, 173, 246, 0.07);
+  --mark-alert-line: rgba(250, 178, 25, 0.75);
+  --mark-alert-span: rgba(250, 178, 25, 0.1);
+
+  /*
+   * Heat map ramps, dark to light, on the sunken surface. Bid: the twelve steps of the token sheet (the eight
+   * steps of the contract ramp and four darker ones). Ask: the same OKLCH lightness and chroma in the ask hue.
+   */
+  --heat-bid-1: #12151a;
+  --heat-bid-2: #11192a;
+  --heat-bid-3: #101f3a;
+  --heat-bid-4: #0f2a4d;
+  --heat-bid-5: #0d366b;
+  --heat-bid-6: #104281;
+  --heat-bid-7: #184f95;
+  --heat-bid-8: #256abf;
+  --heat-bid-9: #3987e5;
+  --heat-bid-10: #6da7ec;
+  --heat-bid-11: #9ec5f4;
+  --heat-bid-12: #cde2fb;
+  --heat-ask-1: #1a1313;
+  --heat-ask-2: #281212;
+  --heat-ask-3: #361313;
+  --heat-ask-4: #481919;
+  --heat-ask-5: #621b1e;
+  --heat-ask-6: #762125;
+  --heat-ask-7: #892b2e;
+  --heat-ask-8: #b13e41;
+  --heat-ask-9: #d75758;
+  --heat-ask-10: #e48482;
+  --heat-ask-11: #f1aeaa;
+  --heat-ask-12: #fad6d3;
+
+  /* Status (reserved) */
+  --status-good: #0ca30c;
+  --status-warning: #fab219;
+  --status-serious: #ec835a;
+  --status-critical: #d03b3b;
+  /* The warning state as the frame and wash of the element it concerns */
+  --status-warning-ring: rgba(250, 178, 25, 0.55);
+  --status-warning-wash: rgba(250, 178, 25, 0.07);
+  --status-warning-surface: #211e16;
+
+  /* Interaction */
+  --flash: rgba(240, 239, 236, 0.2);
+  --hover: rgba(240, 239, 236, 0.07);
+  --crosshair: rgba(240, 239, 236, 0.7);
+  --crosshair-band: rgba(240, 239, 236, 0.09);
+
+  /* Type: Inter (packaged), tabular figures; the monospace face only for hashes and identifiers */
+  --font-sans: "Inter Variable", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --text-xs: 10px; /* meta, axes, legends, badges, notes */
+  --text-sm: 11px; /* body, cells, buttons, panel titles in small capitals */
+  --text-md: 12px; /* navigation, fields, dialog text, lane names */
+  --text-lg: 13px; /* brand, card titles */
+  --text-xl: 15px; /* clock, dialog titles */
+  --text-2xl: 18px; /* page titles, the value of a study */
+  --text-3xl: 30px; /* figures that headline a result */
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-bold: 600;
+  --weight-heavy: 700;
+  --leading: 1.25;
+  --leading-prose: 1.4;
+  --tracking-caps: 0.05em;
+  --tracking-label: 0.04em;
+
+  /* Shape and spacing */
+  --radius-xs: 1px;
+  --radius-sm: 2px;
+  --radius: 3px;
+  --radius-md: 4px;
+  --radius-lg: 6px;
+  --radius-xl: 10px;
+  --radius-round: 50%;
+  --space-1: 2px;
+  --space-2: 4px;
+  --space-3: 6px;
+  --space-4: 8px;
+  --space-4-5: 10px;
+  --space-5: 12px;
+  --space-6: 16px;
+  --space-7: 20px;
+  --hairline: 1px;
+
+  /* Sizes of the chrome */
+  --topbar-h: 36px;
+  --sessionbar-h: 32px;
+  --bar-button-h: 26px;
+  --bar-control-h: 24px;
+  --field-h: 28px;
+  --input-w-sm: 64px;
+  --input-w-md: 160px;
+  --input-w-lg: 260px;
+  --seek-w: 140px;
+  --tab-h: 24px;
+  --panel-header-h: 24px;
+  --panel-footer-h: 22px;
+  --toolbar-h: 24px;
+  --footer-h: 22px;
+  --control-h: 18px;
+  --icon-button: 20px;
+  --icon-size: 10px;
+  --icon-md: 12px;
+  --icon-lg: 14px;
+  --dot-size: 8px;
+  --swatch: 7px;
+  --badge-h: 14px;
+  --popover-w: 360px;
+  --help-w: 448px;
+  --picker-w: 600px;
+  --thumb-w: 176px;
+  --thumb-h: 110px;
+  --glossary-w: 460px;
+  --glossary-head-h: 44px;
+  --toast-w: 360px;
+  /* The alert notice starts below the first row of panel headers of every layout (strip 54 + header 24). */
+  --toast-top-offset: 96px;
+  /* Tiles of the studies: the strip of the dense layout and the list of the book-focused one */
+  --strip-label-w: 74px;
+  --strip-end-w: 40px;
+  --spark-min-w: 48px;
+  --spark-h: 30px;
+  --spark-h-list: 26px;
+  --tile-row-h: 40px;
+  --tile-value-w: 50px;
+  --tile-spark-w: 66px;
+  --tile-state-w: 100px;
+  --scrollbar-size: 8px;
+  /* Layout «Libro protagonista»: cards separated by a gap */
+  --card-gap: 12px;
+  --card-header-h: 36px;
+  /* Layout «Línea de tiempo»: the columns of the lanes, the drawer and the rewinder */
+  --lane-label-w: 172px;
+  --lane-scale-w: 58px;
+  --lane-h: 46px;
+  /* «Línea de tiempo»: lanes with room, and the compact heights used when the drawer is open or space is short */
+  --lane-h-compact: 36px;
+  --lane-flow-h: 70px;
+  --lane-flow-h-compact: 50px;
+  --lane-events-h: 36px;
+  --lane-events-h-compact: 28px;
+  --lane-axis-h: 28px;
+  --lane-book-min: 120px;
+  --lane-price-min: 56px;
+  /* The drawer under the lanes (bar, open) and the rewinder at the foot */
+  --drawer-bar-h: 30px;
+  --drawer-open-h: 196px;
+  --rewinder-warm-w: 132px;
+  --drawer-bar-h: 30px;
+  --drawer-body-h: 166px;
+  --rewinder-h: 86px;
+
+  /* Sizes inside the canvases */
+  --row-h: 16px;
+  --table-header-h: 18px;
+  --axis-w: 62px;
+  /* Ladder: cumulative and price columns, and the band of the touch between asks and bids */
+  --ladder-cum-w: 46px;
+  /* Book-focused panel: the «ahora» and «acumulado» zones, the price column of «ahora», the row of zone names */
+  --focus-now-w: 236px;
+  --focus-cum-w: 150px;
+  --focus-price-w: 62px;
+  --zone-head-h: 26px;
+  /* Tape: time, price and quantity columns, the aggressor arrow, the gap between columns */
+  --tape-time-w: 56px;
+  --tape-price-w: 70px;
+  --tape-qty-w: 46px;
+  --tape-arrow-w: 10px;
+  --swatch-dot: 6px;
+  --ladder-price-w: 80px;
+  --ladder-band-h: 22px;
+  --axis-w-narrow: 34px;
+  --axis-h: 20px;
+  --tick-size: 4px;
+  --legend-swatch-w: 14px;
+  --legend-swatch-h: 8px;
+
+  /* Marks */
+  --mark-line: 2px;
+  --mark-marker: 8px;
+  --mark-ring: 2px;
+  --mark-candle-pitch: 7px;
+  /* Dotted line: dash and gap (with round caps the dash is a dot) */
+  --mark-dot: 0.5px;
+  --mark-dot-gap: 4px;
+  --mark-flag-w: 9px;
+  --mark-flag-h: 6px;
+  --mark-icon: 11px;
+
+  /* Motion */
+  --motion-flash: 250ms;
+  --motion-ease: 140ms;
+
+  /* Layers */
+  --z-overlay: 1;
+  --z-legend: 2;
+  --z-message: 3;
+  --z-cursor: 4;
+  --z-toast: 900;
+  --z-popover: 2000;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-flash: 0ms;
+    --motion-ease: 0ms;
+  }
+}

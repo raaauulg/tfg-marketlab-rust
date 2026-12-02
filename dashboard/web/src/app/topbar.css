@@ -1,0 +1,617 @@
+/* The two bars above the workspace (design: 36 + 32 px). Every value is a token. */
+.ml-bars {
+  flex: none;
+  background: var(--surface-1);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+.ml-topbar,
+.ml-sessionbar {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: 0 var(--space-5);
+  border-bottom: var(--hairline) solid var(--grid);
+}
+.ml-topbar {
+  height: var(--topbar-h);
+  gap: calc(var(--space-6) + var(--space-1));
+}
+.ml-sessionbar {
+  height: var(--sessionbar-h);
+  gap: var(--space-6);
+  background: var(--surface-0);
+}
+.ml-topbar__brand {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-4);
+  color: var(--ink-1);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+  letter-spacing: 0.01em;
+}
+.ml-brand-mark__side {
+  fill: var(--ink-2);
+}
+.ml-brand-mark__mid {
+  fill: var(--accent);
+}
+.ml-topbar__spacer {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.ml-topbar__perf {
+  flex: none;
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+
+/* Navigation of the screens: the current one in primary ink with the accent underneath. */
+.ml-nav {
+  display: flex;
+  flex: none;
+  align-items: stretch;
+  align-self: stretch;
+  gap: var(--space-1);
+}
+.ml-nav__item {
+  display: flex;
+  align-items: center;
+  padding: 0 var(--space-4-5);
+  color: var(--ink-2);
+  font-size: var(--text-md);
+  text-decoration: none;
+}
+.ml-nav__item:hover {
+  color: var(--ink-1);
+}
+.ml-nav__item[aria-current="page"] {
+  color: var(--ink-1);
+  font-weight: var(--weight-bold);
+  box-shadow: inset 0 calc(-1 * var(--mark-line)) 0 var(--accent);
+}
+.ml-nav__item:focus-visible {
+  outline: var(--mark-ring) solid var(--accent);
+  outline-offset: calc(-1 * var(--mark-ring));
+}
+
+/* The alert bell: framed in the warning hue, with the count, when there are alerts not seen. */
+.ml-bell {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: calc(var(--space-2) + var(--hairline));
+  height: var(--bar-button-h);
+  padding: 0 calc(var(--space-3) + var(--hairline));
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--ink-3);
+  cursor: pointer;
+}
+.ml-bell:hover {
+  background: var(--hover);
+}
+.ml-bell--unread {
+  border-color: var(--status-warning-ring);
+  background: var(--status-warning-wash);
+  color: var(--status-warning);
+}
+.ml-bell__count {
+  display: grid;
+  place-items: center;
+  min-width: var(--space-6);
+  height: var(--space-6);
+  padding: 0 var(--space-2);
+  border-radius: var(--space-4);
+  background: var(--status-warning);
+  color: var(--plane);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-heavy);
+}
+
+/* Language: two keys in one frame. */
+.ml-lang {
+  display: flex;
+  flex: none;
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+.ml-lang__item {
+  height: var(--bar-control-h);
+  padding: 0 var(--space-4);
+  border: 0;
+  background: transparent;
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.ml-lang__item[aria-pressed="true"] {
+  background: var(--surface-3);
+  color: var(--ink-1);
+  font-weight: var(--weight-bold);
+}
+.ml-lang__item:focus-visible {
+  outline: var(--mark-ring) solid var(--accent);
+  outline-offset: calc(-1 * var(--mark-ring));
+}
+
+/* Help and glossary. */
+.ml-bar-btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: calc(var(--space-2) + var(--hairline));
+  height: var(--bar-button-h);
+  padding: 0 var(--space-4);
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.ml-bar-btn:hover {
+  background: var(--hover);
+  color: var(--ink-1);
+}
+.ml-bar-btn__mark {
+  font-weight: var(--weight-heavy);
+}
+
+/* A menu button of the session bar: a muted name, the value, a chevron (session, layout). */
+.ml-bar-select {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-3);
+  height: var(--bar-control-h);
+  padding: 0 var(--space-4);
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-1);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.ml-bar-select:hover {
+  background: var(--surface-2);
+}
+.ml-bar-select__value {
+  color: var(--ink-1);
+}
+.ml-bar-select:focus-visible,
+.ml-bell:focus-visible,
+.ml-bar-btn:focus-visible {
+  outline: var(--mark-ring) solid var(--accent);
+  outline-offset: var(--hairline);
+}
+
+/* Transport: pause, play and step joined in one row, then the speed. */
+.ml-transport {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+}
+.ml-transport__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--space-2) + var(--hairline));
+  min-width: calc(var(--bar-control-h) + var(--space-2));
+  height: var(--bar-control-h);
+  padding: 0;
+  border: var(--hairline) solid var(--border);
+  border-radius: 0;
+  background: var(--surface-1);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.ml-transport__btn--first {
+  border-radius: var(--radius-md) 0 0 var(--radius-md);
+}
+.ml-transport__btn--last {
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+}
+.ml-transport__btn:hover:not(:disabled) {
+  background: var(--surface-2);
+  color: var(--ink-1);
+}
+.ml-transport__btn[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+  color: var(--accent-ink);
+}
+.ml-transport__btn:disabled:not([aria-pressed="true"]) {
+  color: var(--ink-disabled);
+  cursor: not-allowed;
+}
+.ml-transport__btn:disabled[aria-pressed="true"] {
+  cursor: default;
+}
+/* Paused, the step is the action at hand: named, and drawn as a pressed key. */
+.ml-transport__btn--step {
+  padding: 0 calc(var(--space-4) + var(--hairline)) 0 var(--space-4);
+  border-color: var(--border-strong);
+  background: var(--surface-3);
+  color: var(--ink-1);
+}
+.ml-transport__btn:focus-visible {
+  outline: var(--mark-ring) solid var(--accent);
+  outline-offset: var(--hairline);
+  position: relative;
+}
+.ml-transport__speed {
+  margin-left: var(--space-3);
+}
+.ml-transport__speed .ml-select__trigger {
+  font-weight: var(--weight-bold);
+}
+
+.ml-sessionbar__seek {
+  flex: 0 1 var(--seek-w);
+  width: var(--seek-w);
+  min-width: calc(var(--seek-w) / 2);
+  accent-color: var(--accent);
+}
+
+/* Labels in small capitals: «TIEMPO SIMULADO», «HASH». */
+.ml-caps {
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+
+/* The simulated clock; paused, it sits in a box in the accent with «En pausa». */
+.ml-clock {
+  display: inline-flex;
+  flex: none;
+  align-items: baseline;
+  gap: var(--space-3);
+}
+.ml-clock__time {
+  color: var(--ink-1);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-bold);
+  letter-spacing: 0.01em;
+}
+.ml-clock--paused {
+  align-items: center;
+  gap: var(--space-4);
+  height: var(--bar-control-h);
+  padding: 0 var(--space-4-5);
+  border: var(--hairline) solid var(--accent);
+  border-radius: var(--radius-md);
+  background: var(--accent-wash);
+}
+.ml-clock__icon {
+  color: var(--accent-ink);
+}
+.ml-clock__paused {
+  color: var(--ink-1);
+}
+.ml-sessionbar__progress {
+  flex: none;
+  color: var(--ink-2);
+}
+
+.ml-hash {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: calc(var(--space-2) + var(--hairline));
+}
+.ml-hash__value {
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
+/* State of the source: an icon of the state, then «Fuente al día · 1,00× · retraso 12 ms». */
+.ml-source-state {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: calc(var(--space-2) + var(--hairline));
+  color: var(--ink-2);
+}
+.ml-source-state__icon {
+  color: var(--ink-3);
+}
+.ml-source-state--playing .ml-source-state__icon {
+  color: var(--status-good);
+}
+.ml-source-state--connecting .ml-source-state__icon {
+  color: var(--status-warning);
+}
+.ml-source-state--error .ml-source-state__icon {
+  color: var(--status-critical);
+}
+.ml-source-state > span:not([hidden]) {
+  display: inline-flex;
+  gap: var(--space-2);
+}
+.ml-source-state__sep {
+  color: var(--ink-2);
+}
+
+/* The recorder: a dot in the accent with a ring while recording; a hollow dot when the recording waits. */
+.ml-record {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-3);
+  height: var(--bar-control-h);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.ml-record:hover:not(:disabled) {
+  background: var(--hover);
+}
+.ml-record:disabled {
+  color: var(--ink-disabled);
+  cursor: not-allowed;
+}
+.ml-record__dot {
+  flex: none;
+  width: var(--dot-size);
+  height: var(--dot-size);
+  border: var(--hairline) solid var(--ink-3);
+  border-radius: var(--radius-round);
+}
+.ml-record--on .ml-record__dot {
+  border-color: var(--accent);
+  background: var(--accent);
+  box-shadow: 0 0 0 calc(var(--space-1) + var(--hairline)) var(--accent-soft);
+}
+.ml-record--paused .ml-record__dot {
+  background: transparent;
+  box-shadow: none;
+}
+.ml-record:focus-visible {
+  outline: var(--mark-ring) solid var(--accent);
+  outline-offset: var(--hairline);
+}
+
+/* The source picker. */
+.ml-picker {
+  width: auto;
+}
+.ml-picker__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+.ml-picker__note {
+  max-width: var(--toast-w);
+  margin: 0 0 var(--space-4);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+.ml-picker__note--error {
+  color: var(--ink-1);
+  padding: var(--space-2) var(--space-4);
+  border-left: 2px solid var(--status-serious);
+  background: var(--status-warning-wash);
+}
+
+/* The picker of the layout (design: «Selector de disposición»). */
+.ml-layout-picker {
+  z-index: var(--z-popover);
+  width: min(var(--picker-w), calc(100vw - 2 * var(--space-5)));
+  border: var(--hairline) solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface-2);
+  box-shadow: var(--shadow-dialog);
+  color: var(--ink-1);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+}
+.ml-layout-picker__head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-4);
+  padding: var(--space-5) calc(var(--space-6) - var(--space-1)) var(--space-4);
+}
+.ml-layout-picker__title {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+}
+.ml-layout-picker__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: 0 var(--space-4-5);
+}
+.ml-layout-option {
+  display: grid;
+  grid-template-columns: var(--thumb-w) minmax(0, 1fr) auto;
+  align-items: start;
+  gap: calc(var(--space-6) - var(--space-1));
+  padding: var(--space-4);
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-1);
+  color: var(--ink-1);
+  font-size: var(--text-sm);
+  text-align: left;
+  white-space: normal;
+  cursor: pointer;
+}
+.ml-layout-option:hover {
+  border-color: var(--border-strong);
+}
+.ml-layout-option[aria-selected="true"] {
+  border-color: var(--accent);
+  background: var(--accent-faint);
+}
+.ml-layout-option:focus-visible {
+  outline: var(--mark-ring) solid var(--accent);
+  outline-offset: var(--hairline);
+}
+.ml-layout-option__thumb {
+  position: relative;
+  display: block;
+  width: var(--thumb-w);
+  height: var(--thumb-h);
+  border: var(--hairline) solid var(--grid);
+  border-radius: var(--radius);
+  background: var(--plane);
+  overflow: hidden;
+}
+.ml-layout-option__box {
+  position: absolute;
+  border-radius: var(--radius-xs);
+  background: var(--surface-3);
+}
+.ml-layout-option__box--bar {
+  background: var(--axis);
+}
+.ml-layout-option__box--ask {
+  background: var(--side-ask-bar);
+}
+.ml-layout-option__box--bid {
+  background: var(--side-bid-bar);
+}
+.ml-layout-option__box--accent {
+  background: var(--accent-soft);
+}
+.ml-layout-option__box--ink {
+  background: var(--ink-2);
+}
+.ml-layout-option__text {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--space-2) + var(--hairline));
+  min-width: 0;
+}
+.ml-layout-option__name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+.ml-layout-option__letter {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--icon-button);
+  height: var(--icon-button);
+  border-radius: var(--radius-md);
+  background: var(--surface-3);
+  color: var(--ink-2);
+  font-weight: var(--weight-heavy);
+}
+.ml-layout-option[aria-selected="true"] .ml-layout-option__letter {
+  background: var(--accent);
+  color: var(--plane);
+}
+.ml-layout-option__label {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+}
+.ml-layout-option__current {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--ink-2);
+}
+.ml-layout-option__current .ml-icon {
+  color: var(--status-good);
+}
+.ml-layout-option__description {
+  color: var(--ink-2);
+  line-height: var(--leading-prose);
+}
+.ml-layout-option__purpose {
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+.ml-layout-option__key {
+  white-space: nowrap;
+}
+.ml-layout-picker__foot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4) calc(var(--space-6) - var(--space-1)) var(--space-4-5);
+  color: var(--ink-3);
+}
+
+/* The verdict of the check against version 1.0, next to the hash: icon and words, never colour alone. */
+.ml-verify {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.ml-verify--match .ml-icon {
+  color: var(--status-good);
+}
+.ml-verify--match {
+  color: var(--ink-1);
+}
+.ml-verify--differs .ml-icon {
+  color: var(--status-warning);
+}
+.ml-verify--differs {
+  color: var(--ink-1);
+}
+.ml-verify--none .ml-icon {
+  color: var(--ink-3);
+}
+/* A model other than the reference matches its own run: not the colour of the validated version. */
+.ml-verify--own.ml-verify--match .ml-icon {
+  color: var(--ink-2);
+}
+
+/* The model of the session is experimental: words and a mark, as long as the session is on screen. */
+.ml-experimental {
+  display: inline-flex;
+  flex: none;
+  gap: var(--space-2);
+  align-items: center;
+  padding: 0 var(--space-3);
+  border: var(--hairline) solid var(--status-warning-ring);
+  border-radius: var(--radius-sm);
+  background: var(--status-warning-surface);
+  color: var(--status-warning);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* The phase of the market when it is not continuous trading (protocol draft 7): words and a mark, never colour
+   alone; hidden otherwise. */
+.ml-phase[hidden] {
+  display: none;
+}
+.ml-phase {
+  color: var(--ink-1);
+}
+.ml-phase__dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid var(--status-warning);
+  border-radius: 50%;
+}
+.ml-phase[data-phase="closed"] .ml-phase__dot,
+.ml-phase[data-phase="halted"] .ml-phase__dot {
+  border-radius: 1px;
+  border-color: var(--ink-3);
+  background: var(--ink-3);
+}

@@ -1,0 +1,135 @@
+/* Latency by group: name, a compact histogram on a logarithmic scale (10 µs to 1 s), median and p99. */
+.ml-ag-lat {
+  --ag-lat-columns: calc(4 * var(--space-5)) minmax(0, 1fr) calc(4.5 * var(--space-5)) calc(4.5 * var(--space-5));
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  font-size: var(--text-sm);
+}
+.ml-ag-lat__row {
+  --ag-fam: var(--ink-3);
+  display: grid;
+  grid-template-columns: var(--ag-lat-columns);
+  gap: var(--space-3);
+  align-items: center;
+  min-height: calc(1.5 * var(--space-5));
+  padding: 0 var(--space-4);
+}
+.ml-ag-lat__row--background {
+  --ag-fam: var(--fam-1);
+}
+.ml-ag-lat__row--makers {
+  --ag-fam: var(--fam-2);
+}
+.ml-ag-lat__row--noise {
+  --ag-fam: var(--fam-3);
+}
+.ml-ag-lat__row--perp {
+  --ag-fam: var(--fam-4);
+}
+.ml-ag-lat__row--own {
+  --ag-fam: var(--fam-own);
+}
+.ml-ag-lat__row--head {
+  flex: none;
+  min-height: var(--table-header-h);
+  border-bottom: var(--hairline) solid var(--border);
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+.ml-ag-lat__rows {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: space-evenly;
+  min-height: 0;
+  padding: var(--space-1) 0;
+  overflow: auto;
+}
+.ml-ag-lat__name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  font-weight: var(--weight-bold);
+  white-space: nowrap;
+}
+
+/* The scale in the header: labels per decade, the ends aligned to the edges. */
+.ml-ag-lat__scale {
+  position: relative;
+  display: block;
+  height: var(--table-header-h);
+}
+.ml-ag-lat__tick {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+}
+.ml-ag-lat__tick--first {
+  transform: translate(0, -50%);
+}
+.ml-ag-lat__tick--last {
+  transform: translate(-100%, -50%);
+}
+
+/* The track of a row: decade lines, the bins as faint bars, the tail to p99 and the median dot. */
+.ml-ag-lat__track {
+  position: relative;
+  display: block;
+  height: var(--space-5);
+}
+.ml-ag-lat__grid {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: var(--hairline);
+  background: var(--grid);
+}
+.ml-ag-lat__bin {
+  position: absolute;
+  bottom: 0;
+  min-width: var(--space-1);
+  background: var(--ag-fam);
+  opacity: 0.4;
+}
+.ml-ag-lat__tail {
+  position: absolute;
+  top: calc(50% - var(--hairline));
+  height: var(--mark-line);
+  background: var(--ag-fam);
+}
+.ml-ag-lat__p99 {
+  position: absolute;
+  top: var(--space-1);
+  bottom: var(--space-1);
+  width: var(--mark-line);
+  margin-left: calc(-1 * var(--hairline));
+  background: var(--ink-2);
+}
+.ml-ag-lat__median {
+  position: absolute;
+  top: calc(50% - var(--mark-marker) / 2);
+  width: var(--mark-marker);
+  height: var(--mark-marker);
+  margin-left: calc(-1 * var(--mark-marker) / 2);
+  border-radius: var(--radius-round);
+  background: var(--ag-fam);
+  box-shadow: 0 0 0 var(--mark-ring) var(--surface-1);
+}
+
+@container panel (max-width: 420px) {
+  .ml-ag-lat__tick--minor {
+    display: none;
+  }
+}
+
+/* The footer says who sees what late: it takes a second line rather than losing its end. */
+.ml-ag-lat__footer {
+  min-width: 0;
+  padding-block: var(--space-1);
+  line-height: 1.35;
+  white-space: normal;
+}

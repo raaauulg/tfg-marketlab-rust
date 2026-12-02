@@ -1,0 +1,71 @@
+# Settings of `marketlab-dash serve` (and of `record` and `pace`): copy to `dashboard.toml`, adjust, and pass it
+# with `--data dashboard.toml`. Every key is optional and unknown keys are an error. A key left out (or commented
+# out, as the data locations below are) takes its built-in default: the values written here, and for the data
+# locations the directories of the machine the terminal was developed on, which do not exist elsewhere. With only
+# the repository, the synthetic preset, the recordings and the results work; the presets whose inputs are
+# missing are listed as unavailable, with the reason.
+#
+# `/path/to/...` below are placeholders: uncomment the keys of the inputs you have and write their real locations.
+#
+# Every input of a session must lie under one of the data directories below (or `extra_roots`): the seal
+# guard refuses anything else, follows symbolic links before deciding, and never reads the sealed capture.
+
+# Root of the simulator repository (configurations, the synthetic perpetual). Default: the repository the
+# binary was built from.
+# repo_root = "/path/to/marketlab"
+
+# Base directory of the research inputs the window configurations name (intensity profiles, gap grids).
+# research_base_dir = "/path/to/inputs/research"
+
+# Configurations (`cfg_<window>.yaml` and `.ext.yaml` sidecars) and replayed perpetuals of the official
+# windows of version 1.0, among them the 600 s reference window of 26 September.
+# reference_configs_dir = "/path/to/inputs/reference/configs"
+# reference_replay_dir = "/path/to/inputs/reference/replay"
+
+# The same for the out-of-sample windows of the validation.
+# window_configs_dir = "/path/to/inputs/windows/cfg"
+# window_replay_dir = "/path/to/inputs/windows/replay"
+# window_intensity_dir = "/path/to/inputs/windows/intensity"
+
+# Real spot tapes, `<window>.npz` (for the comparison with a real window).
+# real_tapes_dir = "/path/to/inputs/real-tapes"
+
+# Daily archive of the perpetual's aggregated trades, read by the out-of-sample windows (BTCUSDT only; the
+# guard refuses every day from 8 November 2026 on).
+# perp_archive_dir = "/path/to/inputs/perp-archive/BTCUSDT"
+
+# More directories a session may read from.
+extra_roots = []
+
+# Recordings of the live sessions (removed when a session is closed or the server starts) and the library
+# of saved recordings. Default: `sessions/live` and `sessions/library` next to the repository (in the directory
+# that contains it).
+# state_dir = "/path/to/sessions/live"
+# library_dir = "/path/to/sessions/library"
+
+# Largest recording of one session, in MiB; past it the session goes on without recording.
+max_session_mib = 1024
+
+# Largest recording the library imports (`POST /api/recordings`, the import of the Sessions screen), in MiB; a
+# larger file is refused before it is read (`too_large`, with the limit in bytes).
+max_import_mib = 1024
+
+# Messages a client may fall behind before it loses frames (it is then resumed at a key frame).
+client_queue = 1024
+
+# Send buffer of the client sockets in bytes (0: the system's).
+socket_send_buffer = 0
+
+# Simulated seconds of history a client gets when it connects (it may ask for more with `from_q`).
+history_s = 300
+
+# Simulated and converted tracks kept by the comparison sessions (real against simulated), so that a window is
+# not simulated from the start every time, and the size limit of that cache in MiB (the least recently used
+# tracks go first; a track in use is never removed). Default: `sessions/cache` next to the repository.
+# cache_dir = "/path/to/sessions/cache"
+cache_max_mib = 4096
+
+# Experimental models offered besides the validated one (ids of the model registry). None by default: their
+# presets are then neither listed in `/api/meta` nor accepted. `["v11"]` offers MarketLab 1.1 (not validated) on
+# the synthetic perpetual, as the preset `v11-sintetico`.
+# experimental_models = ["v11"]

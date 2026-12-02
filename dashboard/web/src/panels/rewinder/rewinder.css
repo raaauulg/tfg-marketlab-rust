@@ -1,0 +1,129 @@
+/* The rewinder: a bar with the controls, then the warm-up box and the track of the session. */
+.ml-rewinder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface-1);
+}
+.ml-rewinder__bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-4-5);
+  height: var(--drawer-bar-h);
+  padding: 0 var(--space-4-5);
+  overflow: hidden;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+.ml-rewinder__bar > .ml-icon {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  color: var(--ink-2);
+}
+.ml-rewinder__title {
+  color: var(--ink-2);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.ml-rewinder__buttons {
+  display: inline-flex;
+  flex: none;
+  gap: var(--space-2);
+}
+.ml-rewinder__legend {
+  display: inline-flex;
+  gap: var(--space-5);
+  font-size: var(--text-xs);
+}
+.ml-rewinder__key {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.ml-rewinder__swatch {
+  width: 12px;
+  height: 8px;
+}
+.ml-rewinder__swatch--warmup {
+  background: var(--mark-warmup);
+  border: var(--hairline) solid var(--axis);
+}
+.ml-rewinder__swatch--closed {
+  background: var(--mark-closed);
+  border: var(--hairline) solid var(--axis);
+}
+.ml-rewinder__swatch--window {
+  background: var(--accent-soft);
+  border: var(--hairline) solid var(--accent);
+}
+.ml-rewinder__flag {
+  width: 11px;
+  height: 11px;
+  color: var(--accent-ink);
+}
+.ml-rewinder__alert {
+  width: 11px;
+  height: 11px;
+  color: var(--status-warning);
+}
+.ml-rewinder__live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent-ink);
+}
+.ml-rewinder__body {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: var(--rewinder-warm-w) minmax(0, 1fr);
+  gap: 0;
+  min-height: 0;
+  padding: 0 var(--space-5) var(--space-1) var(--space-4-5);
+}
+.ml-rewinder__warmup {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--hairline);
+  margin-bottom: var(--axis-h);
+  padding: 0 var(--space-4);
+  border: var(--hairline) solid var(--axis);
+  background: var(--mark-warmup);
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+.ml-rewinder__track {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+.ml-rewinder__track > canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  cursor: pointer;
+}
+/* «Ir a»: a session time that fixes the instant; a time refused says why in place of the note of the bar. */
+.ml-rewinder__goto {
+  display: inline-flex;
+  flex: none;
+  margin: 0;
+}
+.ml-rewinder__goto-input {
+  width: calc(11ch + 2 * var(--space-3));
+  height: var(--control-h);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+.ml-rewinder__goto-input[aria-invalid="true"] {
+  border-color: var(--status-warning);
+}
+.ml-rewinder__goto-message {
+  flex: none;
+  color: var(--ink-1);
+}

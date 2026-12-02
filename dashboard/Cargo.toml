@@ -1,0 +1,70 @@
+# Workspace of the interactive terminal. It is separate from the simulator workspace on purpose: the simulator's
+# `Cargo.toml` and `Cargo.lock` stay untouched, and the crates below depend on the simulator crates by path.
+# `Cargo.lock` here was seeded from the simulator's lock file so the shared dependencies resolve to the same
+# versions (the bit-for-bit reproduction of the reference model depends on it). Never run `cargo update` here.
+[workspace]
+resolver = "2"
+members = ["crates/marketlab-live", "crates/marketlab-dash"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88"
+license = "PolyForm-Noncommercial-1.0.0"
+repository = "https://github.com/raaauulg/tfg-marketlab-rust"
+authors = ["Raúl Gómez Amat <raulgomezamat@gmail.com>"]
+
+[workspace.dependencies]
+# Declared exactly as in the simulator workspace (same versions, same features).
+anyhow = "1"
+arrow-array = "56"
+arrow-buffer = "56"
+arrow-schema = "56"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+clap = { version = "4", features = ["derive"] }
+flate2 = "1"
+hex = "0.4"
+parquet = { version = "56", default-features = false, features = ["arrow", "zstd"] }
+rand = "0.9"
+rand_distr = "0.5"
+rand_xoshiro = "0.7"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+serde_yaml = "0.9"
+sha2 = "0.10"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+
+# Server of the terminal (exact versions; none of them is a dependency of the simulator).
+axum = { version = "=0.8.9", default-features = false, features = ["http1", "json", "query", "tokio", "ws"] }
+bytes = "=1.12.1"
+futures-util = { version = "=0.3.34", default-features = false, features = ["sink", "std"] }
+rmp-serde = "=1.3.1"
+# The derive macros without the `derive` feature of `serde`, which would change the simulator's resolution of `serde`.
+serde_derive = "=1.0.229"
+tokio = { version = "=1.54.1", features = ["fs", "io-util", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+tokio-tungstenite = { version = "=0.29.0", default-features = false, features = ["connect"] }
+toml = { version = "=1.2.2", default-features = false, features = ["parse", "serde", "std"] }
+
+# Simulator crates (unchanged, by path).
+marketlab-core = { path = "../crates/marketlab-core" }
+marketlab-config = { path = "../crates/marketlab-config" }
+marketlab-agents = { path = "../crates/marketlab-agents" }
+marketlab-agents-mm = { path = "../crates/marketlab-agents-mm" }
+marketlab-agents-resting = { path = "../crates/marketlab-agents-resting" }
+marketlab-host = { path = "../crates/marketlab-host" }
+marketlab-c99h1 = { path = "../crates/marketlab-c99h1" }
+# Experimental model 1.1 (agent types registered outside the core); offered only when the server is told to.
+marketlab-v11 = { path = "../crates/marketlab-v11" }
+
+# Terminal crates.
+marketlab-live = { path = "crates/marketlab-live" }
+
+# Same profiles as the simulator workspace.
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 16
+debug = 1
+
+[profile.dev]
+opt-level = 1

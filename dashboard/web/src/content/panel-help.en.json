@@ -1,0 +1,913 @@
+{
+  "schema": "marketlab-panel-help/1",
+  "language": "en",
+  "labels": {
+    "what": "What it shows",
+    "how": "How to read it",
+    "units": "Units",
+    "note": "Keep in mind"
+  },
+  "panels": {
+    "ladder": {
+      "title": "Book",
+      "what": "The full order book, level by level: on one side the quantity resting at each bid price and on the other at each ask price, with the running total from the touch outwards. Prices can be grouped into wider steps and, for a simulated source, each level is coloured by the family of agents that owns that liquidity.",
+      "how": "The centre is the touch: the best bid and the best ask, separated by the spread. Each row is one price, with a bar proportional to the quantity resting there; a brief flash marks rows that have just changed, and the centre button brings the touch back to the middle. With an instant fixed, the book is the one at that instant, rebuilt level by level, and the header says «at» and the time.",
+      "units": "Price in USDT (0.01 tick); quantity and running total in BTC (0.00001 lot). When grouped, each row adds up the quantity of every price in its step.",
+      "note": "The simulated book is almost empty beyond 0.5–1 bp from the touch, and its queue at the best price is heavier than the real one (5.4 against 3.1 BTC). Colouring by owner exists only for simulated sources; on a real tape the book updates every 100 ms and some stretches have no valid book.",
+      "terms": [
+        "order-book",
+        "touch",
+        "queue",
+        "spread",
+        "tick-and-lot",
+        "f0-1",
+        "valid-step"
+      ]
+    },
+    "depth-curve": {
+      "title": "Depth curve",
+      "what": "The cumulative quantity in the book on each side of the mid: how much there is in total up to each price, separately for bids and asks. The selector restricts the view to ±1, ±5, ±10 or ±50 bp around the mid, or opens it to the whole book.",
+      "how": "The height of the curve at a price is what would have to trade in one go to move the market there. A curve that climbs steeply near the centre means plenty of liquidity close to the touch; a flat stretch means there are no orders at those prices.",
+      "units": "Horizontal axis: price in USDT, with the chosen range in bp around the mid. Vertical axis: cumulative quantity in BTC.",
+      "note": "In simulation the curve flattens out quickly: the book is almost empty beyond 0.5–1 bp and is about 8 times thinner than the real one within 5 bp and about 16 times within 10 bp. That is why the model is not suitable for estimating the cost of large orders.",
+      "terms": [
+        "depth",
+        "order-book",
+        "mid",
+        "basis-point",
+        "touch"
+      ]
+    },
+    "heatmap": {
+      "title": "Depth over time",
+      "what": "The recent history of the book: time runs to the right, price is on the vertical axis and the intensity of each cell is the quantity that was resting at that price at that moment. Trades (circles), the best bid and ask, the mid and the perpetual are drawn on top.",
+      "how": "Strong, persistent bands are liquidity that stays put; when a band fades, that liquidity was cancelled or consumed. The area of each circle is the size of the trade and its colour shows the aggressor side; flags and icons mark injections and alerts. A click on the map fixes that instant for every panel of Market.",
+      "units": "Session time since the start of the window (hh:mm:ss.d); price in USDT; intensity in BTC per cell, on a logarithmic scale with its legend; trade sizes in BTC.",
+      "note": "In simulation nearly all the quantity sits at the touch and the book is empty beyond 0.5–1 bp, so the map is a narrow strip. On real tapes the book resolution is 100 ms and stretches without a valid book are shaded; the first 600 s of every session are warm-up.",
+      "terms": [
+        "order-book",
+        "touch",
+        "mid",
+        "perpetual",
+        "aggressor-side",
+        "warm-up",
+        "valid-step"
+      ]
+    },
+    "tape": {
+      "title": "Tape",
+      "what": "The list of trades as they happen, newest first: time, price, quantity and aggressor side of each one. A filter shows only those above a chosen size.",
+      "how": "The triangle shows who took the initiative: ▲ is a buyer-initiated trade (lifting the ask) and ▼ a seller-initiated one (hitting the bid). Runs of identical triangles are flow pushing one way, and the size filter helps to spot large trades. With an instant fixed, the tape ends at the last trade before it.",
+      "units": "Time as session time since the start of the window; price in USDT (0.01 tick); quantity in BTC (0.00001 lot).",
+      "note": "Each row is a single trade, never merged: a sweep through several levels shows up as several consecutive rows. On a real tape timestamps have millisecond resolution and there is no way of knowing which agents are behind each trade.",
+      "terms": [
+        "tape",
+        "aggressor-side",
+        "maker-and-taker",
+        "sign-clustering",
+        "tick-and-lot"
+      ]
+    },
+    "price": {
+      "title": "Price",
+      "what": "Trade prices grouped into 1 s, 5 s or 1 min candles (open, high, low and close of each interval), with the book's mid and the perpetual's reference price overlaid.",
+      "how": "The body of a candle runs from open to close and the wicks reach the high and the low; colour separates up candles (closing above their open) from down candles. Short candles show the detail of a jump; 1 min candles show the trend. A click on the chart fixes that instant for every panel of Market.",
+      "units": "Price in USDT (0.01 tick); time axis in session time since the start of the window.",
+      "note": "The first 600 s of every session are warm-up. The simulated price follows the real perpetual but is not a replica of the real spot: compare statistics, not paths.",
+      "terms": [
+        "mid",
+        "perpetual",
+        "volatility-60s",
+        "warm-up",
+        "f0-2"
+      ]
+    },
+    "spread": {
+      "title": "Spread",
+      "what": "The difference between the best ask and the best bid over time, with its recent mean.",
+      "how": "A line sitting at 1 means the spread is at its one-tick minimum; spikes are moments when one side of the touch was depleted or pulled and the next level was further away. A click on the chart fixes that instant for every panel of Market.",
+      "units": "Ticks; 1 tick is 0.01 USDT, on the order of 0.001 bp at these prices.",
+      "note": "The spread is 1 tick almost all the time (99.9 %), so its recovery after a trade is uninformative: resilience is measured through the queue at the touch and depth.",
+      "terms": [
+        "spread",
+        "touch",
+        "tick-and-lot",
+        "resilience",
+        "basis-point"
+      ]
+    },
+    "perp-spot": {
+      "title": "Perp vs spot",
+      "what": "The perpetual brought to the level of the spot (V) against the spot mid. The «Basis» view draws the difference V − mid; the «Prices» view, V and the mid on the same axis.",
+      "how": "The perpetual moves first and the spot follows: the longer the gap takes to close after a jump, the slower the pass-through. V − mid should oscillate around zero; if it opens up and does not come back, the spot is decoupling. The footer gives the value now, its mean over the window and the basis used to bring the perpetual to the level of the spot.",
+      "units": "V − mid in bp; V and the mid in USDT; the basis of the footer, in ticks; session time since the start of the window.",
+      "note": "Perp-to-spot pass-through is slower in the model than in reality: a 1 s beta of 0.44 against 0.76, and about 390 ms to cover half a jump against under 100 ms. The perpetual is exogenous (nothing simulated moves it) and arrives as one price per millisecond, with no quantity.",
+      "terms": [
+        "perpetual",
+        "basis",
+        "beta",
+        "lead-lag",
+        "reference-value-v",
+        "perp-spot-dislocation"
+      ]
+    },
+    "flow-by-agent": {
+      "title": "Flow by agent type",
+      "what": "Who is moving the market, by family of agents: background (zi and qj), makers (mm and mmq), noise (noise and tf), perpetual (fund, rs and arb) and, when there is one, the own desk. It shows the aggressor volume of each family, the order messages each one sends per second (new orders, cancels, amends and rejects) and a taker × maker matrix with the volume traded between each pair of families.",
+      "how": "In the matrix each row is the family that took liquidity and each column the family that provided it; cell intensity is its share of the volume. Colour identifies the family, the same in the legend, the bars and the matrix.",
+      "units": "Volume in BTC; order messages per second (/s).",
+      "note": "It exists only for simulated sources: a real tape neither says who is behind each order nor carries order messages. In the model the market makers (mm and mmq) never take liquidity, so their rows as takers are empty by design.",
+      "terms": [
+        "aggressor-side",
+        "maker-and-taker",
+        "zi",
+        "market-maker",
+        "noise",
+        "order-to-trade-ratio",
+        "own-desk"
+      ]
+    },
+    "inventory-pnl": {
+      "title": "Inventory and P&L",
+      "what": "The net position and the profit and loss of each agent group and of each agent. A selector picks the fees P&L is read with: the model's, by default, or an accounting schedule (retail, VIP9, lp_rebate or zero).",
+      "how": "Inventory shows who is accumulating the asset and who is shedding it; P&L marks that position at the mid and adds cash. The simulator charges its fees inside the balances (0 to 10 bp by group; the buyer in BTC, the seller in USDT) and the model's option reads the balances as they are, with the BTC taken valued at the mid; an accounting schedule gives those fees back and charges its own on the notional, instantly and with no new simulation. In the footer, inventories add up to exactly minus what was taken in BTC and P&L to minus the schedule's fees.",
+      "units": "Inventory in BTC; P&L and fees in USDT; the schedules in bp per side.",
+      "note": "An accounting schedule does not change what the agents did: they decided while paying the model's fees. The initial liquidity is followed from the tape, without fees, and a source that does not send the model's fees can only be read with the model's. The panel exists only for simulated sources, and absolute P&L is not among the things the model has been validated for.",
+      "terms": [
+        "inventory",
+        "pnl",
+        "vip9",
+        "rebate",
+        "maker-and-taker",
+        "market-maker"
+      ]
+    },
+    "latency": {
+      "title": "Latencies",
+      "what": "The distribution of the measured latencies of each agent group: inbound (agent to exchange) and outbound (exchange to agent).",
+      "how": "Each group has its own profile: market makers and tape followers respond within hundreds of microseconds, the default profile in about 2 ms and noise takers in about 50 ms. Groups that read the perpetual (fund, rs and arb) perceive it about 150 ms late: that is the endogeneity rule, not a fault.",
+      "units": "Microseconds (µs) and milliseconds (ms), on a logarithmic scale.",
+      "note": "It exists only for simulated sources. The 100–200 ms delay with which market makers perceive the perpetual is internal to their strategy and does not appear here as network latency.",
+      "terms": [
+        "latency",
+        "endogeneity-rules",
+        "market-maker",
+        "fundamentalist",
+        "noise"
+      ]
+    },
+    "study-vpin": {
+      "title": "VPIN",
+      "what": "VPIN: the mean, over the last N equal-volume buckets, of each bucket's imbalance between buyer- and seller-initiated volume, computed with the true aggressor side of every trade. There are two presets: “live” (small buckets, defined within minutes) and “study” (50 buckets of 20 BTC).",
+      "how": "Near 0 the flow is balanced; the higher it goes, the more one-sided recent volume has been. Until enough buckets are complete, the tile shows warm-up progress instead of a value.",
+      "units": "Dimensionless, between 0 and 1; bucket size in BTC.",
+      "note": "Under the study's definition it needs 1000 BTC traded: up to about 1.6 h of simulation, less in the busier windows; on the real tape it is defined, at the median, for 66.4 % of the window (vpin_frac_defined). In simulation it never reaches the published threshold of 0.428 (median 0.210 against 0.369 on real data), because trade signs cluster less. Small buckets read higher, so the two presets are not comparable with each other.",
+      "terms": [
+        "vpin",
+        "volume-bucket",
+        "aggressor-side",
+        "sign-clustering",
+        "warm-up"
+      ]
+    },
+    "study-book-imbalance": {
+      "title": "Book imbalance",
+      "what": "The relative difference between bid and ask quantity, (bid − ask) / (bid + ask), in three versions: the touch only, the first 5 levels, and the nearby book weighted by closeness to the touch.",
+      "how": "Near +1 almost all the quantity is waiting to buy and the ask is the weak side, the one that tends to give way first; near −1 it is the other way round, and around 0 the book is balanced.",
+      "units": "Dimensionless, between −1 and +1.",
+      "note": "In simulation the best price is too heavy and there is almost nothing behind it, so the levels behind the touch carry little weight in the 5-level and weighted versions. The default alert threshold, |imbalance at the touch| ≥ 0.8, is that of strategy T5, which also requires a 1-tick spread; on real tapes the resolution is 100 ms and stretches without a valid book are skipped.",
+      "terms": [
+        "book-imbalance",
+        "touch",
+        "microprice",
+        "queue",
+        "valid-step"
+      ]
+    },
+    "study-resilience": {
+      "title": "Resilience",
+      "what": "How the book rebuilds after a large trade. A large trade: the trades of one quantum with the same aggressor side and the same millisecond (a sweep prints one row per level) whose notional adds up to at least 25,000 USDT (100,000 with the other preset); one event is followed at a time. From the quantum of the trade and for 10 s the consumed side is observed: the queue at the best price, depth within 1 and 5 bp on that side, and the mid.",
+      "how": "Each quantity has a previous level, its mean over the second of valid book before the trade; its replenishment time is how long it takes to get back to 80 % of that level (0 if it never fell below, 10 s if it did not return within the horizon). The mid reversion is 1 minus what is left of the impact at the end of the horizon, relative to the impact in the quantum of the trade, bounded between 0 and 1. The score of an event is the mean of the three (1 − time / horizon) and the reversion: 1 if everything came back at once, 0 if nothing did. The tile shows the mean of the last 10 events and counts as warming up until there are 3.",
+      "units": "Score and reversion dimensionless, between 0 and 1; replenishment times in s, in multiples of the 100 ms quantum.",
+      "note": "The spread is 1 tick 99.9 % of the time, so its recovery is uninformative and the measure relies on the queue at the touch and on depth. The thresholds of this study are heuristic (there is no published figure) and on real tapes times are quantised to 100 ms steps; besides, the model is not validated for stress: its depth does not react to volatility. The default preset is 25,000 USDT because the model rarely prints larger trades: 30 min of the reference session of 26 September have 3 events of at least 100,000 USDT, 31 of at least 50,000 and 95 of at least 25,000. With 25,000 the tile leaves its warm-up after about a minute and a half; with 100,000 it would stay warming for most of the session, and it remains as a preset for long sessions and real tapes.",
+      "terms": [
+        "resilience",
+        "replenishment-time",
+        "queue",
+        "depth",
+        "spread"
+      ]
+    },
+    "study-order-trade-ratio": {
+      "title": "Order-to-trade ratio",
+      "what": "How much order activity there is per trade. It comes in two versions: the exact ratio (order messages divided by the number of trades) and a proxy that can also be computed on a real tape (net level changes per 100 ms step within a band of 5 bp around the mid, divided by the number of trades).",
+      "how": "A high value means a lot of requoting and cancelling for every deal, typical of a market dominated by makers; a low value means nearly everything that is sent gets executed. To compare real and simulated, use the proxy on both sides. The band leaves out the far book, which a deep real book has and the simulated one hardly does, so that the two compare like with like; it can be widened from 0.5 to 50 bp.",
+      "units": "Order messages per trade (exact) and level updates per trade (proxy); both dimensionless.",
+      "note": "A real tape carries no order messages, so only the proxy exists there, and it is labelled as such: additions and removals at the same level within a 100 ms step merge, and those that offset each other are invisible. The exact ratio exists only in simulation, and there is no published threshold for this study.",
+      "terms": [
+        "order-to-trade-ratio",
+        "level-update",
+        "tape",
+        "market-maker",
+        "valid-step"
+      ]
+    },
+    "study-ti": {
+      "title": "Trade-flow imbalance (TI)",
+      "what": "The imbalance of aggressor flow over a sliding window, 5 s by default: (B − S) / (B + S), where B is buyer-initiated and S seller-initiated volume.",
+      "how": "Near +1 almost all recent volume has been buyer-initiated; near −1, seller-initiated; it is 0 when there have been no trades. It is a fast, noisy measure: it matters mostly when it holds for several seconds.",
+      "units": "Dimensionless, between −1 and +1; window in seconds.",
+      "note": "The default threshold, |5 s TI| > 0.7, is that of strategy T2, which combines it with VPIN > 0.428. On its own it is exceeded often: the median |5 s TI| is 0.82 in the real market and 0.52 in the simulated one, where trade signs cluster less.",
+      "terms": [
+        "ti",
+        "aggressor-side",
+        "vpin",
+        "sign-clustering",
+        "ofi"
+      ]
+    },
+    "study-ofi": {
+      "title": "OFI (order flow)",
+      "what": "Order-flow imbalance at the touch (Cont–Kukanov–Stoikov): it adds up the price and quantity changes of the best bid and the best ask, accumulated over 1 or 5 s and normalised by its recent standard deviation.",
+      "how": "A positive value means buying pressure (the bid improves or gains size, or the ask loses it); a negative one, selling pressure. Being normalised, it reads as a z-score: absolute values above 4 are uncommon.",
+      "units": "z-score (standard deviations), dimensionless; accumulation window in seconds.",
+      "note": "Presets: live (1 s and a half-life of 300 s, defined after 5 min) and the study ones (1 or 5 s with a half-life of 1800 s; |z| > 4 over 1 s is the threshold of strategy T3), which take half an hour to settle. As in the study, the value of each quantum uses the touch up to the previous quantum. On real tapes the touch is observed every 100 ms: changes within a step are seen only through their net effect.",
+      "terms": [
+        "ofi",
+        "touch",
+        "ti",
+        "book-imbalance",
+        "warm-up"
+      ]
+    },
+    "study-volatility": {
+      "title": "60 s volatility",
+      "what": "How much the mid is moving, from log returns of the mid in bp, in three measures: realised over the window (60 s by default), the square root of 60 times the mean of the squared 1 s returns of the window, that is, the typical size of a 60 s move; the session one, the standard deviation of the non-overlapping 60 s returns since the start (the validation criterion vol_60s_bps); and the EWMA of the squared 1 s return with a half-life of 300 s (the vol feature of the cross-environment study).",
+      "how": "It rises in busy stretches and falls in quiet ones; because the model inherits the moves of the real perpetual, its busy stretches coincide with the perp's. It puts the other studies in context: with higher volatility the market makers suffer more post-only rejections.",
+      "units": "bp for the realised and session measures; bp/√s for the EWMA.",
+      "note": "The volatility of the simulated spot is largely inherited from the replayed real perpetual, so matching it says little about how realistic the book is. The session measure needs 5 returns (about 6 min) and the EWMA one half-life before they count as defined.",
+      "terms": [
+        "volatility-60s",
+        "mid",
+        "basis-point",
+        "post-only",
+        "perpetual"
+      ]
+    },
+    "study-depth": {
+      "title": "Depth within 1, 5 and 10 bp",
+      "what": "The notional available in the book within 1, 5 and 10 bp of the mid, over time.",
+      "how": "The larger it is, the more can be traded without moving the price beyond that distance. A sharp drop means liquidity has been pulled or consumed; compare how long it takes to return with the resilience study.",
+      "units": "USDT of notional (quantity × price).",
+      "note": "The simulated book is far thinner than the real one as soon as you leave the touch: it is almost empty beyond 0.5–1 bp, about 8 times thinner within 5 bp and about 16 times within 10 bp. The real market holds about 0.53 million dollars within 1 bp and 3.4 million within 5 bp.",
+      "terms": [
+        "depth",
+        "notional",
+        "order-book",
+        "resilience",
+        "basis-point"
+      ]
+    },
+    "study-mid-v": {
+      "title": "|mid − V|",
+      "what": "The distance between the simulated spot mid and the reference value V (the perpetual shifted to the spot's level by the basis): the model's tracking error.",
+      "how": "It jumps when the perpetual moves and closes as the market makers and the agents that read V bring the spot back into line. What matters is its average level: if it stays high for minutes, the spot is decoupling.",
+      "units": "bp.",
+      "note": "It exists only in simulation, because V is a quantity of the model. The default threshold of 1.2 bp comes from criterion A8, which applies to the mean over a six-hour window (out of sample it holds in 79 of 83 windows); the session mean is the comparable figure, and the instantaneous value is noisier and can exceed it briefly after a perp jump. The protocol does not carry the basis of the perpetual yet: until it declares it, the basis is estimated as the session mean of perp − mid and the panel says so, so a constant offset between spot and V cannot be seen.",
+      "terms": [
+        "mid-v",
+        "reference-value-v",
+        "basis",
+        "a1-a8",
+        "horizon-l1-l3",
+        "beta"
+      ]
+    },
+    "alerts": {
+      "title": "Alerts",
+      "what": "The active alert rules and the history of those that have fired. A rule is a condition on a study (operator, threshold and how long it must hold) plus an action: notify on the bell, mark the timeline or pause the session.",
+      "how": "Each history entry says which rule fired, when and at what value. The cooldown keeps a rule from firing over and over, and no rule fires while its study is still warming up.",
+      "units": "Thresholds are in the units of their study (dimensionless or bp); persistence and cooldown in seconds; times in session time.",
+      "note": "The default thresholds are the ones published in the study: VPIN 0.428 and |5 s TI| 0.7 (strategy T2), |imbalance at the touch| 0.8 (strategy T5) and |mid − V| 1.2 bp (criterion A8); where no figure has been published, a percentile of the session itself is used. In simulation VPIN never reaches 0.428, so that alert will not fire at the published threshold.",
+      "terms": [
+        "vpin",
+        "ti",
+        "book-imbalance",
+        "mid-v",
+        "warm-up",
+        "a1-a8"
+      ]
+    },
+    "desk": {
+      "title": "Own desk",
+      "what": "Your seat inside the simulated market: position, P&L and live orders, plus the ticket for sending market orders or passive limit orders.",
+      "how": "An order sent from here enters the book with the desk's declared latency, and the other agents react to it. Position and P&L update with every fill, and live orders can be cancelled. The seat's account has already paid the model's fees; under an accounting schedule they are given back and the schedule's are charged. The «queue ahead» column is a bound: what rests at the same price and side besides the order; part of it may be behind, because the order of arrival within the level is not known.",
+      "units": "Quantity and position in BTC; price in USDT; P&L in USDT; declared latency in ms.",
+      "note": "A session is pure by default, identical to v1.0; enabling the desk means rebuilding it from t = 0 and changes its log_hash, though not the market's path as long as the desk does not trade. Whatever you do with it is stress analysis: the model underestimates the cost of large orders (by a factor of 6 to 11 up to 100,000 dollars) and its book is almost empty beyond 0.5–1 bp.",
+      "terms": [
+        "own-desk",
+        "inventory",
+        "pnl",
+        "limit-and-market-order",
+        "latency",
+        "log-hash",
+        "event-injection"
+      ]
+    },
+    "parameters": {
+      "title": "Parameters",
+      "what": "The model parameters that can be changed, by group: population, intensities, latencies, market makers, fees, and seed, window and desk. Each control shows the v1.0 value and the allowed range.",
+      "how": "Move whichever controls you like and apply the changes to restart the session; the counter sums up how many changes there are relative to v1.0. If a value leaves the calibrated range, the panel warns that it is outside the validated domain, and if the configuration is invalid, the error appears next to the control.",
+      "units": "Each control states its own: number of agents, events per second (/s), µs and ms, ticks, USDT of notional, bp or a multiplier (×).",
+      "note": "Every parameter change requires restarting the simulation from t = 0, because parameters are consumed when the population is built; redoing the stretch already seen takes about 1/25 of its duration. Any value other than the v1.0 one is stress analysis, not validated realism. Perception of the perpetual has a 100 ms floor (endogeneity rule), and changing the engine fee alters balances, not behaviour.",
+      "terms": [
+        "c99h1",
+        "endogeneity-rules",
+        "dead-band",
+        "latency",
+        "seed-and-determinism",
+        "domain-of-validity",
+        "sidecar"
+      ]
+    },
+    "injections": {
+      "title": "Inject event",
+      "what": "Three disturbances that can be applied to the session: a large order of your own (0.01–50 BTC, at market or as a passive limit), a shock to the perpetual (±1–200 bp, as a step or a ramp, temporary or permanent) and a liquidity withdrawal (10 to 100 % of the market makers for 1–300 s).",
+      "how": "Pick the type, set its parameters and fire it now or schedule it for a given instant. On injection the session forks: A receives the event and B does not, and the comparison and impact panels show the difference. What is scheduled waits in the list with its countdown and can be removed with the ✕ while it has not been applied; a shock cannot, because it is already built into the world.",
+      "units": "Order size in BTC; shock in bp and its duration in s or min; withdrawal as a % of market makers and its duration in s; the scheduled instant in session time.",
+      "note": "Injections are stress analysis, not validated realism: the model has not been validated for crashes or liquidity withdrawals, and its depth does not react to volatility. After a perp shock the price moves but activity does not pick up, because the intensity coupling is a precomputed file; the shock also has to be scheduled in advance, since it forces the session to be rebuilt.",
+      "terms": [
+        "event-injection",
+        "ab-comparison",
+        "own-desk",
+        "intensity-coupling",
+        "perpetual",
+        "market-maker",
+        "domain-of-validity"
+      ]
+    },
+    "ab-compare": {
+      "title": "A/B comparison",
+      "what": "Two versions of the same market side by side: A, with your changes or with the injection, and B, the baseline or the counterfactual without it. It compares the mid, the spread, depth within 1 and 5 bp and the heat map of each.",
+      "how": "Before the injection A and B are identical; everything that differs afterwards is due to it. Look at how far apart they move, where (price, spread or depth) and how long they take to look alike again.",
+      "units": "Mid in USDT; spread in ticks; depth in BTC; A − B differences in the same units; session time since the start of the window.",
+      "note": "A − B is not pure impact for long: once an order executes, the two paths drift apart on their own (in the ranking study, by about 0.1–0.25 bp of mid after 1 s and about 0.35 bp after an hour). When what changes is a parameter, A has been rebuilt from t = 0 and B is the baseline session, so they differ from the start. After changes are applied, A is rebuilt from t = 0, but only what follows the swap arrives from its world: its pane starts there (the label says “from …”) and B, the world replaced, keeps what came before. A desk or a shock does not change the market before its instant and does not cut the history.",
+      "terms": [
+        "ab-comparison",
+        "event-injection",
+        "r3-shadow",
+        "seed-and-determinism",
+        "mid",
+        "depth"
+      ]
+    },
+    "real-vs-sim": {
+      "title": "Real vs simulated",
+      "what": "The same window seen twice on a common clock: on one side the replayed real tape, on the other the v1.0 simulation driven by the same perpetual. Below, a comparison of the stretch: spread, queue at the touch, depth within 1, 5 and 10 bp, trade size, sign autocorrelation, volatility, perp-to-spot pass-through and the studies.",
+      "how": "The only thing the two sides share is the perpetual; the book and the trades on the simulated side are generated by the agents. Do not expect the price to match tick for tick: compare the shape of the book, the rhythm of the tape and the statistics of the stretch.",
+      "units": "Those of each panel: price in USDT, quantity in BTC, depth in USDT of notional and spread in ticks; the clock in session time since the start of the window.",
+      "note": "The simulated market is not a replica of the real one. Known differences: a heavier queue at the touch (5.4 against 3.1 BTC), a book that is almost empty beyond 0.5–1 bp, slower perp-to-spot pass-through (a 1 s beta of 0.44 against 0.76) and less clustering of trade signs. On the real tape the book has 100 ms resolution, some stretches have no valid book (shaded) and there are no agent groups; the first 600 s are warm-up.",
+      "terms": [
+        "tape",
+        "valid-step",
+        "warm-up",
+        "perpetual",
+        "f0-1",
+        "beta",
+        "sign-acf",
+        "depth"
+      ]
+    },
+    "studies-strip": {
+      "title": "Studies strip",
+      "what": "One tile per microstructure study, with its latest value, the recent change, a sparkline and the state of its alert. The add button brings more studies into the strip.",
+      "how": "It is the at-a-glance summary: the sparkline shows the recent trend, and the labelled icon tells you whether the study is in its warning or alert zone. While a study is not yet defined, its tile shows warm-up progress instead of a value.",
+      "units": "Each tile uses the units of its study: dimensionless (VPIN, imbalances and resilience), bp (volatility and |mid − V|), USDT (depth) or messages per trade.",
+      "note": "Studies are computed from the data received since the start of the session, so each one needs its warm-up; VPIN under the study's definition takes up to about 1.6 h in simulation, less in the busier windows. The exact order-to-trade ratio and |mid − V| exist only in simulation.",
+      "terms": [
+        "vpin",
+        "book-imbalance",
+        "resilience",
+        "order-to-trade-ratio",
+        "ti",
+        "warm-up"
+      ]
+    },
+    "timeline": {
+      "title": "Timeline",
+      "what": "The session as stacked lanes on one time axis: the book as a heat map, the price as candles, perp − spot, the spread, the aggressor flow by family, four studies and the events (injections and alerts). On the left, the name of each lane and its value now; on the right, its scale.",
+      "how": "Read from top to bottom at the same instant: the cursor draws a line across every lane and its card gives the value of each; injections and alerts cross every lane. The add button chooses which lanes are shown; the ones that do not fit the height give way from the bottom and the header says how many. A click on a lane fixes that instant: the panels of Market show the exact state at it, a line marks it on every time axis and the «Instant» chip of the session bar names it; ← and → move it by 100 ms (with Shift, 1 s) and Esc or the ✕ of the chip release it.",
+      "units": "Session time (hh:mm:ss.d) on the common axis; price in USDT; perp − spot in bp; spread in ticks; flow in BTC per interval; each study in its own units.",
+      "note": "The first 600 s are warm-up: the statistics of that stretch are not reliable, and the alerts of a study do not fire while that study warms up. On real tapes the shaded stretches have no usable book (after a gap in the data the book can take 600 s to be considered valid again).",
+      "terms": [
+        "warm-up",
+        "event-injection",
+        "valid-step",
+        "ab-comparison",
+        "six-hour-window"
+      ]
+    },
+    "impact": {
+      "title": "Impact (A − B)",
+      "what": "The measured effect of an injection, as the difference between the world that received it (A) and its twin without it (B): the shift in the mid, the cost of the order in bp, the change in spread and depth, and the recovery time.",
+      "how": "Δmid tells you how far the injection moved the price and whether the move reverts; cost compares the average price the own order achieved with the arrival mid. Recovery time runs from the latest injection until |Δmid| falls below 0.2 bp and stays below for 5 s in a row; until then, the panel says how long it has lasted.",
+      "units": "Δmid and cost in bp; spread in ticks; depth within 1 bp in BTC; recovery time in s.",
+      "note": "This is stress analysis, not an estimate of real cost. The model underestimates the cost of large orders (by a factor of 6 to 11 up to 100,000 dollars), its book is almost empty beyond 0.5–1 bp and it has no permanent impact: by construction, the spot returns to the level set by the perpetual. Because the spread is 1 tick almost all the time, recovery is judged by the mid; that of the book shows in depth.",
+      "terms": [
+        "ab-comparison",
+        "event-injection",
+        "implementation-shortfall",
+        "resilience",
+        "depth",
+        "reference-value-v",
+        "domain-of-validity"
+      ]
+    },
+    "sessions": {
+      "title": "Recorded sessions",
+      "what": "The library of .mlrec recordings: simulated sessions, real tapes and comparisons, with their window, seed, duration, injections, log_hash and verification state. On top, the live session being recorded. Search by name, window or hash and filter by source.",
+      "how": "A recording plays in Market with pause, step and speed, without the simulator: also on a static site or with the server offline. «Import .mlrec» adds a file from this computer and «Save the current session» keeps the live session with a name and a description. A click on a row opens its detail on the right.",
+      "units": "Duration in minutes and seconds (or hours) of simulated time; a window is named by its UTC start day and hour; the hash shows the beginning and the end of the log_hash; the size is that of the file.",
+      "note": "A recording is not interactive: to inject or change parameters it has to be reopened as a live session, with «Duplicate» or «Open in Laboratorio». The fingerprint is only compared at the end of a session with the horizon of the reference, because the log_hash depends on the horizon; a session with the desk or with injections has a different fingerprint by definition. Only windows up to 7 November 2026 are available.",
+      "terms": [
+        "seed-and-determinism",
+        "log-hash",
+        "six-hour-window",
+        "tape",
+        "event-injection",
+        "own-desk"
+      ]
+    },
+    "sessions-detail": {
+      "title": "Detail of a recording",
+      "what": "Everything that identifies the recording chosen: source and model, window, seed, horizon and recorded span, own desk with its latency, warm-up, changed parameters, injections with their instant, and both hashes. Below, its exports.",
+      "how": "«Play» opens it in Market; «Open in Laboratorio» rebuilds it as a live session with its injections; «Duplicate» rebuilds it with or without them. «Verify» asks the server to run it again from its specification and its log and compare the hashes. The exports are computed in the browser: tape and book as two CSV files (trades, and 10 levels per side every 100 ms) and studies as one CSV with the series of each open study.",
+      "units": "Instants in simulated time from the start of the session; latency in ms each way; sizes estimated in kB or MB before exporting (the recording, exact).",
+      "note": "«Reproducible» means the run again gives the same hash. «Identical to v1.0» is only marked when it also reaches the horizon of a reference run of v1.0, with no desk, no injections and no changes; an experimental model never is. A real tape or a comparison is not run again.",
+      "terms": [
+        "log-hash",
+        "seed-and-determinism",
+        "session-rebuild",
+        "event-injection",
+        "own-desk",
+        "warm-up"
+      ]
+    },
+    "sessions-new": {
+      "title": "New session",
+      "what": "Creates on the local server a simulated session recorded from the start: model, window of the real perpetual, seed, horizon, own desk and fast warm-up.",
+      "how": "Once created, the page goes to Market with the live session. If the server already has its session open, it asks before closing it. Without a server, on a static site or with the server offline, it cannot be created.",
+      "units": "Horizon in minutes or hours of simulated time; the fast warm-up runs the first 600 s at full speed.",
+      "note": "With no desk and with the seed and horizon of a reference run, the session is pure and gives the same hashes. With a desk it hosts one more agent and its fingerprint is a different one. Only windows up to 7 November 2026 are available.",
+      "terms": [
+        "seed-and-determinism",
+        "six-hour-window",
+        "own-desk",
+        "warm-up",
+        "log-hash"
+      ]
+    },
+    "book-focus": {
+      "title": "Order book",
+      "what": "The book in three zones that share one price axis: before (the heat map of the resting quantity over time), now (the quantity at each level at this instant) and cumulative (the quantity summed from the touch outwards, bid and ask).",
+      "how": "A row of the «now» zone measures the same as its bucket in the map: follow a band from the past to its bar of today. The row of the touch is highlighted. «Group» joins levels into buckets of 1 to 1000 ticks; «Centred» keeps the touch in the middle and the wheel moves the price.",
+      "units": "Price in USDT; quantities and cumulative totals in BTC; session time (hh:mm:ss.d) on the axis of the «before» zone.",
+      "note": "In simulation nearly all the quantity sits at the touch and the book is empty beyond 0.5–1 bp, so the cumulative curve rises in a few steps. While paused the book is frozen: space resumes and the full stop steps once.",
+      "terms": [
+        "order-book",
+        "touch",
+        "mid",
+        "depth",
+        "tick-and-lot"
+      ]
+    },
+    "rewinder": {
+      "title": "Rewind the session",
+      "what": "All of the session held in memory, under the lanes: the shaded warm-up, the mid, the injections and the alerts, and the window shown above.",
+      "how": "Drag the window or click a place on the track to take the lanes there; click an icon to centre them on that event, or use «Previous event» and «Next event». «Live» follows the session again. Shift and a click on the track fix an instant; «Go to» fixes it at a session time (hh:mm:ss or hh:mm:ss.d) and brings the window there, and refuses a time no longer in memory, saying what stretch there is.",
+      "units": "Session time (hh:mm:ss) from the start; the visible window, in seconds or minutes.",
+      "note": "Only what is still in memory can be revisited: in long sessions the oldest part is let go and the track starts where what is kept starts.",
+      "terms": [
+        "warm-up",
+        "event-injection",
+        "mid"
+      ]
+    },
+    "market-drawer": {
+      "title": "Drawer of panels",
+      "what": "A bar with the panels that do not fit in the timeline: agents (flow and inventory), latencies, alerts and the own desk, each with its summary.",
+      "how": "Click a tab to see that panel and «Open» or «Fold» to show or hide the drawer; the panels are the same as in the other layouts.",
+      "units": "Those of each panel; the summaries give agents and groups, median latencies, alert firings and seats.",
+      "terms": [
+        "own-desk",
+        "latency",
+        "inventory",
+        "pnl"
+      ]
+    },
+    "lab-timeline": {
+      "title": "Laboratory timeline",
+      "what": "The whole session on one axis: the warm-up, the stretch the A against B comparison shows, the present instant and the injections of A, those already applied (filled diamonds) and those scheduled (hollow diamonds, joined to the present by a dashed line, with the next one named).",
+      "how": "Use it to place what the comparison and the impact show: what was done to A, when, and how long until what is scheduled. Hovering over a diamond shows its instant and what was injected.",
+      "units": "Session time since t = 0, in hours, minutes and seconds.",
+      "note": "Only accepted injections are drawn: a refused one is explained in the injection panel and does not enter the action log of the session. A scheduled shock of the perpetual makes the session rebuild before its instant.",
+      "terms": [
+        "event-injection",
+        "ab-comparison",
+        "warm-up",
+        "seed-and-determinism"
+      ]
+    },
+    "lab-studies": {
+      "title": "Studies A · B",
+      "what": "Three microstructure studies computed at the same time on A and on its twin B: VPIN, book imbalance and resilience, with the value of A first and that of B after it.",
+      "how": "If an injection changes the state of the market, this shows whether the studies of A move away from those of B and how long they take to come back. Each study needs its warm-up before it gives a value; meanwhile the strip says how far along it is.",
+      "units": "Dimensionless: VPIN between 0 and 1, imbalance between −1 and 1 and resilience as a score from 0 to 1.",
+      "note": "B starts computing its studies when it comes into existence (when the twin is turned on), so its warm-up may lag behind that of A; VPIN with the definition of the study takes up to about 1.6 h in simulation, less in the busier windows.",
+      "terms": [
+        "vpin",
+        "book-imbalance",
+        "resilience",
+        "warm-up",
+        "ab-comparison"
+      ]
+    },
+    "compare-real": {
+      "title": "Real column",
+      "what": "The tape of the window replayed step by step: the book rebuilt every 100 ms, the trades of the exchange and the perpetual. Above, the heat map of the book with the trades on it and the ladder of 7 levels a side; below, the price with the mid and the perpetual at spot level, and the tape of trades.",
+      "how": "Compare it with the simulated column, which moves on the same clock; with the columns in sync both also share the window of time, the price axis and the colour scale of the map. Stretches without a valid book are shaded and left out of the comparison.",
+      "units": "Price in USDT, quantities in BTC and session time since the start of the window. The ladder is the snapshot of the book at the end of every 100 ms step, within the band the server sends: 25 bp of the starting price on each side of an anchor that follows the best price and is recentred when the best price moves a quarter of the band away. From the best price, the known book therefore reaches between about 19 and 31 bp; beyond that the heat map is shaded, because the book is not known there.",
+      "note": "The tape has no agent groups, accounts or hash: there is none of that to show here, and it is not filled with zeros. Trades come with millisecond resolution and the perpetual is the one that drives the simulation. In the tape, trades and book changes carry different timestamps: a sweep can show in the tape of trades one step before the touch reflects it.",
+      "terms": [
+        "tape",
+        "valid-step",
+        "order-book",
+        "touch",
+        "perpetual",
+        "basis-point"
+      ]
+    },
+    "compare-sim": {
+      "title": "Simulated column",
+      "what": "The v1.0 of the same window with the chosen seed, driven by the real perpetual: heat map of the book with the trades, ladder, price with the mid and the perpetual at spot level, and the tape.",
+      "how": "The model starts at the start of the window and warms up until the beginning of the span; from there it moves at the pace of the real tape. Do not expect the price to follow the real one tick by tick: compare the shape of the book, the rhythm of the tape and the measures below. Another seed is another realisation of the same model.",
+      "units": "Price in USDT, quantities in BTC and session time since the start of the window. The perpetual is drawn minus the basis the model sets for the window, so that it falls at spot level.",
+      "note": "Here the book is the full book of the engine, without a band. The simulation does not react to the real tape: it only shares the perpetual with it.",
+      "terms": [
+        "seed-and-determinism",
+        "perpetual",
+        "basis",
+        "warm-up",
+        "order-book"
+      ]
+    },
+    "compare-measures": {
+      "title": "Comparison of the span",
+      "what": "Twelve measures of the span for the real tape and for the simulation, with the ratio simulated / real on a log scale from ÷16 to ×16 centred on the real value. «Show table» gives the values with the number of samples of each.",
+      "how": "They are computed in the browser over what has been played since the start of the span, or since the last jump, and grow as it moves on: they are measures of the span, not those of the validation, which uses whole windows. Steps that touch a stretch without a valid book of the real tape are left out on both columns.",
+      "units": "Share with a 1-tick spread, in %; queue at the touch (median of bid and ask) and trade size (median), in BTC; depth within 1, 5 and 10 bp of the mid, in BTC (mean of both sides); volatility at 60 s (deviation of the minute-by-minute returns of the mid), in bp. Without units: mean |imb1|, sign autocorrelation (mean of the lags from 10 to 100 trades), beta at 1 s (slope of the return of the mid on that of the perpetual over the same second), live VPIN (mean) and orders per trade.",
+      "note": "Orders per trade is the proxy common to real and simulated, levels changed within 5 bp of the mid per trade, because the real tape does not count orders. The live VPIN uses the fast preset of the study (50 volume buckets), not the one of the validation. With few minutes played, volatility, autocorrelation and beta rest on few samples.",
+      "terms": [
+        "spread",
+        "queue",
+        "depth",
+        "book-imbalance",
+        "sign-acf",
+        "volatility-60s",
+        "beta",
+        "vpin",
+        "order-to-trade-ratio",
+        "valid-step"
+      ]
+    },
+    "res-validation-criteria": {
+      "title": "Stylised-fact criteria",
+      "what": "The score of the model in the design evaluation: how many of the 21 stylised-fact criteria stay within their band over the 8 six-hour design windows, and a card for each criterion the model card names (those that fail and the one at the limit).",
+      "how": "Each cell of the strip is a criterion: green within band, amber at the limit and red out. A criterion fails if more than 2 of the 8 windows are out of its band. In the cards, the blue bar is the simulated range and the white one the real range; the band or the ceiling are only drawn when the model card publishes them.",
+      "units": "Those of each criterion: BTC for the queue at the best price, dimensionless for the autocorrelations and fractions for the one-tick spread.",
+      "note": "It is an in-sample evaluation without confidence intervals. The table of the 21 criteria with their bands is not published, so it is not shown: only the criteria the card names carry figures.",
+      "terms": [
+        "stylised-facts",
+        "criterion-band",
+        "six-hour-window",
+        "f0-1",
+        "sign-acf",
+        "c99h1"
+      ]
+    },
+    "res-validation-pass-through": {
+      "title": "Perp-to-spot pass-through",
+      "what": "The beta of the pass-through from the perpetual to the spot at 1, 10 and 60 s: how much of the move of the perpetual the spot mid takes up at that horizon, for the model (Rust engine) and for the real market pooled over the days of the windows.",
+      "how": "A beta of 1 means the spot fully follows the perpetual at that horizon. Compare the two lines horizon by horizon: the model passes moves on more slowly at 1 s and gets close to the real market at 60 s. The «See table» button gives the same figures in rows.",
+      "units": "Dimensionless beta. The interval of the model is a 95 % CI; that of the real market at 1 s is the range between days.",
+      "terms": [
+        "beta",
+        "perpetual",
+        "lead-lag",
+        "mid",
+        "c99h1"
+      ]
+    },
+    "res-validation-real-vs-model": {
+      "title": "Real versus model",
+      "what": "The measures of the model card that compare the simulated market with the real one: pass-through, times to cover a jump of the perpetual, costs of a market order, book beyond the best price and the impact and high-frequency batteries.",
+      "how": "Each row is a measure; the model column gives the figure of the Rust engine when the card publishes it, and that of the prototype otherwise. Hovering over a cell shows every figure the card gives and its source.",
+      "units": "Those of each row: dimensionless beta, milliseconds, bp, M$ of notional or counts of elements within band.",
+      "note": "Where the card publishes no real figure, the cell says so; it is not filled in from another source.",
+      "terms": [
+        "beta",
+        "basis-point",
+        "depth",
+        "notional",
+        "seleccion-adversa"
+      ]
+    },
+    "res-validation-claims": {
+      "title": "Out of sample: claims A1–A8",
+      "what": "The pre-registered claims of the model card, judged on 83 six-hour windows out of sample with the original criteria (v1), and the domain rule, which requires A1, A2, A4 and A8 at once.",
+      "how": "Each row gives the claim and its judgement; next to it comes the figure that decides the judgements at the margin. The v2 tab is a later reading with the revised criteria: it is not a validation and does not change the verdict.",
+      "units": "Qualitative judgements; margins in times the design value or in windows.",
+      "note": "The domain of validity is not confirmed out of sample because A1 and A4 fail. The sealed holdout will give the final verdict.",
+      "terms": [
+        "a1-a8",
+        "domain-of-validity",
+        "out-of-sample",
+        "criteria-v2",
+        "sealed-holdout",
+        "pre-registration"
+      ]
+    },
+    "res-validation-moments": {
+      "title": "Standardised error of the moments",
+      "what": "The mean standardised error of each of the 17 calibration moments over the validation blocks, for the released model (C99H1) and for the formal calibration (θ̂), which was not released.",
+      "how": "Each row is a moment: the blue dot is C99H1 and the orange ring θ̂. The shaded band marks |z| ≤ 2; far from it, the model does not reproduce that moment. The line joining the two dots says how much it changes from one model to the other.",
+      "units": "z: difference between the simulated and the real moment divided by its standard deviation between blocks.",
+      "terms": [
+        "smm",
+        "theta-hat",
+        "c99h1",
+        "depth"
+      ]
+    },
+    "res-validation-horizon": {
+      "title": "Horizon: long runs",
+      "what": "Runs of C99H1 of 24, 96 and 336 hours (L1, L2 and L3) with the real perpetual: how many six-hour blocks decouple from the reference value and the largest mean distance between the mid and V.",
+      "how": "A block decouples when its mean distance between the mid and V exceeds the threshold of the card. L1 is stable; L2 and L3 decouple, so what is checked are the six-hour windows.",
+      "units": "Hours, seeds, blocks and bp.",
+      "terms": [
+        "horizon-l1-l3",
+        "reference-value-v",
+        "mid-v",
+        "six-hour-window"
+      ]
+    },
+    "res-validation-segments": {
+      "title": "Segments: x_dev",
+      "what": "How many measurable criteria stay within band per window (x_dev) in each period: design, calibration, validation used and out of sample, in the simulation and in the real market.",
+      "how": "Compare the simulated column with the real one of the same period: if both drop together, the change comes from the regime or from the bands, not from the model. The last column says how many criteria fail in the segment.",
+      "units": "Count of criteria within band per window; windows and days.",
+      "terms": [
+        "x-dev",
+        "criterion-band",
+        "out-of-sample",
+        "six-hour-window"
+      ]
+    },
+    "res-validation-segment-detail": {
+      "title": "Segments: pass-through, depth and |mid − V|",
+      "what": "By segment (design, validation used and out of sample): the perpetual-to-spot pass-through beta at 1, 10 and 60 s in the simulation and in the real market, how many times thinner the simulated book is at 1, 5 and 10 bp from the mid, the simulated |mid − V| (median and maximum per window) and how many windows stay at 1.2 bp or less.",
+      "how": "If the out-of-sample figures look like the design ones, the weakness is stable and does not get worse over time: beta at 1 s stays around 0.44 against about 0.7 real in all three segments. The notes on the right summarise tracking (T, the median over windows of |sim − real|) and stability within 6 h.",
+      "units": "beta dimensionless; depth as a real / simulated ratio; |mid − V| in bp; six-hour windows.",
+      "note": "This is the table of the v1.0 validation on six-hour windows, without confidence intervals. Stability within 6 h depends on the seed, also in sample.",
+      "terms": [
+        "beta",
+        "depth",
+        "mid-v",
+        "reference-value-v",
+        "six-hour-window",
+        "out-of-sample"
+      ]
+    },
+    "res-validation-use-for": {
+      "title": "What the model is for",
+      "what": "The uses the model card supports with its validation.",
+      "how": "Each point is a use with its scope: horizons, regime and kind of strategy. Outside that scope, see the block next to it.",
+      "units": "No units.",
+      "terms": [
+        "domain-of-validity",
+        "c99h1",
+        "six-hour-window"
+      ]
+    },
+    "res-validation-not-for": {
+      "title": "And what it is not for",
+      "what": "The uses the model card rules out explicitly, with the reason for each.",
+      "how": "Each point names a use and the known limitation that prevents it. If a result depends on one of them, do not take the simulation as evidence.",
+      "units": "No units.",
+      "terms": [
+        "domain-of-validity",
+        "pnl",
+        "lead-lag",
+        "latency"
+      ]
+    },
+    "res-crossover-rankings": {
+      "title": "Rankings R1 → R2 → R3sh2 → R3",
+      "what": "The place of each strategy by its mean P&L in the four environments of the study: the naive backtest (R1), the backtest with costs (R2), the shadow with the rules of R2 (R3sh2) and the agent simulation (R3).",
+      "how": "Each line is a strategy, in the colour of its family. On the left, the order of R1; on the right, that of R3. Hover over a strategy to highlight its path and see its places. The fee and set selectors change the chart.",
+      "units": "Places; the mean of each environment, in bp of the clip notional per six-hour window.",
+      "terms": [
+        "r1",
+        "r2",
+        "r3",
+        "r3-shadow",
+        "strategy-families",
+        "clip"
+      ]
+    },
+    "res-crossover-hypotheses": {
+      "title": "Pre-registered hypotheses",
+      "what": "The four confirmatory hypotheses of the crossover study with their statistic, their 95 % day-bootstrap CI, the Holm-adjusted p-value and the verdict.",
+      "how": "A hypothesis is confirmed if its p (Holm) is below α. The verdicts use the primary fee table (VIP9): when the fee changes, the block says so and does not change.",
+      "units": "Dimensionless ρ; H4 in bp of the clip notional per window.",
+      "terms": [
+        "pre-registration",
+        "spearman-kendall",
+        "day-bootstrap",
+        "holm-romano-wolf",
+        "regret",
+        "vip9"
+      ]
+    },
+    "res-crossover-concordance": {
+      "title": "Concordance",
+      "what": "Spearman's correlation between the rankings of two environments, with its 95 % day-bootstrap CI, and Kendall's τ_b, for each pair of environments and the chosen fee.",
+      "how": "Each row is a pair, from the most to the least concordant. The vertical line marks the threshold of H3. A ρ close to 1 means both environments rank the strategies almost the same way.",
+      "units": "Dimensionless, from −1 to 1.",
+      "note": "These are descriptive statistics: the formal test is in the hypotheses. The pairs with R2lo and R2hi are summed up in the note on the robustness of the impact.",
+      "terms": [
+        "spearman-kendall",
+        "day-bootstrap",
+        "r3-shadow"
+      ]
+    },
+    "res-crossover-pnl": {
+      "title": "P&L by strategy and environment",
+      "what": "The mean net P&L of each strategy in each environment, with its paired 95 % day-bootstrap CI, for the chosen fee and set, and its place in R1 and in R3.",
+      "how": "The shading grows with |PnL| on a log scale. «Does not trade» marks a strategy with no trades in that environment. The «Export CSV» button downloads the table on screen.",
+      "units": "bp of the clip notional per six-hour window.",
+      "terms": [
+        "pnl",
+        "clip",
+        "notional",
+        "day-bootstrap",
+        "round-trip-cost"
+      ]
+    },
+    "res-crossover-decomposition": {
+      "title": "Decomposition R3 − R1",
+      "what": "The difference in P&L between the agent simulation and the naive backtest, split into three exact terms: costs (R2 − R1), market fidelity (R3sh2 − R2) and response of the environment (R3 − R3sh2).",
+      "how": "The three terms add up to the total of their row. In bold, the largest term in size. A positive term brings the strategy towards R3 from R1.",
+      "units": "bp of the clip notional per six-hour window.",
+      "terms": [
+        "decomposition",
+        "r3-shadow",
+        "r2",
+        "r3"
+      ]
+    },
+    "res-crossover-turnover": {
+      "title": "Turnover versus P&L",
+      "what": "The strategies by tercile of turnover (mean notional traded per window), with their loss in R3 and the concordance between R2 and R3 within each tercile.",
+      "how": "The longer the turnover bar, the more the strategy trades; the loss bar uses a log scale. If the concordance drops within the terciles, the common order comes mostly from the turnover.",
+      "units": "log₁₀ of the notional in USDT per window; loss in bp of the clip notional per window.",
+      "note": "Descriptive analysis, specified after the freeze; with VIP9 only.",
+      "terms": [
+        "turnover",
+        "notional",
+        "spearman-kendall",
+        "vip9"
+      ]
+    },
+    "res-crossover-execution": {
+      "title": "Execution E1–E5",
+      "what": "The implementation shortfall of five execution algorithms with parent orders of 10 or 50 BTC in 30 minutes, by environment and with the chosen fee.",
+      "how": "Lower is better. The small number is the place of the algorithm among the five in that environment; compare it across columns to see whether the order transfers. The switch changes the size of the parent order.",
+      "units": "bp over the arrival price.",
+      "terms": [
+        "implementation-shortfall",
+        "square-root-law",
+        "r1",
+        "r3"
+      ]
+    },
+    "res-crossover-latency": {
+      "title": "Latency annex",
+      "what": "The net P&L with VIP9 in R3 of five strategies with decision grids of 1, 10 and 50 ms against the main run at 100 ms.",
+      "how": "Read each row from left to right: if the P&L worsens with finer grids, the strategy trades more and loses more. Hovering over a cell shows the fills and the latency.",
+      "units": "bp of the clip notional per six-hour window.",
+      "note": "It is exploratory and describes only the model: there is no data of the real book below 100 ms.",
+      "terms": [
+        "latency",
+        "vip9",
+        "r3"
+      ]
+    },
+    "res-crossover-conclusions": {
+      "title": "Conclusions of the crossover",
+      "what": "The three conclusions of the crossover study with the points that support them.",
+      "how": "Each card is a conclusion; its points refer to the blocks of this screen.",
+      "units": "Those of each point.",
+      "terms": [
+        "r1",
+        "r2",
+        "r3",
+        "turnover"
+      ]
+    },
+    "res-filter-gross-edge": {
+      "title": "Gross edge versus cost",
+      "what": "The gross edge per trade, without fees, of the filters that trade, in the chosen environment, against the round-trip cost of the chosen fee.",
+      "how": "The dashed lines are the three round-trip costs: two taker legs, one maker and one taker, and two maker legs. A bar that does not cross the line of its way of executing does not pay for the fee. The grey bar is the range of the mean edge of the signals in development.",
+      "units": "bp per round-trip trade.",
+      "terms": [
+        "round-trip-cost",
+        "maker-and-taker",
+        "vip9",
+        "basis-point"
+      ]
+    },
+    "res-filter-top-quantile": {
+      "title": "Gross by predicted quantile",
+      "what": "In development, the mean gross edge of the trades that a prediction model puts in its top 10 %, 1 % and 0.1 %, for each base signal, and the correlation between prediction and gross.",
+      "how": "If not even the top 0.1 % reaches the cost line, no filter of that signal can be profitable with that fee: it is the structural ceiling of the study.",
+      "units": "bp per trade; dimensionless ρ.",
+      "terms": [
+        "meta-labelling",
+        "purged-cv",
+        "round-trip-cost"
+      ]
+    },
+    "res-filter-net-pnl": {
+      "title": "Net P&L by entry and environment",
+      "what": "The mean net P&L per window of each unfiltered signal and of the main entry of each track, by environment, with its 95 % CI by days and the chosen fee.",
+      "how": "Compare each filter with its unfiltered signal, which heads the group. «Accepts nothing» marks a filter that accepted no event in that environment.",
+      "units": "bp per six-hour window.",
+      "terms": [
+        "pnl",
+        "abstention",
+        "contextual-bandit",
+        "day-bootstrap"
+      ]
+    },
+    "res-filter-improvement": {
+      "title": "Improvement over not filtering",
+      "what": "The paired difference per window between each filter and its unfiltered signal, in the chosen environment and with the chosen fee.",
+      "how": "A long bar is a large improvement. With real fees the improvement comes almost entirely from not trading: abstaining already removes the loss of the signal.",
+      "units": "bp per six-hour window.",
+      "terms": [
+        "abstention",
+        "day-bootstrap",
+        "pnl"
+      ]
+    },
+    "res-filter-passive-fill": {
+      "title": "Passive fill and adverse selection",
+      "what": "The fraction of passive entries that fill, by entry and environment, as the track reports publish it, and the fill within 5 s of a passive entry at the touch in development.",
+      "how": "With the touch rule of R1 almost every passive order fills; with the queue of R2 and inside the simulation far fewer fill, and those that fill tend to be the ones the price runs through.",
+      "units": "Percentage of passive entries filled.",
+      "note": "The fill is given by entry and environment: there is no common range for all the tracks.",
+      "terms": [
+        "queue",
+        "touch",
+        "seleccion-adversa",
+        "limit-and-market-order"
+      ]
+    },
+    "res-filter-dislocation": {
+      "title": "The case of the dislocation",
+      "what": "The fixed rule that accepts a T4 signal only if the dislocation between the perpetual and the spot exceeds a threshold: its net P&L on the real tape and in the simulated market, the events accepted per window and the gross per trade.",
+      "how": "Compare the two groups: on the real tape the rule does not win, in the simulated market it does. The gain comes from dislocations that only exist inside the simulator.",
+      "units": "bp per six-hour window; events per window; bp per trade.",
+      "note": "The track itself pre-registered it as a fidelity artefact: it is not profitability.",
+      "terms": [
+        "perp-spot-dislocation",
+        "r3",
+        "r3-shadow",
+        "perpetual"
+      ]
+    },
+    "res-filter-summary": {
+      "title": "Summary by track",
+      "what": "The four tracks of the filtering study with their best entry, their net P&L with VIP9 in R3 and the reading of their report, and the conclusions of the study.",
+      "how": "No track makes a signal profitable with real fees; the only positive figure is that of the dislocation rule, an artefact of the simulator.",
+      "units": "bp per six-hour window.",
+      "terms": [
+        "meta-labelling",
+        "abstention",
+        "contextual-bandit",
+        "vip9"
+      ]
+    }
+  }
+}

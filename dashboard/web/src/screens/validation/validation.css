@@ -1,0 +1,476 @@
+/* Validación: header states, score strip, criterion cards, pass-through, real against model, claims, moments, horizon,
+   segments and uses. Measures from the approved design, written with the tokens. */
+
+/* ---------- header ---------- */
+.ml-val-status {
+  display: flex;
+  gap: var(--space-4-5);
+  align-items: center;
+  padding: var(--space-5) var(--space-6);
+  white-space: nowrap;
+  background: var(--surface-1);
+}
+.ml-val-status--emphasis {
+  background: color-mix(in srgb, var(--status-serious) 6%, var(--surface-1));
+  box-shadow: inset 0 0 0 var(--hairline) color-mix(in srgb, var(--status-serious) 45%, transparent);
+}
+.ml-val-status__text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.ml-val-status__title {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+}
+.ml-val-status__detail {
+  color: var(--ink-2);
+}
+.ml-val-sentence {
+  display: flex;
+  gap: var(--space-4-5);
+  align-items: center;
+  padding: var(--space-4-5) var(--space-6);
+  background: var(--surface-0);
+}
+.ml-val-sentence__key {
+  flex: none;
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+.ml-val-sentence__text {
+  color: var(--ink-1);
+  line-height: var(--leading-prose);
+  text-wrap: pretty;
+}
+
+/* ---------- criteria ---------- */
+.ml-val-score {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-6);
+  align-items: center;
+  padding: var(--space-5);
+  border-bottom: var(--hairline) solid var(--grid);
+}
+.ml-val-score__figure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  white-space: nowrap;
+}
+.ml-val-score__big {
+  font-size: var(--text-3xl);
+  font-weight: var(--weight-bold);
+  line-height: 1;
+  font-variant-numeric: proportional-nums;
+}
+.ml-val-score__total {
+  color: var(--ink-3);
+  font-weight: var(--weight-regular);
+}
+.ml-val-score__right {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.ml-val-strip {
+  display: grid;
+  grid-template-columns: repeat(21, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+.ml-val-strip__cell {
+  display: grid;
+  place-items: center;
+  height: calc(var(--row-h) + var(--space-1));
+  color: var(--plane);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-heavy);
+  border-radius: var(--radius-sm);
+}
+.ml-val-strip__cell--within {
+  background: color-mix(in srgb, var(--status-good) 55%, transparent);
+}
+.ml-val-strip__cell--limit {
+  background: var(--status-warning);
+}
+.ml-val-strip__cell--out {
+  background: var(--status-serious);
+}
+.ml-val-strip__legend {
+  display: flex;
+  gap: var(--space-6);
+  align-items: center;
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+.ml-val-key {
+  display: inline-block;
+  flex: none;
+}
+.ml-val-key--within,
+.ml-val-key--limit,
+.ml-val-key--out {
+  width: var(--space-4-5);
+  height: var(--space-4-5);
+  border-radius: var(--radius-sm);
+}
+.ml-val-key--within {
+  background: color-mix(in srgb, var(--status-good) 55%, transparent);
+}
+.ml-val-key--limit {
+  background: var(--status-warning);
+}
+.ml-val-key--out {
+  background: var(--status-serious);
+}
+.ml-val-key--sim,
+.ml-val-key--real {
+  width: var(--space-5);
+  height: var(--space-3);
+  border-radius: var(--radius-md);
+}
+.ml-val-key--sim {
+  background: var(--cat-1);
+}
+.ml-val-key--real {
+  background: var(--ink-1);
+}
+.ml-val-key--ceiling {
+  width: var(--space-1);
+  height: var(--space-4-5);
+  background: var(--ink-2);
+}
+.ml-val-key--band {
+  width: var(--space-5);
+  height: var(--space-4-5);
+  background: color-mix(in srgb, var(--ink-1) 10%, transparent);
+  border: var(--hairline) solid var(--ink-3);
+}
+.ml-val-key--ci {
+  width: var(--space-5);
+  height: var(--space-1);
+  background: var(--ink-3);
+}
+.ml-val-key--zband {
+  width: var(--space-4-5);
+  height: var(--space-4-5);
+  background: color-mix(in srgb, var(--ink-1) 8%, transparent);
+}
+.ml-val-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  flex: 1 1 auto;
+  gap: var(--hairline);
+  background: var(--grid);
+}
+.ml-val-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  padding: var(--space-4-5) var(--space-5) var(--space-5);
+  background: var(--surface-1);
+}
+.ml-val-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  align-items: center;
+  white-space: nowrap;
+}
+.ml-val-card__verdict {
+  display: inline-flex;
+  gap: var(--space-3);
+  align-items: center;
+  margin-left: auto;
+}
+.ml-val-card__name {
+  font-size: var(--text-md);
+  font-weight: var(--weight-bold);
+}
+.ml-val-scale {
+  position: relative;
+  height: calc(var(--space-7) * 2 + var(--space-2));
+  margin: 0 var(--space-7) 0 var(--space-4);
+}
+.ml-val-scale__axis {
+  position: absolute;
+  top: calc(var(--space-6) + var(--space-1));
+  right: 0;
+  left: 0;
+  height: var(--hairline);
+  background: var(--axis);
+}
+.ml-val-scale__band {
+  position: absolute;
+  top: var(--space-4-5);
+  height: var(--space-6);
+  background: color-mix(in srgb, var(--ink-1) 10%, transparent);
+  border-right: var(--hairline) solid var(--ink-3);
+  border-left: var(--hairline) solid var(--ink-3);
+}
+.ml-val-scale__ceiling {
+  position: absolute;
+  top: var(--space-3);
+  width: var(--space-1);
+  height: calc(var(--space-6) + var(--space-4));
+  margin-left: calc(-1 * var(--hairline));
+  background: var(--ink-2);
+}
+.ml-val-scale__real,
+.ml-val-scale__sim {
+  position: absolute;
+  top: calc(var(--space-6) - var(--space-1) + 1px);
+  height: var(--space-3);
+  border-radius: var(--radius-md);
+}
+.ml-val-scale__real {
+  background: var(--ink-1);
+}
+.ml-val-scale__sim {
+  min-width: var(--space-2);
+  background: var(--cat-1);
+  box-shadow: 0 0 0 var(--space-1) var(--surface-1);
+}
+.ml-val-scale__tick {
+  position: absolute;
+  top: calc(var(--space-7) + var(--space-5));
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.ml-val-noband {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+  height: calc(var(--space-7) * 2 + var(--space-2));
+  padding: 0 var(--space-4-5);
+  color: var(--ink-2);
+  white-space: nowrap;
+  border: var(--hairline) dashed var(--border-strong);
+  border-radius: var(--radius);
+}
+
+/* ---------- pass-through ---------- */
+.ml-val-pt__legend {
+  padding: var(--space-4) var(--space-5) 0;
+}
+.ml-val-dot--real {
+  background: var(--ink-1);
+}
+.ml-val-pt {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 240px;
+  margin: var(--space-4) var(--space-2) 0;
+}
+.ml-val-pt > svg {
+  position: absolute;
+  inset: 0;
+}
+.ml-val-pt__model-line {
+  fill: none;
+  stroke: color-mix(in srgb, var(--cat-1) 60%, transparent);
+  stroke-width: 1.5;
+}
+.ml-val-pt__real-line {
+  fill: none;
+  stroke: color-mix(in srgb, var(--ink-1) 45%, transparent);
+  stroke-width: 1.5;
+}
+.ml-val-pt__ci {
+  stroke: var(--ink-3);
+  stroke-width: 2;
+}
+.ml-val-pt__model {
+  fill: var(--cat-1);
+  stroke: var(--surface-1);
+  stroke-width: 2;
+}
+.ml-val-pt__real {
+  fill: var(--ink-1);
+  stroke: var(--surface-1);
+  stroke-width: 2;
+}
+
+/* ---------- real against model ---------- */
+.ml-val-rvm__col {
+  width: 30%;
+}
+
+/* ---------- claims ---------- */
+.ml-val-claims__bar {
+  display: flex;
+  gap: var(--space-4-5);
+  align-items: center;
+  padding: var(--space-4-5) var(--space-5);
+  white-space: nowrap;
+  border-bottom: var(--hairline) solid var(--grid);
+}
+.ml-val-claims {
+  table-layout: auto;
+}
+.ml-val-claims__id {
+  width: 64px;
+}
+.ml-val-claims .num {
+  text-align: right;
+}
+.ml-val-claims .ml-res-verdict {
+  justify-content: flex-end;
+  font-weight: var(--weight-bold);
+  text-align: right;
+  text-wrap: pretty;
+  white-space: normal;
+}
+/* The claim gets most of the width; a long verdict wraps under its mark instead of squeezing the claim. */
+.ml-val-claims__text {
+  width: 52%;
+}
+.ml-val-claims__verdict {
+  width: 36%;
+}
+/* A figure next to a verdict («79 de 83», «1,67×») is never split. */
+.ml-val-claims .ml-res-verdict .ml-res-fig {
+  white-space: nowrap;
+}
+.ml-val-claims td.wrap .ml-res-verdict {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  font-weight: var(--weight-regular);
+  white-space: normal;
+}
+.ml-val-claims__domain td {
+  background: color-mix(in srgb, var(--status-serious) 5%, transparent);
+}
+.ml-val-posthoc {
+  display: flex;
+  gap: var(--space-4);
+  align-items: flex-start;
+  margin: var(--space-4) var(--space-5);
+  padding: var(--space-4) var(--space-5);
+  background: var(--status-warning-wash);
+  border: var(--hairline) solid var(--status-warning-ring);
+  border-radius: var(--radius-md);
+}
+
+/* ---------- moments ---------- */
+.ml-val-moments__legend {
+  padding: var(--space-4) var(--space-5) 0;
+}
+.ml-val-ring {
+  display: inline-block;
+  width: calc(var(--dot-size) + 1px);
+  height: calc(var(--dot-size) + 1px);
+  border: 1.5px solid var(--cat-2);
+  border-radius: var(--radius-round);
+}
+.ml-val-moments {
+  padding: var(--space-4) 0 0;
+}
+.ml-val-moments__band {
+  fill: color-mix(in srgb, var(--ink-1) 7%, transparent);
+}
+.ml-val-moments .ml-val-moments__name {
+  font-family: var(--font-mono);
+}
+.ml-val-moments__link {
+  stroke: var(--ink-3);
+}
+.ml-val-moments__c99 {
+  fill: var(--cat-1);
+}
+.ml-val-moments__theta {
+  fill: var(--surface-1);
+  stroke: var(--cat-2);
+  stroke-width: 1.5;
+}
+
+/* ---------- horizon and segments ---------- */
+.ml-val-stack {
+  display: flex;
+  flex-direction: column;
+  grid-column: 7 / 13;
+  gap: var(--hairline);
+  background: var(--grid);
+}
+.ml-val-stack > .ml-res-block {
+  flex: 1 1 auto;
+}
+.ml-val-horizon__run {
+  width: 76px;
+}
+.ml-val-horizon__n {
+  width: 64px;
+}
+.ml-val-horizon__bar {
+  width: 168px;
+}
+.ml-val-horizon__dec {
+  display: inline-flex;
+  gap: var(--space-4);
+  align-items: center;
+}
+.ml-val-horizon__track {
+  width: 72px;
+}
+.ml-res-verdict--plain {
+  font-weight: var(--weight-regular);
+}
+.ml-val-segments__n {
+  width: 18%;
+}
+.ml-val-segments__x {
+  width: 22%;
+}
+.ml-val-segments__f {
+  width: 12%;
+}
+.ml-val-segments__all td {
+  border-top: var(--hairline) solid var(--border-strong);
+}
+
+/* ---------- uses ---------- */
+.ml-val-use {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  padding: var(--space-5) var(--space-5) var(--space-5) calc(var(--space-5) + var(--space-6));
+  color: var(--ink-1);
+  line-height: var(--leading-prose);
+}
+.ml-val-use--split {
+  display: block;
+  column-gap: calc(var(--space-6) * 2);
+  columns: 2;
+}
+.ml-val-use--split > li {
+  margin-bottom: var(--space-4);
+  break-inside: avoid;
+}
+
+/* ---------- segments: pass-through, depth and |mid − V| ---------- */
+.ml-val-segd {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: var(--space-6);
+  align-items: start;
+}
+.ml-val-segd__table {
+  table-layout: auto;
+}
+.ml-val-segd__oos td {
+  font-weight: var(--weight-bold);
+}
+.ml-val-segd__texts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}

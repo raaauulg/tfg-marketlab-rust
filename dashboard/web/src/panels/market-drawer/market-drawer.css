@@ -1,0 +1,94 @@
+/* The drawer of «Línea de tiempo»: a bar of tabs with their summaries; open, the panels of the tab below. */
+.ml-drawer {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface-1);
+}
+.ml-drawer__bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-4);
+  height: var(--drawer-bar-h);
+  padding: 0 var(--space-4) 0 var(--space-1);
+  overflow: hidden;
+}
+.ml-drawer__tabs {
+  display: flex;
+  align-self: stretch;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.ml-drawer__tab {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0 var(--space-4-5);
+  border: 0;
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.ml-drawer__tab:hover {
+  background: var(--hover);
+}
+.ml-drawer[data-open] .ml-drawer__tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  left: var(--space-4-5);
+  right: var(--space-4-5);
+  bottom: 0;
+  height: 2px;
+  background: var(--accent);
+}
+.ml-drawer__tab-name {
+  color: var(--ink-1);
+}
+.ml-drawer__own {
+  width: 3px;
+  height: 11px;
+  background: var(--accent);
+}
+.ml-drawer__toggle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  height: 20px;
+  padding: 0 var(--space-3);
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink-1);
+  font: inherit;
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+.ml-drawer__toggle .ml-icon {
+  width: 10px;
+  height: 10px;
+}
+.ml-drawer__body {
+  position: relative;
+  display: grid;
+  flex: 1 1 auto;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--hairline);
+  min-height: 0;
+  border-top: var(--hairline) solid var(--grid);
+  background: var(--grid);
+}
+.ml-drawer__panel {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  background: var(--surface-1);
+}

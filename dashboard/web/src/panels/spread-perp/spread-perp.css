@@ -1,0 +1,19 @@
+/* Two panels side by side, separated by a hairline. */
+.ml-spread-perp {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  gap: var(--hairline);
+  background: var(--grid);
+}
+.ml-spread-perp[data-count="1"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.ml-spread-perp__part {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  background: var(--surface-1);
+}

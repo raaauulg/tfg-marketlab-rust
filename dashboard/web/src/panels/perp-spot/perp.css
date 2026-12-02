@@ -1,0 +1,17 @@
+/* Perpetual vs spot: the mark of an estimated basis and the unit of the view, in the header. */
+.ml-ag-perp__estimated {
+  flex: none;
+  padding: 0 var(--space-2);
+  border: var(--hairline) dashed var(--border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: var(--badge-h);
+  white-space: nowrap;
+}
+.ml-ag-perp__unit {
+  flex: none;
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}

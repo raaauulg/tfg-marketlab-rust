@@ -1,0 +1,11 @@
+# Front-end dependencies and build output
+web/node_modules/
+web/dist/
+web/test-results/
+web/playwright-report/
+# Captures taken from inside web/ with a relative path
+web/shots/
+# Local sessions, recordings and screenshots
+/sessions/
+/shots/
+*.mlrec.tmp
