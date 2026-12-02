@@ -262,16 +262,16 @@ en inglés, en [fase2/](fase2/README.md).
 ## Terminal interactivo
 
 <p align="center">
-  <img src="https://github.com/raaauulg/tfg-marketlab-rust/blob/dashboard/dashboard/docs/img/market-es.webp?raw=true" alt="La pantalla Mercado del terminal de MarketLab: una sesión en directo del modelo de referencia con la profundidad en el tiempo como mapa de calor, velas, spread, flujo por familia de agentes y estudios de microestructura, con el libro de órdenes y la cinta a la derecha" width="100%">
+  <img src="dashboard/docs/img/market-es.webp" alt="La pantalla Mercado del terminal de MarketLab: una sesión en directo del modelo de referencia con la profundidad en el tiempo como mapa de calor, velas, spread, flujo por familia de agentes y estudios de microestructura, con el libro de órdenes y la cinta a la derecha" width="100%">
 </p>
 
-El [terminal de MarketLab](https://github.com/raaauulg/tfg-marketlab-rust/tree/dashboard/dashboard) es una interfaz web del simulador: el modelo de referencia en directo en el
+El [terminal de MarketLab](dashboard/) es una interfaz web del simulador: el modelo de referencia en directo en el
 navegador, con el libro de órdenes completo, la profundidad en el tiempo, la cinta y nueve estudios de
 microestructura con alertas; un laboratorio para cambiar parámetros e inyectar órdenes, choques del perpetuo o
 retiradas de liquidez, comparando el mundo modificado con su gemelo intacto; la cinta real junto al modelo; y los
 resultados publicados del TFG. Un servidor en Rust (`marketlab-live`, una API de avance paso a paso sobre el simulador
 sin cambios, y `marketlab-dash`) alimenta un cliente React; con los parámetros por defecto, una sesión es la ejecución
-oficial de `marketlab`, bit a bit. Compilación, pantallas y reproducibilidad, en su [README](https://github.com/raaauulg/tfg-marketlab-rust/blob/dashboard/dashboard/README.es.md).
+oficial de `marketlab`, bit a bit. Compilación, pantallas y reproducibilidad, en su [README](dashboard/README.es.md).
 
 ## Documentación
 
@@ -287,7 +287,7 @@ oficial de `marketlab`, bit a bit. Compilación, pantallas y reproducibilidad, e
 | [Validación de la 1.1, 6 h](docs/VALIDATION-v1.1-6H.md) · [1.0 frente a 1.1](docs/COMPARISON-v1.0-v1.1.md) | la prueba emparejada de la 1.1; D, J, C2ST y juicios de 6 h lado a lado |
 | [Revisión de criterios](docs/CRITERIA-REVIEW.md) | defectos del criterio frente a errores del modelo, criterios v2, holdout sellado |
 | [Estudios de estrategias](docs/fase2/README.md) | segunda parte: cruce de rankings R1/R2/R3 y filtrado de señales con aprendizaje automático (en español) |
-| [Terminal interactivo](https://github.com/raaauulg/tfg-marketlab-rust/blob/dashboard/dashboard/README.es.md) | el terminal web: pantallas, órdenes, grabaciones, reproducibilidad, puntos de extensión |
+| [Terminal interactivo](dashboard/README.es.md) | el terminal web: pantallas, órdenes, grabaciones, reproducibilidad, puntos de extensión |
 | [Estudios de estrategias: código](fase2/README.md) | los paquetes `xover` y `mlfilter`, el crate del puente de R3; compilación, tests y reproducción |
 | [Calibración](docs/CALIBRATION.md) | el estudio de calibración pre-registrado y su bibliografía |
 | [Rendimiento](docs/PERFORMANCE.md) | mediciones, perfil, modos del registro de eventos |
