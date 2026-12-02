@@ -1,0 +1,84 @@
+# Declarative study configuration (docs/fase2/PREREG.md). Values marked CAL are filled from calibration-period outputs
+# (runs/calib/*.json) by `python -m xover.campaign.freeze` before the PREREG is frozen; nothing here is set from
+# pilot or evaluation data except the pilot reliability estimate, which changes no parameter.
+
+fees:                       # bp per side, applied in accounting only (strategies are fee-blind)
+  primary: vip9
+  schedules:
+    # spot maker/taker, perp maker/taker (investigacion/05-verificacion.md §3, 06-dos-patas-y-bitstamp.md §A.2; the perp leg is taker-only)
+    retail:    {maker_bp: 10.0, taker_bp: 10.0, perp_maker_bp: 2.0,  perp_taker_bp: 5.0}
+    vip9:      {maker_bp: 1.1,  taker_bp: 2.3,  perp_maker_bp: 0.0,  perp_taker_bp: 1.7}
+    lp_rebate: {maker_bp: -0.8, taker_bp: 2.3,  perp_maker_bp: -0.5, perp_taker_bp: 1.7}
+    zero:      {maker_bp: 0.0,  taker_bp: 0.0,  perp_maker_bp: 0.0,  perp_taker_bp: 0.0}
+
+environments:
+  R1:    {kind: replay, rules: R1}
+  R2:    {kind: replay, rules: R2, latency_ms: 2.0, queue_k: 2.0, impact: CAL}
+  R2lo:  {kind: replay, rules: R2, impact_scale: 0.7}        # robustness (+-30 %)
+  R2hi:  {kind: replay, rules: R2, impact_scale: 1.3}
+  R3:    {kind: bridge, grid_ms: 100, start_s: 600, depth: 20, bridge_latency_ms: 2.0, perp_latency_ms: 100}   # constant profile (ADR-0009)
+  R3sh1: {kind: shadow, rules: R1}
+  R3sh2: {kind: shadow, rules: R2}
+
+periods:
+  calibration: {from: "2026-09-21", to: "2026-10-05", windows: 58}
+  pilot:       {from: "2026-10-06", to: "2026-10-15", windows: 39}
+  evaluation:  {from: "2026-10-16", to: "2026-11-07", windows: 83}
+
+# Main ranking: 17 headline strategies + 2 size replicas + 3 anchors = 22 entries.
+# `grid`: variants tried on the calibration period in R2 (primary fee); the argmax of the mean net bp is frozen.
+# Ties -> the first listed value. `inherit`: copy the frozen value of another entry.
+strategies:
+  M1:  {cls: M1, params: {Q: 3},                    grid: {Q: [1, 3, 10]}}
+  M2:  {cls: M2, params: {gamma: 0.1},              grid: {gamma: [0.01, 0.1, 1.0]}}
+  M3a: {cls: M3, params: {beta: 1.0, kI_bp: CAL, theta: 0.85}, grid: {theta: [0.75, 0.85, 0.95]}}
+  M3b: {cls: M3, params: {beta: 2.0, kI_bp: CAL}, inherit: {theta: M3a}}
+  M4:  {cls: M4, params: {beta_p: 0.5, kappa_p: 2.0, tau_s: 0.5}, grid: {beta_p: [0.25, 0.5, 1.0]}}
+  M5:  {cls: M5, params: {N: 3, gap_bp: 1.0},       grid: {gap_bp: [0.5, 1.0, 2.0]}}
+  T1a: {cls: T1, params: {L_s: 300, m: 2.0, phi: 0.3}, grid: {m: [1.5, 2.0, 3.0]}}
+  T1b: {cls: T1, params: {L_s: 900, m: 2.0, phi: 0.3}, grid: {m: [1.5, 2.0, 3.0]}}
+  T2:  {cls: T2, params: {D_s: 5, ti_min: 0.5, vpin_min: CAL, H_s: 30.0}, grid: {ti_min: [0.3, 0.5, 0.7]}}
+  T3:  {cls: T3, params: {D_s: 1, z: 3.0, H_s: 5.0}, grid: {z: [2.0, 3.0, 4.0]}}
+  T4:  {cls: T4, params: {D_s: 0.3, k: 3.0, beta: CAL, H_s: 1.0}, grid: {k: [2.0, 3.0, 5.0]}}
+  T5:  {cls: T5, params: {theta: 0.7, H_s: 1.0},    grid: {theta: [0.6, 0.7, 0.8]}}
+  T6:  {cls: T6, params: {model: CAL, model_sha256: CAL, q: q999, H_s: 10.0}, grid: {q: [q99, q999]}}
+  T7:  {cls: T7, params: {qstar: 0.1, H_s: 0.5, n_ticks: 50}, grid: {qstar: [0.05, 0.1, 0.2]}}
+  # Two-leg spot/perp (docs/fase2/investigacion/06-dos-patas-y-bitstamp.md §A.4): ONE declared configuration each enters the ranking (no selection);
+  # the other grid points of investigacion/06 §A.4 run in R1/R2 only, as sensitivity (exploratory). gamma inherited from the frozen M2.
+  P1a: {cls: P1a, params: {b_lots: 10000, h: 1.0}, inherit: {gamma: M2},
+        sensitivity: {b_lots: [10000, 30000], h: [0.5, 1.0]}}
+  P1b: {cls: P1b, params: {b_lots: 10000, h: 1.0, D_s: 0.3, intensity: 1.0, beta: CAL}, inherit: {gamma: M2},
+        sensitivity: {D_s: [0.3, 1.0], intensity: [0.5, 1.0]}}
+  P2:  {cls: P2, params: {tau_s: 300.0, c_bp: 1.0, T_max_s: 30.0},
+        sensitivity: {tau_s: [60.0, 300.0], c_bp: [1.0, 2.0], T_max_s: [30.0, 120.0]}}
+  M3a_1btc: {cls: M3, replica_of: M3a, params: {clip_lots: 100000}}
+  T4_1btc:  {cls: T4, replica_of: T4,  params: {clip_lots: 100000}}
+  A0:  {cls: A0, anchor: true}
+  A1:  {cls: A1, anchor: true, params: {p_entry: CAL, H_s: 30.0}}
+  A2:  {cls: A2, anchor: true}
+
+headline: [M1, M2, M3a, M3b, M4, M5, T1a, T1b, T2, T3, T4, T5, T6, T7, P1a, P1b, P2]
+
+exploratory:
+  M2fa: {cls: M2fa, inherit_all: M2, params: {fee_maker_bp: per_schedule}}   # one R3 run per fee level
+  P0:   {cls: P0, params: {clip_lots: 10000, buy_min: 10, sell_min: 20}}   # perp-only leak control: PnL R1 == R2 == R3
+  PING: {cls: PING, params: {min_lots: 100, offset_bp: 20.0, life_s: 1.0}}
+
+# Separate execution ranking (liquidate = false; metric: implementation shortfall vs arrival mid)
+execution:
+  sizes_btc: [10, 50]
+  T_s: 1800
+  side: [1, -1]          # buy on even window index, sell on odd (declared alternation)
+  algos:
+    E1: {cls: E1}
+    E2: {cls: E2, params: {rate: 0.10}}
+    E3: {cls: E3, params: {kappaT: 2.0}}
+    E4: {cls: E4}
+    E5: {cls: E5}
+
+# R3-tiny (endogenous impact vs fill-rule change): headline strategies (spot leg) at clip 100 lots (0.001 BTC) in R3 and R3sh2,
+# on the first 20 evaluation windows (declared subset).
+r3_tiny: {clip_lots: 100, windows: first_20_evaluation}
+
+bootstrap: {B: 10000, seed: 20261111, block: day}
+alpha: 0.05

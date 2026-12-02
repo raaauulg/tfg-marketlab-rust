@@ -1,0 +1,26 @@
+[package]
+name = "xover-bridge"
+description = "R3 bridge of the ranking-crossover study: lock-step relay of an external strategy into the MarketLab simulator"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish = false
+
+[lib]
+name = "xover_bridge"
+path = "src/lib.rs"
+
+[[bin]]
+name = "xover-r3"
+path = "src/bin/xover-r3.rs"
+
+[dependencies]
+marketlab-core.workspace = true
+marketlab-host.workspace = true
+marketlab-c99h1.workspace = true
+marketlab-v11 = { path = "../../../crates/marketlab-v11" }
+anyhow.workspace = true
+serde_json = { workspace = true, features = ["float_roundtrip"] }

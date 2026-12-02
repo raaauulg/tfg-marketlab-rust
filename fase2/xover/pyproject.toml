@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["xover*"]
+
+[project]
+name = "xover"
+version = "0.1.0"
+description = "Ranking crossover study: one strategy SDK, replay environments R1/R2, agent-based R3 through a Rust bridge"
+requires-python = ">=3.12"
+dependencies = ["numpy", "pyarrow", "pyyaml", "scipy", "scikit-learn", "sortedcontainers"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,18 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+xover.egg-info/
+logs/
+scratch/
+cache/
+.cpu.slots/
+
+# Run outputs are regenerated; only the frozen calibration outputs used by the code are tracked.
+!runs/
+runs/*
+!runs/calib/
+runs/calib/*
+!runs/calib/cal.json
+!runs/calib/frozen.json
+!runs/calib/t6_gbdt_H10.pkl
