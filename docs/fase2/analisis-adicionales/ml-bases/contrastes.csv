@@ -1,0 +1,13 @@
+senal,contraste,descripcion,q,delta_bruto_op,lo,hi,p_bootstrap,p_holm,veredicto
+T3,S4 − S3,meta-etiquetado (GBM) − regresión logística,0.01,-0.0318748,-0.606508,1.11446,0.958,1,sin diferencia distinguible
+T3,S4 − S2,meta-etiquetado (GBM) − umbral univariante,0.01,-0.0142252,-0.443033,0.410276,0.971972,1,sin diferencia distinguible
+T3,S5 − S3,red convolucional (TCN) − regresión logística,0.01,0.485497,-0.240257,1.64074,0.196,0.588,sin diferencia distinguible
+T3,S5 − S2,red convolucional (TCN) − umbral univariante,0.01,0.503146,-0.0339928,0.991627,0.0650651,0.26026,sin diferencia distinguible
+T4,S4 − S3,meta-etiquetado (GBM) − regresión logística,0.01,0.377825,0.210976,0.5473,0,0,el aprendido supera
+T4,S4 − S2,meta-etiquetado (GBM) − umbral univariante,0.01,0.546206,0.392897,0.760605,0,0,el aprendido supera
+T4,S5 − S3,red convolucional (TCN) − regresión logística,0.01,0.946729,0.784171,1.10563,0,0,el aprendido supera
+T4,S5 − S2,red convolucional (TCN) − umbral univariante,0.01,1.11511,1.04719,1.18499,0,0,el aprendido supera
+T5,S4 − S3,meta-etiquetado (GBM) − regresión logística,0.01,0.118997,0.0725986,0.162204,0.008,0.04,el aprendido supera
+T5,S4 − S2,meta-etiquetado (GBM) − umbral univariante,0.01,0.142687,0.11933,0.183374,0,0,el aprendido supera
+T5,S5 − S3,red convolucional (TCN) − regresión logística,0.01,0.51909,0.43657,0.602291,0,0,el aprendido supera
+T5,S5 − S2,red convolucional (TCN) − umbral univariante,0.01,0.54278,0.484861,0.593277,0,0,el aprendido supera

@@ -1,0 +1,37 @@
+tabla,par,estrato,pares,concordantes,discordantes,frac_concordantes
+vip9,R1~R3,"|dif. R3| en [0, 10) pb",0,0,0,
+vip9,R1~R3,"|dif. R3| en [10, 100) pb",12,7,5,0.583333
+vip9,R1~R3,"|dif. R3| en [100, 1000) pb",16,13,3,0.8125
+vip9,R1~R3,"|dif. R3| en [1000, inf) pb",108,94,14,0.87037
+vip9,R1~R3,"orden en R3 estable entre días (invertido en < 2,5 % de réplicas)",134,113,21,0.843284
+vip9,R1~R3,"orden en R3 no estable (invertido en >= 2,5 %)",2,1,1,0.5
+vip9,R2~R3,"|dif. R3| en [0, 10) pb",0,0,0,
+vip9,R2~R3,"|dif. R3| en [10, 100) pb",12,5,7,0.416667
+vip9,R2~R3,"|dif. R3| en [100, 1000) pb",16,13,3,0.8125
+vip9,R2~R3,"|dif. R3| en [1000, inf) pb",108,104,4,0.962963
+vip9,R2~R3,"orden en R3 estable entre días (invertido en < 2,5 % de réplicas)",134,121,13,0.902985
+vip9,R2~R3,"orden en R3 no estable (invertido en >= 2,5 %)",2,1,1,0.5
+vip9,R3sh2~R3,"|dif. R3| en [0, 10) pb",0,0,0,
+vip9,R3sh2~R3,"|dif. R3| en [10, 100) pb",12,9,3,0.75
+vip9,R3sh2~R3,"|dif. R3| en [100, 1000) pb",16,11,5,0.6875
+vip9,R3sh2~R3,"|dif. R3| en [1000, inf) pb",108,108,0,1
+vip9,R3sh2~R3,"orden en R3 estable entre días (invertido en < 2,5 % de réplicas)",134,128,6,0.955224
+vip9,R3sh2~R3,"orden en R3 no estable (invertido en >= 2,5 %)",2,0,2,0
+zero,R1~R3,"|dif. R3| en [0, 10) pb",5,4,1,0.8
+zero,R1~R3,"|dif. R3| en [10, 100) pb",18,17,1,0.944444
+zero,R1~R3,"|dif. R3| en [100, 1000) pb",35,28,7,0.8
+zero,R1~R3,"|dif. R3| en [1000, inf) pb",78,76,2,0.974359
+zero,R1~R3,"orden en R3 estable entre días (invertido en < 2,5 % de réplicas)",130,120,10,0.923077
+zero,R1~R3,"orden en R3 no estable (invertido en >= 2,5 %)",6,5,1,0.833333
+zero,R2~R3,"|dif. R3| en [0, 10) pb",5,2,3,0.4
+zero,R2~R3,"|dif. R3| en [10, 100) pb",18,15,3,0.833333
+zero,R2~R3,"|dif. R3| en [100, 1000) pb",35,31,4,0.885714
+zero,R2~R3,"|dif. R3| en [1000, inf) pb",78,77,1,0.987179
+zero,R2~R3,"orden en R3 estable entre días (invertido en < 2,5 % de réplicas)",130,120,10,0.923077
+zero,R2~R3,"orden en R3 no estable (invertido en >= 2,5 %)",6,5,1,0.833333
+zero,R3sh2~R3,"|dif. R3| en [0, 10) pb",5,3,2,0.6
+zero,R3sh2~R3,"|dif. R3| en [10, 100) pb",18,14,4,0.777778
+zero,R3sh2~R3,"|dif. R3| en [100, 1000) pb",35,35,0,1
+zero,R3sh2~R3,"|dif. R3| en [1000, inf) pb",78,78,0,1
+zero,R3sh2~R3,"orden en R3 estable entre días (invertido en < 2,5 % de réplicas)",130,127,3,0.976923
+zero,R3sh2~R3,"orden en R3 no estable (invertido en >= 2,5 %)",6,3,3,0.5

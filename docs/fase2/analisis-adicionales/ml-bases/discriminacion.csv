@@ -1,0 +1,41 @@
+senal,id,puntuacion,particion,muestra,n,n_pos_vip9,spearman,spearman_lo,spearman_hi,auc_vip9,auc_vip9_lo,auc_vip9_hi,auc_bruto_pos,auc_bruto_pos_lo,auc_bruto_pos_hi
+T3,S2,umbral univariante,P,fuera de muestra,14485,186,0.15636,0.065288,0.222509,0.820171,0.766338,0.869975,0.586022,0.524967,0.623578
+T3,S3,regresión logística,P,fuera de muestra,14485,186,0.138172,0.0666868,0.18892,0.821639,0.772437,0.866438,0.578519,0.529059,0.610175
+T3,S4,meta-etiquetado (GBM),P,fuera de muestra,14485,186,0.167432,0.0935431,0.223874,0.601244,0.548599,0.660969,0.618666,0.57602,0.651847
+T3,S5,red convolucional (TCN),P,fuera de muestra,14485,186,0.238041,0.159513,0.297831,0.705797,0.6348,0.773724,0.663924,0.617609,0.700767
+T3,S4-explore,"meta-etiquetado, regresor Huber del bruto (explore.py; fuente del 0,16–0,32)",D,fuera de pliegue (CV purgada),20912,276,0.16117,0.12179,0.199528,0.621498,0.580913,0.660654,,,
+T3,S4,meta-etiquetado (GBM),D,fuera de pliegue (CV purgada),20912,276,0.166585,0.124817,0.205316,0.655135,0.615975,0.693967,,,
+T3,S4,meta-etiquetado (GBM),D,dentro de muestra,20912,276,0.445697,0.42966,0.459192,0.898503,0.875885,0.920183,,,
+T3,S5,red convolucional (TCN),D,dentro de muestra,20912,276,0.245545,0.205369,0.284659,0.768064,0.715014,0.812092,,,
+T3,S5,red convolucional (TCN),D,fuera de pliegue (CV purgada),20912,276,0.219152,0.171691,0.262552,0.732482,0.677106,0.77798,,,
+T3,S3,regresión logística,D,dentro de muestra,20912,276,0.119982,0.0788808,0.15436,0.827269,0.781755,0.868508,,,
+T3,S3,regresión logística,D,fuera de pliegue (CV purgada),20912,276,0.110853,0.0670839,0.149876,0.808358,0.757053,0.853203,,,
+T3,S2,umbral univariante,D,dentro de muestra (selección),20912,276,0.124631,0.0747781,0.166736,0.800285,0.752297,0.839331,,,
+T3,S5-h1,"red, μ a 1 s frente a rendimiento a 1 s",D,fuera de pliegue (CV purgada); objetivo fwd 1 s,20912,38,0.403521,0.382897,0.41866,0.841099,0.791986,0.895542,,,
+T3,S5-h1,"red, μ a 1 s frente a rendimiento a 1 s",P,fuera de muestra; objetivo fwd 1 s,14485,23,0.41151,0.381368,0.43483,0.734425,0.653499,0.815472,,,
+T4,S2,umbral univariante,P,fuera de muestra,37017,17,0.165184,0.149398,0.177456,0.485439,0.422924,0.62243,0.760417,0.748908,0.772611
+T4,S3,regresión logística,P,fuera de muestra,37017,17,0.123801,0.0887378,0.160554,0.746375,0.635082,0.874217,0.633959,0.624953,0.642009
+T4,S4,meta-etiquetado (GBM),P,fuera de muestra,37017,17,0.292628,0.259392,0.324914,0.727335,0.66434,0.866725,0.735487,0.725016,0.750846
+T4,S5,red convolucional (TCN),P,fuera de muestra,37017,17,0.483396,0.47131,0.49329,0.727194,0.668537,0.829111,0.780487,0.772629,0.785932
+T4,S4-explore,"meta-etiquetado, regresor Huber del bruto (explore.py; fuente del 0,16–0,32)",D,fuera de pliegue (CV purgada),52969,36,0.31941,0.289762,0.347639,0.769261,0.629763,0.907516,,,
+T4,S4,meta-etiquetado (GBM),D,fuera de pliegue (CV purgada),52969,36,0.313638,0.283791,0.340583,0.773838,0.653433,0.888887,,,
+T4,S4,meta-etiquetado (GBM),D,dentro de muestra,52969,36,0.393165,0.360446,0.419887,0.968302,0.919749,0.99521,,,
+T4,S5,red convolucional (TCN),D,dentro de muestra,52969,36,0.458941,0.440022,0.474435,0.749431,0.636915,0.870686,,,
+T4,S3,regresión logística,D,dentro de muestra,52969,36,0.16466,0.136443,0.192485,0.818342,0.660767,0.930554,,,
+T4,S3,regresión logística,D,fuera de pliegue (CV purgada),52969,36,0.0367858,-0.0520238,0.138947,0.702259,0.519141,0.83779,,,
+T4,S2,umbral univariante,D,dentro de muestra (selección),52969,36,0.166682,0.150439,0.18438,0.545971,0.485139,0.615522,,,
+T4,S5-h1,"red, μ a 1 s frente a rendimiento a 1 s",P,fuera de muestra; objetivo fwd 1 s,37017,109,0.573529,0.552101,0.594099,0.769419,0.719622,0.822557,,,
+T5,S2,umbral univariante,P,fuera de muestra,350661,255,0.146083,0.0897779,0.266312,0.853323,0.81278,0.884062,0.679989,0.640287,0.719877
+T5,S3,regresión logística,P,fuera de muestra,350661,255,0.153463,0.106949,0.243228,0.815376,0.752439,0.854867,0.670018,0.636169,0.703972
+T5,S4,meta-etiquetado (GBM),P,fuera de muestra,350661,255,0.213047,0.168517,0.305617,0.876625,0.854191,0.896112,0.720932,0.69272,0.748973
+T5,S5,red convolucional (TCN),P,fuera de muestra,350661,255,0.318651,0.271132,0.404126,0.87879,0.857851,0.896307,0.739402,0.720883,0.755975
+T5,S4-explore,"meta-etiquetado, regresor Huber del bruto (explore.py; fuente del 0,16–0,32)",D,fuera de pliegue (CV purgada),512117,447,0.316314,0.240786,0.389398,0.832024,0.805748,0.85867,,,
+T5,S4,meta-etiquetado (GBM),D,fuera de pliegue (CV purgada),512117,447,0.308291,0.232948,0.384565,0.835233,0.812022,0.858808,,,
+T5,S4,meta-etiquetado (GBM),D,dentro de muestra,512117,447,0.323941,0.243227,0.398545,0.86277,0.841332,0.884947,,,
+T5,S5,red convolucional (TCN),D,dentro de muestra,512117,447,0.399138,0.329513,0.462805,0.837837,0.812956,0.861662,,,
+T5,S5,red convolucional (TCN),D,fuera de pliegue (CV purgada),512117,447,0.355173,0.291446,0.426989,0.834288,0.807677,0.859255,,,
+T5,S3,regresión logística,D,dentro de muestra,512117,447,0.253189,0.17183,0.324529,0.789838,0.742873,0.830825,,,
+T5,S3,regresión logística,D,fuera de pliegue (CV purgada),512117,447,0.263447,0.181026,0.331268,0.774846,0.726112,0.817126,,,
+T5,S2,umbral univariante,D,dentro de muestra (selección),512117,447,0.257005,0.153606,0.343299,0.796854,0.759359,0.830071,,,
+T5,S5-h1,"red, μ a 1 s frente a rendimiento a 1 s",D,fuera de pliegue (CV purgada); objetivo fwd 1 s,512117,524,0.404155,0.3865,0.415088,0.840578,0.808817,0.865833,,,
+T5,S5-h1,"red, μ a 1 s frente a rendimiento a 1 s",P,fuera de muestra; objetivo fwd 1 s,350661,350,0.432008,0.407511,0.454683,0.904232,0.883295,0.918952,,,

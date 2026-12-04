@@ -77,6 +77,12 @@ el que se ejecutó la campaña; los ficheros agregados correspondientes están e
 descubrimiento automático de reglas) para filtrar las señales T3/T4/T5. Con VIP9 ninguno es rentable en R3; lo
 óptimo es abstenerse. Incluye prerregistros congelados, resultados y tablas oficiales.
 
+## Análisis adicionales
+
+`analisis-adicionales/README.md`: tres análisis exploratorios posteriores a los prerregistros (fiabilidad de los
+rankings del estudio 1, respuesta del modelo de referencia al tamaño de una orden propia y líneas base triviales del
+estudio 2), con su protocolo congelado, sus programas y sus tablas de resultados.
+
 ## Sellado
 
 Todo el análisis usa datos de BTCUSDT hasta el 7 nov 2026. Los periodos de holdout (BTCUSDT ≥ 8 nov 2026 y

@@ -1,0 +1,67 @@
+tabla,par,medida,valor,ic_dias_inf,ic_dias_sup
+vip9,R1~R3,rho de Spearman,0.838235,0.835784,0.870098
+vip9,R1~R3,tau_b de Kendall,0.676471,,
+vip9,R1~R3,Pearson sobre pb,0.577936,0.518951,0.627419
+vip9,R1~R3,Pearson sobre slog,0.789172,0.765112,0.81379
+vip9,R1~R3,tau ponderado por |dif. R3| en pb,0.826628,0.824205,0.851768
+vip9,R1~R3,tau ponderado por |dif. slog R3|,0.860517,0.856764,0.897351
+vip9,R1~R3,tau ponderado de Vigna (hiperbólico),0.692044,,
+vip9,R1~R3,solape top-3,0.666667,,
+vip9,R1~R3,solape top-5,0.8,,
+vip9,R1~R3,"RBO p=0,8 (código publicado)",0.545235,,
+vip9,R1~R3,"RBO p=0,8 (propio)",0.545235,,
+vip9,R2~R3,rho de Spearman,0.941176,0.931373,0.963235
+vip9,R2~R3,tau_b de Kendall,0.794118,,
+vip9,R2~R3,Pearson sobre pb,0.946667,0.931376,0.957028
+vip9,R2~R3,Pearson sobre slog,0.804117,0.777895,0.831057
+vip9,R2~R3,tau ponderado por |dif. R3| en pb,0.966791,0.960384,0.986435
+vip9,R2~R3,tau ponderado por |dif. slog R3|,0.915581,0.89936,0.94151
+vip9,R2~R3,tau ponderado de Vigna (hiperbólico),0.742474,,
+vip9,R2~R3,solape top-3,0.666667,,
+vip9,R2~R3,solape top-5,0.8,,
+vip9,R2~R3,"RBO p=0,8 (código publicado)",0.555471,,
+vip9,R2~R3,"RBO p=0,8 (propio)",0.555471,,
+vip9,R3sh2~R3,rho de Spearman,0.970588,0.958333,0.977941
+vip9,R3sh2~R3,tau_b de Kendall,0.882353,,
+vip9,R3sh2~R3,Pearson sobre pb,0.979766,0.97667,0.983394
+vip9,R3sh2~R3,Pearson sobre slog,0.975866,0.971499,0.978876
+vip9,R3sh2~R3,tau ponderado por |dif. R3| en pb,0.992127,0.970111,0.99437
+vip9,R3sh2~R3,tau ponderado por |dif. slog R3|,0.989179,0.985533,0.994164
+vip9,R3sh2~R3,tau ponderado de Vigna (hiperbólico),0.922969,,
+vip9,R3sh2~R3,solape top-3,1,,
+vip9,R3sh2~R3,solape top-5,0.8,,
+vip9,R3sh2~R3,"RBO p=0,8 (código publicado)",0.941334,,
+vip9,R3sh2~R3,"RBO p=0,8 (propio)",0.941334,,
+zero,R1~R3,rho de Spearman,0.95098,0.938725,0.958333
+zero,R1~R3,tau_b de Kendall,0.838235,,
+zero,R1~R3,Pearson sobre pb,0.951155,0.94655,0.955135
+zero,R1~R3,Pearson sobre slog,0.961422,0.948753,0.973006
+zero,R1~R3,tau ponderado por |dif. R3| en pb,0.942273,0.940389,0.959661
+zero,R1~R3,tau ponderado por |dif. slog R3|,0.970345,0.964215,0.979719
+zero,R1~R3,tau ponderado de Vigna (hiperbólico),0.864544,,
+zero,R1~R3,solape top-3,0.666667,,
+zero,R1~R3,solape top-5,1,,
+zero,R1~R3,"RBO p=0,8 (código publicado)",0.833208,,
+zero,R1~R3,"RBO p=0,8 (propio)",0.833208,,
+zero,R2~R3,rho de Spearman,0.948529,0.938725,0.955882
+zero,R2~R3,tau_b de Kendall,0.838235,,
+zero,R2~R3,Pearson sobre pb,0.949987,0.946037,0.953665
+zero,R2~R3,Pearson sobre slog,0.914823,0.899996,0.934289
+zero,R2~R3,tau ponderado por |dif. R3| en pb,0.969812,0.967845,0.971856
+zero,R2~R3,tau ponderado por |dif. slog R3|,0.964289,0.956769,0.969796
+zero,R2~R3,tau ponderado de Vigna (hiperbólico),0.849762,,
+zero,R2~R3,solape top-3,0.666667,,
+zero,R2~R3,solape top-5,0.8,,
+zero,R2~R3,"RBO p=0,8 (código publicado)",0.834865,,
+zero,R2~R3,"RBO p=0,8 (propio)",0.834865,,
+zero,R3sh2~R3,rho de Spearman,0.977941,0.968137,0.990196
+zero,R3sh2~R3,tau_b de Kendall,0.911765,,
+zero,R3sh2~R3,Pearson sobre pb,0.994819,0.994194,0.995374
+zero,R3sh2~R3,Pearson sobre slog,0.980512,0.975612,0.985058
+zero,R3sh2~R3,tau ponderado por |dif. R3| en pb,0.99759,0.996242,0.999001
+zero,R3sh2~R3,tau ponderado por |dif. slog R3|,0.984359,0.974039,0.994413
+zero,R3sh2~R3,tau ponderado de Vigna (hiperbólico),0.932582,,
+zero,R3sh2~R3,solape top-3,0.666667,,
+zero,R3sh2~R3,solape top-5,0.8,,
+zero,R3sh2~R3,"RBO p=0,8 (código publicado)",0.919413,,
+zero,R3sh2~R3,"RBO p=0,8 (propio)",0.919413,,

@@ -1,0 +1,7 @@
+senal,particion,id,puntuacion,accion,dentro_de_muestra,n_eventos,ofrecidos_por_ventana,aceptados_por_ventana,operaciones,tasa_aceptacion,gross_op,gross_op_lo,gross_op_hi,net_op,net_op_lo,net_op_hi,net_win,net_win_lo,net_win_hi,nota
+T3,P,S7,"oráculo (bruto > 4,6 pb)",base,False,14485,367.333,4,156,0.0108893,6.38311,6.06978,6.68332,1.78311,1.46978,2.08332,7.13244,4.6946,9.75272,información perfecta
+T3,"P (por evento, sin flujo secuencial)",,,,,,,,186,0.0128409,6.6468,,,2.0468,,,,,,
+T4,P,S7,"oráculo (bruto > 4,6 pb)",base,False,37017,948.923,0.410256,16,0.000432339,10.6996,7.07648,14.1323,6.09959,2.47648,9.53231,2.5024,0.68983,4.78705,información perfecta
+T4,"P (por evento, sin flujo secuencial)",,,,,,,,17,0.000459248,10.3443,,,5.74434,,,,,,
+T5,P,S7,"oráculo (bruto > 4,6 pb)",base,False,350661,8986.49,6.28205,245,0.000699055,5.9835,5.77979,6.11389,1.3835,1.17979,1.51389,8.69122,4.16899,13.9566,información perfecta
+T5,"P (por evento, sin flujo secuencial)",,,,,,,,255,0.000727198,5.99404,,,1.39404,,,,,,

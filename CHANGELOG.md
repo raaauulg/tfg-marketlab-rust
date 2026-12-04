@@ -13,6 +13,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   and aggregated data); study 2, ML filtering of the microstructure signals (`docs/fase2/mlfilter/`: common harness,
   and for each of four approaches its literature, design, frozen pre-registration, results and official tables).
 - README (English and Spanish): a section on the strategy studies.
+- `docs/fase2/analisis-adicionales/` (in Spanish): three exploratory analyses run after the pre-registrations
+  (split-half reliability of the study 1 rankings, response of the reference model to the size of an own order,
+  trivial baselines for study 2), each with its frozen protocol, programs and result tables. No raw outputs.
 - `fase2/`: source code of the two strategy studies, documented in English.
   - `fase2/xover/`: study 1 (strategy SDK, environments R1, R2, R3 and R3-shadow, strategies, campaign runner,
     ranking statistics, tests on synthetic tapes) and the frozen calibration it used.

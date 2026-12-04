@@ -1,0 +1,27 @@
+senal,particion,id,puntuacion,accion,dentro_de_muestra,n_eventos,ofrecidos_por_ventana,aceptados_por_ventana,operaciones,tasa_aceptacion,gross_op,gross_op_lo,gross_op_hi,net_op,net_op_lo,net_op_hi,net_win,net_win_lo,net_win_hi,nota,nulo_bruto_op_p2.5,nulo_bruto_op_p50,nulo_bruto_op_p97.5,percentil_vs_aleatorio
+T3,P,S0,sin filtrar (aceptar todo),base,False,14485,289.821,289.821,11303,1,0.485938,0.406554,0.551283,-4.11406,-4.19345,-4.04872,-1192.34,-1317.06,-1055.75,,,,,
+T3,P,S7,"oráculo (bruto > 4,6 pb)",base,False,14485,367.333,4,156,0.0108893,6.38311,6.06978,6.68332,1.78311,1.46978,2.08332,7.13244,4.6946,9.75272,información perfecta,,,,
+T3,P,S2,umbral univariante (vol+),base,False,14485,371.41,0,0,0,,,,,,,0,0,0,regla track0 en D: abstenerse,,,,
+T3,P,S3,regresión logística,base,False,14485,371.41,0,0,0,,,,,,,0,0,0,regla track0 en D: abstenerse,,,,
+T3,P,S4,"meta-etiquetado (GBM, θ elegido = ∞)",base,False,14485,371.41,0,0,0,,,,,,,0,0,0,decisión congelada: abstenerse; en P ninguna predicción ≥ −1 pb (s1),,,,
+T3,P,S5,"red convolucional (TCN, margen 0)",horizonte elegido,False,14485,371.41,0,0,0,,,,,,,0,0,0,política de estructura temporal de track1,,,,
+T3,P,S6,regla de track3 (T3),"mercado, salida 30 s",True,14485,361.615,5.30769,207,0.0146777,1.93979,1.25124,2.6772,-2.66021,-3.34876,-1.9228,-14.1196,-19.598,-8.86549,seleccionada con las 97 ventanas: P es dentro de muestra,0.316951,0.84291,1.33565,100
+T3,P,S0b,sin filtrar con salida 30 s,"mercado, salida 30 s",False,14485,188.256,188.179,7339,0.999591,0.846848,0.744904,0.952403,-3.75315,-3.8551,-3.6476,-706.266,-765.144,-643.922,efecto del horizonte sin selección,,,,
+T3,P,S1,filtro aleatorio (tasa de la regla),"mercado, salida 30 s",False,14485,363.744,6.05128,236,0.0166361,0.840577,0.483038,1.30517,-3.75942,-4.11696,-3.29483,-22.7493,-27.0349,-18.3564,una réplica ilustrativa; la nula completa va en la fila S6,,,,
+T4,P,S0,sin filtrar (aceptar todo),base,False,37017,896.051,896.051,34946,1,0.0758243,0.0609469,0.0876233,-4.52418,-4.53905,-4.51238,-4053.89,-4530.19,-3530.4,,,,,
+T4,P,S7,"oráculo (bruto > 4,6 pb)",base,False,37017,948.923,0.410256,16,0.000432339,10.6996,7.07648,14.1323,6.09959,2.47648,9.53231,2.5024,0.68983,4.78705,información perfecta,,,,
+T4,P,S2,umbral univariante (imb5_al+),base,False,37017,949.154,0,0,0,,,,,,,0,0,0,regla track0 en D: abstenerse,,,,
+T4,P,S3,regresión logística,base,False,37017,949.154,0,0,0,,,,,,,0,0,0,regla track0 en D: abstenerse,,,,
+T4,P,S4,"meta-etiquetado (GBM, θ elegido = ∞)",base,False,37017,949.154,0,0,0,,,,,,,0,0,0,decisión congelada: abstenerse; en P ninguna predicción ≥ −1 pb (s1),,,,
+T4,P,S5,"red convolucional (TCN, margen 0)",horizonte elegido,False,37017,949.154,0,0,0,,,,,,,0,0,0,política de estructura temporal de track1,,,,
+T4,P,S6,regla de dislocación,"mercado, salida 10 s",True,37017,947.205,0.615385,24,0.000649685,6.83157,3.80178,9.18115,2.23157,-0.798215,4.58115,1.37328,-0.366788,3.42906,parámetros fijados a la vista del desarrollo,-0.574628,0.47356,1.56081,100
+T4,P,S0b,sin filtrar con salida 10 s,"mercado, salida 10 s",False,37017,538.615,538.205,20990,0.999238,0.515333,0.449381,0.565695,-4.08467,-4.15062,-4.03431,-2198.39,-2393.11,-1987.32,efecto del horizonte sin selección,,,,
+T5,P,S0,sin filtrar (aceptar todo),base,False,350661,5040.46,5040.46,196578,1,0.19642,0.147268,0.236108,-4.40358,-4.45273,-4.36389,-22196.1,-24065.2,-19892.8,,,,,
+T5,P,S7,"oráculo (bruto > 4,6 pb)",base,False,350661,8986.49,6.28205,245,0.000699055,5.9835,5.77979,6.11389,1.3835,1.17979,1.51389,8.69122,4.16899,13.9566,información perfecta,,,,
+T5,P,S2,umbral univariante (vol+),base,False,350661,8991.31,0,0,0,,,,,,,0,0,0,regla track0 en D: abstenerse,,,,
+T5,P,S3,regresión logística,base,False,350661,8991.31,0,0,0,,,,,,,0,0,0,regla track0 en D: abstenerse,,,,
+T5,P,S4,"meta-etiquetado (GBM, θ elegido = ∞)",base,False,350661,8991.31,0,0,0,,,,,,,0,0,0,decisión congelada: abstenerse; en P ninguna predicción ≥ −1 pb (s1),,,,
+T5,P,S5,"red convolucional (TCN, margen 0)",horizonte elegido,False,350661,8991.31,0,0,0,,,,,,,0,0,0,política de estructura temporal de track1,,,,
+T5,P,S6,regla de track3 (T5),"mercado, salida 30 s",True,350661,8216.92,47.9487,1870,0.00583536,1.15419,0.901778,1.41795,-3.44581,-3.69822,-3.18205,-165.222,-243.43,-89.3855,seleccionada con las 97 ventanas: P es dentro de muestra,0.6559,0.817616,0.983649,100
+T5,P,S0b,sin filtrar con salida 30 s,"mercado, salida 30 s",False,350661,551.256,545.308,21267,0.989209,0.845769,0.759854,0.915839,-3.75423,-3.84015,-3.68416,-2047.21,-2182.9,-1882.79,efecto del horizonte sin selección,,,,
+T5,P,S1,filtro aleatorio (tasa de la regla),"mercado, salida 30 s",False,350661,8231.51,45.8718,1789,0.00557271,0.812894,0.658209,0.92576,-3.78711,-3.94179,-3.67424,-173.721,-189.434,-154.086,una réplica ilustrativa; la nula completa va en la fila S6,,,,

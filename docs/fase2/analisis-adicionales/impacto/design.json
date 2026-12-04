@@ -1,0 +1,160 @@
+{
+ "units": [
+  {
+   "token": "20261016T12Z",
+   "seed": 7602,
+   "ctl_dup": true
+  },
+  {
+   "token": "20261017T18Z",
+   "seed": 7607,
+   "ctl_dup": true
+  },
+  {
+   "token": "20261019T00Z",
+   "seed": 7612,
+   "ctl_dup": true
+  },
+  {
+   "token": "20261021T00Z",
+   "seed": 7620,
+   "ctl_dup": false
+  },
+  {
+   "token": "20261022T06Z",
+   "seed": 7625,
+   "ctl_dup": false
+  },
+  {
+   "token": "20261023T12Z",
+   "seed": 7630,
+   "ctl_dup": false
+  },
+  {
+   "token": "20261024T18Z",
+   "seed": 7635,
+   "ctl_dup": false
+  },
+  {
+   "token": "20261026T00Z",
+   "seed": 7640,
+   "ctl_dup": false
+  },
+  {
+   "token": "20261027T12Z",
+   "seed": 7646,
+   "ctl_dup": false
+  },
+  {
+   "token": "20261030T00Z",
+   "seed": 7656,
+   "ctl_dup": false
+  },
+  {
+   "token": "20261031T06Z",
+   "seed": 7661,
+   "ctl_dup": false
+  },
+  {
+   "token": "20261101T12Z",
+   "seed": 7666,
+   "ctl_dup": false
+  },
+  {
+   "token": "20261102T18Z",
+   "seed": 7671,
+   "ctl_dup": false
+  },
+  {
+   "token": "20261104T00Z",
+   "seed": 7676,
+   "ctl_dup": false
+  },
+  {
+   "token": "20261105T06Z",
+   "seed": 7681,
+   "ctl_dup": false
+  },
+  {
+   "token": "20261106T12Z",
+   "seed": 7686,
+   "ctl_dup": false
+  },
+  {
+   "token": "20261016T12Z",
+   "seed": 17602,
+   "ctl_dup": false
+  },
+  {
+   "token": "20261017T18Z",
+   "seed": 17607,
+   "ctl_dup": false
+  },
+  {
+   "token": "20261019T00Z",
+   "seed": 17612,
+   "ctl_dup": false
+  },
+  {
+   "token": "20261021T00Z",
+   "seed": 17620,
+   "ctl_dup": false
+  },
+  {
+   "token": "20261022T06Z",
+   "seed": 17625,
+   "ctl_dup": false
+  },
+  {
+   "token": "20261023T12Z",
+   "seed": 17630,
+   "ctl_dup": false
+  },
+  {
+   "token": "20261024T18Z",
+   "seed": 17635,
+   "ctl_dup": false
+  },
+  {
+   "token": "20261026T00Z",
+   "seed": 17640,
+   "ctl_dup": false
+  }
+ ],
+ "t_ins_s": [
+  720,
+  1080,
+  1440
+ ],
+ "modes": [
+  "I",
+  "T"
+ ],
+ "sizes_lots": {
+  "I": [
+   100,
+   10000,
+   30000,
+   100000,
+   300000,
+   1000000,
+   3000000
+  ],
+  "T": [
+   600,
+   10000,
+   30000,
+   100000,
+   300000,
+   1000000,
+   3000000
+  ]
+ },
+ "T_s": 600,
+ "child_s": 10,
+ "post_s": {
+  "I": 320,
+  "T": 320
+ },
+ "trim_trades_s": 30
+}

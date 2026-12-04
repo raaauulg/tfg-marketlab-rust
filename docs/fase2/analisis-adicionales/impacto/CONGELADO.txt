@@ -1,0 +1,9 @@
+PROTOCOLO.md congelado antes de la primera ejecución no piloto.
+sha256(PROTOCOLO.md) = 6ece1255ae4f2d56bc6a64b03a2b63615307fecef396f4f07212118b1efa07a9
+sha256(design.json)  = f3f59628d8ac41f7dd6639b1582ea83c7630f81eff3fb75d637ac501c96032f5
+sha256(design_r1r2.json) = 5c540c984ae5cf7cbd55409a3c59957f09aec292e2f971bbae8072bb1266cfa3
+hora (UTC) = 2026-12-03T16:53:47Z
+Las ejecuciones previas a esta hora son solo del piloto (ventana 20261016T00Z, fuera de la muestra; _raw/pilot/).
+Nota (2026-12-04): despues de congelar solo se ha rellenado la seccion «Desviaciones», que en el texto congelado decia «(ninguna todavía)».
+Comprobacion: (head -n 160 PROTOCOLO.md; echo "(ninguna todavía)") | sha256sum  -> debe dar el sha256 de PROTOCOLO.md de arriba.
+El campo protocolo_sha256 de manifest.json es el del fichero completo en el momento de escribir el manifiesto, con las desviaciones ya anotadas.

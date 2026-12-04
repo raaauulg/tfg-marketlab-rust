@@ -1,0 +1,3 @@
+tabla,punto,frac_mayor,frac_igual,frac_menor,p97_5,p2_5,paso_rho_sin_empates,rho13_punto,rho13_frac_mayor,rho13_frac_igual,rho13_frac_menor,rho23_punto,rho23_frac_mayor,rho23_frac_igual,rho23_frac_menor,valores_distintos_dif,moda_dif,frac_moda
+vip9,0.102941,0.0229,0.0503,0.9268,0.102941,0.0784314,0.00245098,0.838235,0.7186,0.2078,0.0736,0.941176,0.4649,0.0498,0.4853,25,0.0955882,0.3036
+zero,-0.00245098,0.4159,0.2093,0.3748,0.0147059,-0.0147059,0.00245098,0.95098,0.2786,0.1881,0.5333,0.948529,0.3976,0.2443,0.3581,23,0.0147059,0.2652

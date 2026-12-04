@@ -1,0 +1,37 @@
+senal,cifra,camino_principal,segundo_camino,dif_abs
+T3,S0 bruto por operación (P),0.485938,0.485938,1.54073e-07
+T3,S0 neto por ventana (P),-1192.34,-1192.34,0.000396731
+T3,S0 operaciones (P),11303,11303,0
+T3,S7 bruto por operación (P),6.38311,6.38311,2.23505e-07
+T3,S7 neto por ventana (P),7.13244,7.13244,8.94019e-07
+T3,S7 operaciones (P),156,156,0
+T3,"S4 bruto por operación, 1 % superior",0.399017,0.399017,4.99583e-07
+T3,"S4 AUC(bruto > 4,6)",0.601244,0.601244,3.60885e-07
+T3,S4 Spearman (P),0.167432,0.167432,3.23556e-07
+T3,"S5 bruto por operación, 1 % superior",0.916388,0.916388,8.37014e-08
+T3,"S5 AUC(bruto > 4,6)",0.705797,0.705797,3.45028e-07
+T3,S5 Spearman (P),0.238041,0.238041,4.9404e-07
+T4,S0 bruto por operación (P),0.0758243,0.0758243,1.70698e-08
+T4,S0 neto por ventana (P),-4053.89,-4053.89,0.00342091
+T4,S0 operaciones (P),34946,34946,0
+T4,S7 bruto por operación (P),10.6996,10.6996,1.1698e-05
+T4,S7 neto por ventana (P),2.5024,2.5024,4.79918e-06
+T4,S7 operaciones (P),16,16,0
+T4,"S4 bruto por operación, 1 % superior",0.469536,0.469536,2.95717e-07
+T4,"S4 AUC(bruto > 4,6)",0.727335,0.727335,4.531e-07
+T4,S4 Spearman (P),0.292628,0.292628,2.77415e-07
+T4,"S5 bruto por operación, 1 % superior",1.03844,1.03844,6.65113e-07
+T4,"S5 AUC(bruto > 4,6)",0.727194,0.727194,4.13355e-08
+T4,S5 Spearman (P),0.483396,0.483396,8.44364e-08
+T5,S0 bruto por operación (P),0.19642,0.19642,4.2795e-07
+T5,S0 neto por ventana (P),-22196.1,-22196.1,0.0222214
+T5,S0 operaciones (P),196578,196578,0
+T5,S7 bruto por operación (P),5.9835,5.9835,2.19074e-07
+T5,S7 neto por ventana (P),8.69122,8.69122,3.42752e-06
+T5,S7 operaciones (P),245,245,0
+T5,"S4 bruto por operación, 1 % superior",0.903136,0.903136,2.52163e-07
+T5,"S4 AUC(bruto > 4,6)",0.876625,0.876625,5.33135e-08
+T5,S4 Spearman (P),0.213047,0.213047,7.24342e-08
+T5,"S5 bruto por operación, 1 % superior",1.30323,1.30323,1.62945e-06
+T5,"S5 AUC(bruto > 4,6)",0.87879,0.87879,2.53249e-07
+T5,S5 Spearman (P),0.318651,0.318651,2.84182e-07

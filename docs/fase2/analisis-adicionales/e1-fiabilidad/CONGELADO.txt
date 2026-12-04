@@ -1,0 +1,3 @@
+PROTOCOLO.md congelado antes de calcular ningún estadístico nuevo.
+fecha_utc: 2026-12-03T15:59:32Z
+sha256: 5a1ff8966216e73c90e246fd73ceffc016f2155f3147e7e7bb3bde96a67fe959

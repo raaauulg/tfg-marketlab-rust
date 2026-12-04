@@ -1,0 +1,5 @@
+PROTOCOLO.md sha256 362858aba3c730751e655d9da5eb5c3d79b4e77013311c2a099430d922928ebb
+congelado 2026-12-03T16:02:57Z
+Ningun calculo sobre la particion de prueba (piloto) antes de esta hora.
+Nota (2026-12-03T21:55Z): despues de congelar solo se han ANADIDO lineas tras "(Se anaden aqui...)" en la seccion 12 (Desviaciones).
+Comprobacion: n=$(grep -n "^(Se añaden aquí" PROTOCOLO.md | cut -d: -f1); head -n $n PROTOCOLO.md | sha256sum  -> debe dar el sha256 de arriba.

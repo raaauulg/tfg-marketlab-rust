@@ -1,0 +1,40 @@
+cifra,publicado,propio,camino2,coincide_3dec,fuente_publicada
+"rho(R1,R3)",0.838235,0.838235,0.838235,True,analysis.json vip9.point.R1~R3.spearman (memoria 0.838)
+"tau_b(R1,R3)",0.676471,0.676471,0.676471,True,analysis.json vip9.point.R1~R3.kendall
+"rho(R2,R3)",0.941176,0.941176,0.941176,True,analysis.json vip9.point.R2~R3.spearman (memoria 0.941)
+"tau_b(R2,R3)",0.794118,0.794118,0.794118,True,analysis.json vip9.point.R2~R3.kendall
+"rho(R3sh2,R3)",0.970588,0.970588,0.970588,True,analysis.json vip9.point.R3sh2~R3.spearman (memoria 0.971)
+"tau_b(R3sh2,R3)",0.882353,0.882353,0.882353,True,analysis.json vip9.point.R3sh2~R3.kendall
+"rho(R1,R2)",0.889706,0.889706,0.889706,True,analysis.json vip9.point.R1~R2.spearman
+IC H1 inf,0.931373,0.931373,0.931373,True,analysis.json vip9.confirmatory.ci95.rho_R2R3
+IC H1 sup,0.963235,0.963235,0.963235,True,analysis.json vip9.confirmatory.ci95.rho_R2R3
+IC H2 inf,0.0784314,0.0784314,0.0784314,True,analysis.json vip9.confirmatory.ci95.rho_diff
+IC H2 sup,0.102941,0.102941,0.102941,True,analysis.json vip9.confirmatory.ci95.rho_diff
+IC H3 inf,0.958333,0.958333,0.958333,True,analysis.json vip9.confirmatory.ci95.rho_shR3
+IC H3 sup,0.977941,0.977941,0.977941,True,analysis.json vip9.confirmatory.ci95.rho_shR3
+H2 punto,0.102941,0.102941,0.102941,True,analysis.json vip9.confirmatory.point.rho_diff
+"p H1 (frac rho*<=0,5)",0,0,0,True,analysis.json confirmatory.p.H1
+p H2 (frac dif*<=0),0,0,0,True,analysis.json confirmatory.p.H2
+"IC rho(R1,R3) inf",0.835784,0.835784,,True,extra.json rho_tau_ci.vip9.R1~R3.spearman_ci95
+"IC rho(R1,R3) sup",0.870098,0.870098,,True,extra.json rho_tau_ci.vip9.R1~R3.spearman_ci95
+Fisher H1 inf,0.836363,0.836363,,True,analysis.json confirmatory.fisher_ci_rho_R2R3
+Fisher H1 sup,0.9796,0.9796,,True,analysis.json confirmatory.fisher_ci_rho_R2R3
+fiab par/impar SB R1 vip9,0.995074,0.995074,0.995074,True,analysis.json vip9.reliability.R1.spearman_brown
+fiab par/impar SB R2 vip9,0.99631,0.99631,0.99631,True,analysis.json vip9.reliability.R2.spearman_brown
+fiab par/impar SB R3sh2 vip9,1,1,1,True,analysis.json vip9.reliability.R3sh2.spearman_brown
+fiab par/impar SB R3 vip9,0.998773,0.998773,0.998773,True,analysis.json vip9.reliability.R3.spearman_brown
+fiab par/impar SB R1 retail,0.998773,0.998773,0.998773,True,analysis.json retail.reliability.R1.spearman_brown
+fiab par/impar SB R2 retail,0.99631,0.99631,0.99631,True,analysis.json retail.reliability.R2.spearman_brown
+fiab par/impar SB R3sh2 retail,0.998773,0.998773,0.998773,True,analysis.json retail.reliability.R3sh2.spearman_brown
+fiab par/impar SB R3 retail,1,1,1,True,analysis.json retail.reliability.R3.spearman_brown
+fiab par/impar SB R1 lp_rebate,0.997543,0.997543,0.997543,True,analysis.json lp_rebate.reliability.R1.spearman_brown
+fiab par/impar SB R2 lp_rebate,0.986335,0.986335,0.986335,True,analysis.json lp_rebate.reliability.R2.spearman_brown
+fiab par/impar SB R3sh2 lp_rebate,0.997543,0.997543,0.997543,True,analysis.json lp_rebate.reliability.R3sh2.spearman_brown
+fiab par/impar SB R3 lp_rebate,0.992593,0.992593,0.992593,True,analysis.json lp_rebate.reliability.R3.spearman_brown
+fiab par/impar SB R1 zero,1,1,1,True,analysis.json zero.reliability.R1.spearman_brown
+fiab par/impar SB R2 zero,1,1,1,True,analysis.json zero.reliability.R2.spearman_brown
+fiab par/impar SB R3sh2 zero,0.99631,0.99631,0.99631,True,analysis.json zero.reliability.R3sh2.spearman_brown
+fiab par/impar SB R3 zero,0.997543,0.997543,0.997543,True,analysis.json zero.reliability.R3.spearman_brown
+"rho(R1,R3) zero",0.95098,0.95098,0.95098,True,analysis.json zero.point.R1~R3.spearman
+"rho(R2,R3) zero",0.948529,0.948529,0.948529,True,analysis.json zero.point.R2~R3.spearman
+"rho(R3sh2,R3) zero",0.977941,0.977941,0.977941,True,analysis.json zero.point.R3sh2~R3.spearman

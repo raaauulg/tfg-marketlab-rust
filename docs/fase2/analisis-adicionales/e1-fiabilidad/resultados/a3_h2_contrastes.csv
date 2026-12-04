@@ -1,0 +1,16 @@
+tabla,contraste,r_R2R3,r_R1R3,r_R1R2,estadistico,gl,p,inf,sup,n_perm,nota
+vip9,"t de Williams (Steiger 1980, ec. 7), unilateral",0.941176,0.838235,0.889706,2.4036,14,0.0153284,,,,
+vip9,"Z de Steiger (1980, ec. 14), unilateral",0.941176,0.838235,0.889706,2.18044,,0.0146126,,,,
+vip9,"Z de Steiger con var(z) de Spearman x1,06",0.941176,0.838235,0.889706,2.11783,,0.0170949,,,,
+vip9,IC 95 % de Zou (2007),0.941176,0.838235,0.889706,,,,0.0140547,0.321182,,
+vip9,"IC 95 % de Zou (2007) con var(z) x1,06",0.941176,0.838235,0.889706,,,,0.0112614,0.330796,,
+vip9,"permutación exacta R1<->R2 por estrategia (2^17), unilateral",0.941176,0.838235,0.889706,0.102941,,0.0859375,,,131072,
+vip9,"permutación exacta R1<->R2 por estrategia (2^17), bilateral",0.941176,0.838235,0.889706,0.102941,,0.171875,,,131072,
+zero,"t de Williams (Steiger 1980, ec. 7), unilateral",0.948529,0.95098,0.933824,-0.0967065,14,0.537835,,,,
+zero,"Z de Steiger (1980, ec. 14), unilateral",0.948529,0.95098,0.933824,-0.0966022,,0.538479,,,,
+zero,"Z de Steiger con var(z) de Spearman x1,06",0.948529,0.95098,0.933824,-0.0938284,,0.537377,,,,
+zero,IC 95 % de Zou (2007),0.948529,0.95098,0.933824,,,,-0.0791324,0.070291,,
+zero,"IC 95 % de Zou (2007) con var(z) x1,06",0.948529,0.95098,0.933824,,,,-0.0828628,0.0738198,,
+zero,"permutación exacta R1<->R2 por estrategia (2^17), unilateral",0.948529,0.95098,0.933824,-0.00245098,,0.625,,,131072,
+zero,"permutación exacta R1<->R2 por estrategia (2^17), bilateral",0.948529,0.95098,0.933824,-0.00245098,,0.875,,,131072,
+simulación,"comprobación de fórmulas (20 000 simulaciones normales, n=17, H0 cierta)",,,,,,,,,,rechazo Williams 0.0494; rechazo Steiger 0.0504; cobertura Zou 0.9502
